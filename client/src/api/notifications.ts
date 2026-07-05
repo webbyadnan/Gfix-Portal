@@ -1,0 +1,49 @@
+import { apiClient } from './client';
+
+export type NotificationType = 'TASK_ASSIGNED' | 'ANNOUNCEMENT' | 'REVIEW' | 'CHAT_MESSAGE';
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  linkPath: string | null;
+  entityId: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  data: AppNotification[];
+  unreadCount: number;
+  meta: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export const notificationsApi = {
+  getAll: async (page = 1): Promise<NotificationsResponse> => {
+    const { data } = await apiClient.get<NotificationsResponse>('/api/notifications', {
+      params: { page, pageSize: 20 },
+    });
+    return data;
+  },
+
+  getUnreadCount: async (): Promise<number> => {
+    const { data } = await apiClient.get<{ count: number }>('/api/notifications/unread-count');
+    return data.count;
+  },
+
+  markAsRead: async (id: string): Promise<AppNotification> => {
+    const { data } = await apiClient.patch<AppNotification>(`/api/notifications/${id}/read`);
+    return data;
+  },
+
+  markAllAsRead: async (): Promise<void> => {
+    await apiClient.post('/api/notifications/read-all');
+  },
+};

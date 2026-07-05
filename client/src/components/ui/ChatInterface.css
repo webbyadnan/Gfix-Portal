@@ -1,0 +1,139 @@
+/* ChatInterface.css */
+
+.ci-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ci-gradient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.ci-scroll-container {
+  padding: 32px;
+  overflow-y: auto;
+  height: 100%;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.ci-scroll-container::-webkit-scrollbar {
+  display: none;
+}
+
+.ci-messages-list {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* Loaders & Bubbles */
+.ci-loader {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+}
+.ci-loader-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.ci-link-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 99px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border: 1px solid;
+  letter-spacing: 0.05em;
+}
+
+.ci-bubble-wrapper {
+  position: relative;
+  border-style: solid;
+}
+.ci-bubble-wrapper--text {
+  padding: 16px;
+}
+.ci-bubble-wrapper--image {
+  padding: 4px;
+}
+
+.ci-bubble-left {
+  border-radius: 12px 12px 12px 0;
+}
+.ci-bubble-right {
+  border-radius: 12px 12px 0 12px;
+}
+
+.ci-message-content {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+.ci-message-content--margin {
+  margin-bottom: 12px;
+}
+
+.ci-message-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.ci-message-row--right {
+  flex-direction: row-reverse;
+}
+
+.ci-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1.5px solid var(--text-primary);
+}
+.ci-avatar-spacer {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.ci-username {
+  font-size: 12px;
+  margin-bottom: 4px;
+  line-height: 1.5;
+}
+
+.ci-image-container {
+  position: relative;
+  min-height: 128px;
+}
+.ci-image-loader {
+  width: 100%;
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ci-image {
+  border-radius: 8px;
+  max-height: 100%;
+  max-width: 192px;
+  height: auto;
+  object-fit: cover;
+}

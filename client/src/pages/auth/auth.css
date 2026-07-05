@@ -1,0 +1,444 @@
+/* auth.css — Phase 1 replacement
+   Layout and animations only. All colors via CSS variables. */
+
+/* ── Two-column shell ───────────────────────────────────────── */
+.auth-shell {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── Left column (form) ─────────────────────────────────────── */
+.auth-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 40px;
+  background: var(--bg-base);
+  overflow-y: auto;
+}
+
+.auth-left-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  width: 100%;
+  max-width: 380px;
+}
+
+.auth-wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  align-self: flex-start;
+  margin-bottom: 48px;
+}
+.auth-wordmark-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.auth-logo-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--bg-base);
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+}
+.auth-logo-text {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+.auth-logo-sub {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  padding-left: 36px;
+}
+
+.auth-form-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-heading {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  margin-bottom: 4px;
+  text-align: left;
+}
+.auth-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+/* shake animation on error */
+@keyframes auth-shake {
+  0%   { transform: translateX(0); }
+  15%  { transform: translateX(-8px); }
+  30%  { transform: translateX(8px); }
+  45%  { transform: translateX(-6px); }
+  60%  { transform: translateX(6px); }
+  75%  { transform: translateX(-3px); }
+  90%  { transform: translateX(3px); }
+  100% { transform: translateX(0); }
+}
+.auth-shake {
+  animation: auth-shake 0.4s ease-in-out;
+}
+
+.auth-error-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--danger-muted);
+  border: 1px solid rgba(255,92,92,0.25);
+  border-radius: var(--radius-sm);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.auth-remember-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Pure-CSS toggle switch */
+.auth-toggle-wrap {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.auth-toggle-wrap input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.auth-toggle-track {
+  display: block;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--border-bright);
+  cursor: pointer;
+  transition: background 200ms;
+  position: relative;
+}
+.auth-toggle-wrap input:checked + .auth-toggle-track {
+  background: var(--accent);
+}
+.auth-toggle-track::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  top: 3px;
+  left: 3px;
+  transition: transform 200ms;
+}
+.auth-toggle-wrap input:checked + .auth-toggle-track::after {
+  transform: translateX(16px);
+}
+
+.auth-remember-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.auth-forgot {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  margin-top: -4px;
+}
+.auth-forgot:hover { color: var(--accent); }
+
+.auth-bottom {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-align: center;
+  padding-top: 24px;
+  font-family: var(--font-mono);
+}
+
+/* ── Right column (visual) ──────────────────────────────────── */
+.auth-right {
+  position: relative;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  overflow: hidden;
+}
+
+/* Animated gradient mesh */
+.auth-right::before,
+.auth-right::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+  animation: mesh-drift 20s infinite alternate ease-in-out;
+}
+.auth-right::before {
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(255,138,61,0.06), transparent 70%);
+  top: -80px;
+  right: -80px;
+  animation-delay: 0s;
+}
+.auth-right::after {
+  width: 360px;
+  height: 360px;
+  background: radial-gradient(circle, rgba(79,209,197,0.06), transparent 70%);
+  bottom: -60px;
+  left: -60px;
+  animation-delay: -10s;
+}
+@keyframes mesh-drift {
+  0%   { transform: translate(0, 0); }
+  100% { transform: translate(30px, -30px); }
+}
+
+/* Activity glassmorphism card */
+.auth-glass-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 380px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  background: rgba(13,14,18,0.7);
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-glass-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.auth-glass-label {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.auth-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  animation: gfix-pulse 2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.auth-activity-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  transition: background 150ms;
+  cursor: default;
+}
+.auth-activity-row:hover { background: var(--bg-surface-3); }
+.auth-activity-text {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+.auth-activity-time {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  padding-top: 2px;
+}
+
+/* Stat pills */
+.auth-stat-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 20px;
+  position: relative;
+  z-index: 1;
+}
+.auth-stat-pill {
+  padding: 5px 14px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  white-space: nowrap;
+}
+
+/* ── GInput floating label fields ─────────────────────────── */
+.ginput-wrap {
+  position: relative;
+  width: 100%;
+}
+.ginput-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition: border-color 150ms, box-shadow 150ms;
+  height: 54px;
+  padding: 0;
+  box-sizing: border-box;
+}
+.ginput-field:focus-within {
+  border-color: var(--accent) !important;
+  box-shadow: var(--shadow-accent) !important;
+}
+.ginput-field--error {
+  border-color: var(--danger);
+}
+.ginput-field--error:focus-within {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25) !important;
+}
+
+.ginput-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  display: flex;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ginput-label {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  color: var(--text-tertiary);
+  font-weight: 500;
+  pointer-events: none;
+  transition: transform 150ms ease, color 150ms ease;
+  transform-origin: left top;
+  z-index: 2;
+}
+.ginput-field:has(.ginput-icon) .ginput-label {
+  left: 44px;
+}
+
+/* Floating label: input sibling is focused or has value */
+.ginput-input:focus ~ .ginput-label,
+.ginput-input:not(:placeholder-shown) ~ .ginput-label,
+.ginput-field:focus-within .ginput-label,
+.ginput-field:has(.ginput-input:not(:placeholder-shown)) .ginput-label {
+  transform: translateY(-24px) scale(0.8) !important;
+  color: var(--accent) !important;
+}
+
+.ginput-input {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-family: var(--font-sans);
+  padding: 22px 36px 6px 16px;
+  box-sizing: border-box;
+  z-index: 1;
+}
+.ginput-field:has(.ginput-icon) .ginput-input {
+  padding-left: 44px;
+}
+
+.ginput-pw-toggle {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-tertiary);
+  display: flex;
+  padding: 4px;
+  z-index: 3;
+}
+.ginput-pw-toggle:hover {
+  color: var(--text-primary);
+}
+
+.ginput-right-icon {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  display: flex;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ginput-error {
+  font-size: 11px;
+  color: var(--danger);
+  margin-top: 4px;
+  padding-left: 2px;
+}
+
+/* ── Mobile: hide right column ──────────────────────────────── */
+@media (max-width: 768px) {
+  .auth-shell {
+    grid-template-columns: 1fr;
+  }
+  .auth-right { display: none; }
+  .auth-left { justify-content: center; padding: 32px 24px; }
+}

@@ -1,0 +1,352 @@
+// schema.prisma — pointed at Supabase Postgres
+// Run: npx prisma db push  (to sync schema without migrations)
+// Run: npx prisma generate  (to regenerate the client)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum Role {
+  CEO
+  MD
+  LEADER
+  TEAM
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  PENDING_APPROVAL
+  DONE
+  OVERDUE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+}
+
+enum ReviewStatus {
+  PENDING
+  COMPLETED
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum LeaveType {
+  SICK
+  VACATION
+  PERSONAL
+  OTHER
+}
+
+enum ChannelType {
+  DEPARTMENT
+  DM
+  ORG
+}
+
+enum PointsSourceType {
+  TASK
+  TASK_REVERTED
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  ANNOUNCEMENT
+  REVIEW
+  CHAT_MESSAGE
+}
+
+// ─────────────────────────────────────────────
+// Models
+// ─────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(TEAM)
+  avatarUrl    String?
+  departmentId String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department   Department?    @relation(fields: [departmentId], references: [id])
+  tasksCreated Task[]         @relation("TaskCreator")
+  tasksAssigned Task[]        @relation("TaskAssignee")
+  attendance      Attendance[]
+  reviewsGiven    Review[]       @relation("Reviewer")
+  reviewsReceived Review[]       @relation("Reviewee")
+  messages        ChatMessage[]
+  invites         InviteToken[]
+  pointsLog       PointsLog[]
+  announcements   Announcement[] @relation("AnnouncementAuthor")
+  chatMemberships ChatMember[]
+  notifications   Notification[]
+  taskComments    TaskComment[]
+  chatReactions   ChatReaction[]
+  leaveRequests   LeaveRequest[] @relation("LeaveRequester")
+  leavesReviewed  LeaveRequest[] @relation("LeaveReviewer")
+
+  @@map("users")
+}
+
+model InviteToken {
+  id        String   @id @default(cuid())
+  token     String   @unique @default(cuid())
+  email     String
+  role      Role
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdBy String
+  createdAt DateTime @default(now())
+  departmentId String?
+
+  creator   User     @relation(fields: [createdBy], references: [id])
+  department Department? @relation(fields: [departmentId], references: [id])
+
+  @@map("invite_tokens")
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  color       String   @default("#8B92A3")
+  createdAt   DateTime @default(now())
+
+  members     User[]
+  tasks       Task[]
+  channels    ChatChannel[]
+  invites     InviteToken[]
+
+  @@map("departments")
+}
+
+model Task {
+  id           String     @id @default(cuid())
+  title        String
+  description  String?
+  status       TaskStatus @default(TODO)
+  priority     Int        @default(1) // 1=Low 2=Medium 3=High
+  points       Int        @default(0)
+  dueDate      DateTime?
+  departmentId String?
+  createdById  String
+  assigneeId   String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  department   Department?      @relation(fields: [departmentId], references: [id])
+  createdBy    User             @relation("TaskCreator", fields: [createdById], references: [id])
+  assignee     User?            @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  comments     TaskComment[]
+  attachments  TaskAttachment[]
+
+  @@map("tasks")
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id])
+
+  @@map("task_comments")
+}
+
+model TaskAttachment {
+  id         String   @id @default(cuid())
+  taskId     String
+  fileName   String
+  fileUrl    String?
+  driveLink  String?
+  fileSize   Int?     // in bytes, null for drive links
+  uploadedAt DateTime @default(now())
+
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("task_attachments")
+}
+
+model Attendance {
+  id        String           @id @default(cuid())
+  userId    String
+  date      DateTime         @db.Date
+  checkIn   DateTime?
+  checkOut  DateTime?
+  status    AttendanceStatus @default(PRESENT)
+  note      String?
+  createdAt DateTime         @default(now())
+
+  user      User             @relation(fields: [userId], references: [id])
+
+  @@unique([userId, date])
+  @@map("attendance")
+}
+
+model Announcement {
+  id           String   @id @default(cuid())
+  title        String
+  body         String
+  isPinned     Boolean  @default(false)
+  departmentId String?  // null = org-wide
+  authorId     String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  author       User     @relation("AnnouncementAuthor", fields: [authorId], references: [id])
+
+  @@map("announcements")
+}
+
+model Review {
+  id          String       @id @default(cuid())
+  reviewerId  String
+  revieweeId  String
+  period      String       // e.g. "2025-Q2"
+  score       Float?       // Overall average (1.0 - 5.0)
+  ratings     Json?        // JSON storing the 5 specific categories
+  comments    String?
+  status      ReviewStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  reviewer    User         @relation("Reviewer", fields: [reviewerId], references: [id])
+  reviewee    User         @relation("Reviewee", fields: [revieweeId], references: [id])
+
+  @@unique([revieweeId, period])
+  @@map("reviews")
+}
+
+model ChatChannel {
+  id           String        @id @default(cuid())
+  name         String?       // Optional: DMs might not have a fixed name, we compute it
+  type         ChannelType   @default(DM)
+  departmentId String?       // null = general / org-wide / DM
+  createdAt    DateTime      @default(now())
+
+  department   Department?   @relation(fields: [departmentId], references: [id])
+  messages     ChatMessage[]
+  members      ChatMember[]
+
+  @@map("chat_channels")
+}
+
+model ChatMember {
+  id         String    @id @default(cuid())
+  channelId  String
+  userId     String
+  joinedAt   DateTime  @default(now())
+  lastReadAt DateTime?
+
+  channel   ChatChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, userId])
+  @@map("chat_members")
+}
+
+model ChatMessage {
+  id         String      @id @default(cuid())
+  channelId  String
+  authorId   String
+  body       String?
+  fileUrl    String?
+  replyToId  String?
+  createdAt  DateTime    @default(now())
+
+  channel    ChatChannel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author     User         @relation(fields: [authorId], references: [id])
+  replyTo    ChatMessage? @relation("MessageReply", fields: [replyToId], references: [id])
+  replies    ChatMessage[] @relation("MessageReply")
+  reactions  ChatReaction[]
+
+  @@map("chat_messages")
+}
+
+model ChatReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id])
+
+  @@unique([messageId, userId, emoji])
+  @@map("chat_reactions")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  linkPath  String?
+  entityId  String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model PointsLog {
+  id         String           @id @default(cuid())
+  userId     String
+  sourceType PointsSourceType
+  sourceId   String           // e.g. the task id
+  amount     Int
+  createdAt  DateTime         @default(now())
+
+  user       User             @relation(fields: [userId], references: [id])
+
+  @@map("points_log")
+}
+
+model LeaveRequest {
+  id           String      @id @default(cuid())
+  userId       String
+  startDate    DateTime    @db.Date
+  endDate      DateTime    @db.Date
+  type         LeaveType
+  status       LeaveStatus @default(PENDING)
+  reason       String
+  reviewerId   String?
+  reviewNote   String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  user         User        @relation("LeaveRequester", fields: [userId], references: [id])
+  reviewer     User?       @relation("LeaveReviewer", fields: [reviewerId], references: [id])
+
+  @@map("leave_requests")
+}

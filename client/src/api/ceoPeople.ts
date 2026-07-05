@@ -1,0 +1,35 @@
+import { apiClient } from './client';
+
+export interface UserListItem {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  role: 'CEO' | 'MD' | 'LEADER' | 'TEAM';
+  departmentName: string | null;
+  departmentColor: string | null;
+  status: 'ACTIVE' | 'INVITED' | 'SUSPENDED';
+}
+
+export interface CeoInvitePayload {
+  name: string;
+  email: string;
+  role: 'LEADER' | 'TEAM';
+  departmentId: string;
+}
+
+export const ceoPeopleApi = {
+  getPeople: async (departmentId?: string): Promise<UserListItem[]> => {
+    const params = departmentId && departmentId !== 'all' ? { departmentId } : {};
+    const { data } = await apiClient.get<UserListItem[]>('/api/ceo/people', { params });
+    return data;
+  },
+  
+  inviteUser: async (payload: CeoInvitePayload): Promise<void> => {
+    await apiClient.post('/api/ceo/people/invite', payload);
+  },
+
+  updateUserStatus: async (userId: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<void> => {
+    await apiClient.patch(`/api/ceo/people/${userId}/status`, { status });
+  }
+};

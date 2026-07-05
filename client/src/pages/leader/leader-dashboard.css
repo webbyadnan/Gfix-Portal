@@ -1,0 +1,162 @@
+/* leader-dashboard.css — Leader Dashboard. Tokens from index.css only. */
+
+/* ─── Pulse Strip ─────────────────────────────────────────────────────────── */
+
+.pulse-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.pulse-stat {
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pulse-stat + .pulse-stat {
+  border-left: 1px solid var(--border);
+}
+
+.pulse-stat__label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.pulse-stat__value {
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pulse-stat__value--accent {
+  color: var(--accent);
+}
+
+.pulse-stat__sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ─── Attendance Bar ─────────────────────────────────────────────────────── */
+
+.attendance-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.attendance-bar {
+  flex: 1;
+  height: 8px;
+  background: var(--surface-2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.attendance-bar__fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}
+
+/* ─── Top Performers ─────────────────────────────────────────────────────── */
+
+.leader-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin: 0 0 16px 0;
+}
+
+.performers-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.performer-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.performer-row:last-child {
+  border-bottom: none;
+}
+
+.performer-rank {
+  width: 28px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-align: center;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.performer-rank--gold   { color: #f5c94f; }
+.performer-rank--silver { color: #b0b8c1; }
+.performer-rank--bronze { color: #c9855e; }
+
+.performer-avatar,
+.performer-avatar-fallback {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.performer-avatar-fallback {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 13px;
+  border: 1px solid var(--border);
+}
+
+.performer-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.performer-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.performer-points {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.performer-points-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-left: 3px;
+}

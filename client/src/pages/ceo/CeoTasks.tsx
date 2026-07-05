@@ -1,0 +1,164 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, ClipboardList } from 'lucide-react';
+import { format } from 'date-fns';
+import Sidebar from '../../components/layout/Sidebar';
+import Topbar from '../../components/layout/Topbar';
+import { ceoTasksApi } from '../../api/ceoTasks';
+import { ceoDepartmentsApi } from '../../api/ceoDepartments';
+import { GSpinner } from '../../components/ui/GSpinner';
+import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
+import { GAvatar } from '../../components/ui/GAvatar';
+import DepartmentIcon from '../../components/ui/GDepartmentIcon';
+import '../tasks.css';
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+const STATUS_FILTERS = ['ALL', 'TODO', 'IN_PROGRESS', 'DONE', 'OVERDUE'] as const;
+type StatusFilter = typeof STATUS_FILTERS[number];
+const PAGE_SIZE = 20;
+
+const LABEL: Record<StatusFilter, string> = {
+  ALL: 'All', TODO: 'To Do', IN_PROGRESS: 'In Progress', DONE: 'Done', OVERDUE: 'Overdue',
+};
+
+export default function CeoTasks() {
+  const navigate = useNavigate();
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>('ALL');
+  const [filterDept, setFilterDept]     = useState('all');
+  const [page, setPage]                 = useState(1);
+
+  const { data: departments } = useQuery({
+    queryKey: ['ceo', 'departments'],
+    queryFn: ceoDepartmentsApi.getDepartments,
+  });
+
+  const { data: tasksResp, isLoading, error } = useQuery({
+    queryKey: ['ceo', 'tasks', filterStatus, filterDept, page],
+    queryFn: () => ceoTasksApi.getTasks({ status: filterStatus, departmentId: filterDept, page, pageSize: PAGE_SIZE }),
+    placeholderData: (prev) => prev,
+  });
+
+  function handleStatusClick(s: StatusFilter) { setFilterStatus(s); setPage(1); }
+  function handleDeptChange(d: string) { setFilterDept(d); setPage(1); }
+
+  const tasks = tasksResp?.data ?? [];
+  const total = tasksResp?.total ?? 0;
+
+  return (
+    <div className="app-shell">
+      <Sidebar />
+      <div className="main-content">
+        <Topbar title="All Tasks" />
+        <main className="page-area">
+          <div className="tasks-page">
+
+            {/* Header */}
+            <div className="tasks-page__header">
+              <div className="tasks-page__title-block">
+                <h1 className="tasks-page__title">All Tasks</h1>
+                <p className="tasks-page__count">Org-wide task overview across all departments</p>
+              </div>
+              <div className="tasks-page__actions">
+                {/* Dept filter */}
+                <select
+                  style={{ height: 32, padding: '0 28px 0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer', appearance: 'none' }}
+                  value={filterDept}
+                  onChange={(e) => handleDeptChange(e.target.value)}
+                >
+                  <option value="all">All Departments</option>
+                  {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              </div>
+            </div>
+
+            {/* Status tabs */}
+            <div className="tasks-toolbar">
+              <div className="segmented-control">
+                {STATUS_FILTERS.map((s) => (
+                  <button
+                    key={s}
+                    className={`segmented-control__segment${filterStatus === s ? ' segmented-control__segment--active' : ''}`}
+                    onClick={() => handleStatusClick(s)}
+                  >
+                    {LABEL[s]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="tasks-table-wrap">
+              {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><GSpinner size="md" /></div>}
+              {error    && <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>}
+
+              {!isLoading && !error && tasks.length === 0 && (
+                <div className="tasks-empty">
+                  <div className="tasks-empty__icon"><ClipboardList size={22} /></div>
+                  <div className="tasks-empty__title">No tasks found</div>
+                  <div className="tasks-empty__sub">Try adjusting the filters.</div>
+                </div>
+              )}
+
+              {!isLoading && tasks.length > 0 && (
+                <table className="tasks-table">
+                  <thead>
+                    <tr>
+                      <th>Title</th>
+                      <th>Priority</th>
+                      <th>Department</th>
+                      <th>Assignee</th>
+                      <th>Status</th>
+                      <th>Due Date</th>
+                      <th>Points</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tasks.map((task) => {
+                      const overdue = task.dueDate && task.status !== 'DONE' && new Date(task.dueDate) < new Date();
+                      return (
+                        <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/ceo/tasks/${task.id}`)}>
+                          <td style={{ maxWidth: 260 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.title}</span></td>
+                          <td><GPriorityBadge priority={(task as any).priority} /></td>
+                          <td>
+                            {task.department ? (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>
+                                <DepartmentIcon name={task.department.name} size={12} className="" />
+                                {task.department.name}
+                              </span>
+                            ) : <span style={{ fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic' }}>—</span>}
+                          </td>
+                          <td>
+                            <div className="td-assignee">
+                              <GAvatar src={task.assignee?.avatarUrl} name={task.assignee?.name} size="xs" />
+                              <span>{task.assignee?.name ?? <span style={{ fontStyle: 'italic', color: 'var(--text-tertiary)', fontSize: 12 }}>Unassigned</span>}</span>
+                            </div>
+                          </td>
+                          <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
+                          <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{task.dueDate ? format(new Date(task.dueDate), 'MMM d, yyyy') : '—'}</td>
+                          <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+
+              {/* Pagination */}
+              {!isLoading && total > PAGE_SIZE && (
+                <div className="tasks-pagination">
+                  <span>Showing <strong>{(page - 1) * PAGE_SIZE + 1}</strong>–<strong>{Math.min(page * PAGE_SIZE, total)}</strong> of <strong>{total}</strong></span>
+                  <div className="tasks-pagination__controls">
+                    <button className="tasks-pagination__btn" onClick={() => setPage(p => p - 1)} disabled={page === 1}><ChevronLeft size={13} /> Prev</button>
+                    <button className="tasks-pagination__btn" onClick={() => setPage(p => p + 1)} disabled={page * PAGE_SIZE >= total}>Next <ChevronRight size={13} /></button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

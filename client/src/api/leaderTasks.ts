@@ -1,0 +1,45 @@
+import { apiClient } from './client';
+
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'OVERDUE';
+
+export interface DeptTask {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  dueDate: string | null;
+  points: number;
+  priority: 1 | 2 | 3;
+  assignee: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+  } | null;
+}
+
+export interface DeptTasksResponse {
+  data: DeptTask[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export const leaderTasksApi = {
+  getDeptTasks: async (params: {
+    status?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<DeptTasksResponse> => {
+    const { data } = await apiClient.get<DeptTasksResponse>('/api/leader/tasks', {
+      params: {
+        ...(params.status   ? { status:   params.status   } : {}),
+        ...(params.page     ? { page:     params.page     } : {}),
+        ...(params.pageSize ? { pageSize: params.pageSize } : {}),
+      },
+    });
+    return data;
+  },
+  updateTask: async (taskId: string, payload: { status: TaskStatus }) => {
+    const { data } = await apiClient.patch(`/api/leader/tasks/${taskId}`, payload);
+    return data;
+  },
+};

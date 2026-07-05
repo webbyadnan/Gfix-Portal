@@ -1,0 +1,950 @@
+import { Response } from 'express';
+import { AuthRequest } from '../middleware/auth';
+import { prisma } from '../lib/prisma';
+import { createAndSendInvite } from '../lib/inviteHelper';
+import { fetchTaskList } from '../lib/taskQuery';
+import { fetchAttendanceList } from '../lib/attendanceQuery';
+import { aggregateRanks } from '../lib/rankHelper';
+import { TaskStatus } from '@prisma/client';
+import { awardTaskPoints } from '../lib/taskPoints';
+import { createNotification, roleBasePath } from '../lib/notifications';
+
+// GET /api/leader/dashboard
+export async function getLeaderDashboard(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+
+    // ── 0. Resolve the leader's department ────────────────────────────────────
+    const leader = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { department: true },
+    });
+
+    if (!leader?.departmentId || !leader.department) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    const { departmentId } = leader;
+    const departmentName = leader.department.name;
+
+    // ── 1. Total active members in department ─────────────────────────────────
+    const totalMembers = await prisma.user.count({
+      where: { departmentId, isActive: true },
+    });
+
+    // ── 2. Attendance today ────────────────────────────────────────────────────
+    const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
+    const now = new Date();
+    const todayLocal = new Date(now.getTime() - offsetMinutes * 60000);
+    const todayStr = todayLocal.toISOString().split('T')[0];
+
+    const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
+    const todayEnd   = new Date(`${todayStr}T23:59:59.999Z`);
+
+    const deptMemberIds = await prisma.user
+      .findMany({
+        where: { departmentId, isActive: true },
+        select: { id: true },
+      })
+      .then((users) => users.map((u) => u.id));
+
+    const checkedInMembers = await prisma.attendance.findMany({
+      where: {
+        userId: { in: deptMemberIds },
+        OR: [
+          { date: { gte: todayStart, lte: todayEnd } },
+          {
+            checkIn: { gte: new Date(now.getTime() - 18 * 60 * 60 * 1000) },
+            checkOut: null,
+          },
+        ],
+        checkIn: { not: null },
+      },
+      select: { userId: true },
+    });
+
+    const checkedInCount = new Set(checkedInMembers.map((m) => m.userId)).size;
+
+    const attendanceToday = totalMembers > 0
+      ? Math.round((checkedInCount / totalMembers) * 100)
+      : 0;
+
+    // ── 3. Active tasks in department ─────────────────────────────────────────
+    const activeTasks = await prisma.task.count({
+      where: {
+        departmentId,
+        status: { not: 'DONE' },
+      },
+    });
+
+    // ── 4. Top 5 performers in department (reuses shared ranking helper) ──────
+    const ranked = await aggregateRanks(departmentId);
+    const top5 = ranked.slice(0, 5);
+    const top5UserIds = top5.map((r) => r.userId);
+
+    const top5Users = await prisma.user.findMany({
+      where: { id: { in: top5UserIds } },
+      select: { id: true, name: true, avatarUrl: true },
+    });
+    const userMap = new Map(top5Users.map((u) => [u.id, u]));
+
+    const topPerformers = top5.map((r) => {
+      const u = userMap.get(r.userId);
+      return {
+        rank: r.rank,
+        userId: r.userId,
+        name: u?.name ?? 'Unknown',
+        avatarUrl: u?.avatarUrl ?? null,
+        points: r.points,
+      };
+    });
+
+    res.json({
+      departmentName,
+      attendanceToday,        // e.g. 75 (percentage)
+      checkedInCount,
+      totalMembers,
+      activeTasks,
+      topPerformers,
+    });
+  } catch (err) {
+    console.error('[leader/getLeaderDashboard]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/leader/team/members
+export async function getTeamMembers(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+
+    const leader = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    const { departmentId } = leader;
+
+    // All TEAM-role members in the department (not the leader themselves)
+    const members = await prisma.user.findMany({
+      where: { departmentId, role: 'TEAM', id: { not: userId } },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        avatarUrl: true,
+        isActive: true,
+        attendance: {
+          orderBy: { date: 'desc' },
+          take: 1,
+          select: { date: true },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    // All-time points via aggregateRanks (dept-scoped) — single query, no new math
+    const ranked = await aggregateRanks(departmentId);
+    const pointsMap = new Map(ranked.map((r) => [r.userId, r.points]));
+
+    // Combine: also surface INVITED users who haven't joined yet
+    const pendingInvites = await prisma.inviteToken.findMany({
+      where: {
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+        // We stored departmentId in role field — but we didn't before.
+        // We'll filter by role TEAM and join via email — simply show all unused TEAM invites
+        // created by this leader (createdBy = userId).
+        createdBy: userId,
+        role: 'TEAM',
+      },
+      select: { id: true, email: true, expiresAt: true },
+    });
+
+    const memberRows = members.map((m) => ({
+      id: m.id,
+      name: m.name,
+      email: m.email,
+      avatarUrl: m.avatarUrl,
+      status: m.isActive ? 'ACTIVE' : 'INACTIVE',
+      points: pointsMap.get(m.id) ?? 0,
+      lastAttendance: m.attendance[0]?.date ?? null,
+      isPending: false,
+    }));
+
+    const inviteRows = pendingInvites.map((inv) => ({
+      id: inv.id,
+      name: inv.email, // We only stored email at invite time — no name yet
+      email: inv.email,
+      avatarUrl: null,
+      status: 'INVITED',
+      points: 0,
+      lastAttendance: null,
+      isPending: true,
+    }));
+
+    res.json([...memberRows, ...inviteRows]);
+  } catch (err) {
+    console.error('[leader/getTeamMembers]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/leader/team/invite
+export async function inviteTeamMember(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const { name, email } = req.body as { name: string; email: string };
+
+    if (!name?.trim() || !email?.trim()) {
+      res.status(400).json({ message: 'Name and email are required.' });
+      return;
+    }
+
+    const leader = await prisma.user.findUnique({
+      where: { id: leaderId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    try {
+      await createAndSendInvite({
+        email,
+        name,
+        role: 'TEAM',
+        departmentId: leader.departmentId,
+        creatorId: leaderId,
+      });
+      res.status(201).json({ message: `Invite sent to ${email.trim()}` });
+    } catch (err: any) {
+      if (err.message === 'A user with this email already exists.' || err.message === 'An active invite for this email already exists.') {
+        res.status(409).json({ message: err.message });
+        return;
+      }
+      throw err;
+    }
+  } catch (err: any) {
+    console.error('[leader/inviteTeamMember]', err);
+    // If the error came from email sending, surface a friendlier message
+    if (err.message?.includes('Failed to send invite email')) {
+      res.status(502).json({ message: 'Could not send email. Check RESEND_API_KEY configuration.' });
+      return;
+    }
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/leader/tasks?status=&page=&pageSize=
+export async function getDeptTasks(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId   = req.userId!;
+    const page     = Math.max(1, parseInt(req.query.page as string) || 1);
+    const pageSize = Math.max(1, parseInt(req.query.pageSize as string) || 20);
+    const statusQS = req.query.status as string | undefined;
+    const assigneeId = req.query.assigneeId as string | undefined;
+
+    const leader = await prisma.user.findUnique({
+      where:  { id: userId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    const result = await fetchTaskList({
+      departmentId: leader.departmentId,
+      status: statusQS,
+      assigneeId,
+      page,
+      pageSize,
+    });
+
+    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize });
+  } catch (err) {
+    console.error('[leader/getDeptTasks]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/leader/team/:userId
+export async function getMemberDetail(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const userId = req.params.userId as string;
+
+    const leader = await prisma.user.findUnique({
+      where: { id: leaderId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    const access = await checkValidDepartmentTeamMember(userId, leader.departmentId, 'Member');
+    if (access.error) {
+      res.status(access.error).json({ message: access.message });
+      return;
+    }
+
+    const member = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, avatarUrl: true, isActive: true, createdAt: true },
+    });
+
+    if (!member) {
+      res.status(404).json({ message: 'Member not found.' });
+      return;
+    }
+
+    // Active Task Count
+    const activeTaskCount = await prisma.task.count({
+      where: { assigneeId: userId, status: { not: 'DONE' } },
+    });
+
+    // Short list (max 5) of active tasks
+    const activeTasks = await prisma.task.findMany({
+      where: { assigneeId: userId, status: { not: 'DONE' } },
+      orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+      take: 5,
+      select: { id: true, title: true, status: true, dueDate: true },
+    });
+
+    // All-time points
+    const pointsSum = await prisma.pointsLog.aggregate({
+      _sum: { amount: true },
+      where: { userId },
+    });
+    const allTimePoints = pointsSum._sum?.amount || 0;
+
+    // This-month attendance %
+    const now = new Date();
+    const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const endOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+    
+    const monthRecords = await prisma.attendance.findMany({
+      where: {
+        userId,
+        date: { gte: startOfMonth, lte: endOfMonth }
+      }
+    });
+    
+    let attendanceMonthPercent = 0;
+    if (monthRecords.length > 0) {
+      const positiveDays = monthRecords.filter(r => r.status === 'PRESENT' || r.status === 'LATE').length;
+      attendanceMonthPercent = Math.round((positiveDays / monthRecords.length) * 100);
+    }
+
+    // Latest review summary
+    const latestReview = await prisma.review.findFirst({
+      where: { revieweeId: userId },
+      orderBy: [ { period: 'desc' }, { createdAt: 'desc' } ],
+      include: { reviewer: { select: { name: true } } },
+    });
+
+    res.json({
+      user: {
+        id: member.id,
+        name: member.name,
+        email: member.email,
+        avatarUrl: member.avatarUrl,
+        status: member.isActive ? 'ACTIVE' : 'INACTIVE',
+        createdAt: member.createdAt,
+      },
+      stats: {
+        activeTaskCount,
+        allTimePoints,
+        attendanceMonthPercent,
+      },
+      activeTasks,
+      latestReview: latestReview ? {
+        period: latestReview.period,
+        score: latestReview.score,
+        reviewerName: latestReview.reviewer?.name,
+      } : null,
+    });
+  } catch (err) {
+    console.error('[leader/getMemberDetail]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── PATCH /api/leader/tasks/:id/approve — approve a pending task ──────────
+export async function approveTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const { id } = req.params as { id: string };
+
+    const result = await getLeaderDeptAndVerifyTask(leaderId, id);
+    if ('error' in result) {
+      res.status(result.error as number).json({ message: result.message });
+      return;
+    }
+
+    const task = result.task;
+    if (task.status !== 'PENDING_APPROVAL') {
+      res.status(400).json({ message: 'Task is not pending approval.' });
+      return;
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.task.update({
+        where: { id },
+        data: { status: 'DONE' },
+        include: {
+          assignee: { select: { id: true, name: true, avatarUrl: true } },
+        },
+      });
+
+      if (task.points > 0) {
+        await awardTaskPoints(tx, {
+          userId: task.assigneeId!,
+          taskId: id,
+          points: task.points,
+        });
+      }
+
+      return saved;
+    });
+
+    // Notify assignee
+    if (task.assigneeId) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: task.assigneeId },
+        select: { role: true },
+      });
+      if (assignee) {
+        await createNotification({
+          userId: task.assigneeId,
+          type: 'TASK_ASSIGNED',
+          title: 'Task approved',
+          body: `Your task "${task.title}" has been approved.`,
+          linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
+          entityId: id,
+        });
+      }
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[leader/approveTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── PATCH /api/leader/tasks/:id/reject — reject a pending task ───────────
+export async function rejectTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const { id } = req.params as { id: string };
+    const { reason } = req.body as { reason?: string };
+
+    const result = await getLeaderDeptAndVerifyTask(leaderId, id);
+    if ('error' in result) {
+      res.status(result.error as number).json({ message: result.message });
+      return;
+    }
+
+    const task = result.task;
+    if (task.status !== 'PENDING_APPROVAL') {
+      res.status(400).json({ message: 'Task is not pending approval.' });
+      return;
+    }
+
+    const updated = await prisma.task.update({
+      where: { id },
+      data: { status: 'IN_PROGRESS' },
+      select: { id: true, status: true, updatedAt: true, title: true, assigneeId: true },
+    });
+
+    if (task.assigneeId) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: task.assigneeId },
+        select: { role: true },
+      });
+      if (assignee) {
+        const body = reason
+          ? `"${task.title}" was sent back: ${reason}`
+          : `"${task.title}" was sent back for changes.`;
+        await createNotification({
+          userId: task.assigneeId,
+          type: 'TASK_ASSIGNED',
+          title: 'Task needs changes',
+          body,
+          linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
+          entityId: id,
+        });
+      }
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[leader/rejectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+ // ─── Leader Tasks ─────────────────────────────────────────────────────────────
+
+// Shared: resolve leader's departmentId + verify task belongs to it
+async function getLeaderDeptAndVerifyTask(leaderId: string, taskId: string) {
+  const leader = await prisma.user.findUnique({
+    where:  { id: leaderId },
+    select: { departmentId: true },
+  });
+  if (!leader?.departmentId) return { error: 400 as const, message: 'You are not assigned to a department.' };
+
+  const task = await prisma.task.findUnique({
+    where:  { id: taskId },
+    include: {
+      assignee: { select: { id: true, name: true, avatarUrl: true } },
+    },
+  });
+  if (!task) return { error: 404 as const, message: 'Task not found.' };
+  if (task.departmentId !== leader.departmentId) return { error: 403 as const, message: 'This task does not belong to your department.' };
+
+  return { task, departmentId: leader.departmentId };
+}
+
+// Shared: verify user belongs to the given department and has TEAM or LEADER role
+async function checkValidDepartmentTeamMember(userId: string, departmentId: string, entityLabel = 'Assignee') {
+  const user = await prisma.user.findUnique({
+    where:  { id: userId },
+    select: { departmentId: true, role: true },
+  });
+  if (!user || user.departmentId !== departmentId || !['TEAM', 'LEADER'].includes(user.role)) {
+    return { error: 400 as const, message: `${entityLabel} must be in your department.` };
+  }
+  return { error: null };
+}
+
+// GET /api/leader/tasks/:id
+export async function getLeaderTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { id } = req.params as { id: string };
+    const result = await getLeaderDeptAndVerifyTask(req.userId!, id);
+
+    if ('error' in result) {
+      res.status(result.error as number).json({ message: result.message });
+      return;
+    }
+
+    const t = result.task;
+    const mappedPriority = t.priority === 3 ? 'HIGH' : t.priority === 2 ? 'MEDIUM' : 'LOW';
+
+    res.json({ ...t, priority: mappedPriority });
+  } catch (err) {
+    console.error('[leader/getLeaderTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/leader/tasks/:id
+export async function updateLeaderTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const { id }   = req.params as { id: string };
+
+    const result = await getLeaderDeptAndVerifyTask(leaderId, id);
+    if ('error' in result) {
+      res.status(result.error as number).json({ message: result.message });
+      return;
+    }
+
+    const { task, departmentId } = result;
+    const {
+      title, description, dueDate, points, priority, status, assigneeId,
+    } = req.body as {
+      title?:       string;
+      description?: string;
+      dueDate?:     string | null;
+      points?:      number;
+      priority?:    string;
+      status?:      TaskStatus;
+      assigneeId?:  string | null;
+    };
+
+    // If reassigning, verify the new assignee is a TEAM member in the same dept
+    if (assigneeId && assigneeId !== task.assigneeId) {
+      const assigneeCheck = await checkValidDepartmentTeamMember(assigneeId, departmentId, 'Assignee');
+      if (assigneeCheck.error) {
+        res.status(assigneeCheck.error).json({ message: assigneeCheck.message });
+        return;
+      }
+    }
+
+    const prevStatus   = task.status;
+    const nextStatus   = status ?? prevStatus;
+    const nextAssignee = assigneeId ?? task.assigneeId;
+    const pointsValue  = points !== undefined ? points : task.points;
+    const mappedPriority = priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : priority === 'LOW' ? 1 : undefined;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.task.update({
+        where: { id },
+        data: {
+          ...(title       !== undefined ? { title }                       : {}),
+          ...(description !== undefined ? { description }                 : {}),
+          ...(dueDate     !== undefined ? { dueDate: dueDate ? new Date(dueDate) : null } : {}),
+          ...(points      !== undefined ? { points }                      : {}),
+          ...(mappedPriority !== undefined ? { priority: mappedPriority } : {}),
+          ...(status      !== undefined ? { status }                      : {}),
+          ...(assigneeId  !== undefined ? { assigneeId }                  : {}),
+        },
+        include: {
+          assignee: { select: { id: true, name: true, avatarUrl: true } },
+        },
+      });
+
+      // Award points when status moves TO Done (and wasn't already Done)
+      if (nextStatus === TaskStatus.DONE && prevStatus !== TaskStatus.DONE) {
+        await awardTaskPoints(tx, {
+          userId:  nextAssignee!, // points go to the (possibly new) assignee
+          taskId:  id,
+          points:  pointsValue,
+        });
+      }
+
+      // Revert points when status moves FROM Done to something else
+      if (prevStatus === TaskStatus.DONE && nextStatus !== TaskStatus.DONE) {
+        const lastAward = await tx.pointsLog.findFirst({
+          where: {
+            sourceId: id,
+            sourceType: 'TASK',
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        if (lastAward && lastAward.amount > 0) {
+          await tx.pointsLog.create({
+            data: {
+              userId: lastAward.userId, // Deduct from the person who actually got them
+              sourceType: 'TASK_REVERTED',
+              sourceId: id,
+              amount: -lastAward.amount,
+            },
+          });
+        }
+      }
+
+      return saved;
+    });
+
+    if (assigneeId && assigneeId !== task.assigneeId) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: assigneeId },
+        select: { role: true },
+      });
+      if (assignee) {
+        await createNotification({
+          userId: assigneeId,
+          type: 'TASK_ASSIGNED',
+          title: 'Task assigned to you',
+          body: updated.title,
+          linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
+          entityId: id,
+        });
+      }
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[leader/updateLeaderTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/leader/tasks
+export async function createLeaderTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    
+    const leader = await prisma.user.findUnique({
+      where:  { id: leaderId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    const { departmentId } = leader;
+    const { title, description, dueDate, points, priority, assigneeId } = req.body as {
+      title:       string;
+      description?: string;
+      dueDate:     string;
+      points:      number;
+      priority?:   string;
+      assigneeId?: string;
+    };
+
+    if (!title?.trim()) {
+      res.status(400).json({ message: 'Title is required.' });
+      return;
+    }
+
+    if (typeof points !== 'number' || points <= 0) {
+      res.status(400).json({ message: 'Points must be greater than 0.' });
+      return;
+    }
+    
+    if (!dueDate) {
+      res.status(400).json({ message: 'Due date is required.' });
+      return;
+    }
+
+    // Verify assignee if provided
+    if (assigneeId) {
+      const assigneeCheck = await checkValidDepartmentTeamMember(assigneeId, departmentId, 'Assignee');
+      if (assigneeCheck.error) {
+        res.status(assigneeCheck.error).json({ message: assigneeCheck.message });
+        return;
+      }
+    }
+
+    const mappedPriority = priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : 1;
+
+    const task = await prisma.task.create({
+      data: {
+        title: title.trim(),
+        description: description?.trim() || null,
+        status: TaskStatus.TODO, // hardcoded
+        priority: mappedPriority,
+        points,
+        dueDate: new Date(dueDate),
+        departmentId,
+        createdById: leaderId,
+        assigneeId: assigneeId || null,
+      },
+    });
+
+    if (assigneeId) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: assigneeId },
+        select: { role: true },
+      });
+      if (assignee) {
+        await createNotification({
+          userId: assigneeId,
+          type: 'TASK_ASSIGNED',
+          title: 'New task assigned to you',
+          body: title.trim(),
+          linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
+          entityId: task.id,
+        });
+      }
+    }
+
+    res.status(201).json(task);
+  } catch (err) {
+    console.error('[leader/createLeaderTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── Leader Attendance ───────────────────────────────────────────────────────
+
+// GET /api/leader/attendance?month=YYYY-MM
+export async function getLeaderAttendance(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const monthParam = req.query.month as string;
+
+    const leader = await prisma.user.findUnique({
+      where: { id: leaderId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    const records = await fetchAttendanceList({
+      monthParam,
+      departmentId: leader.departmentId,
+    });
+
+    res.json(records);
+  } catch (err) {
+    console.error('[leader/getLeaderAttendance]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── Leader Reviews ──────────────────────────────────────────────────────────
+
+// GET /api/leader/reviews/overview
+export async function getLeaderReviewsOverview(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+
+    const leader = await prisma.user.findUnique({
+      where: { id: leaderId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    // 1. Get all TEAM members in the Leader's department
+    const members = await prisma.user.findMany({
+      where: {
+        departmentId: leader.departmentId,
+        role: 'TEAM',
+      },
+      select: {
+        id: true,
+        name: true,
+        avatarUrl: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    const memberIds = members.map((m) => m.id);
+
+    // 2. Fetch the most recent review for each member (order by period desc)
+    // Prisma does not have a simple DISTINCT ON / row_number() approach without raw SQL,
+    // but since there aren't thousands of reviews, we can fetch all or group.
+    // An efficient way without raw SQL is to fetch reviews for these members, order by period desc,
+    // and manually pick the first one per user in JS.
+    const allReviews = await prisma.review.findMany({
+      where: {
+        revieweeId: { in: memberIds },
+      },
+      orderBy: [
+        { period: 'desc' },
+        { createdAt: 'desc' },
+      ],
+      select: {
+        revieweeId: true,
+        period: true,
+        score: true,
+      },
+    });
+
+    // 3. Map the most recent review to each member
+    const reviewMap = new Map<string, { period: string; score: number | null }>();
+    for (const r of allReviews) {
+      if (!reviewMap.has(r.revieweeId)) {
+        reviewMap.set(r.revieweeId, { period: r.period, score: r.score });
+      }
+    }
+
+    const overview = members.map((m) => {
+      const review = reviewMap.get(m.id);
+      return {
+        userId: m.id,
+        name: m.name,
+        avatarUrl: m.avatarUrl,
+        lastPeriod: review?.period ?? null,
+        lastScore: review?.score ?? null,
+      };
+    });
+
+    res.json(overview);
+  } catch (err) {
+    console.error('[leader/getLeaderReviewsOverview]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/leader/reviews
+export async function createLeaderReview(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const { revieweeId, period, ratings, comments } = req.body;
+
+    if (!revieweeId || !period || !ratings) {
+      res.status(400).json({ message: 'Missing required fields.' });
+      return;
+    }
+
+    const { communication, qualityOfWork, ownership, teamwork, punctuality } = ratings;
+    if (
+      typeof communication !== 'number' ||
+      typeof qualityOfWork !== 'number' ||
+      typeof ownership !== 'number' ||
+      typeof teamwork !== 'number' ||
+      typeof punctuality !== 'number'
+    ) {
+      res.status(400).json({ message: 'All 5 ratings must be provided as numbers.' });
+      return;
+    }
+
+    const leader = await prisma.user.findUnique({
+      where: { id: leaderId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    const revieweeCheck = await checkValidDepartmentTeamMember(revieweeId, leader.departmentId, 'Reviewee');
+    if (revieweeCheck.error) {
+      res.status(revieweeCheck.error).json({ message: revieweeCheck.message });
+      return;
+    }
+
+    // Compute the average score
+    const score = (communication + qualityOfWork + ownership + teamwork + punctuality) / 5;
+
+    // Create the review directly as COMPLETED
+    const review = await prisma.review.create({
+      data: {
+        reviewerId: leaderId,
+        revieweeId,
+        period,
+        score,
+        ratings, // Prisma will serialize this to JSON
+        comments: comments || null,
+        status: 'COMPLETED',
+      },
+    });
+
+    const reviewee = await prisma.user.findUnique({
+      where: { id: revieweeId },
+      select: { role: true },
+    });
+
+    if (reviewee) {
+      await createNotification({
+        userId: revieweeId,
+        type: 'REVIEW',
+        title: 'Performance review published',
+        body: `Your review for ${period} is now available`,
+        linkPath: `${roleBasePath(reviewee.role)}/reviews`,
+        entityId: review.id,
+      });
+    }
+
+    res.status(201).json(review);
+  } catch (err: any) {
+    console.error('[leader/createLeaderReview]', err);
+
+    if (err.code === 'P2002' && err.meta?.target?.includes('revieweeId') && err.meta?.target?.includes('period')) {
+      res.status(409).json({ message: 'A review for this period already exists for this member.' });
+      return;
+    }
+
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

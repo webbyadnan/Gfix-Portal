@@ -1,0 +1,658 @@
+import { Response } from 'express';
+import { AuthRequest } from '../middleware/auth';
+import { prisma } from '../lib/prisma';
+import { verifyChannelAccess } from '../lib/chatAccess';
+import { createNotifications, roleBasePath } from '../lib/notifications';
+import { computeUnreadCount, ensureChannelMembership } from '../lib/chatHelpers';
+import { getIO } from '../socket';
+
+// GET /api/chat/channels/me
+export async function getMyChannels(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+
+    // 1. Fetch user to get department info
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { department: true },
+    });
+
+    if (!user) {
+      res.status(404).json({ message: 'User not found' });
+      return;
+    }
+
+    // 2. Auto-setup: Ensure the user's department has a channel, and they are in it.
+    if (user.departmentId && user.department) {
+      // Find the department channel
+      let deptChannel = await prisma.chatChannel.findFirst({
+        where: {
+          type: 'DEPARTMENT',
+          departmentId: user.departmentId,
+        },
+      });
+
+      // If it doesn't exist, create it
+      if (!deptChannel) {
+        deptChannel = await prisma.chatChannel.create({
+          data: {
+            name: `${user.department.name} Team`,
+            type: 'DEPARTMENT',
+            departmentId: user.departmentId,
+          },
+        });
+      }
+
+      // Check if user is a member, if not, add them
+      const membership = await prisma.chatMember.findUnique({
+        where: {
+          channelId_userId: { channelId: deptChannel.id, userId },
+        },
+      });
+
+      if (!membership) {
+        await prisma.chatMember.create({
+          data: {
+            channelId: deptChannel.id,
+            userId,
+          },
+        });
+      }
+    }
+
+    // 3. Fetch all channels where the user is a member
+    const channels = await prisma.chatChannel.findMany({
+      where: {
+        members: { some: { userId } },
+      },
+      include: {
+        members: {
+          include: {
+            user: { select: { id: true, name: true, avatarUrl: true } },
+          },
+        },
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          include: { author: { select: { name: true } } },
+        },
+      },
+    });
+
+    const memberships = await prisma.chatMember.findMany({
+      where: { userId, channelId: { in: channels.map((c) => c.id) } },
+      select: { channelId: true, lastReadAt: true },
+    });
+    const readMap = new Map(memberships.map((m) => [m.channelId, m.lastReadAt]));
+
+    // 4. Format for the client
+    const formatted = await Promise.all(
+      channels.map(async (ch) => {
+        let displayName = ch.name ?? 'Unknown Channel';
+        let displayAvatar = null;
+
+        if (ch.type === 'DM') {
+          const otherMember = ch.members.find((m) => m.userId !== userId);
+          if (otherMember) {
+            displayName = otherMember.user.name;
+            displayAvatar = otherMember.user.avatarUrl;
+          } else {
+            displayName = 'Just You';
+          }
+        }
+
+        const lastMessage = ch.messages[0]
+          ? {
+              content: ch.messages[0].body,
+              createdAt: ch.messages[0].createdAt,
+              authorName: ch.messages[0].author.name,
+            }
+          : null;
+
+        const unreadCount = await computeUnreadCount(
+          ch.id,
+          userId,
+          readMap.get(ch.id) ?? null
+        );
+
+        const memberIds = ch.members.map((m) => m.userId);
+
+        return {
+          id: ch.id,
+          type: ch.type,
+          displayName,
+          displayAvatar,
+          memberIds,
+          lastMessage,
+          updatedAt: lastMessage ? lastMessage.createdAt : ch.createdAt,
+          unreadCount,
+        };
+      })
+    );
+
+    // Sort by latest message descending, or channel creation if no messages
+    formatted.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+    res.json(formatted);
+  } catch (err) {
+    console.error('[chat/getMyChannels]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── Thread Endpoints ────────────────────────────────────────────────────────
+
+// Helper to verify channel access and get display name
+async function verifyChannelAccessAndGetName(channelId: string, userId: string, userRole: string) {
+  const access = await verifyChannelAccess(channelId, userId, userRole);
+  if (!access.ok) return { status: access.status, message: access.message };
+  return { status: 200, displayName: access.displayName };
+}
+
+// GET /api/chat/channels/:channelId/messages?before=<timestamp>
+export async function getMessages(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const { channelId } = req.params as { channelId: string };
+    const { before } = req.query as { before?: string };
+
+    const access = await verifyChannelAccessAndGetName(channelId, userId, userRole);
+    if (access.status !== 200) {
+      res.status(access.status).json({ message: access.message });
+      return;
+    }
+
+    const whereClause: any = { channelId };
+    if (before) {
+      whereClause.createdAt = { lt: new Date(before as string) };
+    }
+
+    // Fetch the most recent 50 messages strictly before the cursor
+    const messages = await prisma.chatMessage.findMany({
+      where: whereClause,
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      include: {
+        author: { select: { id: true, name: true, avatarUrl: true } },
+        reactions: {
+          include: { user: { select: { id: true, name: true } } },
+        },
+        replyTo: {
+          select: { id: true, body: true, author: { select: { id: true, name: true } } },
+        },
+      },
+    });
+
+    // Reverse to chronological order (oldest first at top, newest at bottom)
+    messages.reverse();
+
+    const members = await prisma.chatMember.findMany({
+      where: { channelId },
+      select: {
+        userId: true,
+        lastReadAt: true,
+      },
+    });
+
+    res.json({
+      channelName: access.displayName,
+      messages,
+      hasMore: messages.length === 50, // simple heuristic
+      members,
+    });
+  } catch (err) {
+    console.error('[chat/getMessages]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/chat/channels/:channelId/messages
+export async function postMessage(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const { channelId } = req.params as { channelId: string };
+    const { content, fileUrl, replyToId } = req.body as { content?: string; fileUrl?: string; replyToId?: string };
+
+    if ((!content || typeof content !== 'string' || content.trim().length === 0) && !fileUrl) {
+      res.status(400).json({ message: 'Content or file is required' });
+      return;
+    }
+
+    const access = await verifyChannelAccessAndGetName(channelId, userId, userRole);
+    if (access.status !== 200) {
+      res.status(access.status).json({ message: access.message });
+      return;
+    }
+
+    if (replyToId) {
+      const replyMsg = await prisma.chatMessage.findUnique({
+        where: { id: replyToId },
+        select: { id: true, channelId: true },
+      });
+      if (!replyMsg || replyMsg.channelId !== channelId) {
+        res.status(400).json({ message: 'Invalid replyToId: message not found or not in this channel' });
+        return;
+      }
+    }
+
+    const messageData: Record<string, unknown> = {
+      channelId,
+      authorId: userId,
+    };
+    if (content) messageData.body = content.trim();
+    if (fileUrl) messageData.fileUrl = fileUrl;
+    if (replyToId) messageData.replyToId = replyToId;
+
+    const newMessage = await prisma.chatMessage.create({
+      data: messageData as any,
+      include: {
+        author: { select: { id: true, name: true, avatarUrl: true } },
+        reactions: {
+          include: { user: { select: { id: true, name: true } } },
+        },
+        replyTo: {
+          select: { id: true, body: true, author: { select: { id: true, name: true } } },
+        },
+      },
+    });
+
+    const channel = await prisma.chatChannel.findUnique({
+      where: { id: channelId },
+      include: {
+        members: { include: { user: { select: { id: true, role: true } } } },
+      },
+    });
+
+    const channelUpdate = {
+      id: channelId,
+      lastMessage: {
+        content: newMessage.body,
+        createdAt: newMessage.createdAt,
+        authorName: newMessage.author.name,
+      },
+      updatedAt: newMessage.createdAt,
+    };
+
+    try {
+      const io = getIO();
+      io.to(`chat:${channelId}`).emit('new_message', newMessage);
+      io.to(`chat:${channelId}`).emit('channel_updated', channelUpdate);
+
+      if (channel) {
+        const authorName = newMessage.author.name;
+        const snippet = (content?.trim() || '📎 File').slice(0, 80);
+
+        const notificationInputs = channel.members
+          .filter((m) => m.userId !== userId)
+          .map((m) => ({
+            userId: m.userId,
+            type: 'CHAT_MESSAGE' as const,
+            title: `New message in ${access.displayName}`,
+            body: `${authorName}: ${snippet}`,
+            linkPath: `${roleBasePath(m.user.role)}/chat/${channelId}`,
+            entityId: channelId,
+          }));
+
+        await createNotifications(notificationInputs);
+
+        for (const member of channel.members) {
+          io.to(`user:${member.userId}`).emit('channel_updated', {
+            ...channelUpdate,
+            type: channel.type,
+          });
+        }
+      }
+    } catch (err) {
+      console.error('[chat/socket] emit failed', err);
+    }
+
+    res.json(newMessage);
+  } catch (err) {
+    console.error('[chat/postMessage]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/chat/channels/:channelId/read
+export async function markChannelRead(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const { channelId } = req.params as { channelId: string };
+
+    const access = await verifyChannelAccess(channelId, userId, userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ message: access.message });
+      return;
+    }
+
+    await ensureChannelMembership(channelId, userId);
+
+    const now = new Date();
+    await prisma.chatMember.update({
+      where: { channelId_userId: { channelId, userId } },
+      data: { lastReadAt: now },
+    });
+
+    try {
+      const io = getIO();
+      io.to(`chat:${channelId}`).emit('member_read', {
+        channelId,
+        userId,
+        lastReadAt: now.toISOString(),
+      });
+    } catch (err) {
+      console.error('[chat/socket] emit member_read failed', err);
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[chat/markChannelRead]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/chat/unread-total
+export async function getUnreadTotal(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const memberships = await prisma.chatMember.findMany({
+      where: { userId },
+      select: { channelId: true, lastReadAt: true },
+    });
+
+    let total = 0;
+    for (const m of memberships) {
+      total += await computeUnreadCount(m.channelId, userId, m.lastReadAt);
+    }
+
+    res.json({ count: total });
+  } catch (err) {
+    console.error('[chat/getUnreadTotal]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/chat/users — users available for DM
+export async function getMessageableUsers(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+
+    const me = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { departmentId: true },
+    });
+
+    if (!me) {
+      res.status(404).json({ message: 'User not found' });
+      return;
+    }
+
+    let where: Record<string, unknown> = {
+      isActive: true,
+      id: { not: userId },
+    };
+
+    if (userRole === 'TEAM' || userRole === 'LEADER') {
+      if (!me.departmentId) {
+        res.json([]);
+        return;
+      }
+      where = { ...where, departmentId: me.departmentId };
+    }
+
+    const users = await prisma.user.findMany({
+      where,
+      select: { id: true, name: true, avatarUrl: true, role: true },
+      orderBy: { name: 'asc' },
+      take: 100,
+    });
+
+    res.json(users);
+  } catch (err) {
+    console.error('[chat/getMessageableUsers]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/chat/dm — find or create a DM channel
+export async function createOrGetDm(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { targetUserId } = req.body as { targetUserId?: string };
+
+    if (!targetUserId || targetUserId === userId) {
+      res.status(400).json({ message: 'Valid target user is required' });
+      return;
+    }
+
+    const target = await prisma.user.findFirst({
+      where: { id: targetUserId, isActive: true },
+    });
+
+    if (!target) {
+      res.status(404).json({ message: 'User not found' });
+      return;
+    }
+
+    const existing = await prisma.chatChannel.findFirst({
+      where: {
+        type: 'DM',
+        AND: [
+          { members: { some: { userId } } },
+          { members: { some: { userId: targetUserId } } },
+        ],
+      },
+      include: { members: true },
+    });
+
+    if (existing && existing.members.length === 2) {
+      res.json({ channelId: existing.id });
+      return;
+    }
+
+    const channel = await prisma.chatChannel.create({
+      data: {
+        type: 'DM',
+        members: {
+          create: [{ userId }, { userId: targetUserId }],
+        },
+      },
+    });
+
+    res.status(201).json({ channelId: channel.id });
+  } catch (err) {
+    console.error('[chat/createOrGetDm]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── Reactions ─────────────────────────────────────────────────────
+
+// POST /api/chat/messages/:messageId/reactions
+export async function addReaction(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const { messageId } = req.params as { messageId: string };
+    const { emoji } = req.body as { emoji?: string };
+
+    if (!emoji || typeof emoji !== 'string' || emoji.trim().length === 0) {
+      res.status(400).json({ message: 'Emoji is required' });
+      return;
+    }
+
+    const message = await prisma.chatMessage.findUnique({
+      where: { id: messageId },
+      select: { id: true, channelId: true },
+    });
+
+    if (!message) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+
+    const access = await verifyChannelAccess(message.channelId, userId, userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ message: access.message });
+      return;
+    }
+
+    try {
+      await prisma.chatReaction.create({
+        data: { messageId, userId, emoji: emoji.trim() },
+      });
+    } catch (err: any) {
+      if (err.code !== 'P2002') throw err;
+    }
+
+    const updatedMessage = await prisma.chatMessage.findUnique({
+      where: { id: messageId },
+      include: {
+        author: { select: { id: true, name: true, avatarUrl: true } },
+        reactions: {
+          include: { user: { select: { id: true, name: true } } },
+        },
+        replyTo: {
+          select: { id: true, body: true, author: { select: { id: true, name: true } } },
+        },
+      },
+    });
+
+    if (!updatedMessage) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+
+    try {
+      const io = getIO();
+      io.to(`chat:${message.channelId}`).emit('reaction_updated', {
+        messageId,
+        channelId: message.channelId,
+        reactions: updatedMessage.reactions,
+      });
+    } catch (err) {
+      console.error('[chat/socket] emit failed', err);
+    }
+
+    res.json(updatedMessage);
+  } catch (err) {
+    console.error('[chat/addReaction]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/chat/messages/:messageId/reactions/:emoji
+export async function removeReaction(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const { messageId, emoji } = req.params as { messageId: string; emoji: string };
+
+    if (!emoji) {
+      res.status(400).json({ message: 'Emoji parameter is required' });
+      return;
+    }
+
+    const message = await prisma.chatMessage.findUnique({
+      where: { id: messageId },
+      select: { id: true, channelId: true },
+    });
+
+    if (!message) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+
+    const access = await verifyChannelAccess(message.channelId, userId, userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ message: access.message });
+      return;
+    }
+
+    await prisma.chatReaction.deleteMany({
+      where: { messageId, userId, emoji },
+    });
+
+    const updatedMessage = await prisma.chatMessage.findUnique({
+      where: { id: messageId },
+      include: {
+        author: { select: { id: true, name: true, avatarUrl: true } },
+        reactions: {
+          include: { user: { select: { id: true, name: true } } },
+        },
+        replyTo: {
+          select: { id: true, body: true, author: { select: { id: true, name: true } } },
+        },
+      },
+    });
+
+    if (!updatedMessage) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+
+    try {
+      const io = getIO();
+      io.to(`chat:${message.channelId}`).emit('reaction_updated', {
+        messageId,
+        channelId: message.channelId,
+        reactions: updatedMessage.reactions,
+      });
+    } catch (err) {
+      console.error('[chat/socket] emit failed', err);
+    }
+
+    res.json(updatedMessage);
+  } catch (err) {
+    console.error('[chat/removeReaction]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/chat/messages/:messageId/reactions
+export async function getReactions(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const { messageId } = req.params as { messageId: string };
+
+    const message = await prisma.chatMessage.findUnique({
+      where: { id: messageId },
+      select: { id: true, channelId: true },
+    });
+
+    if (!message) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+
+    const access = await verifyChannelAccess(message.channelId, userId, userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ message: access.message });
+      return;
+    }
+
+    const reactions = await prisma.chatReaction.findMany({
+      where: { messageId },
+      include: { user: { select: { id: true, name: true } } },
+    });
+
+    const grouped: Record<string, { emoji: string; count: number; users: { id: string; name: string }[] }> = {};
+    for (const r of reactions) {
+      if (!grouped[r.emoji]) {
+        grouped[r.emoji] = { emoji: r.emoji, count: 0, users: [] };
+      }
+      grouped[r.emoji].count++;
+      grouped[r.emoji].users.push(r.user);
+    }
+
+    res.json({ messageId, reactions: Object.values(grouped) });
+  } catch (err) {
+    console.error('[chat/getReactions]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

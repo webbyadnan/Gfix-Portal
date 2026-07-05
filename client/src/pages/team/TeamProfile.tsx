@@ -1,0 +1,95 @@
+import { useState, useEffect } from 'react';
+import { useAuth } from '../../hooks/useAuth';
+import { Camera, Loader2 } from 'lucide-react';
+import Sidebar from '../../components/layout/Sidebar';
+import Topbar from '../../components/layout/Topbar';
+import { useAppMutation } from '../../hooks/useAppMutation';
+import { profileApi } from '../../api/profile';
+import { apiClient } from '../../api/client';
+import { GAvatar } from '../../components/ui/GAvatar';
+import '../phase6.css';
+
+export default function TeamProfile() {
+  const { user, login } = useAuth();
+  const [name, setName]         = useState('');
+  const [email, setEmail]       = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    if (user) { setName(user.name); setEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); }
+  }, [user]);
+
+  const avatarMutation = useAppMutation({
+    mutationFn: (url: string) => profileApi.updateMyProfile({ avatarUrl: url }),
+    successMessage: 'Profile picture updated!',
+    onSuccess: () => { if (user) login(localStorage.getItem('gfix_token')!, { ...user, avatarUrl }); },
+  });
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const form = new FormData(); form.append('file', file);
+      const { data } = await apiClient.post<{ url: string }>('/api/upload', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setAvatarUrl(data.url);
+      avatarMutation.mutate(data.url);
+    } finally { setUploading(false); }
+  };
+
+  return (
+    <div className="app-shell">
+      <Sidebar />
+      <div className="main-content">
+        <Topbar title="My Profile" />
+        <main className="page-area">
+          <div className="p6-page" style={{ alignItems: 'center' }}>
+            <div className="p6-header" style={{ maxWidth: 640, width: '100%' }}>
+              <div className="p6-header__left"><h1>My Profile</h1><p>View and update your profile</p></div>
+            </div>
+
+            <div className="profile-card">
+              {/* Hero */}
+              <div className="profile-card__hero">
+                <div className="profile-card__avatar-wrap">
+                  <GAvatar src={avatarUrl} name={name} size="xxl" />
+                  <label className="profile-card__avatar-edit">
+                    {uploading ? <Loader2 size={20} style={{ color: 'var(--text-primary)' }} className="animate-spin" /> : <Camera size={20} style={{ color: 'var(--text-primary)' }} />}
+                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarUpload} />
+                  </label>
+                </div>
+                <h2 className="profile-card__name">{name}</h2>
+                <div className="profile-card__email">{email}</div>
+                <div className="profile-card__badges">
+                  <span className="people-card__badge people-card__badge--role">{user?.role}</span>
+                  {user?.departmentName && <span className="people-card__badge people-card__badge--dept">{user.departmentName}</span>}
+                </div>
+              </div>
+
+              <div className="profile-card__divider" />
+
+              {/* Info section */}
+              <div className="profile-card__section">
+                <div className="profile-card__section-title">Account Info</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Full Name
+                    <input readOnly disabled value={name} style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', opacity: 0.7, cursor: 'not-allowed' }} />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Email Address
+                    <input readOnly disabled value={email} style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', opacity: 0.7, cursor: 'not-allowed' }} />
+                  </label>
+                  <p style={{ fontSize: 12, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', margin: 0 }}>
+                    Contact your department leader to update your name or email.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,202 @@
+import { useState, useRef, useEffect } from 'react';
+import { useNavigate, useLocation, NavLink } from 'react-router-dom';
+import { Search, Bell, User, LogOut, ClipboardList, Megaphone, Star, MessageCircle, CheckCircle2 } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import { useNotifications } from '../../hooks/useNotifications';
+import { useToast } from '../../components/ui/Toast';
+import { GAvatar } from '../ui/GAvatar';
+import type { AppNotification, NotificationType } from '../../api/notifications';
+import './Topbar.css';
+
+interface TopbarProps {
+  title: string;
+  /** Optional parent label for breadcrumb display */
+  parent?: string;
+}
+
+// ── Route → readable title mapping (used when title isn't passed) ──
+const ROUTE_TITLES: Record<string, string> = {
+  dashboard: 'Dashboard', tasks: 'Tasks', attendance: 'Attendance',
+  leaderboard: 'Leaderboard', announcements: 'Announcements', chat: 'Chat',
+  reviews: 'Reviews', departments: 'Departments', people: 'People',
+  settings: 'Settings', profile: 'My Profile', team: 'My Team', leave: 'Leave / PTO',
+};
+
+function relativeTime(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+function NotifIcon({ type }: { type: NotificationType }) {
+  const p = { size: 14 };
+  switch (type) {
+    case 'TASK_ASSIGNED':  return <ClipboardList {...p} />;
+    case 'ANNOUNCEMENT':   return <Megaphone {...p} />;
+    case 'REVIEW':         return <Star {...p} />;
+    case 'CHAT_MESSAGE':   return <MessageCircle {...p} />;
+    default:               return <Bell {...p} />;
+  }
+}
+
+export default function Topbar({ title, parent }: TopbarProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, logout } = useAuth();
+  const toast = useToast();
+  const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } = useNotifications();
+
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+
+  const notifRef = useRef<HTMLDivElement>(null);
+  const avatarRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdowns on outside click
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
+      if (avatarRef.current && !avatarRef.current.contains(e.target as Node)) setAvatarOpen(false);
+    }
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // Close dropdowns on route change
+  useEffect(() => { setNotifOpen(false); setAvatarOpen(false); }, [location.pathname]);
+
+  const handleNotifClick = (n: AppNotification) => {
+    if (!n.readAt) markAsRead(n.id);
+    setNotifOpen(false);
+    if (n.linkPath) navigate(n.linkPath);
+  };
+
+  const handleLogout = () => {
+    toast.info('Signed out.');
+    logout();
+    navigate('/login');
+  };
+
+  // Derive breadcrumb parent from path segments if not passed
+  const segments = location.pathname.split('/').filter(Boolean);
+  const derivedParent = parent ?? (segments.length > 2 ? ROUTE_TITLES[segments[1]] : undefined);
+
+  const profilePath = user?.role === 'TEAM' ? '/team/profile' : undefined;
+
+  return (
+    <header className="topbar">
+      {/* ── Left: breadcrumb / title ── */}
+      <div className="topbar__title-area">
+        {derivedParent && (
+          <>
+            <span className="topbar__breadcrumb-parent">{derivedParent}</span>
+            <span className="topbar__breadcrumb-sep">/</span>
+          </>
+        )}
+        <h1 className="topbar__title">{title}</h1>
+      </div>
+
+      {/* ── Center: search (no-op) ── */}
+      <div className="topbar__search" role="button" tabIndex={0} aria-label="Search (coming soon)">
+        <span className="topbar__search-icon"><Search size={14} /></span>
+        <span className="topbar__search-placeholder">Search…</span>
+        <span className="topbar__search-kbd">⌘K</span>
+      </div>
+
+      {/* ── Right: actions ── */}
+      <div className="topbar__actions">
+        {/* Notification bell */}
+        <div ref={notifRef} style={{ position: 'relative' }}>
+          <button
+            className="topbar__icon-btn"
+            onClick={() => { setNotifOpen(v => !v); setAvatarOpen(false); }}
+            title="Notifications"
+            aria-label="Notifications"
+          >
+            <Bell size={18} />
+            {unreadCount > 0 && <span className="topbar__notif-dot" />}
+          </button>
+
+          {notifOpen && (
+            <div className="topbar__dropdown">
+              <div className="topbar__dropdown-header">
+                <span className="topbar__dropdown-title">Notifications</span>
+                {unreadCount > 0 && (
+                  <button
+                    className="topbar__dropdown-mark-all"
+                    onClick={() => { markAllAsRead(); toast.success('All notifications marked as read.'); }}
+                  >
+                    Mark all read
+                  </button>
+                )}
+              </div>
+              <div className="topbar__notif-list">
+                {isLoading && <div className="topbar__notif-empty">Loading…</div>}
+                {!isLoading && notifications.length === 0 && (
+                  <div className="topbar__notif-empty">
+                    <CheckCircle2 size={28} style={{ opacity: 0.3, marginBottom: 6 }} />
+                    <p>All caught up!</p>
+                  </div>
+                )}
+                {notifications.slice(0, 20).map((n) => (
+                  <button
+                    key={n.id}
+                    className={`topbar__notif-item${!n.readAt ? ' topbar__notif-item--unread' : ''}`}
+                    onClick={() => handleNotifClick(n)}
+                  >
+                    <span className="topbar__notif-icon"><NotifIcon type={n.type} /></span>
+                    <span className="topbar__notif-text">
+                      <span className="topbar__notif-title">{n.title}</span>
+                      <span className="topbar__notif-body">{n.body}</span>
+                      <span className="topbar__notif-time">{relativeTime(n.createdAt)}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="topbar__dropdown-footer">
+                <a href="#">View all notifications</a>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Avatar / user menu */}
+        <div ref={avatarRef} style={{ position: 'relative' }}>
+          <button
+            className="topbar__icon-btn"
+            onClick={() => { setAvatarOpen(v => !v); setNotifOpen(false); }}
+            title={user?.name ?? 'Account'}
+            style={{ borderRadius: '50%', overflow: 'hidden', width: 34, height: 34 }}
+          >
+            <GAvatar src={user?.avatarUrl} name={user?.name} size="sm" />
+          </button>
+
+          {avatarOpen && (
+            <div className="topbar__avatar-menu">
+              {profilePath ? (
+                <NavLink to={profilePath} className="topbar__avatar-menu-item" onClick={() => setAvatarOpen(false)}>
+                  <User size={14} />
+                  My Profile
+                </NavLink>
+              ) : (
+                <button className="topbar__avatar-menu-item" disabled style={{ opacity: 0.4, cursor: 'default' }}>
+                  <User size={14} />
+                  My Profile
+                </button>
+              )}
+              <div className="topbar__avatar-menu-sep" />
+              <button className="topbar__avatar-menu-item topbar__avatar-menu-item--danger" onClick={handleLogout}>
+                <LogOut size={14} />
+                Sign out
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

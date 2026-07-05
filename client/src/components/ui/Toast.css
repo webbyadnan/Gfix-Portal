@@ -1,0 +1,119 @@
+.toast-container {
+  position: fixed;
+  bottom: 32px;
+  right: 32px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  
+  /* Glassmorphism / Premium Pill */
+  background: rgba(20, 20, 22, 0.85); /* Sleek dark background */
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 99px; /* Pill shape */
+  
+  box-shadow: 
+    0 10px 40px -10px rgba(0,0,0,0.5),
+    0 0 0 1px rgba(0,0,0,0.1);
+    
+  min-width: 260px;
+  max-width: 420px;
+  pointer-events: auto;
+  
+  /* Smooth entry animation */
+  animation: toastEntry 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: bottom right;
+}
+
+/* Entering animation */
+@keyframes toastEntry {
+  0% { 
+    opacity: 0; 
+    transform: translateY(20px) scale(0.95); 
+  }
+  100% { 
+    opacity: 1; 
+    transform: translateY(0) scale(1); 
+  }
+}
+
+/* Light mode specific fallback if necessary, though dark toasts usually look premium everywhere */
+:root[data-theme="light"] .toast {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  box-shadow: 0 10px 40px -10px rgba(0,0,0,0.1);
+}
+
+.toast__icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+/* Glowing icons */
+.toast--success .toast__icon { 
+  color: var(--success); 
+  background: var(--success-muted);
+  box-shadow: 0 0 12px rgba(79,209,197,0.2);
+}
+.toast--error .toast__icon { 
+  color: var(--danger); 
+  background: var(--danger-muted);
+  box-shadow: 0 0 12px rgba(255,92,92,0.2);
+}
+.toast--info .toast__icon { 
+  color: var(--accent); 
+  background: var(--accent-muted);
+  box-shadow: var(--shadow-accent);
+}
+
+.toast__message {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary); /* Crisp white text */
+  line-height: 1.4;
+  letter-spacing: 0.2px;
+}
+
+:root[data-theme="light"] .toast__message {
+  color: var(--bg-base);
+}
+
+.toast__close {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 50%;
+  display: flex;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+  margin-left: 4px;
+}
+
+.toast__close:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="light"] .toast__close:hover {
+  color: var(--bg-base);
+  background: rgba(0, 0, 0, 0.05);
+}

@@ -1,0 +1,109 @@
+.cmdk-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  max-width: 600px;
+  background-color: var(--card);
+  color: var(--card-foreground);
+  border-radius: 12px;
+  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Add an overlay back-drop manually if not handled by cmdk Dialog */
+.cmdk-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(2px);
+}
+
+.cmdk-dialog-header {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+}
+
+.cmdk-search-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--muted-foreground);
+}
+
+.cmdk-dialog [cmdk-input] {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  outline: none;
+  color: var(--foreground);
+}
+
+.cmdk-dialog [cmdk-input]::placeholder {
+  color: var(--muted-foreground);
+}
+
+.cmdk-dialog [cmdk-list] {
+  max-height: 400px;
+  overflow: auto;
+  padding: 12px;
+}
+
+.cmdk-dialog [cmdk-group-heading] {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.cmdk-dialog [cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.cmdk-dialog [cmdk-item] svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+}
+
+.cmdk-dialog [cmdk-item][data-selected="true"] {
+  background-color: var(--emerald-50, #ecfdf5);
+  color: var(--emerald-700, #047857);
+}
+
+.cmdk-dialog [cmdk-item][data-selected="true"] svg {
+  color: var(--emerald-600, #059669);
+}
+
+.dark .cmdk-dialog [cmdk-item][data-selected="true"] {
+  background-color: rgba(16, 185, 129, 0.15); /* emerald-500/15 */
+  color: var(--emerald-400, #34d399);
+}
+
+.dark .cmdk-dialog [cmdk-item][data-selected="true"] svg {
+  color: var(--emerald-400, #34d399);
+}
+
+.cmdk-dialog [cmdk-empty] {
+  padding: 32px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
