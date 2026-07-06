@@ -4,7 +4,7 @@ import React, {
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import {
-  Pencil, ChevronDown, Paperclip, Send, MessageSquare, X, Search, Info, Trash2,
+  Pencil, ChevronDown, Paperclip, Send, MessageSquare, X, Search, Info, Trash2, CornerUpLeft,
 } from 'lucide-react';
 import { getSocket } from '../../../lib/socketClient';
 import { chatApi, type ChatChannelPreview, type ChatMessage } from '../../../api/chat';
@@ -84,6 +84,12 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const touchStartX = useRef(0);
+  const touchStartY = useRef(0);
+  const longPressTimer = useRef<number>(0);
+  const [msgMenu, setMsgMenu] = useState<{ msg: ChatMessage; x: number; y: number } | null>(null);
+  const [deletingMsg, setDeletingMsg] = useState(false);
 
   // Fetch messages (cursor-based, oldest first logic via API)
   const {
@@ -120,34 +126,129 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
 
     const handleNewMsg = (msg: ChatMessage) => {
       if (msg.channelId !== channel.id) return;
+
       qc.setQueryData(['chat', 'messages', channel.id], (old: any) => {
-        if (!old) return old;
-        const pages = [...old.pages];
-        const lastPage = { ...pages[pages.length - 1] };
-        lastPage.messages = [msg, ...(lastPage.messages ?? [])];
-        pages[pages.length - 1] = lastPage;
+        if (!old) {
+          return {
+            pages: [{ messages: [msg], hasMore: false }],
+            pageParams: [undefined],
+          };
+        }
+        const pages = (old.pages && old.pages.length > 0 ? old.pages : [{ messages: [], hasMore: false }]).map((p: any) => {
+          const msgs = [...(p.messages ?? [])];
+          const tempIdx = msgs.findIndex((m: ChatMessage) => m.id.startsWith('temp-') && m.authorId === msg.authorId && m.body === msg.body && m.createdAt <= msg.createdAt);
+          if (tempIdx !== -1) {
+            msgs[tempIdx] = msg;
+          } else {
+            const exists = msgs.some((m: ChatMessage) => m.id === msg.id);
+            if (!exists) msgs.unshift(msg);
+          }
+          return { ...p, messages: msgs };
+        });
         return { ...old, pages };
       });
       scrollToBottom();
     };
 
     socket.on('new_message', handleNewMsg);
+
+    const handleMsgDeleted = (payload: { messageId: string; channelId: string; deleteForEveryone: boolean }) => {
+      if (payload.channelId !== channel.id) return;
+      qc.setQueryData(['chat', 'messages', channel.id], (old: any) => {
+        if (!old) return old;
+        const pages = old.pages.map((p: any) => ({
+          ...p,
+          messages: (p.messages ?? []).filter((m: ChatMessage) => m.id !== payload.messageId),
+        }));
+        return { ...old, pages };
+      });
+    };
+    socket.on('message_deleted', handleMsgDeleted);
+
     return () => {
       socket.off('new_message', handleNewMsg);
+      socket.off('message_deleted', handleMsgDeleted);
       socket.emit('leave_channel', channel.id);
     };
-  }, [channel.id, qc]);
+  }, [channel.id, myId, qc]);
 
   // Mark read
   useEffect(() => {
-    chatApi.markChannelRead(channel.id).catch(() => {});
-    qc.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
-    qc.invalidateQueries({ queryKey: ['chat', 'channels', 'me'] });
+    // Read old unread count for optimistic update
+    const oldUnread =
+      qc
+        .getQueryData<ChatChannelPreview[]>(['chat', 'channels', 'me'])
+        ?.find((ch) => ch.id === channel.id)?.unreadCount ?? 0;
+
+    // Optimistically clear unread count in channel list caches
+    for (const key of [
+      ['chat', 'channels', 'me'],
+      ['ceo', 'chat', 'channels'],
+    ] as const) {
+      qc.setQueryData<ChatChannelPreview[]>(key, (old) => {
+        if (!old) return old;
+        return old.map((ch) =>
+          ch.id === channel.id ? { ...ch, unreadCount: 0 } : ch,
+        );
+      });
+    }
+
+    // Optimistically subtract from the sidebar badge total
+    if (oldUnread > 0) {
+      qc.setQueryData<number>(['chat', 'unread-total'], (old = 0) =>
+        Math.max(0, old - oldUnread),
+      );
+    }
+
+    chatApi.markChannelRead(channel.id).then(() => {
+      qc.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
+      qc.invalidateQueries({ queryKey: ['chat', 'channels', 'me'] });
+    }).catch(() => {});
   }, [channel.id, qc]);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, []);
+
+  const upsertMessageInCache = useCallback((msg: ChatMessage, replaceTempId?: string) => {
+    qc.setQueryData(['chat', 'messages', channel.id], (old: any) => {
+      if (!old) {
+        return {
+          pages: [{ messages: [msg], hasMore: false }],
+          pageParams: [undefined],
+        };
+      }
+
+      const pages = (old.pages && old.pages.length > 0 ? old.pages : [{ messages: [], hasMore: false }]).map((p: any) => {
+        const msgs = [...(p.messages ?? [])];
+        const targetIndex = replaceTempId
+          ? msgs.findIndex((m: ChatMessage) => m.id === replaceTempId)
+          : msgs.findIndex((m: ChatMessage) => m.id === msg.id);
+
+        if (targetIndex !== -1) {
+          msgs[targetIndex] = msg;
+        } else {
+          const exists = msgs.some((m: ChatMessage) => m.id === msg.id);
+          if (!exists) msgs.unshift(msg);
+        }
+
+        return { ...p, messages: msgs };
+      });
+
+      return { ...old, pages };
+    });
+  }, [channel.id, qc]);
+
+  const removeMessageFromCache = useCallback((messageId: string) => {
+    qc.setQueryData(['chat', 'messages', channel.id], (old: any) => {
+      if (!old) return old;
+      const pages = (old.pages && old.pages.length > 0 ? old.pages : [{ messages: [], hasMore: false }]).map((p: any) => ({
+        ...p,
+        messages: (p.messages ?? []).filter((m: ChatMessage) => m.id !== messageId),
+      }));
+      return { ...old, pages };
+    });
+  }, [channel.id, qc]);
 
   // Auto-scroll on new messages
   useEffect(() => {
@@ -165,15 +266,31 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
   const handleSend = async () => {
     const body = input.trim();
     if (!body || sending) return;
-    setInput('');
+
     setSending(true);
-    // Auto-resize textarea
+    setInput('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
+
+    const tempId = `temp-${Date.now()}`;
+    const tempMsg: ChatMessage = {
+      id: tempId,
+      channelId: channel.id,
+      authorId: myId,
+      body,
+      createdAt: new Date().toISOString(),
+      author: { id: myId, name: 'You', avatarUrl: null },
+      isSending: true,
+    };
+
+    upsertMessageInCache(tempMsg);
+    scrollToBottom();
+    setReplyTo(null);
+
     try {
-      await chatApi.postMessage(channel.id, body);
-      scrollToBottom();
+      const sentMessage = await chatApi.postMessage(channel.id, body, undefined, replyTo?.id);
+      upsertMessageInCache(sentMessage, tempId);
     } catch (e) {
-      console.error(e);
+      removeMessageFromCache(tempId);
     } finally {
       setSending(false);
     }
@@ -208,6 +325,32 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
     } finally {
       setClearing(false);
       setShowClearConfirm(false);
+    }
+  };
+
+  const handleDeleteForMe = async (msg: ChatMessage) => {
+    setDeletingMsg(true);
+    try {
+      await chatApi.deleteMessageForMe(msg.id);
+      removeMessageFromCache(msg.id);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setDeletingMsg(false);
+      setMsgMenu(null);
+    }
+  };
+
+  const handleDeleteForEveryone = async (msg: ChatMessage) => {
+    setDeletingMsg(true);
+    try {
+      await chatApi.deleteMessage(msg.id);
+      // The socket event will remove it from cache
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setDeletingMsg(false);
+      setMsgMenu(null);
     }
   };
 
@@ -279,6 +422,22 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
                   const isContinue = lastSenderId === msg.authorId;
                   lastSenderId = msg.authorId;
 
+                  const handleTouchStart = (e: React.TouchEvent) => {
+                      touchStartX.current = e.touches[0].clientX;
+                      touchStartY.current = e.touches[0].clientY;
+                      longPressTimer.current = setTimeout(() => {
+                        setMsgMenu({ msg, x: e.touches[0].clientX, y: e.touches[0].clientY });
+                      }, 500);
+                    };
+                    const handleTouchMove = (e: React.TouchEvent) => {
+                      clearTimeout(longPressTimer.current);
+                    };
+                    const handleTouchEnd = (e: React.TouchEvent, m: ChatMessage) => {
+                      clearTimeout(longPressTimer.current);
+                      const dx = e.changedTouches[0].clientX - touchStartX.current;
+                      if (dx > 60) setReplyTo(m);
+                    };
+
                   return (
                     <div
                       key={msg.id}
@@ -287,6 +446,10 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
                         isSelf ? 'chat-msg-row--self' : '',
                         isContinue ? 'chat-msg-row--continuation' : '',
                       ].join(' ').trim()}
+                      onContextMenu={(e) => { e.preventDefault(); setMsgMenu({ msg, x: e.clientX, y: e.clientY }); }}
+                      onTouchStart={handleTouchStart}
+                      onTouchMove={handleTouchMove}
+                      onTouchEnd={(e) => handleTouchEnd(e, msg)}
                     >
                       {/* Avatar or spacer */}
                       {!isSelf && (
@@ -309,17 +472,38 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
                         {/* Bubble */}
                         {msg.fileUrl ? (
                           <div className={`chat-bubble chat-bubble--file${isSelf ? ' chat-bubble--self' : ''}`}>
+                              {msg.replyTo && (
+                                <div className="chat-bubble__reply-preview">
+                                  <span className="chat-bubble__reply-name">{msg.replyTo.author.name}</span>
+                                  <span className="chat-bubble__reply-body">{msg.replyTo.body || 'Attachment'}</span>
+                                </div>
+                              )}
                             <Paperclip size={13} />
                             <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Attachment</a>
                           </div>
                         ) : (
-                          <div className={`chat-bubble${isSelf ? ' chat-bubble--self' : ''}`}>
-                            {isContinue && (
-                              <span className="chat-msg-ts chat-msg-ts--hover" style={{ float: isSelf ? 'left' : 'right', marginLeft: isSelf ? 0 : 8, marginRight: isSelf ? 8 : 0 }}>
-                                {formatMsgTime(msg.createdAt)}
-                              </span>
-                            )}
-                            {msg.body}
+                            <div className={`chat-msg-body-wrap${isSelf ? ' chat-msg-body-wrap--self' : ''}`}>
+                            <div className={`chat-bubble${isSelf ? ' chat-bubble--self' : ''}${msg.isSending ? ' chat-bubble--sending' : ''}`}>
+                              {msg.replyTo && (
+                                <div className="chat-bubble__reply-preview">
+                                  <span className="chat-bubble__reply-name">{msg.replyTo.author.name}</span>
+                                  <span className="chat-bubble__reply-body">{msg.replyTo.body || 'Attachment'}</span>
+                                </div>
+                              )}
+                              <div className="chat-bubble__content">
+                                <span className="chat-bubble__text">{msg.body}</span>
+                                <span className={`chat-msg-ts chat-msg-ts--inline${isSelf ? ' chat-msg-ts--self' : ''}`}>
+                                  {formatMsgTime(msg.createdAt)}
+                                </span>
+                              </div>
+                            </div>
+                            <button
+                              className="chat-reply-btn"
+                              title="Reply"
+                              onClick={() => setReplyTo(msg)}
+                            >
+                              <CornerUpLeft size={14} />
+                            </button>
                           </div>
                         )}
                       </div>
@@ -342,9 +526,22 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
         </button>
       </div>
 
+      {/* Reply preview */}
+      {replyTo && (
+        <div className="chat-reply-preview">
+          <div className="chat-reply-preview__info">
+            <span className="chat-reply-preview__label">Replying to</span>
+            <span className="chat-reply-preview__name">{replyTo.author.name}</span>
+            <span className="chat-reply-preview__body">{replyTo.body}</span>
+          </div>
+          <button className="chat-reply-preview__close" onClick={() => setReplyTo(null)}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {/* Input */}
       <div className="chat-input-area">
-        <div className="chat-input-area__icon"><Paperclip size={16} /></div>
         <textarea
           ref={textareaRef}
           className="chat-input-area__textarea"
@@ -375,11 +572,10 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
               Are you sure you want to clear all messages in this chat? This cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="pt-4">
+          <DialogFooter className="pt-4" style={{ gap: 8 }}>
             <button
               type="button"
-              className="dash-btn dash-btn--ghost"
-              style={{ width: 'auto' }}
+              className="chat-confirm-btn chat-confirm-btn--cancel"
               onClick={() => setShowClearConfirm(false)}
               disabled={clearing}
             >
@@ -387,8 +583,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
             </button>
             <button
               type="button"
-              className="dash-btn dash-btn--accent"
-              style={{ width: 'auto', background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }}
+              className="chat-confirm-btn chat-confirm-btn--danger"
               onClick={handleClearChat}
               disabled={clearing}
             >
@@ -397,6 +592,19 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Message context menu */}
+      {msgMenu && (
+        <MessageContextMenu
+          msg={msgMenu.msg}
+          menu={{ x: msgMenu.x, y: msgMenu.y }}
+          myId={myId}
+          onClose={() => setMsgMenu(null)}
+          onDeleteForMe={handleDeleteForMe}
+          onDeleteForEveryone={handleDeleteForEveryone}
+          deleting={deletingMsg}
+        />
+      )}
     </>
   );
 }
@@ -457,14 +665,160 @@ function NewDmModal({ onClose, onChannelOpen }: NewDmModalProps) {
   );
 }
 
+// ── Message Context Menu ─────────────────────────────────────────────────────
+function MessageContextMenu({
+  msg, menu, myId, onClose, onDeleteForMe, onDeleteForEveryone, deleting,
+}: {
+  msg: ChatMessage;
+  menu: { x: number; y: number };
+  myId: string;
+  onClose: () => void;
+  onDeleteForMe: (msg: ChatMessage) => void;
+  onDeleteForEveryone: (msg: ChatMessage) => void;
+  deleting: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const isOwn = msg.authorId === myId;
+
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [onClose]);
+
+  const maxX = window.innerWidth - 220;
+  const maxY = window.innerHeight - 150;
+  const left = Math.min(menu.x, maxX);
+  const top = Math.min(menu.y, maxY);
+
+  return (
+    <div className="chat-context-overlay" onClick={onClose}>
+      <div ref={ref} className="chat-context-menu" style={{ left, top }} onClick={(e) => e.stopPropagation()}>
+        <button
+          className="chat-context-menu__item"
+          onClick={() => onDeleteForMe(msg)}
+          disabled={deleting}
+        >
+          <Trash2 size={15} />
+          <span>{deleting ? 'Deleting…' : 'Delete for me'}</span>
+        </button>
+        {isOwn && (
+          <button
+            className="chat-context-menu__item chat-context-menu__item--danger"
+            onClick={() => onDeleteForEveryone(msg)}
+            disabled={deleting}
+          >
+            <Trash2 size={15} />
+            <span>{deleting ? 'Deleting…' : 'Delete for everyone'}</span>
+          </button>
+        )}
+        <button className="chat-context-menu__item" onClick={onClose}>
+          <X size={15} />
+          <span>Cancel</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Context Menu ──────────────────────────────────────────────────────────────
+interface ContextMenuState {
+  channel: ChatChannelPreview;
+  x: number;
+  y: number;
+}
+
+function ChatContextMenu({
+  menu,
+  onClose,
+  onDelete,
+  deleting,
+}: {
+  menu: ContextMenuState;
+  onClose: () => void;
+  onDelete: (ch: ChatChannelPreview) => void;
+  deleting: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [onClose]);
+
+  // Clamp to viewport
+  const maxX = window.innerWidth - 200;
+  const maxY = window.innerHeight - 120;
+  const left = Math.min(menu.x, maxX);
+  const top = Math.min(menu.y, maxY);
+
+  return (
+    <div className="chat-context-overlay" onClick={onClose}>
+      <div
+        ref={ref}
+        className="chat-context-menu"
+        style={{ left, top }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          className="chat-context-menu__item chat-context-menu__item--danger"
+          onClick={() => onDelete(menu.channel)}
+          disabled={deleting}
+        >
+          <Trash2 size={15} />
+          <span>{deleting ? 'Deleting…' : 'Delete chat'}</span>
+        </button>
+        <button className="chat-context-menu__item" onClick={onClose}>
+          <X size={15} />
+          <span>Cancel</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ── Channel Row ───────────────────────────────────────────────────────────────
 function ChannelRow({
-  ch, active, onClick,
-}: { ch: ChatChannelPreview; active: boolean; onClick: () => void }) {
+  ch, active, onClick, onContextMenu,
+}: {
+  ch: ChatChannelPreview;
+  active: boolean;
+  onClick: () => void;
+  onContextMenu?: (e: React.MouseEvent | React.TouchEvent | { clientX: number; clientY: number }, channel: ChatChannelPreview) => void;
+}) {
+  const longPressRef = useRef<number>(0);
+  const touchPosRef = useRef({ x: 0, y: 0 });
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    touchPosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    longPressRef.current = setTimeout(() => {
+      onContextMenu?.({ clientX: touchPosRef.current.x, clientY: touchPosRef.current.y } as React.MouseEvent, ch);
+    }, 500);
+  }, [ch, onContextMenu]);
+
+  const handleTouchEnd = useCallback(() => {
+    clearTimeout(longPressRef.current);
+  }, []);
+
+  const handleTouchMove = useCallback(() => {
+    clearTimeout(longPressRef.current);
+  }, []);
+
   return (
     <div
       className={`chat-channel-row${active ? ' chat-channel-row--active' : ''}`}
       onClick={onClick}
+      onContextMenu={(e) => { e.preventDefault(); onContextMenu?.(e, ch); }}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchMove={handleTouchMove}
       id={`chat-channel-${ch.id}`}
     >
       <GAvatar src={ch.displayAvatar} name={ch.displayName} size="md" onlineIndicator={ch.type === 'DM'} />
@@ -477,9 +831,6 @@ function ChannelRow({
       <div className="chat-channel-row__meta">
         {ch.lastMessage && (
           <span className="chat-channel-row__time">{formatTime(ch.lastMessage.createdAt)}</span>
-        )}
-        {(ch.unreadCount ?? 0) > 0 && (
-          <span className="chat-channel-row__unread">{ch.unreadCount}</span>
         )}
       </div>
     </div>
@@ -497,6 +848,9 @@ export default function ChatPageBase({
   const [search, setSearch]         = useState('');
   const [showNewDm, setShowNewDm]   = useState(false);
   const [mobileView, setMobileView] = useState<'list' | 'thread'>('list');
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const qc = useQueryClient();
 
   // Auth: get current user id from localStorage
   const myId = useMemo<string>(() => {
@@ -540,10 +894,47 @@ export default function ChatPageBase({
 
   const activeChannel = channels?.find((ch) => ch.id === activeId) ?? null;
 
+  useEffect(() => {
+    if (urlChannelId) {
+      if (activeId !== urlChannelId) setActiveId(urlChannelId);
+      setMobileView('thread');
+      return;
+    }
+
+    if (!activeId && channels?.length) {
+      setActiveId(channels[0].id);
+    }
+  }, [activeId, channels, urlChannelId]);
+
   const handleSelectChannel = useCallback((id: string) => {
     setActiveId(id);
     setMobileView('thread');
   }, []);
+
+  const handleContextMenu = useCallback((e: React.MouseEvent | React.TouchEvent | { clientX: number; clientY: number }, ch: ChatChannelPreview) => {
+    if ('preventDefault' in e) e.preventDefault();
+    const touch = 'touches' in e ? e.touches[0] : e;
+    setContextMenu({ channel: ch, x: touch.clientX, y: touch.clientY });
+  }, []);
+
+  const handleDeleteChat = useCallback(async (ch: ChatChannelPreview) => {
+    setDeleting(true);
+    try {
+      await chatApi.leaveChannel(ch.id);
+      qc.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
+      qc.invalidateQueries({ queryKey: ['chat', 'channels', 'me'] });
+      // Navigate away if the deleted channel is currently active
+      if (activeId === ch.id) {
+        setActiveId(null);
+        setMobileView('list');
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setDeleting(false);
+      setContextMenu(null);
+    }
+  }, [qc, activeId]);
 
   return (
     <div className="app-shell">
@@ -603,6 +994,7 @@ export default function ChatPageBase({
                       ch={ch}
                       active={activeId === ch.id}
                       onClick={() => handleSelectChannel(ch.id)}
+                      onContextMenu={handleContextMenu}
                     />
                   ))}
                 </>
@@ -642,6 +1034,16 @@ export default function ChatPageBase({
         <NewDmModal
           onClose={() => setShowNewDm(false)}
           onChannelOpen={handleSelectChannel}
+        />
+      )}
+
+      {/* Context menu */}
+      {contextMenu && (
+        <ChatContextMenu
+          menu={contextMenu}
+          onClose={() => setContextMenu(null)}
+          onDelete={handleDeleteChat}
+          deleting={deleting}
         />
       )}
     </div>

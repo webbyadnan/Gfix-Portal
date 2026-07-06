@@ -101,6 +101,8 @@ export default function LeaderTeam() {
     successMessage: deletingMember?.isPending ? 'Invite cancelled.' : 'Member removed from department.',
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leader', 'team', 'members'] });
+      queryClient.invalidateQueries({ queryKey: ['chat', 'messageable-users'] });
+      queryClient.invalidateQueries({ queryKey: ['chat', 'channels', 'me'] });
       setDeletingMember(null);
     },
   });

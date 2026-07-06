@@ -75,7 +75,7 @@ initSocket(server);
 
 // ── Start ───────────────────────────────────────────────────
 server.listen(PORT, () => {
-  console.log(`✅ GFix Portal API & Socket.io running on http://localhost:${PORT}`);
+  console.log(`GFix Portal API & Socket.io running on http://localhost:${PORT}`);
 });
 
 export default app;

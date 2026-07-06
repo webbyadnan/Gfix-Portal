@@ -60,6 +60,7 @@ export default function Topbar({ title, parent }: TopbarProps) {
     mutationFn: notificationsApi.clearAll,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      setNotifOpen(false);
       toast.success('All notifications cleared.');
     },
   });

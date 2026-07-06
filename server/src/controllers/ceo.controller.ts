@@ -783,7 +783,7 @@ export async function getChannels(req: AuthRequest, res: Response): Promise<void
       where: { type: 'DEPARTMENT' },
       include: {
         members: {
-          include: { user: { select: { id: true, name: true, avatarUrl: true } } }
+          include: { user: { select: { id: true, name: true, avatarUrl: true, isActive: true } } }
         },
         messages: {
           orderBy: { createdAt: 'desc' },
@@ -801,7 +801,7 @@ export async function getChannels(req: AuthRequest, res: Response): Promise<void
       },
       include: {
         members: {
-          include: { user: { select: { id: true, name: true, avatarUrl: true } } }
+          include: { user: { select: { id: true, name: true, avatarUrl: true, isActive: true } } }
         },
         messages: {
           orderBy: { createdAt: 'desc' },
@@ -812,7 +812,15 @@ export async function getChannels(req: AuthRequest, res: Response): Promise<void
     });
 
     // Combine them
-    const allChannels = [...deptChannels, ...dmChannels];
+    let allChannels = [...deptChannels, ...dmChannels];
+
+    // Filter out DM channels where the other member is no longer active
+    allChannels = allChannels.filter((ch) => {
+      if (ch.type !== 'DM') return true;
+      const otherMember = ch.members?.find((m) => m.userId !== userId);
+      if (!otherMember) return true;
+      return otherMember.user.isActive;
+    });
 
     const ceoMemberships = await prisma.chatMember.findMany({
       where: { userId, channelId: { in: allChannels.map((c) => c.id) } },

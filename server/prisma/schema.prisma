@@ -272,13 +272,14 @@ model ChatMember {
 }
 
 model ChatMessage {
-  id         String      @id @default(cuid())
-  channelId  String
-  authorId   String
-  body       String?
-  fileUrl    String?
-  replyToId  String?
-  createdAt  DateTime    @default(now())
+  id             String      @id @default(cuid())
+  channelId      String
+  authorId       String
+  body           String?
+  fileUrl        String?
+  replyToId      String?
+  createdAt      DateTime    @default(now())
+  deletedForIds  String[]    @default([])
 
   channel    ChatChannel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
   author     User         @relation(fields: [authorId], references: [id])

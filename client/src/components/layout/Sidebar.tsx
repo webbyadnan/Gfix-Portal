@@ -64,6 +64,7 @@ export default function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data: chatUnread = 0 } = useChatUnreadTotal();
+  const isOnChatPage = location.pathname.includes('/chat');
 
   // Close mobile menu on navigation
   useEffect(() => {
@@ -124,7 +125,7 @@ export default function Sidebar() {
       {/* ── Section 3: Nav groups ── */}
       <nav className="sidebar__nav">
         {sections.map((section, sIdx) => {
-          const badgeCount = (item: NavItem) => item.badgeKey === 'chat' ? chatUnread : 0;
+          const badgeCount = (item: NavItem) => item.badgeKey === 'chat' ? (isOnChatPage ? 0 : chatUnread) : 0;
           return (
             <div key={section.title} className="sidebar__section">
               {!isCollapsed

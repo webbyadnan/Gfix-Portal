@@ -12,6 +12,9 @@ import {
   removeReaction,
   getReactions,
   clearChannelMessages,
+  leaveChannel,
+  deleteMessage,
+  deleteMessageForMe,
 } from '../controllers/chat.controller';
 
 const router = Router();
@@ -24,6 +27,9 @@ router.get('/channels/:channelId/messages', verifyToken, getMessages);
 router.post('/channels/:channelId/messages', verifyToken, postMessage);
 router.patch('/channels/:channelId/read', verifyToken, markChannelRead);
 router.delete('/channels/:channelId/messages', verifyToken, clearChannelMessages);
+router.delete('/channels/:channelId/members', verifyToken, leaveChannel);
+router.delete('/messages/:messageId', verifyToken, deleteMessage);
+router.post('/messages/:messageId/delete-for-me', verifyToken, deleteMessageForMe);
 
 router.get('/messages/:messageId/reactions', verifyToken, getReactions);
 router.post('/messages/:messageId/reactions', verifyToken, addReaction);

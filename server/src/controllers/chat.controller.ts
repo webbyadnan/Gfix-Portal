@@ -61,14 +61,14 @@ export async function getMyChannels(req: AuthRequest, res: Response): Promise<vo
     }
 
     // 3. Fetch all channels where the user is a member
-    const channels = await prisma.chatChannel.findMany({
+    let channels = await prisma.chatChannel.findMany({
       where: {
         members: { some: { userId } },
       },
       include: {
         members: {
           include: {
-            user: { select: { id: true, name: true, avatarUrl: true } },
+            user: { select: { id: true, name: true, avatarUrl: true, isActive: true } },
           },
         },
         messages: {
@@ -79,13 +79,21 @@ export async function getMyChannels(req: AuthRequest, res: Response): Promise<vo
       },
     });
 
+    // 4. Filter out DM channels where the other member is no longer active
+    channels = channels.filter((ch) => {
+      if (ch.type !== 'DM') return true;
+      const otherMember = ch.members.find((m) => m.userId !== userId);
+      if (!otherMember) return true;
+      return otherMember.user.isActive;
+    });
+
     const memberships = await prisma.chatMember.findMany({
       where: { userId, channelId: { in: channels.map((c) => c.id) } },
       select: { channelId: true, lastReadAt: true },
     });
     const readMap = new Map(memberships.map((m) => [m.channelId, m.lastReadAt]));
 
-    // 4. Format for the client
+    // 5. Format for the client
     const formatted = await Promise.all(
       channels.map(async (ch) => {
         let displayName = ch.name ?? 'Unknown Channel';
@@ -167,6 +175,8 @@ export async function getMessages(req: AuthRequest, res: Response): Promise<void
     if (before) {
       whereClause.createdAt = { lt: new Date(before as string) };
     }
+    // Exclude messages the user has deleted for themselves
+    whereClause.NOT = { deletedForIds: { has: userId } };
 
     // Fetch the most recent 50 messages strictly before the cursor
     const messages = await prisma.chatMessage.findMany({
@@ -272,6 +282,7 @@ export async function postMessage(req: AuthRequest, res: Response): Promise<void
         createdAt: newMessage.createdAt,
         authorName: newMessage.author.name,
       },
+      authorId: newMessage.authorId,
       updatedAt: newMessage.createdAt,
     };
 
@@ -438,6 +449,7 @@ export async function createOrGetDm(req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
+    // Look for an existing DM where both users are still members
     const existing = await prisma.chatChannel.findFirst({
       where: {
         type: 'DM',
@@ -446,11 +458,28 @@ export async function createOrGetDm(req: AuthRequest, res: Response): Promise<vo
           { members: { some: { userId: targetUserId } } },
         ],
       },
-      include: { members: true },
     });
 
-    if (existing && existing.members.length === 2) {
+    if (existing) {
       res.json({ channelId: existing.id });
+      return;
+    }
+
+    // Look for a DM the current user left but the other person is still in — rejoin it
+    const leftChannel = await prisma.chatChannel.findFirst({
+      where: {
+        type: 'DM',
+        members: { some: { userId: targetUserId } },
+        NOT: { members: { some: { userId } } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (leftChannel) {
+      await prisma.chatMember.create({
+        data: { channelId: leftChannel.id, userId },
+      });
+      res.json({ channelId: leftChannel.id });
       return;
     }
 
@@ -688,6 +717,138 @@ export async function clearChannelMessages(req: AuthRequest, res: Response): Pro
     res.json({ message: 'Chat cleared.' });
   } catch (err) {
     console.error('[chat/clearChannelMessages]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/chat/channels/:channelId/members
+export async function leaveChannel(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { channelId } = req.params as { channelId: string };
+
+    const channel = await prisma.chatChannel.findUnique({
+      where: { id: channelId },
+      include: { members: true },
+    });
+
+    if (!channel) {
+      res.status(404).json({ message: 'Channel not found' });
+      return;
+    }
+
+    if (channel.type !== 'DM') {
+      res.status(400).json({ message: 'Can only leave DM channels' });
+      return;
+    }
+
+    const isMember = channel.members.some((m) => m.userId === userId);
+    if (!isMember) {
+      res.status(403).json({ message: 'You are not a member of this channel' });
+      return;
+    }
+
+    // Remove the user from the channel
+    await prisma.chatMember.delete({
+      where: { channelId_userId: { channelId, userId } },
+    });
+
+    // If no members remain, clean up the entire channel (cascades messages/reactions)
+    const remainingMembers = await prisma.chatMember.count({ where: { channelId } });
+    if (remainingMembers === 0) {
+      await prisma.chatChannel.delete({ where: { id: channelId } });
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[chat/leaveChannel]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/chat/messages/:messageId — delete for everyone (author only)
+export async function deleteMessage(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { messageId } = req.params as { messageId: string };
+
+    const message = await prisma.chatMessage.findUnique({
+      where: { id: messageId },
+      select: { id: true, authorId: true, channelId: true },
+    });
+
+    if (!message) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+
+    if (message.authorId !== userId) {
+      res.status(403).json({ message: 'You can only delete your own messages' });
+      return;
+    }
+
+    await prisma.chatMessage.delete({ where: { id: messageId } });
+
+    // Notify all clients in the channel to remove this message
+    try {
+      const io = getIO();
+      io.to(`chat:${message.channelId}`).emit('message_deleted', {
+        messageId,
+        channelId: message.channelId,
+        deleteForEveryone: true,
+      });
+    } catch (err) {
+      console.error('[chat/socket] emit message_deleted failed', err);
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[chat/deleteMessage]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/chat/messages/:messageId/delete-for-me
+export async function deleteMessageForMe(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { messageId } = req.params as { messageId: string };
+
+    const message = await prisma.chatMessage.findUnique({
+      where: { id: messageId },
+      select: { id: true, deletedForIds: true, channelId: true },
+    });
+
+    if (!message) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+
+    if (message.deletedForIds.includes(userId)) {
+      res.json({ success: true });
+      return;
+    }
+
+    await prisma.chatMessage.update({
+      where: { id: messageId },
+      data: { deletedForIds: { push: userId } },
+    });
+
+    // Notify the user's own clients to remove this message from view
+    try {
+      const io = getIO();
+      io.to(`user:${userId}`).emit('message_deleted', {
+        messageId,
+        channelId: message.channelId,
+        deleteForEveryone: false,
+      });
+    } catch (err) {
+      console.error('[chat/socket] emit message_deleted failed', err);
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[chat/deleteMessageForMe]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

@@ -107,4 +107,16 @@ export const chatApi = {
   clearMessages: async (channelId: string): Promise<void> => {
     await apiClient.delete(`/api/chat/channels/${channelId}/messages`);
   },
+
+  leaveChannel: async (channelId: string): Promise<void> => {
+    await apiClient.delete(`/api/chat/channels/${channelId}/members`);
+  },
+
+  deleteMessage: async (messageId: string): Promise<void> => {
+    await apiClient.delete(`/api/chat/messages/${messageId}`);
+  },
+
+  deleteMessageForMe: async (messageId: string): Promise<void> => {
+    await apiClient.post(`/api/chat/messages/${messageId}/delete-for-me`);
+  },
 };
