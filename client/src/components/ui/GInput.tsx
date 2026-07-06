@@ -39,8 +39,6 @@ export function GInput({
           <span className="ginput-icon">{icon}</span>
         )}
 
-        <label htmlFor={fieldId} className="ginput-label">{label}</label>
-
         <input
           id={fieldId}
           type={inputType}
@@ -51,6 +49,8 @@ export function GInput({
           placeholder=" "
           className="ginput-input"
         />
+
+        <label htmlFor={fieldId} className="ginput-label">{label}</label>
 
         {isPassword && (
           <button

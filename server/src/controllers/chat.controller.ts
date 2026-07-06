@@ -656,3 +656,38 @@ export async function getReactions(req: AuthRequest, res: Response): Promise<voi
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+// DELETE /api/chat/channels/:channelId/messages
+export async function clearChannelMessages(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId    = req.userId!;
+    const userRole  = req.userRole!;
+    const channelId = req.params.channelId as string;
+
+    const access = await verifyChannelAccess(channelId, userId, userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ message: access.message });
+      return;
+    }
+
+    // Delete all messages in the channel (reactions cascade via schema)
+    await prisma.chatMessage.deleteMany({ where: { channelId } });
+
+    // Notify other clients via socket
+    try {
+      const io = getIO();
+      io.to(`chat:${channelId}`).emit('channel_updated', {
+        id: channelId,
+        lastMessage: null,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error('[chat/socket] emit clear failed', err);
+    }
+
+    res.json({ message: 'Chat cleared.' });
+  } catch (err) {
+    console.error('[chat/clearChannelMessages]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

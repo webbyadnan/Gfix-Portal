@@ -26,14 +26,22 @@ export function AttendanceWidget() {
   const checkInMutation = useAppMutation({
     mutationFn: attendanceApi.checkIn,
     successMessage: 'Checked in successfully!',
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance', 'streak'] }),
+    onSuccess: (data) => {
+      qc.setQueryData(['attendance', 'streak'], (old: any) => {
+        if (!old) return old;
+        return { ...old, today: data };
+      });
+    },
   });
 
   const checkOutMutation = useAppMutation({
     mutationFn: () => attendanceApi.checkOut(note),
     successMessage: 'Checked out successfully!',
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['attendance', 'streak'] });
+    onSuccess: (data) => {
+      qc.setQueryData(['attendance', 'streak'], (old: any) => {
+        if (!old) return old;
+        return { ...old, today: data };
+      });
       setCheckingOut(false);
       setNote('');
     },

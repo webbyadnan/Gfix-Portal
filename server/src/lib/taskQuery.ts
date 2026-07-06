@@ -32,6 +32,7 @@ export async function fetchTaskList({
     status:      true,
     dueDate:     true,
     points:      true,
+    priority:    true,
     assignee:    { select: { id: true, name: true, avatarUrl: true } },
     department:  { select: { name: true, color: true } },
   };

@@ -8,8 +8,8 @@ import { GAvatar } from '../ui/GAvatar';
 import { GTooltip } from '../ui/GTooltip';
 import {
   LayoutDashboard, Building2, Users, CheckSquare,
-  Calendar, Trophy, Megaphone, Star, MessageSquare,
-  Settings, LogOut, PanelLeft, User as UserIcon, Sun,
+  Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
+  Settings, LogOut, User as UserIcon, Sun, Menu, X,
 } from 'lucide-react';
 import './Sidebar.css';
 
@@ -28,21 +28,21 @@ const ceoSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/ceo/dashboard',     icon: LayoutDashboard }] },
   { title: 'Organization',  items: [{ label: 'Departments',  to: '/ceo/departments',   icon: Building2 }, { label: 'People', to: '/ceo/people', icon: Users }] },
   { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Attendance', to: '/ceo/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }, { label: 'Leaderboard', to: '/ceo/leaderboard', icon: Trophy }] },
-  { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }] },
+  { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/ceo/reviews',       icon: Star }] },
 ];
 
 const leaderSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/leader/dashboard',     icon: LayoutDashboard }] },
   { title: 'Management',    items: [{ label: 'My Team',      to: '/leader/team',          icon: Users }, { label: 'Tasks', to: '/leader/tasks', icon: CheckSquare }, { label: 'Attendance', to: '/leader/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/leader/leave', icon: Sun }, { label: 'Leaderboard', to: '/leader/leaderboard', icon: Trophy }] },
-  { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }] },
-  { title: 'Performance',   items: [{ label: 'Reviews',      to: '/leader/reviews',       icon: Star }] },
+  { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
+  { title: 'Performance',   items: [{ label: 'Reviews',      to: '/leader/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
 const teamSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/team/dashboard',     icon: LayoutDashboard }] },
   { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Attendance', to: '/team/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }, { label: 'Leaderboard', to: '/team/leaderboard', icon: Trophy }] },
-  { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }] },
+  { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/team/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
@@ -62,11 +62,12 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const { data: chatUnread = 0 } = useChatUnreadTotal();
 
-  // Auto-collapse on chat pages (preserves existing behavior)
+  // Close mobile menu on navigation
   useEffect(() => {
-    if (location.pathname.includes('/chat')) setIsCollapsed(true);
+    setMobileOpen(false);
   }, [location.pathname]);
 
   if (!user) return null;
@@ -82,30 +83,37 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className={`sidebar ${isCollapsed ? 'sidebar--collapsed' : ''}`}>
-      {/* ── Section 1: Logo ── */}
+    <>
+      {/* Overlay backdrop — mobile only */}
+      {mobileOpen && <div className="sidebar__overlay" onClick={() => setMobileOpen(false)} />}
+
+      <aside className={`sidebar ${isCollapsed ? 'sidebar--collapsed' : ''} ${mobileOpen ? 'sidebar--mobile-open' : ''}`}>
+      {/* ── Section 1: Logo + mobile toggle ── */}
       <div className="sidebar__logo">
-        {!isCollapsed && (
-          <div className="sidebar__logo-wordmark">
-            <span className="sidebar__logo-mark">G</span>
-            <span className="sidebar__logo-text">GFix</span>
-          </div>
-        )}
-        <MaybeTooltip label={isCollapsed ? 'Expand' : 'Collapse'} collapsed={false}>
-          <button
-            className="sidebar__collapse-btn"
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            <PanelLeft size={16} style={{ transform: isCollapsed ? 'rotate(180deg)' : 'none', transition: 'transform 250ms' }} />
-          </button>
-        </MaybeTooltip>
+        <div className="sidebar__logo-wordmark">
+          <img
+            src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20White.png?updatedAt=1778654333560"
+            alt="GFix Digital"
+            className="sidebar__logo-img"
+          />
+          <span className="sidebar__logo-text">PORTAL</span>
+        </div>
+        {/* Mobile close button */}
+        <button
+          className="sidebar__mobile-close"
+          onClick={() => setMobileOpen(false)}
+          aria-label="Close menu"
+        >
+          <X size={18} />
+        </button>
       </div>
 
       {/* ── Section 2: User profile strip ── */}
       <div className="sidebar__user-strip">
-        <GAvatar src={user.avatarUrl} name={user.name} size="md" />
-        {!isCollapsed && (
+        <div className="sidebar__user-icon-wrap">
+          <GAvatar src={user.avatarUrl} name={user.name} size="sm" />
+        </div>
+        {(!isCollapsed || mobileOpen) && (
           <div className="sidebar__user-info">
             <p className="sidebar__user-name">{user.name}</p>
             <span className="sidebar__user-role-badge">{user.role}</span>
@@ -184,5 +192,15 @@ export default function Sidebar() {
         </MaybeTooltip>
       </div>
     </aside>
+
+      {/* Floating hamburger — visible only on mobile when sidebar is closed */}
+      <button
+        className="sidebar__hamburger"
+        onClick={() => setMobileOpen(true)}
+        aria-label="Open menu"
+      >
+        <Menu size={20} />
+      </button>
+    </>
   );
 }

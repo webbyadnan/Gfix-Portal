@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, Lock, AlertTriangle, Eye, EyeOff } from 'lucide-react';
@@ -65,6 +65,19 @@ export default function LoginPage() {
   const [loading, setLoading]         = useState(false);
   const [shaking, setShaking]         = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // Sync browser autofill values to React state on mount
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const emailVal = emailRef.current?.value;
+      const passVal = passwordRef.current?.value;
+      if (emailVal) setEmail(emailVal);
+      if (passVal) setPassword(passVal);
+    }, 150);
+    return () => clearTimeout(id);
+  }, []);
 
   const triggerShake = () => {
     setShaking(true);
@@ -118,8 +131,11 @@ export default function LoginPage() {
           {/* Wordmark */}
           <div className="auth-wordmark">
             <div className="auth-wordmark-row">
-              <span className="auth-logo-mark">G</span>
-              <span className="auth-logo-text">GFix Digital</span>
+              <img
+                src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20White.png?updatedAt=1778654333560"
+                alt="GFix Digital"
+                style={{ height: 100 }}
+              />
             </div>
             <span className="auth-logo-sub">Internal Portal</span>
           </div>
@@ -158,6 +174,7 @@ export default function LoginPage() {
                 <div className={`ginput-field${error && !email.trim() ? ' ginput-field--error' : ''}`}>
                   <span className="ginput-icon"><Mail size={14} /></span>
                   <input
+                    ref={emailRef}
                     id="login-email"
                     type="email"
                     value={email}
@@ -175,6 +192,7 @@ export default function LoginPage() {
                 <div className={`ginput-field${error && !password.trim() ? ' ginput-field--error' : ''}`}>
                   <span className="ginput-icon"><Lock size={14} /></span>
                   <input
+                    ref={passwordRef}
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}

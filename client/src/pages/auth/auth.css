@@ -33,9 +33,9 @@
 .auth-wordmark {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 2px;
-  align-self: flex-start;
+  align-self: center;
   margin-bottom: 48px;
 }
 .auth-wordmark-row {
@@ -64,10 +64,10 @@
 }
 .auth-logo-sub {
   font-size: 11px;
-  color: var(--text-tertiary);
+  color: var(--text-primary);
   font-family: var(--font-mono);
   letter-spacing: 0.04em;
-  padding-left: 36px;
+  padding-left: 5px;
 }
 
 .auth-form-card {
@@ -373,13 +373,25 @@
   left: 44px;
 }
 
+/* Autofill animation detection keyframe (Chrome/Safari) */
+@keyframes gfix-autofill-start {
+  from { background: transparent; }
+  to   { background: transparent; }
+}
+
 /* Floating label: input sibling is focused or has value */
 .ginput-input:focus ~ .ginput-label,
 .ginput-input:not(:placeholder-shown) ~ .ginput-label,
+.ginput-input:-webkit-autofill ~ .ginput-label,
 .ginput-field:focus-within .ginput-label,
-.ginput-field:has(.ginput-input:not(:placeholder-shown)) .ginput-label {
+.ginput-field:has(.ginput-input:not(:placeholder-shown)) .ginput-label,
+.ginput-field:has(.ginput-input:-webkit-autofill) .ginput-label {
   transform: translateY(-24px) scale(0.8) !important;
   color: var(--accent) !important;
+}
+
+.ginput-input:-webkit-autofill {
+  animation-name: gfix-autofill-start;
 }
 
 .ginput-input {
@@ -413,7 +425,7 @@
   z-index: 3;
 }
 .ginput-pw-toggle:hover {
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
 .ginput-right-icon {

@@ -103,4 +103,8 @@ export const chatApi = {
   removeReaction: async (messageId: string, emoji: string): Promise<void> => {
     await apiClient.delete(`/api/chat/messages/${messageId}/reactions/${encodeURIComponent(emoji)}`);
   },
+
+  clearMessages: async (channelId: string): Promise<void> => {
+    await apiClient.delete(`/api/chat/channels/${channelId}/messages`);
+  },
 };

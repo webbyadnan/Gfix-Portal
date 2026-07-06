@@ -42,4 +42,7 @@ export const leaderTasksApi = {
     const { data } = await apiClient.patch(`/api/leader/tasks/${taskId}`, payload);
     return data;
   },
+  deleteTask: async (taskId: string): Promise<void> => {
+    await apiClient.delete(`/api/leader/tasks/${taskId}`);
+  },
 };

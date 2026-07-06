@@ -1,14 +1,16 @@
 import React, {
   useState, useEffect, useRef, useCallback, useMemo,
 } from 'react';
+import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import {
-  Pencil, ChevronDown, Paperclip, Send, MessageSquare, X, Search, Info,
+  Pencil, ChevronDown, Paperclip, Send, MessageSquare, X, Search, Info, Trash2,
 } from 'lucide-react';
 import { getSocket } from '../../../lib/socketClient';
 import { chatApi, type ChatChannelPreview, type ChatMessage } from '../../../api/chat';
 import { GAvatar } from '../../ui/GAvatar';
 import { GSpinner } from '../../ui/GSpinner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../ui/dialog';
 import Sidebar from '../../layout/Sidebar';
 import Topbar from '../../layout/Topbar';
 import DepartmentIcon from '../../ui/GDepartmentIcon';
@@ -77,6 +79,8 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -190,6 +194,23 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   };
 
+  const handleClearChat = async () => {
+    setClearing(true);
+    try {
+      await chatApi.clearMessages(channel.id);
+      qc.setQueryData(['chat', 'messages', channel.id], () => ({
+        pages: [{ messages: [], hasMore: false }],
+        pageParams: [],
+      }));
+      qc.invalidateQueries({ queryKey: ['chat', 'channels', 'me'] });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setClearing(false);
+      setShowClearConfirm(false);
+    }
+  };
+
   // Group messages by day then by consecutive sender
   type Group = { date: string; msgs: ChatMessage[] };
   const groups = useMemo((): Group[] => {
@@ -226,8 +247,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
           </div>
         </div>
         <div className="chat-thread-head__actions">
-          <button className="chat-left__icon-btn"><Search size={15} /></button>
-          <button className="chat-left__icon-btn"><Info size={15} /></button>
+          <button className="chat-left__icon-btn" onClick={() => setShowClearConfirm(true)} disabled={clearing} title="Clear chat"><Trash2 size={15} /></button>
         </div>
       </div>
 
@@ -345,6 +365,38 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
           <Send size={18} />
         </button>
       </div>
+
+      {/* Clear chat confirmation */}
+      <Dialog open={showClearConfirm} onOpenChange={(open) => { if (!open) setShowClearConfirm(false); }}>
+        <DialogContent className="sm:max-w-[400px] bg-card text-card-foreground border-border">
+          <DialogHeader>
+            <DialogTitle className="text-xl">Clear Chat</DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              Are you sure you want to clear all messages in this chat? This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-4">
+            <button
+              type="button"
+              className="dash-btn dash-btn--ghost"
+              style={{ width: 'auto' }}
+              onClick={() => setShowClearConfirm(false)}
+              disabled={clearing}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="dash-btn dash-btn--accent"
+              style={{ width: 'auto', background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }}
+              onClick={handleClearChat}
+              disabled={clearing}
+            >
+              {clearing ? 'Clearing…' : 'Clear All'}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -440,7 +492,8 @@ export default function ChatPageBase({
   channelListFn,
   basePath: _basePath,
 }: ChatPageBaseProps) {
-  const [activeId, setActiveId]     = useState<string | null>(null);
+  const { channelId: urlChannelId } = useParams<{ channelId?: string }>();
+  const [activeId, setActiveId]     = useState<string | null>(urlChannelId ?? null);
   const [search, setSearch]         = useState('');
   const [showNewDm, setShowNewDm]   = useState(false);
   const [mobileView, setMobileView] = useState<'list' | 'thread'>('list');

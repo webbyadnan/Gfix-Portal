@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Trophy } from 'lucide-react';
+import { Trophy, User } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { leaderboardApi } from '../../api/leaderboard';
@@ -83,15 +83,20 @@ export default function LeaderLeaderboard() {
                 )}
                 {rest.length > 0 && (
                   <div className="p6-table-wrap">
-                    {rest.map(e => (
-                      <div key={e.userId} className={`lb-row${e.userId === myId ? ' lb-row--you' : ''}`} id={`lb-row-${e.userId}`}>
+                    {rest.map(e => {
+                      const isMe = e.userId === myId;
+                      return (
+                      <div key={e.userId} className={`lb-row${isMe ? ' lb-row--you' : ''}`} id={`lb-row-${e.userId}`}>
                         <div className="lb-row__rank"><RankBadge rank={e.rank} /></div>
-                        <GAvatar src={e.avatarUrl} name={e.name} size="sm" />
+                        {isMe
+                          ? <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center"><User size={16} className="text-slate-500 dark:text-slate-400" /></div>
+                          : <GAvatar src={e.avatarUrl} name={e.name} size="sm" />
+                        }
                         <div className="lb-row__name">{e.name}</div>
                         {e.department && <span className="lb-row__dept">{e.department}</span>}
                         <div className="lb-row__pts">+{e.points}p</div>
                       </div>
-                    ))}
+                    )})}
                   </div>
                 )}
                 {!data.currentUser.inTop20 && (
@@ -99,7 +104,7 @@ export default function LeaderLeaderboard() {
                     <div className="lb-you-section__label">Your Position</div>
                     <div className="lb-row lb-row--you" id="lb-row-current">
                       <div className="lb-row__rank"><RankBadge rank={data.currentUser.rank} /></div>
-                      <GAvatar src={data.currentUser.avatarUrl} name={data.currentUser.name} size="sm" />
+                      <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center"><User size={16} className="text-slate-500 dark:text-slate-400" /></div>
                       <div className="lb-row__name">{data.currentUser.name}</div>
                       {data.currentUser.department && <span className="lb-row__dept">{data.currentUser.department}</span>}
                       <div className="lb-row__pts">+{data.currentUser.points}p</div>

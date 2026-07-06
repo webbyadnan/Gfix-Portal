@@ -213,7 +213,7 @@ export default function TeamTaskDetail() {
                   <div className="task-banner task-banner--success">
                     <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
                     <div>
-                      <div className="task-banner__title">Task Completed 🎉</div>
+                      <div className="task-banner__title">Task Completed</div>
                       <div className="task-banner__sub">Finished on {formatDate(task.updatedAt)}</div>
                     </div>
                   </div>

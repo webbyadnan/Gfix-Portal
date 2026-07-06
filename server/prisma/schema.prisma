@@ -114,6 +114,7 @@ model InviteToken {
   id        String   @id @default(cuid())
   token     String   @unique @default(cuid())
   email     String
+  name      String?
   role      Role
   expiresAt DateTime
   usedAt    DateTime?

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leaderTasks';
@@ -9,6 +9,8 @@ import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GSpinner } from '../../components/ui/GSpinner';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
+import { useAppMutation } from '../../hooks/useAppMutation';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -51,7 +53,17 @@ export default function LeaderTaskList() {
   const qc = useQueryClient();
   const [activeStatus, setActiveStatus] = useState('');
   const [page, setPage]   = useState(1);
-  const [view, setView]   = useState<'list' | 'kanban'>('kanban');
+  const [view, setView]   = useState<'list' | 'kanban'>('list');
+  const [deletingTask, setDeletingTask] = useState<DeptTask | null>(null);
+
+  const deleteMutation = useAppMutation({
+    mutationFn: () => leaderTasksApi.deleteTask(deletingTask!.id),
+    successMessage: 'Task deleted.',
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
+      setDeletingTask(null);
+    },
+  });
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['leader', 'tasks', activeStatus, page],
@@ -107,18 +119,18 @@ export default function LeaderTaskList() {
                   </button>
                 ))}
               </div>
-              <div className="view-toggle">
+              {/* <div className="view-toggle">
                 <button className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('list')} title="List view"><List size={15} /></button>
                 <button className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('kanban')} title="Kanban view"><LayoutGrid size={15} /></button>
-              </div>
+              </div> */}
             </div>
 
-            {/* Kanban */}
+            {/* Kanban
             {view === 'kanban' && (
               <div style={{ height: 'calc(100vh - 280px)', minHeight: 500 }}>
                 <KanbanBoard tasks={tasks as any} onTaskMove={handleTaskMove} isLoading={isLoading} basePath="/leader/tasks" />
               </div>
-            )}
+            )} */}
 
             {/* List */}
             {view === 'list' && (
@@ -138,7 +150,7 @@ export default function LeaderTaskList() {
                 )}
 
                 {!isLoading && tasks.length > 0 && (
-                  <table className="tasks-table">
+                    <table className="tasks-table">
                     <thead>
                       <tr>
                         <th>Title</th>
@@ -147,6 +159,7 @@ export default function LeaderTaskList() {
                         <th>Status</th>
                         <th>Due Date</th>
                         <th>Points</th>
+                        <th style={{ width: 10 }}>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -165,6 +178,26 @@ export default function LeaderTaskList() {
                             <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
                             <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
                             <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
+                            <td>
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <button
+                                  className="tasks-btn tasks-btn--ghost"
+                                  style={{ width: 'auto', padding: '4px 6px' }}
+                                  title="Edit task"
+                                  onClick={(e) => { e.stopPropagation(); navigate(`/leader/tasks/${task.id}`); }}
+                                >
+                                  <Pencil size={14} />
+                                </button>
+                                <button
+                                  className="tasks-btn tasks-btn--ghost"
+                                  style={{ width: 'auto', padding: '4px 6px', color: 'var(--danger)' }}
+                                  title="Delete task"
+                                  onClick={(e) => { e.stopPropagation(); setDeletingTask(task); }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </td>
                           </tr>
                         );
                       })}
@@ -178,6 +211,39 @@ export default function LeaderTaskList() {
           </div>
         </main>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deletingTask} onOpenChange={(open) => { if (!open) setDeletingTask(null); }}>
+        <DialogContent className="sm:max-w-[400px] bg-card text-card-foreground border-border">
+          <DialogHeader>
+            <DialogTitle className="text-xl">Delete Task</DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              Are you sure you want to delete <strong>{deletingTask?.title}</strong>? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="pt-4">
+            <button
+              type="button"
+              className="tasks-btn tasks-btn--ghost"
+              style={{ width: 'auto' }}
+              onClick={() => setDeletingTask(null)}
+              disabled={deleteMutation.isPending}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="tasks-btn tasks-btn--primary"
+              style={{ width: 'auto', background: 'var(--danger)', borderColor: 'var(--danger)' }}
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

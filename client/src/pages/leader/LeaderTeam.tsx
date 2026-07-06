@@ -8,7 +8,7 @@ import { leaderTeamApi, type TeamMember } from '../../api/leaderTeam';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { useOpenDm } from '../../hooks/useOpenDm';
 import { useToast } from '../../components/ui/Toast';
-import { MessageSquare, UserPlus } from 'lucide-react';
+import { MessageSquare, UserPlus, Pencil, Trash2 } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Badge } from '../../components/ui/badge';
@@ -59,6 +59,10 @@ export default function LeaderTeam() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteError, setInviteError] = useState('');
 
+  const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
+  const [editName, setEditName] = useState('');
+  const [deletingMember, setDeletingMember] = useState<TeamMember | null>(null);
+
   const { data: members, isLoading, isError } = useQuery({
     queryKey: ['leader', 'team', 'members'],
     queryFn: leaderTeamApi.getMembers,
@@ -79,6 +83,25 @@ export default function LeaderTeam() {
       const msg = err.response?.data?.message ?? 'Something went wrong.';
       setInviteError(msg);
       toast.error(msg);
+    },
+  });
+
+  const updateMutation = useAppMutation({
+    mutationFn: () => leaderTeamApi.updateMember(editingMember!.id, editName.trim()),
+    successMessage: 'Team member updated.',
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leader', 'team', 'members'] });
+      setEditingMember(null);
+      setEditName('');
+    },
+  });
+
+  const deleteMutation = useAppMutation({
+    mutationFn: () => leaderTeamApi.removeMember(deletingMember!.id, deletingMember?.isPending),
+    successMessage: deletingMember?.isPending ? 'Invite cancelled.' : 'Member removed from department.',
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leader', 'team', 'members'] });
+      setDeletingMember(null);
     },
   });
 
@@ -106,10 +129,9 @@ export default function LeaderTeam() {
               <h1 className="text-3xl font-bold tracking-tight text-foreground">My Team</h1>
               <p className="text-muted-foreground mt-1 text-sm">Department members and their status</p>
             </div>
-            <Button onClick={() => setShowModal(true)} className="bg-emerald-600 hover:bg-emerald-700 text-white w-full sm:w-auto">
-              <UserPlus className="w-4 h-4 mr-2" />
-              Invite Team Member
-            </Button>
+            <button className="tasks-btn tasks-btn--primary w-full sm:w-auto" onClick={() => setShowModal(true)}>
+              <UserPlus size={15} /> Invite Team Member
+            </button>
           </div>
 
           <Card className="border-border shadow-sm overflow-hidden bg-card text-card-foreground">
@@ -132,7 +154,7 @@ export default function LeaderTeam() {
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Status</TableHead>
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">All-time Points</TableHead>
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Last Attendance</TableHead>
-                      <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground text-right w-[100px]">Actions</TableHead>
+                      <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground text-center w-[160px]">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -164,21 +186,63 @@ export default function LeaderTeam() {
                         <TableCell className="py-4 px-6 text-sm text-muted-foreground dark:text-muted-foreground">
                           {formatDate(m.lastAttendance)}
                         </TableCell>
-                        <TableCell className="py-4 px-6 text-right">
-                          {!m.isPending && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
-                              title="Send message"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openDm.mutate(m.id);
-                              }}
-                            >
-                              <MessageSquare className="h-4 w-4" />
-                            </Button>
-                          )}
+                        <TableCell className="py-4 px-6 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            {m.isPending ? (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                title="Cancel invite"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeletingMember(m);
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            ) : (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                  title="Edit member"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditingMember(m);
+                                    setEditName(m.name);
+                                  }}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                  title="Remove member"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDeletingMember(m);
+                                  }}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                  title="Send message"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openDm.mutate(m.id);
+                                  }}
+                                >
+                                  <MessageSquare className="h-4 w-4" />
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -258,6 +322,88 @@ export default function LeaderTeam() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Member Dialog */}
+      <Dialog open={!!editingMember} onOpenChange={(open) => { if (!open) { setEditingMember(null); setEditName(''); } }}>
+        <DialogContent className="sm:max-w-[425px] bg-card text-card-foreground border-border">
+          <DialogHeader>
+            <DialogTitle className="text-xl">Edit Team Member</DialogTitle>
+            <DialogDescription className="text-muted-foreground">Update the member's name.</DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={(e) => { e.preventDefault(); if (editName.trim()) updateMutation.mutate(); }} className="space-y-4 pt-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Full Name</Label>
+              <Input
+                id="edit-name"
+                placeholder="Full Name"
+                value={editName}
+                onChange={e => setEditName(e.target.value)}
+                autoFocus
+                className="bg-card text-card-foreground border-slate-300 dark:border-slate-700"
+              />
+            </div>
+
+            <DialogFooter className="pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => { setEditingMember(null); setEditName(''); }}
+                disabled={updateMutation.isPending}
+                className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={updateMutation.isPending || !editName.trim()}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                {updateMutation.isPending ? 'Saving…' : 'Save'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deletingMember} onOpenChange={(open) => { if (!open) setDeletingMember(null); }}>
+        <DialogContent className="sm:max-w-[400px] bg-card text-card-foreground border-border">
+          <DialogHeader>
+            <DialogTitle className="text-xl">{deletingMember?.isPending ? 'Cancel Invite' : 'Remove Member'}</DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              {deletingMember?.isPending
+                ? <>Are you sure you want to cancel the invite for <strong>{deletingMember.email}</strong>?</>
+                : <>Are you sure you want to remove <strong>{deletingMember?.name}</strong> from the department? This will deactivate their access.</>
+              }
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeletingMember(null)}
+              disabled={deleteMutation.isPending}
+              className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate()}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {deleteMutation.isPending
+                ? 'Removing…'
+                : deletingMember?.isPending ? 'Cancel Invite' : 'Remove'
+              }
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

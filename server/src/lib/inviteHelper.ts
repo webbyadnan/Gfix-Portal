@@ -20,7 +20,7 @@ export async function createAndSendInvite({
 
   // Check for duplicate — don't send a second invite to an already-active user
   const existingUser = await prisma.user.findUnique({ where: { email: cleanEmail } });
-  if (existingUser) {
+  if (existingUser && existingUser.isActive) {
     throw new Error('A user with this email already exists.');
   }
 
@@ -37,6 +37,7 @@ export async function createAndSendInvite({
   const invite = await prisma.inviteToken.create({
     data: {
       email: cleanEmail,
+      name: cleanName,
       role,
       departmentId,
       expiresAt,

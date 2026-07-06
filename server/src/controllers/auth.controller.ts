@@ -69,15 +69,28 @@ export async function acceptInvite(req: Request, res: Response): Promise<void> {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    const user = await prisma.user.create({
-      data: {
-        email: invite.email,
-        name,
-        passwordHash,
-        role: invite.role,
-        departmentId: invite.departmentId,
-      },
-    });
+    // If a deactivated user with this email exists, reactivate them instead of creating a new user
+    const existingUser = await prisma.user.findUnique({ where: { email: invite.email } });
+    const user = existingUser
+      ? await prisma.user.update({
+          where: { id: existingUser.id },
+          data: {
+            name,
+            passwordHash,
+            role: invite.role,
+            departmentId: invite.departmentId,
+            isActive: true,
+          },
+        })
+      : await prisma.user.create({
+          data: {
+            email: invite.email,
+            name,
+            passwordHash,
+            role: invite.role,
+            departmentId: invite.departmentId,
+          },
+        });
 
     await prisma.inviteToken.update({
       where: { token },

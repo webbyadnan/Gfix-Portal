@@ -21,4 +21,14 @@ export const leaderTeamApi = {
     const { data } = await apiClient.post<{ message: string }>('/api/leader/team/invite', { name, email });
     return data;
   },
+
+  updateMember: async (userId: string, name: string): Promise<TeamMember> => {
+    const { data } = await apiClient.patch<TeamMember>(`/api/leader/team/${userId}`, { name });
+    return data;
+  },
+
+  removeMember: async (userId: string, isInvite?: boolean): Promise<{ message: string }> => {
+    const { data } = await apiClient.delete<{ message: string }>(`/api/leader/team/${userId}${isInvite ? '?type=invite' : ''}`);
+    return data;
+  },
 };

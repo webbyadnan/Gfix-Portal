@@ -114,14 +114,6 @@ export default function LeaderDashboard() {
                 {/* Stats row */}
                 <div className="dash-stats">
                   <StatCard
-                    label="Attendance Today"
-                    value={`${data.attendanceToday}%`}
-                    meta={`${data.checkedInCount} / ${data.totalMembers} members`}
-                    icon={Users}
-                    color={data.attendanceToday >= 80 ? 'var(--success)' : data.attendanceToday >= 50 ? 'var(--warning)' : 'var(--danger)'}
-                    glowColor={data.attendanceToday >= 80 ? 'var(--success-muted)' : 'var(--warning-muted)'}
-                  />
-                  <StatCard
                     label="Active Tasks"
                     value={data.activeTasks}
                     meta="not yet completed"
@@ -143,6 +135,12 @@ export default function LeaderDashboard() {
                 <div className="dash-body">
                   {/* Left */}
                   <div className="dash-section">
+                    {/* Attendance Today */}
+                    <h2 className="dash-section__title">Mark your attendance</h2>
+                    <div style={{ marginBottom: 20 }}>
+                      <AttendanceWidget />
+                    </div>
+
                     {/* Attendance progress */}
                     <h2 className="dash-section__title">Attendance</h2>
                     <div className="dash-panel">
@@ -202,10 +200,6 @@ export default function LeaderDashboard() {
                     <ActivityFeed limit={5} />
                   </div>
 
-                  {/* Right: attendance widget */}
-                  <div className="dash-section">
-                    <AttendanceWidget />
-                  </div>
                 </div>
               </>
             )}

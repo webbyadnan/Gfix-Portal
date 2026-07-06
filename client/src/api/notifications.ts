@@ -46,4 +46,8 @@ export const notificationsApi = {
   markAllAsRead: async (): Promise<void> => {
     await apiClient.post('/api/notifications/read-all');
   },
+
+  clearAll: async (): Promise<void> => {
+    await apiClient.delete('/api/notifications');
+  },
 };

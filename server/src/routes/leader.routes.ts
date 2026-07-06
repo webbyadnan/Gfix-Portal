@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyToken, requireRole } from '../middleware/auth';
-import { getLeaderDashboard, getTeamMembers, inviteTeamMember, getDeptTasks, getLeaderTask, updateLeaderTask, createLeaderTask, getLeaderAttendance, getLeaderReviewsOverview, createLeaderReview, getMemberDetail, approveTask, rejectTask } from '../controllers/leader.controller';
+import { getLeaderDashboard, getTeamMembers, inviteTeamMember, updateTeamMember, removeTeamMember, getDeptTasks, getLeaderTask, updateLeaderTask, createLeaderTask, deleteLeaderTask, getLeaderAttendance, getLeaderReviewsOverview, createLeaderReview, getMemberDetail, approveTask, rejectTask } from '../controllers/leader.controller';
 
 const router = Router();
 
@@ -17,6 +17,12 @@ router.get('/team/members', getTeamMembers);
 // POST /api/leader/team/invite
 router.post('/team/invite', inviteTeamMember);
 
+// PATCH /api/leader/team/:userId
+router.patch('/team/:userId', updateTeamMember);
+
+// DELETE /api/leader/team/:userId
+router.delete('/team/:userId', removeTeamMember);
+
 // GET /api/leader/team/:userId
 router.get('/team/:userId', getMemberDetail);
 
@@ -31,6 +37,9 @@ router.get('/tasks/:id', getLeaderTask);
 
 // PATCH /api/leader/tasks/:id
 router.patch('/tasks/:id', updateLeaderTask);
+
+// DELETE /api/leader/tasks/:id
+router.delete('/tasks/:id', deleteLeaderTask);
 
 // PATCH /api/leader/tasks/:id/approve
 router.patch('/tasks/:id/approve', approveTask);

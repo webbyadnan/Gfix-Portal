@@ -91,6 +91,8 @@ function RoleRedirect() {
   return <Navigate to={home[user.role]} replace />;
 }
 
+const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
+
 // ── Page loading fallback ────────────────────────────────────
 function PageLoader() {
   return (
@@ -275,9 +277,14 @@ export default function App() {
                 <RequireAuth roles={['TEAM']}><TeamChatPage /></RequireAuth>
               } />
               <Route path="/team/profile" element={
-                <RequireAuth roles={['TEAM']}><TeamProfile /></RequireAuth>
+                <RequireAuth><TeamProfile /></RequireAuth>
               } />
               {/* More Team routes added per page sprint */}
+
+              {/* Shared */}
+              <Route path="/notifications" element={
+                <RequireAuth><NotificationsPage /></RequireAuth>
+              } />
 
               {/* Fallback */}
               <Route path="*" element={<Navigate to="/" replace />} />

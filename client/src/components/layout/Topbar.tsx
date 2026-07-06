@@ -3,9 +3,11 @@ import { useNavigate, useLocation, NavLink } from 'react-router-dom';
 import { Search, Bell, User, LogOut, ClipboardList, Megaphone, Star, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNotifications } from '../../hooks/useNotifications';
+import { GAvatar } from '../../components/ui/GAvatar';
 import { useToast } from '../../components/ui/Toast';
-import { GAvatar } from '../ui/GAvatar';
-import type { AppNotification, NotificationType } from '../../api/notifications';
+import { useQueryClient, useMutation } from '@tanstack/react-query';
+
+import { notificationsApi, type AppNotification, type NotificationType } from '../../api/notifications';
 import './Topbar.css';
 
 interface TopbarProps {
@@ -48,10 +50,19 @@ export default function Topbar({ title, parent }: TopbarProps) {
   const location = useLocation();
   const { user, logout } = useAuth();
   const toast = useToast();
+  const queryClient = useQueryClient();
   const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } = useNotifications();
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
+
+  const clearAllMutation = useMutation({
+    mutationFn: notificationsApi.clearAll,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      toast.success('All notifications cleared.');
+    },
+  });
 
   const notifRef = useRef<HTMLDivElement>(null);
   const avatarRef = useRef<HTMLDivElement>(null);
@@ -85,7 +96,7 @@ export default function Topbar({ title, parent }: TopbarProps) {
   const segments = location.pathname.split('/').filter(Boolean);
   const derivedParent = parent ?? (segments.length > 2 ? ROUTE_TITLES[segments[1]] : undefined);
 
-  const profilePath = user?.role === 'TEAM' ? '/team/profile' : undefined;
+  const profilePath = '/team/profile';
 
   return (
     <header className="topbar">
@@ -125,20 +136,30 @@ export default function Topbar({ title, parent }: TopbarProps) {
             <div className="topbar__dropdown">
               <div className="topbar__dropdown-header">
                 <span className="topbar__dropdown-title">Notifications</span>
-                {unreadCount > 0 && (
-                  <button
-                    className="topbar__dropdown-mark-all"
-                    onClick={() => { markAllAsRead(); toast.success('All notifications marked as read.'); }}
-                  >
-                    Mark all read
-                  </button>
-                )}
+                <div className="topbar__dropdown-header-actions">
+                  {unreadCount > 0 && (
+                    <button
+                      className="topbar__dropdown-mark-all"
+                      onClick={() => { markAllAsRead(); toast.success('All notifications marked as read.'); }}
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  {notifications.length > 0 && (
+                    <button
+                      className="topbar__dropdown-clear-all"
+                      onClick={() => clearAllMutation.mutate()}
+                    >
+                      Clear all
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="topbar__notif-list">
                 {isLoading && <div className="topbar__notif-empty">Loading…</div>}
                 {!isLoading && notifications.length === 0 && (
                   <div className="topbar__notif-empty">
-                    <CheckCircle2 size={28} style={{ opacity: 0.3, marginBottom: 6 }} />
+                    <CheckCircle2 size={40} style={{ opacity: 0.3, marginBottom: 12 }} />
                     <p>All caught up!</p>
                   </div>
                 )}
@@ -158,7 +179,9 @@ export default function Topbar({ title, parent }: TopbarProps) {
                 ))}
               </div>
               <div className="topbar__dropdown-footer">
-                <a href="#">View all notifications</a>
+                <button className="topbar__dropdown-footer-btn" onClick={() => { setNotifOpen(false); navigate('/notifications'); }}>
+                  View all notifications
+                </button>
               </div>
             </div>
           )}
@@ -170,9 +193,8 @@ export default function Topbar({ title, parent }: TopbarProps) {
             className="topbar__icon-btn"
             onClick={() => { setAvatarOpen(v => !v); setNotifOpen(false); }}
             title={user?.name ?? 'Account'}
-            style={{ borderRadius: '50%', overflow: 'hidden', width: 34, height: 34 }}
           >
-            <GAvatar src={user?.avatarUrl} name={user?.name} size="sm" />
+            <GAvatar src={user?.avatarUrl} name={user?.name} size="xs" />
           </button>
 
           {avatarOpen && (

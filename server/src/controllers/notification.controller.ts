@@ -82,3 +82,14 @@ export async function markAllAsRead(req: AuthRequest, res: Response): Promise<vo
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+// DELETE /api/notifications
+export async function clearAll(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    await prisma.notification.deleteMany({ where: { userId: req.userId! } });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[notifications/clearAll]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

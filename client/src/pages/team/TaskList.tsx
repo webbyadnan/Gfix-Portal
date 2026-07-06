@@ -63,7 +63,7 @@ export default function TeamTaskList() {
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useState<StatusFilter>('ALL');
   const [page, setPage]           = useState(1);
-  const [view, setView]           = useState<'list' | 'kanban'>('kanban');
+  const [view, setView]           = useState<'list' | 'kanban'>('list');
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['tasks', 'list', activeTab, page],
@@ -123,22 +123,22 @@ export default function TeamTaskList() {
                   </button>
                 ))}
               </div>
-              <div className="view-toggle">
+              {/* <div className="view-toggle">
                 <button className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('list')} title="List view">
                   <List size={15} />
                 </button>
                 <button className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('kanban')} title="Kanban view">
                   <LayoutGrid size={15} />
                 </button>
-              </div>
+              </div> */}
             </div>
 
             {/* Kanban */}
-            {view === 'kanban' && (
+            {/* {view === 'kanban' && (
               <div style={{ height: 'calc(100vh - 280px)', minHeight: 500 }}>
                 <KanbanBoard tasks={tasks} onTaskMove={handleTaskMove} isLoading={isLoading} />
               </div>
-            )}
+            )} */}
 
             {/* List */}
             {view === 'list' && (

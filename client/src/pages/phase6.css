@@ -89,7 +89,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  overflow-x: auto;
 }
 .p6-table {
   width: 100%;
@@ -277,8 +277,7 @@
 .lb-row:hover { background: var(--bg-surface-2); }
 .lb-row--you {
   background: rgba(255,138,61,.06);
-  border-left: 3px solid var(--accent);
-  padding-left: 13px;
+  padding-left: 16px;
 }
 .lb-row__rank {
   width: 28px;

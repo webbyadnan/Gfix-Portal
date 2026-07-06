@@ -125,7 +125,7 @@ export default function TeamDashboard() {
             {/* Greeting */}
             <div className="dash-greeting">
               <h1 className="dash-greeting__title">
-                Good {getTimeOfDay()}, {user?.name?.split(' ')[0]} 👋
+                Good {getTimeOfDay()}, {user?.name?.split(' ')[0]}
               </h1>
               <p className="dash-greeting__sub">Here's your summary for today.</p>
             </div>
@@ -162,6 +162,10 @@ export default function TeamDashboard() {
             <div className="dash-body">
               {/* Left: tasks */}
               <div className="dash-section">
+                {/* Mark your attendance */}
+                <h2 className="dash-section__title">Mark your attendance</h2>
+                <AttendanceWidget />
+
                 <h2 className="dash-section__title">My Tasks Today</h2>
 
                 {tasksLoading && (
@@ -195,10 +199,6 @@ export default function TeamDashboard() {
                 <ActivityFeed limit={5} />
               </div>
 
-              {/* Right: attendance */}
-              <div className="dash-section">
-                <AttendanceWidget />
-              </div>
             </div>
           </div>
         </main>

@@ -68,8 +68,11 @@ export default function AcceptInvitePage() {
           {/* Wordmark */}
           <div className="auth-wordmark">
             <div className="auth-wordmark-row">
-              <span className="auth-logo-mark">G</span>
-              <span className="auth-logo-text">GFix Digital</span>
+              <img
+                src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20White.png?updatedAt=1778654333560"
+                alt="GFix Digital"
+                style={{ height: 100 }}
+              />
             </div>
             <span className="auth-logo-sub">Internal Portal</span>
           </div>

@@ -66,7 +66,7 @@ export default function LeaderReviewCreate() {
   };
 
   if (loadingMembers) return (
-    <div className="app-shell"><Sidebar /><div className="main-content"><Topbar title="Write Review" /><main className="page-area"><GSpinner size="lg" /></main></div></div>
+    <div className="app-shell"><Sidebar /><div className="main-content"><Topbar title="Write Review" /><main className="page-area"><div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}><GSpinner size="lg" /></div></main></div></div>
   );
 
   if (!member || member.status === 'INVITED') return (

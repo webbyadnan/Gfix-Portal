@@ -158,13 +158,10 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
       where: {
         usedAt: null,
         expiresAt: { gt: new Date() },
-        // We stored departmentId in role field — but we didn't before.
-        // We'll filter by role TEAM and join via email — simply show all unused TEAM invites
-        // created by this leader (createdBy = userId).
         createdBy: userId,
         role: 'TEAM',
       },
-      select: { id: true, email: true, expiresAt: true },
+      select: { id: true, email: true, name: true, expiresAt: true },
     });
 
     const memberRows = members.map((m) => ({
@@ -180,7 +177,7 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
 
     const inviteRows = pendingInvites.map((inv) => ({
       id: inv.id,
-      name: inv.email, // We only stored email at invite time — no name yet
+      name: inv.name ?? inv.email,
       email: inv.email,
       avatarUrl: null,
       status: 'INVITED',
@@ -274,6 +271,94 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
     res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize });
   } catch (err) {
     console.error('[leader/getDeptTasks]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/leader/team/:userId
+export async function updateTeamMember(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const userId = req.params.userId as string;
+    const { name } = req.body as { name?: string };
+
+    if (!name?.trim()) {
+      res.status(400).json({ message: 'Name is required.' });
+      return;
+    }
+
+    const leader = await prisma.user.findUnique({
+      where: { id: leaderId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    const access = await checkValidDepartmentTeamMember(userId, leader.departmentId, 'Member');
+    if (access.error) {
+      res.status(access.error).json({ message: access.message });
+      return;
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { name: name.trim() },
+      select: { id: true, name: true, email: true, avatarUrl: true },
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[leader/updateTeamMember]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/leader/team/:userId
+export async function removeTeamMember(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const userId = req.params.userId as string;
+    const isInvite = req.query.type === 'invite';
+
+    const leader = await prisma.user.findUnique({
+      where: { id: leaderId },
+      select: { departmentId: true },
+    });
+
+    if (!leader?.departmentId) {
+      res.status(400).json({ message: 'You are not assigned to a department.' });
+      return;
+    }
+
+    if (isInvite) {
+      const invite = await prisma.inviteToken.findFirst({
+        where: { id: userId, createdBy: leaderId, usedAt: null },
+      });
+      if (!invite) {
+        res.status(404).json({ message: 'Invite not found or already used.' });
+        return;
+      }
+      await prisma.inviteToken.delete({ where: { id: userId } });
+      res.json({ message: 'Invite cancelled.' });
+    } else {
+      const access = await checkValidDepartmentTeamMember(userId, leader.departmentId, 'Member');
+      if (access.error) {
+        res.status(access.error).json({ message: access.message });
+        return;
+      }
+
+      await prisma.user.update({
+        where: { id: userId },
+        data: { isActive: false, departmentId: null },
+      });
+
+      res.json({ message: 'Member removed from department.' });
+    }
+  } catch (err) {
+    console.error('[leader/removeTeamMember]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }
@@ -752,6 +837,56 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
     res.status(201).json(task);
   } catch (err) {
     console.error('[leader/createLeaderTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/leader/tasks/:id
+export async function deleteLeaderTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId!;
+    const { id }   = req.params as { id: string };
+
+    const result = await getLeaderDeptAndVerifyTask(leaderId, id);
+    if ('error' in result) {
+      res.status(result.error as number).json({ message: result.message });
+      return;
+    }
+
+    const { task } = result;
+
+    await prisma.$transaction(async (tx) => {
+      // Reverse points if the task was in DONE status
+      if (task.status === TaskStatus.DONE) {
+        const lastAward = await tx.pointsLog.findFirst({
+          where: {
+            sourceId: id,
+            sourceType: 'TASK',
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        if (lastAward && lastAward.amount > 0) {
+          await tx.pointsLog.create({
+            data: {
+              userId: lastAward.userId,
+              sourceType: 'TASK_REVERTED',
+              sourceId: id,
+              amount: -lastAward.amount,
+            },
+          });
+        }
+      }
+
+      // Delete comments, attachments (cascade), then the task itself
+      await tx.taskComment.deleteMany({ where: { taskId: id } });
+      await tx.taskAttachment.deleteMany({ where: { taskId: id } });
+      await tx.task.delete({ where: { id } });
+    });
+
+    res.json({ message: 'Task deleted.' });
+  } catch (err) {
+    console.error('[leader/deleteLeaderTask]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

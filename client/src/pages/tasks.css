@@ -288,7 +288,7 @@
   white-space: nowrap;
 }
 .tasks-btn--primary { background: var(--accent); color: var(--bg-base); }
-.tasks-btn--primary:hover { background: var(--accent-hover); }
+.tasks-btn--primary:hover { background: var(--accent); filter: brightness(0.85); }
 .tasks-btn--ghost {
   background: var(--bg-surface-2);
   color: var(--text-secondary);
