@@ -27,12 +27,11 @@ export default function LeaderTaskCreate() {
   const [title,       setTitle]       = useState('');
   const [description, setDescription] = useState('');
   const [dueDate,     setDueDate]     = useState('');
-  const [points,      setPoints]      = useState<number | ''>('');
   const [priority,    setPriority]    = useState<Priority>('MEDIUM');
   const [assigneeId,  setAssigneeId]  = useState('');
   const [saveError,   setSaveError]   = useState('');
 
-  const resetForm = () => { setTitle(''); setDescription(''); setDueDate(''); setPoints(''); setPriority('MEDIUM'); setAssigneeId(''); setSaveError(''); };
+  const resetForm = () => { setTitle(''); setDescription(''); setDueDate(''); setPriority('MEDIUM'); setAssigneeId(''); setSaveError(''); };
 
   const { data: members } = useQuery({
     queryKey: ['leader', 'team', 'members'],
@@ -58,10 +57,9 @@ export default function LeaderTaskCreate() {
     setSaveError('');
     if (!title.trim()) { setSaveError('Title is required.'); toast.error('Title is required.'); return; }
     if (!dueDate) { setSaveError('Due date is required.'); toast.error('Due date is required.'); return; }
-    if (points === '' || Number(points) <= 0) { setSaveError('Points must be greater than 0.'); toast.error('Points must be greater than 0.'); return; }
     createMutation.mutate({
       title: title.trim(), description: description.trim() || undefined,
-      dueDate, points: Number(points), priority,
+      dueDate, points: 0, priority,
       assigneeId: assigneeId || undefined,
     });
   };
@@ -109,10 +107,6 @@ export default function LeaderTaskCreate() {
                   <div>
                     <label className="task-create-form__label" htmlFor="task-due">Due Date</label>
                     <input id="task-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
-                  </div>
-                  <div>
-                    <label className="task-create-form__label" htmlFor="task-points">Points</label>
-                    <input id="task-points" type="number" min={1} placeholder="e.g. 50" value={points} onChange={(e) => setPoints(e.target.value === '' ? '' : Number(e.target.value))} required />
                   </div>
                 </div>
 

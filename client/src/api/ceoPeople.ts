@@ -31,5 +31,17 @@ export const ceoPeopleApi = {
 
   updateUserStatus: async (userId: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<void> => {
     await apiClient.patch(`/api/ceo/people/${userId}/status`, { status });
+  },
+
+  updateUser: async (userId: string, payload: {
+    name?: string;
+    email?: string;
+    avatarUrl?: string | null;
+    password?: string;
+    role?: 'CEO' | 'MD' | 'LEADER' | 'TEAM';
+    departmentId?: string | null;
+    status?: 'ACTIVE' | 'SUSPENDED';
+  }): Promise<void> => {
+    await apiClient.patch(`/api/ceo/people/${userId}`, payload);
   }
 };

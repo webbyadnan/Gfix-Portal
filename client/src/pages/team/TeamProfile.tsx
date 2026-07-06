@@ -63,7 +63,6 @@ export default function TeamProfile() {
                 <div className="profile-card__email">{email}</div>
                 <div className="profile-card__badges">
                   <span className="people-card__badge people-card__badge--role">{user?.role}</span>
-                  {user?.departmentName && <span className="people-card__badge people-card__badge--dept">{user.departmentName}</span>}
                 </div>
               </div>
 

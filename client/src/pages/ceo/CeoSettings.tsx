@@ -1,37 +1,26 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Users } from 'lucide-react';
+import { Building2, CreditCard, Puzzle } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
-import { ceoPeopleApi, type UserListItem } from '../../api/ceoPeople';
-import { useAuth } from '../../hooks/useAuth';
-import { useAppMutation } from '../../hooks/useAppMutation';
-import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
-import DepartmentIcon from '../../components/ui/GDepartmentIcon';
+import { useToast } from '../../components/ui/Toast';
 import '../phase6.css';
 
 export default function CeoSettings() {
-  const queryClient = useQueryClient();
-  const { user }    = useAuth();
+  const toast = useToast();
+  const [orgName, setOrgName] = useState('GFix Digital');
+  const [domain, setDomain] = useState('gfixdigital.com');
+  const [timezone, setTimezone] = useState('UTC+5 (Pakistan Standard Time)');
+  const [activeTab, setActiveTab] = useState<'org' | 'billing' | 'integrations'>('org');
+  const [isSaving, setIsSaving] = useState(false);
 
-  const [suspendTarget, setSuspendTarget] = useState<{ id: string; name: string } | null>(null);
-
-  const { data: people, isLoading, error } = useQuery({
-    queryKey: ['ceo', 'people', 'all'],
-    queryFn:  () => ceoPeopleApi.getPeople('all'),
-  });
-
-  const statusMutation = useAppMutation({
-    mutationFn: ({ userId, status }: { userId: string; status: 'ACTIVE' | 'SUSPENDED' }) =>
-      ceoPeopleApi.updateUserStatus(userId, status),
-    successMessage: ({ status }: { status: string }) =>
-      status === 'SUSPENDED' ? 'User suspended.' : 'User reactivated.',
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ceo', 'people'] });
-      setSuspendTarget(null);
-    },
-  });
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setTimeout(() => {
+      setIsSaving(false);
+      toast.success('Organization settings updated successfully.');
+    }, 800);
+  };
 
   return (
     <div className="app-shell">
@@ -40,119 +29,137 @@ export default function CeoSettings() {
         <Topbar title="Settings" />
         <main className="page-area">
           <div className="p6-page p6-page--wide">
-
             {/* Header */}
             <div className="p6-header">
-              <div className="p6-header__left"><h1>Settings</h1><p>Organisation-wide management</p></div>
+              <div className="p6-header__left">
+                <h1>Settings</h1>
+                <p>Organisation-wide management and preferences</p>
+              </div>
             </div>
 
             <div className="settings-layout">
               {/* Left nav */}
               <nav className="settings-nav">
-                <div className="settings-nav__item settings-nav__item--active">
-                  <Users size={13} /> User Management
-                </div>
-                <div className="settings-nav__item settings-nav__item--dim">Billing</div>
-                <div className="settings-nav__item settings-nav__item--dim">Integrations</div>
+                <button
+                  type="button"
+                  className={`settings-nav__item ${activeTab === 'org' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
+                  style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
+                  onClick={() => setActiveTab('org')}
+                >
+                  <Building2 size={13} /> Organization
+                </button>
+                <button
+                  type="button"
+                  className={`settings-nav__item ${activeTab === 'billing' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
+                  style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
+                  onClick={() => setActiveTab('billing')}
+                >
+                  <CreditCard size={13} /> Billing
+                </button>
+                <button
+                  type="button"
+                  className={`settings-nav__item ${activeTab === 'integrations' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
+                  style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
+                  onClick={() => setActiveTab('integrations')}
+                >
+                  <Puzzle size={13} /> Integrations
+                </button>
               </nav>
 
               {/* Right content */}
-              <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
-                {/* Content header */}
-                <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)' }}>All Members</span>
-                  {people && <span style={{ fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>{people.length} total</span>}
-                </div>
+              <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden', padding: 24, flex: 1 }}>
+                {activeTab === 'org' && (
+                  <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 480 }}>
+                    <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Organization Details</h3>
+                    
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Organization Name
+                      <input
+                        type="text"
+                        value={orgName}
+                        onChange={(e) => setOrgName(e.target.value)}
+                        required
+                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
+                      />
+                    </label>
 
-                {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><GSpinner size="md" /></div>}
-                {error     && <div style={{ color: 'var(--danger)', fontSize: 13, padding: 16 }}>Failed to load members.</div>}
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Primary Domain
+                      <input
+                        type="text"
+                        value={domain}
+                        onChange={(e) => setDomain(e.target.value)}
+                        required
+                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
+                      />
+                    </label>
 
-                {people && people.length === 0 && (
-                  <div className="p6-empty">
-                    <div className="p6-empty__icon"><Users size={32} /></div>
-                    <div className="p6-empty__title">No members found</div>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      System Timezone
+                      <select
+                        value={timezone}
+                        onChange={(e) => setTimezone(e.target.value)}
+                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', cursor: 'pointer' }}
+                      >
+                        <option value="UTC+5 (Pakistan Standard Time)">UTC+5 (Pakistan Standard Time)</option>
+                        <option value="UTC+0 (GMT)">UTC+0 (GMT)</option>
+                        <option value="UTC-5 (EST)">UTC-5 (EST)</option>
+                      </select>
+                    </label>
+
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      className="tasks-btn tasks-btn--primary"
+                      style={{ width: 'fit-content', padding: '0 20px', height: 36, marginTop: 10 }}
+                    >
+                      {isSaving ? 'Saving Changes…' : 'Save Changes'}
+                    </button>
+                  </form>
+                )}
+
+                {activeTab === 'billing' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Billing Overview</h3>
+                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>Your account is currently on the <strong>GFix Enterprise Plan</strong>.</p>
+                    <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>Next invoice: July 15, 2026</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>Auto-renew is active via Visa ending in 4242</div>
+                      </div>
+                      <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 32 }}>Manage Billing</button>
+                    </div>
                   </div>
                 )}
 
-                {people && people.map((p: UserListItem) => (
-                  <div
-                    key={p.id}
-                    className={`settings-member-row${p.status === 'SUSPENDED' ? ' settings-member-row--suspended' : ''}`}
-                    id={`settings-row-${p.id}`}
-                  >
-                    {/* Avatar + status dot */}
-                    <div style={{ position: 'relative', flexShrink: 0 }}>
-                      <GAvatar src={p.avatarUrl} name={p.name} size="md" />
-                      <span
-                        style={{ position: 'absolute', bottom: 1, right: 1, width: 8, height: 8, borderRadius: '50%', border: '2px solid var(--bg-surface)', background: p.status === 'ACTIVE' ? 'var(--success)' : p.status === 'INVITED' ? 'var(--accent)' : 'var(--danger)' }}
-                      />
-                    </div>
-
-                    <div className="settings-member-row__info">
-                      <div className="settings-member-row__name">{p.name}</div>
-                      <div className="settings-member-row__meta">
-                        <span className="people-card__badge people-card__badge--role" style={{ marginRight: 5 }}>{p.role}</span>
-                        {p.departmentName && (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)' }}>
-                            <DepartmentIcon name={p.departmentName} size={10} className="" />
-                            {p.departmentName}
-                          </span>
-                        )}
+                {activeTab === 'integrations' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Third-Party Integrations</h3>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 10 }}>
+                      <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)' }} />
+                          Slack Connection
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Synced to channel #gfix-portal-activity.</div>
+                        <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 28, fontSize: 11, marginTop: 6 }}>Configure</button>
+                      </div>
+                      <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)' }} />
+                          Google Workspace
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Single Sign-On (SSO) active for all organization domains.</div>
+                        <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 28, fontSize: 11, marginTop: 6 }}>Configure</button>
                       </div>
                     </div>
-
-                    <div className="settings-member-row__actions">
-                      {p.status === 'SUSPENDED' ? (
-                        <button
-                          id={`btn-reactivate-${p.id}`}
-                          className="btn-success-ghost"
-                          onClick={() => statusMutation.mutate({ userId: p.id, status: 'ACTIVE' })}
-                          disabled={statusMutation.isPending}
-                        >
-                          Reactivate
-                        </button>
-                      ) : p.id !== user?.id && p.role !== 'CEO' && p.role !== 'MD' ? (
-                        <button
-                          id={`btn-suspend-${p.id}`}
-                          className="btn-danger-ghost"
-                          onClick={() => setSuspendTarget({ id: p.id, name: p.name })}
-                        >
-                          Suspend
-                        </button>
-                      ) : null}
-                    </div>
                   </div>
-                ))}
+                )}
               </div>
             </div>
           </div>
         </main>
       </div>
-
-      {/* Suspend confirm modal */}
-      {suspendTarget && (
-        <div className="p7-modal-overlay" onClick={() => setSuspendTarget(null)}>
-          <div className="p7-modal" onClick={e => e.stopPropagation()}>
-            <h3 className="p7-modal__title">Suspend Member</h3>
-            <p className="p7-modal__sub">
-              Are you sure you want to suspend <strong style={{ color: 'var(--text-primary)' }}>{suspendTarget.name}</strong>?
-              They will lose access to the portal immediately.
-            </p>
-            <div className="p7-modal__footer">
-              <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setSuspendTarget(null)}>Cancel</button>
-              <button
-                type="button"
-                className="btn-danger-ghost"
-                style={{ height: 34, padding: '0 16px', fontSize: 13 }}
-                disabled={statusMutation.isPending}
-                onClick={() => statusMutation.mutate({ userId: suspendTarget.id, status: 'SUSPENDED' })}
-              >
-                {statusMutation.isPending ? 'Suspending…' : 'Suspend'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

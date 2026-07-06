@@ -677,6 +677,11 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
     const pointsValue  = points !== undefined ? points : task.points;
     const mappedPriority = priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : priority === 'LOW' ? 1 : undefined;
 
+    if (prevStatus === TaskStatus.DONE && status !== undefined && status !== TaskStatus.DONE) {
+      res.status(400).json({ message: 'Completed tasks cannot be moved out of DONE status.' });
+      return;
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const saved = await tx.task.update({
         where: { id },
@@ -909,9 +914,11 @@ export async function getLeaderAttendance(req: AuthRequest, res: Response): Prom
       return;
     }
 
+    const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
     const records = await fetchAttendanceList({
       monthParam,
       departmentId: leader.departmentId,
+      offsetMinutes,
     });
 
     res.json(records);

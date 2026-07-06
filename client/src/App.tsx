@@ -21,7 +21,6 @@ const CeoPeople        = lazy(() => import('./pages/ceo/CeoPeople'));
 const CeoTasks         = lazy(() => import('./pages/ceo/CeoTasks'));
 const CeoTaskDetail    = lazy(() => import('./pages/ceo/CeoTaskDetail'));
 const CeoAttendance    = lazy(() => import('./pages/ceo/CeoAttendance'));
-const CeoLeaderboard   = lazy(() => import('./pages/ceo/CeoLeaderboard'));
 const CeoAnnouncementCreate = lazy(() => import('./pages/ceo/CeoAnnouncementCreate'));
 const CeoReviews       = lazy(() => import('./pages/ceo/CeoReviews'));
 const CeoReviewDetail  = lazy(() => import('./pages/ceo/CeoReviewDetail'));
@@ -37,7 +36,6 @@ const LeaderTaskDetail = lazy(() => import('./pages/leader/LeaderTaskDetail'));
 const LeaderMemberDetail = lazy(() => import('./pages/leader/LeaderMemberDetail'));
 const LeaderTaskCreate = lazy(() => import('./pages/leader/LeaderTaskCreate'));
 const LeaderAttendance = lazy(() => import('./pages/leader/LeaderAttendance'));
-const LeaderLeaderboard = lazy(() => import('./pages/leader/LeaderLeaderboard'));
 const LeaderAnnouncementCreate = lazy(() => import('./pages/leader/LeaderAnnouncementCreate'));
 const LeaderReviewsOverview = lazy(() => import('./pages/leader/LeaderReviewsOverview'));
 const LeaderReviewCreate = lazy(() => import('./pages/leader/LeaderReviewCreate'));
@@ -49,7 +47,6 @@ const TeamDashboard       = lazy(() => import('./pages/team/Dashboard'));
 const TeamTaskList        = lazy(() => import('./pages/team/TaskList'));
 const TeamTaskDetail      = lazy(() => import('./pages/team/TaskDetail'));
 const AttendanceHistory   = lazy(() => import('./pages/team/AttendanceHistory'));
-const Leaderboard         = lazy(() => import('./pages/team/Leaderboard'));
 const AnnouncementsList   = lazy(() => import('./pages/team/AnnouncementsList'));
 const AnnouncementDetail  = lazy(() => import('./pages/team/AnnouncementDetail'));
 const Reviews             = lazy(() => import('./pages/team/Reviews'));
@@ -162,9 +159,6 @@ export default function App() {
               <Route path="/ceo/leave" element={
                 <RequireAuth roles={['CEO', 'MD']}><CeoLeavePage /></RequireAuth>
               } />
-              <Route path="/ceo/leaderboard" element={
-                <RequireAuth roles={['CEO', 'MD']}><CeoLeaderboard /></RequireAuth>
-              } />
               <Route path="/ceo/announcements" element={
                 <RequireAuth roles={['CEO', 'MD']}><AnnouncementsList /></RequireAuth>
               } />
@@ -222,9 +216,6 @@ export default function App() {
               <Route path="/leader/reviews/new" element={
                 <RequireAuth roles={['LEADER']}><LeaderReviewCreate /></RequireAuth>
               } />
-              <Route path="/leader/leaderboard" element={
-                <RequireAuth roles={['LEADER']}><LeaderLeaderboard /></RequireAuth>
-              } />
               <Route path="/leader/chat" element={
                 <RequireAuth roles={['LEADER']}><LeaderChatPage /></RequireAuth>
               } />
@@ -257,9 +248,6 @@ export default function App() {
               } />
               <Route path="/team/leave" element={
                 <RequireAuth roles={['TEAM']}><TeamLeavePage /></RequireAuth>
-              } />
-              <Route path="/team/leaderboard" element={
-                <RequireAuth roles={['TEAM']}><Leaderboard /></RequireAuth>
               } />
               <Route path="/team/announcements" element={
                 <RequireAuth roles={['TEAM']}><AnnouncementsList /></RequireAuth>

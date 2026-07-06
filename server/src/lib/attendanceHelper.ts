@@ -1,12 +1,16 @@
 import { prisma } from './prisma';
 
-export async function autoMarkExpiredAsAbsent(userId?: string) {
-  const eighteenHoursAgo = new Date(Date.now() - 18 * 60 * 60 * 1000);
-  
+export async function autoMarkExpiredAsLate(userId?: string, offsetMinutes = 0) {
+  const now = new Date();
+  const todayLocal = new Date(now.getTime() - offsetMinutes * 60000);
+  const todayStr = todayLocal.toISOString().split('T')[0];
+  const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+
   const whereClause: any = {
-    checkIn: { not: null, lt: eighteenHoursAgo },
+    checkIn: { not: null },
     checkOut: null,
-    status: { not: 'ABSENT' },
+    date: { lt: todayDate },
+    status: { in: ['PRESENT', 'HALF_DAY'] },
   };
 
   if (userId) {
@@ -16,7 +20,7 @@ export async function autoMarkExpiredAsAbsent(userId?: string) {
   await prisma.attendance.updateMany({
     where: whereClause,
     data: {
-      status: 'ABSENT',
+      status: 'LATE',
     },
   });
 }

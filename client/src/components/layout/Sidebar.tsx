@@ -27,21 +27,21 @@ interface NavSection {
 const ceoSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/ceo/dashboard',     icon: LayoutDashboard }] },
   { title: 'Organization',  items: [{ label: 'Departments',  to: '/ceo/departments',   icon: Building2 }, { label: 'People', to: '/ceo/people', icon: Users }] },
-  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Attendance', to: '/ceo/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }, { label: 'Leaderboard', to: '/ceo/leaderboard', icon: Trophy }] },
+  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Attendance', to: '/ceo/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/ceo/reviews',       icon: Star }] },
 ];
 
 const leaderSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/leader/dashboard',     icon: LayoutDashboard }] },
-  { title: 'Management',    items: [{ label: 'My Team',      to: '/leader/team',          icon: Users }, { label: 'Tasks', to: '/leader/tasks', icon: CheckSquare }, { label: 'Attendance', to: '/leader/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/leader/leave', icon: Sun }, { label: 'Leaderboard', to: '/leader/leaderboard', icon: Trophy }] },
+  { title: 'Management',    items: [{ label: 'My Team',      to: '/leader/team',          icon: Users }, { label: 'Tasks', to: '/leader/tasks', icon: CheckSquare }, { label: 'Attendance', to: '/leader/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/leader/leave', icon: Sun }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/leader/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
 const teamSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/team/dashboard',     icon: LayoutDashboard }] },
-  { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Attendance', to: '/team/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }, { label: 'Leaderboard', to: '/team/leaderboard', icon: Trophy }] },
+  { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Attendance', to: '/team/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/team/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];

@@ -152,7 +152,6 @@ export default function LeaderTeam() {
                     <TableRow className="hover:bg-transparent border-border/60">
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Member</TableHead>
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Status</TableHead>
-                      <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">All-time Points</TableHead>
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Last Attendance</TableHead>
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground text-center w-[160px]">Actions</TableHead>
                     </TableRow>
@@ -179,9 +178,6 @@ export default function LeaderTeam() {
                         </TableCell>
                         <TableCell className="py-4 px-6">
                           <StatusBadge status={m.status} />
-                        </TableCell>
-                        <TableCell className="py-4 px-6 font-medium text-slate-700 dark:text-slate-300">
-                          {m.points.toLocaleString()} pts
                         </TableCell>
                         <TableCell className="py-4 px-6 text-sm text-muted-foreground dark:text-muted-foreground">
                           {formatDate(m.lastAttendance)}

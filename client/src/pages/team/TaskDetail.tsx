@@ -88,7 +88,6 @@ export default function TeamTaskDetail() {
     qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
     qc.invalidateQueries({ queryKey: ['tasks', 'list'] });
     qc.invalidateQueries({ queryKey: ['tasks', 'my-today'] });
-    qc.invalidateQueries({ queryKey: ['points', 'weekly'] });
   };
 
   const statusMutation = useAppMutation({
@@ -189,12 +188,6 @@ export default function TeamTaskDetail() {
                   <div>
                     <div className="task-meta-item__label"><Clock size={11} /> Due date</div>
                     <div className="task-meta-item__value">{formatDate(task.dueDate)}</div>
-                  </div>
-                  <div>
-                    <div className="task-meta-item__label">Points</div>
-                    <div className="task-meta-item__value task-meta-item__value--pts">
-                      {task.points > 0 ? `+${task.points}p` : '—'}
-                    </div>
                   </div>
                   <div>
                     <div className="task-meta-item__label">Priority</div>

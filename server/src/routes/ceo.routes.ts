@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyToken, requireRole } from '../middleware/auth';
-import { getCeoDashboard, getDepartments, createDepartment, getDepartmentDetail, updateDepartment, assignLead, getPeople, inviteUser, updateUserStatus, getTasks, getTaskById, getAttendance, getReviews, getReviewById, getChannels } from '../controllers/ceo.controller';
+import { getCeoDashboard, getDepartments, createDepartment, getDepartmentDetail, updateDepartment, assignLead, getPeople, inviteUser, updateUserStatus, updateUser, getTasks, getTaskById, getAttendance, getReviews, getReviewById, getChannels } from '../controllers/ceo.controller';
 
 const router = Router();
 
@@ -37,6 +37,9 @@ router.post('/people/invite', execAuth, inviteUser);
 
 // PATCH /api/ceo/people/:userId/status
 router.patch('/people/:userId/status', execAuth, updateUserStatus);
+
+// PATCH /api/ceo/people/:userId
+router.patch('/people/:userId', execAuth, updateUser);
 
 // GET /api/ceo/tasks
 router.get('/tasks', execAuth, getTasks);

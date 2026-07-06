@@ -159,7 +159,6 @@ export default function LeaderTaskList() {
                         <th>Status</th>
                         <th>Due Date</th>
                         <th>Points</th>
-                        <th style={{ width: 10 }}>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -178,26 +177,6 @@ export default function LeaderTaskList() {
                             <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
                             <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
                             <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
-                            <td>
-                              <div style={{ display: 'flex', gap: 4 }}>
-                                <button
-                                  className="tasks-btn tasks-btn--ghost"
-                                  style={{ width: 'auto', padding: '4px 6px' }}
-                                  title="Edit task"
-                                  onClick={(e) => { e.stopPropagation(); navigate(`/leader/tasks/${task.id}`); }}
-                                >
-                                  <Pencil size={14} />
-                                </button>
-                                <button
-                                  className="tasks-btn tasks-btn--ghost"
-                                  style={{ width: 'auto', padding: '4px 6px', color: 'var(--danger)' }}
-                                  title="Delete task"
-                                  onClick={(e) => { e.stopPropagation(); setDeletingTask(task); }}
-                                >
-                                  <Trash2 size={14} />
-                                </button>
-                              </div>
-                            </td>
                           </tr>
                         );
                       })}

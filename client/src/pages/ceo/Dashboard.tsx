@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { UserCheck, CheckSquare, Users, Trophy, ArrowRight } from 'lucide-react';
+import { UserCheck, CheckSquare, Users, ArrowRight } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { ceoDashboardApi } from '../../api/ceoDashboard';
@@ -96,17 +96,10 @@ export default function CeoDashboard() {
                     color="var(--warning)"
                     glowColor="var(--warning-muted)"
                   />
-                  <StatCard
-                    label="Top Performers"
-                    value={data.topPerformers.length}
-                    icon={Trophy}
-                    color="var(--accent)"
-                    glowColor="var(--accent-muted)"
-                  />
                 </div>
 
                 {/* ── Main body — departments + performers ── */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: 20, alignItems: 'start' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                   {/* Left: departments + chart */}
                   <div className="dash-section">
                     <h2 className="dash-section__title">Departments</h2>
@@ -187,41 +180,6 @@ export default function CeoDashboard() {
                           </BarChart>
                         </ResponsiveContainer>
                       </div>
-                    </div>
-                  </div>
-
-                  {/* Right: top performers */}
-                  <div className="dash-section">
-                    <h2 className="dash-section__title">Elite Performers</h2>
-                    <div className="dash-panel">
-                      {data.topPerformers.length === 0 ? (
-                        <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--text-tertiary)' }}>
-                          No performance data yet.
-                        </div>
-                      ) : (
-                        <div className="performer-list">
-                          {data.topPerformers.map((p, i) => {
-                            const rankCls =
-                              i === 0 ? 'performer-rank--1' :
-                              i === 1 ? 'performer-rank--2' :
-                              i === 2 ? 'performer-rank--3' : 'performer-rank--n';
-                            return (
-                              <div key={p.userId} className="performer-row">
-                                <div className={`performer-rank ${rankCls}`}>{i + 1}</div>
-                                <GAvatar src={p.avatarUrl} name={p.name} size="sm" />
-                                <div className="performer-info">
-                                  <div className="performer-name">{p.name}</div>
-                                  <div className="performer-dept">{p.departmentName ?? 'No dept'}</div>
-                                </div>
-                                <div className="performer-pts">
-                                  {p.points.toLocaleString()}
-                                  <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-tertiary)', marginLeft: 2 }}>pts</span>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>

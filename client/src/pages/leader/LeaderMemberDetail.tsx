@@ -68,7 +68,7 @@ export default function LeaderMemberDetail() {
                       id={`btn-dm-${user.id}`}
                       className="tasks-btn tasks-btn--ghost"
                       style={{ width: 'auto', height: 32, display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}
-                      onClick={() => openDm(user.id, user.name)}
+                      onClick={() => openDm.mutate(user.id)}
                     >
                       <MessageSquare size={13} /> Message
                     </button>
@@ -78,10 +78,6 @@ export default function LeaderMemberDetail() {
 
                   {/* Stats */}
                   <div className="profile-card__stats">
-                    <div className="profile-stat">
-                      <span className="profile-stat__val">{stats.allTimePoints}</span>
-                      <span className="profile-stat__label">All-time Points</span>
-                    </div>
                     <div className="profile-stat">
                       <span className="profile-stat__val">{stats.attendanceMonthPercent}%</span>
                       <span className="profile-stat__label">Attendance (month)</span>

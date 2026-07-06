@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { computeUnreadCount } from '../lib/chatHelpers';
@@ -502,6 +503,114 @@ export async function updateUserStatus(req: AuthRequest, res: Response): Promise
   }
 }
 
+// PATCH /api/ceo/people/:userId
+export async function updateUser(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const ceoId = req.userId!;
+    const targetUserId = req.params.userId as string;
+    const { name, email, avatarUrl, password, role, departmentId, status } = req.body;
+
+    const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
+    if (!targetUser) {
+      res.status(404).json({ message: 'User not found.' });
+      return;
+    }
+
+    const dataToUpdate: any = {};
+
+    if (name !== undefined) {
+      if (typeof name !== 'string' || !name.trim()) {
+        res.status(400).json({ message: 'Name cannot be empty.' });
+        return;
+      }
+      dataToUpdate.name = name.trim();
+    }
+
+    if (email !== undefined) {
+      if (typeof email !== 'string' || !email.trim()) {
+        res.status(400).json({ message: 'Email cannot be empty.' });
+        return;
+      }
+      const existingUser = await prisma.user.findUnique({ where: { email: email.trim() } });
+      if (existingUser && existingUser.id !== targetUserId) {
+        res.status(409).json({ message: 'A user with this email already exists.' });
+        return;
+      }
+      dataToUpdate.email = email.trim();
+    }
+
+    if (avatarUrl !== undefined) {
+      dataToUpdate.avatarUrl = avatarUrl === '' ? null : avatarUrl;
+    }
+
+    if (password !== undefined && password !== '') {
+      if (typeof password !== 'string' || password.length < 6) {
+        res.status(400).json({ message: 'Password must be at least 6 characters.' });
+        return;
+      }
+      dataToUpdate.passwordHash = await bcrypt.hash(password, 12);
+    }
+
+    if (role !== undefined) {
+      if (role !== 'CEO' && role !== 'MD' && role !== 'LEADER' && role !== 'TEAM') {
+        res.status(400).json({ message: 'Invalid role.' });
+        return;
+      }
+      dataToUpdate.role = role;
+    }
+
+    if (departmentId !== undefined) {
+      if (departmentId === null || departmentId === '') {
+        dataToUpdate.departmentId = null;
+      } else {
+        const dept = await prisma.department.findUnique({ where: { id: departmentId } });
+        if (!dept) {
+          res.status(404).json({ message: 'Department not found.' });
+          return;
+        }
+        dataToUpdate.departmentId = departmentId;
+      }
+    }
+
+    if (status !== undefined) {
+      if (status !== 'ACTIVE' && status !== 'SUSPENDED') {
+        res.status(400).json({ message: 'Invalid status. Must be ACTIVE or SUSPENDED.' });
+        return;
+      }
+      if (ceoId === targetUserId && status === 'SUSPENDED') {
+        res.status(400).json({ message: 'You cannot suspend your own account.' });
+        return;
+      }
+      dataToUpdate.isActive = status === 'ACTIVE';
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: targetUserId },
+      data: dataToUpdate,
+      include: {
+        department: { select: { name: true, color: true } }
+      }
+    });
+
+    res.json({
+      message: 'User updated successfully.',
+      user: {
+        id: updatedUser.id,
+        name: updatedUser.name,
+        email: updatedUser.email,
+        avatarUrl: updatedUser.avatarUrl,
+        role: updatedUser.role,
+        departmentName: updatedUser.department?.name || null,
+        departmentColor: updatedUser.department?.color || null,
+        status: updatedUser.isActive ? 'ACTIVE' : 'SUSPENDED',
+      }
+    });
+  } catch (err) {
+    console.error('[ceo/updateUser]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 // ─── All Tasks ─────────────────────────────────────────────────────────────
 
 // GET /api/ceo/tasks?status=&departmentId=&page=&pageSize=
@@ -558,10 +667,12 @@ export async function getAttendance(req: AuthRequest, res: Response): Promise<vo
   try {
     const monthParam = req.query.month as string | undefined;
     const departmentId = req.query.departmentId as string | undefined;
+    const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
 
     const records = await fetchAttendanceList({
       monthParam,
       departmentId,
+      offsetMinutes,
     });
 
     res.json(records);
