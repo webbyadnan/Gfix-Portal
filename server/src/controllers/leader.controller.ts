@@ -774,9 +774,11 @@ export async function getLeaderAttendance(req: AuthRequest, res: Response): Prom
       return;
     }
 
+    const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
     const records = await fetchAttendanceList({
       monthParam,
       departmentId: leader.departmentId,
+      offsetMinutes,
     });
 
     res.json(records);

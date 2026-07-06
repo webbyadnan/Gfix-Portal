@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
-import { autoMarkExpiredAsAbsent } from '../lib/attendanceHelper';
+import { autoMarkExpiredAsLate } from '../lib/attendanceHelper';
 
 // Helper — strip time from a date to get a plain YYYY-MM-DD date
 function toDateOnly(d: Date): string {
@@ -32,13 +32,26 @@ async function getActiveRecord(userId: string) {
 export async function getMyStreak(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
-    await autoMarkExpiredAsAbsent(userId);
     const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
+    await autoMarkExpiredAsLate(userId, offsetMinutes);
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { createdAt: true },
+    });
+
+    if (!user) {
+      res.status(404).json({ message: 'User not found' });
+      return;
+    }
 
     const now = new Date();
     const todayLocal = new Date(now.getTime() - offsetMinutes * 60000);
     const todayStr = toDateOnly(todayLocal);
     const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+
+    const userCreatedLocal = new Date(user.createdAt.getTime() - offsetMinutes * 60000);
+    const userCreatedStr = toDateOnly(userCreatedLocal);
 
     // Fetch last 30 days of attendance (enough to calculate streak)
     const thirtyDaysAgo = new Date(todayDate.getTime() - 29 * 24 * 60 * 60 * 1000);
@@ -61,10 +74,16 @@ export async function getMyStreak(req: AuthRequest, res: Response): Promise<void
       d.setDate(todayLocal.getDate() - i);
       const ds = toDateOnly(d);
       const rec = recordMap.get(ds);
+
+      let status: string | null = null;
+      if (ds >= userCreatedStr) {
+        status = rec?.status ?? 'ABSENT';
+      }
+
       lastSevenDays.push({
         date: ds,
         present: !!rec && rec.status !== 'ABSENT',
-        status: rec?.status ?? null,
+        status: status,
       });
     }
 
@@ -73,6 +92,11 @@ export async function getMyStreak(req: AuthRequest, res: Response): Promise<void
     const cur = new Date(todayLocal);
     while (true) {
       const ds = toDateOnly(cur);
+      
+      if (ds < userCreatedStr) {
+        break;
+      }
+
       const rec = recordMap.get(ds);
       if (rec && rec.status !== 'ABSENT') {
         streak++;
@@ -81,6 +105,9 @@ export async function getMyStreak(req: AuthRequest, res: Response): Promise<void
         if (ds === todayStr) {
           cur.setDate(cur.getDate() - 1);
           const yesterdayDs = toDateOnly(cur);
+          if (yesterdayDs < userCreatedStr) {
+            break;
+          }
           const yesterdayRec = recordMap.get(yesterdayDs);
           if (yesterdayRec && yesterdayRec.status !== 'ABSENT') {
             continue;
@@ -234,7 +261,19 @@ export async function checkOut(req: AuthRequest, res: Response): Promise<void> {
 export async function getMyHistory(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
-    await autoMarkExpiredAsAbsent(userId);
+    const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
+    await autoMarkExpiredAsLate(userId, offsetMinutes);
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { createdAt: true },
+    });
+
+    if (!user) {
+      res.status(404).json({ message: 'User not found' });
+      return;
+    }
+
     const { month } = req.query as { month?: string };
 
     // Parse YYYY-MM or default to current month
@@ -245,14 +284,16 @@ export async function getMyHistory(req: AuthRequest, res: Response): Promise<voi
       [year, monthNum] = month.split('-').map(Number);
     } else {
       const now = new Date();
-      year     = now.getFullYear();
-      monthNum = now.getMonth() + 1;
+      const localNow = new Date(now.getTime() - offsetMinutes * 60000);
+      year     = localNow.getUTCFullYear();
+      monthNum = localNow.getUTCMonth() + 1;
     }
 
     // Clamp: don't allow future months
     const now = new Date();
+    const localNow = new Date(now.getTime() - offsetMinutes * 60000);
     const requestedFirst = new Date(year, monthNum - 1, 1);
-    const currentFirst   = new Date(now.getFullYear(), now.getMonth(), 1);
+    const currentFirst   = new Date(localNow.getFullYear(), localNow.getMonth(), 1);
     if (requestedFirst > currentFirst) {
       res.status(400).json({ message: 'Cannot query future months' });
       return;
@@ -281,7 +322,40 @@ export async function getMyHistory(req: AuthRequest, res: Response): Promise<voi
       },
     });
 
-    res.json(records);
+    const todayStr = toDateOnly(localNow);
+    const userCreatedLocal = new Date(user.createdAt.getTime() - offsetMinutes * 60000);
+    const userCreatedStr = toDateOnly(userCreatedLocal);
+
+    // Build a map: dateString → attendance record
+    const recordsMap = new Map(records.map((r) => [toDateOnly(r.date), r]));
+    const mergedRecords = [];
+
+    // Loop over every day of the month
+    for (let day = 1; day <= lastDay; day++) {
+      const dayStr = `${year}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      
+      // Only include if date is >= userCreatedStr AND <= todayStr
+      if (dayStr >= userCreatedStr && dayStr <= todayStr) {
+        const existing = recordsMap.get(dayStr);
+        if (existing) {
+          mergedRecords.push(existing);
+        } else {
+          mergedRecords.push({
+            id: `virtual-${userId}-${dayStr}`,
+            date: new Date(`${dayStr}T00:00:00.000Z`),
+            checkIn: null,
+            checkOut: null,
+            status: 'ABSENT',
+            note: null,
+          });
+        }
+      }
+    }
+
+    // Sort descending by date
+    mergedRecords.sort((a, b) => b.date.getTime() - a.date.getTime());
+
+    res.json(mergedRecords);
   } catch (err) {
     console.error('[attendance/getMyHistory]', err);
     res.status(500).json({ message: 'Internal server error' });

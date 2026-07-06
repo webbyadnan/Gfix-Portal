@@ -12,6 +12,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 import { connectSocket, disconnectSocket } from '../lib/socketClient';
+import { apiClient } from '../api/client';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -21,12 +22,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const savedToken = localStorage.getItem('gfix_token');
     const savedUser = localStorage.getItem('gfix_user');
-    if (savedToken && savedUser) {
+
+    const syncProfile = async () => {
+      try {
+        const { data: latestUser } = await apiClient.get('/api/profile/me');
+        const mergedUser = {
+          ...JSON.parse(savedUser || '{}'),
+          ...latestUser,
+        };
+        localStorage.setItem('gfix_user', JSON.stringify(mergedUser));
+        setUser(mergedUser);
+      } catch (err) {
+        console.error('Failed to sync profile', err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (savedToken) {
       setToken(savedToken);
-      setUser(JSON.parse(savedUser));
+      if (savedUser) {
+        setUser(JSON.parse(savedUser));
+      }
       connectSocket(savedToken);
+      syncProfile();
+    } else {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }, []);
 
   const login = (newToken: string, newUser: AuthUser) => {
