@@ -179,6 +179,7 @@ export default function CeoDashboard() {
                             <Bar yAxisId="right" dataKey="attendanceToday" name="Attendance (%)" fill="var(--success)" radius={[4, 4, 0, 0]} barSize={28} />
                           </BarChart>
                         </ResponsiveContainer>
+                      </div>
                     </div>
                   </div>
                 </div>

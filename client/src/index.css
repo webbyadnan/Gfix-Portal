@@ -349,10 +349,10 @@ tr:hover td { background: var(--surface-2); }
   }
 }
 /* -----------------------------------------------------------------------------
-   PHASE 8 — GLOBAL POLISH
+   PHASE 8 ï¿½ GLOBAL POLISH
 ----------------------------------------------------------------------------- */
 
-/* -- Focus rings (keyboard-only — never on mouse click) ------------------- */
+/* -- Focus rings (keyboard-only ï¿½ never on mouse click) ------------------- */
 :focus-visible {
   outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;

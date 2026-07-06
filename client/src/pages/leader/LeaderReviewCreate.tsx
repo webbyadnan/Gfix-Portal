@@ -126,7 +126,7 @@ export default function LeaderReviewCreate() {
                         <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>{label}</span>
                         <span style={{ fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--accent)', fontWeight: 600 }}>{ratings[key]} / 5</span>
                       </div>
-                      <Slider min={1} max={5} step={1} value={[ratings[key]]} onValueChange={([v]) => setRatings(prev => ({ ...prev, [key]: v }))} className="w-full" />
+                      <Slider min={1} max={5} step={1} value={[ratings[key]]} onValueChange={(val) => { const v = Array.isArray(val) ? val[0] : val; setRatings(prev => ({ ...prev, [key]: v })); }} className="w-full" />
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)' }}>
                         <span>1 – Needs Improvement</span><span>5 – Excellent</span>
                       </div>

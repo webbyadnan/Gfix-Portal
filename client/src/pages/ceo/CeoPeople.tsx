@@ -233,7 +233,7 @@ export default function CeoPeople() {
                         className="people-card__view-btn"
                         onClick={(e) => {
                           e.stopPropagation();
-                          openDm(p.id, p.name);
+                          openDm.mutate(p.id);
                         }}
                       >
                         Message →
