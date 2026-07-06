@@ -110,7 +110,6 @@ export default function CeoTasks() {
                       <th>Assignee</th>
                       <th>Status</th>
                       <th>Due Date</th>
-                      <th>Points</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -136,7 +135,6 @@ export default function CeoTasks() {
                           </td>
                           <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
                           <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{task.dueDate ? format(new Date(task.dueDate), 'MMM d, yyyy') : '—'}</td>
-                          <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
                         </tr>
                       );
                     })}

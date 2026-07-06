@@ -2,14 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Users, CheckSquare, Flame } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
-import { leaderApi, type TopPerformer } from '../../api/leader';
+import { leaderApi } from '../../api/leader';
 import { attendanceApi } from '../../api/attendance';
 import ActivityFeed from '../../components/shared/ActivityFeed';
 import { AttendanceWidget } from '../../components/shared/AttendanceWidget';
-import { GAvatar } from '../../components/ui/GAvatar';
 import { GSpinner } from '../../components/ui/GSpinner';
-import { GEmptyState } from '../../components/ui/GEmptyState';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import '../dashboard.css';
 
 // ── Stat card ─────────────────────────────────────────────────────────────────
@@ -34,24 +31,7 @@ function StatCard({
   );
 }
 
-// ── Performer row ─────────────────────────────────────────────────────────────
-function PerformerRow({ p }: { p: TopPerformer }) {
-  const rankCls =
-    p.rank === 1 ? 'performer-rank--1' :
-    p.rank === 2 ? 'performer-rank--2' :
-    p.rank === 3 ? 'performer-rank--3' : 'performer-rank--n';
 
-  return (
-    <div className="performer-row">
-      <div className={`performer-rank ${rankCls}`}>{p.rank}</div>
-      <GAvatar src={p.avatarUrl} name={p.name} size="sm" />
-      <div className="performer-info">
-        <div className="performer-name">{p.name}</div>
-      </div>
-      <div className="performer-pts">{p.points.toLocaleString()}<span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-tertiary)', marginLeft: 2 }}>pts</span></div>
-    </div>
-  );
-}
 
 // ── Attendance progress bar ───────────────────────────────────────────────────
 function AttendanceBar({ pct }: { pct: number }) {
@@ -154,50 +134,6 @@ export default function LeaderDashboard() {
                       </div>
                     </div>
 
-                    {/* Top performers */}
-                    <h2 className="dash-section__title" style={{ marginTop: 8 }}>Top Performers</h2>
-                    <div className="dash-panel">
-                      {data.topPerformers.length === 0 ? (
-                        <GEmptyState title="No data yet" description="No performance points recorded yet." />
-                      ) : (
-                        <>
-                          <div className="performer-list">
-                            {data.topPerformers.map((p) => (
-                              <PerformerRow key={p.userId} p={p} />
-                            ))}
-                          </div>
-
-                          {/* Bar chart */}
-                          <div style={{ height: 180, padding: '12px 16px 0' }}>
-                            <ResponsiveContainer width="100%" height="100%">
-                              <BarChart data={data.topPerformers} layout="vertical" margin={{ top: 0, right: 16, left: 16, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border)" />
-                                <XAxis type="number" hide />
-                                <YAxis
-                                  dataKey="name"
-                                  type="category"
-                                  axisLine={false}
-                                  tickLine={false}
-                                  tick={{ fontSize: 11, fill: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}
-                                  width={80}
-                                />
-                                <RechartsTooltip
-                                  cursor={{ fill: 'rgba(255,138,61,0.06)' }}
-                                  contentStyle={{
-                                    background: 'var(--bg-surface-2)',
-                                    borderColor: 'var(--border)',
-                                    color: 'var(--text-primary)',
-                                    borderRadius: 8,
-                                    fontSize: 12,
-                                  }}
-                                />
-                                <Bar dataKey="points" name="Points" fill="var(--accent)" radius={[0, 4, 4, 0]} barSize={14} />
-                              </BarChart>
-                            </ResponsiveContainer>
-                          </div>
-                        </>
-                      )}
-                    </div>
 
                     <ActivityFeed limit={5} />
                   </div>

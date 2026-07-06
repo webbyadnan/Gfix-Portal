@@ -146,7 +146,6 @@ export default function LeaderTaskList() {
                         <th>Assignee</th>
                         <th>Status</th>
                         <th>Due Date</th>
-                        <th>Points</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -164,7 +163,6 @@ export default function LeaderTaskList() {
                             </td>
                             <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
                             <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
-                            <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
                           </tr>
                         );
                       })}

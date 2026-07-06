@@ -50,7 +50,6 @@ export default function LeaderTaskDetail() {
   const [title,          setTitle]          = useState('');
   const [description,    setDescription]    = useState('');
   const [dueDate,        setDueDate]        = useState('');
-  const [points,         setPoints]         = useState(0);
   const [priority,       setPriority]       = useState<Priority>('MEDIUM');
   const [status,         setStatus]         = useState<TaskStatus>('TODO');
   const [assigneeId,     setAssigneeId]     = useState('');
@@ -74,7 +73,6 @@ export default function LeaderTaskDetail() {
     setTitle(task.title);
     setDescription(task.description ?? '');
     setDueDate(task.dueDate ? task.dueDate.split('T')[0] : '');
-    setPoints(task.points);
     setPriority(task.priority);
     setStatus(task.status);
     setAssigneeId(task.assigneeId ?? 'none');
@@ -102,7 +100,7 @@ export default function LeaderTaskDetail() {
     setSaveError('');
     saveMutation.mutate({
       title: title.trim(), description: description.trim() || undefined,
-      dueDate: dueDate || null, points: Number(points), priority, status,
+      dueDate: dueDate || null, priority, status,
       assigneeId: assigneeId === 'none' ? null : assigneeId,
     });
   };
@@ -207,10 +205,6 @@ export default function LeaderTaskDetail() {
                   <div>
                     <div className="task-create-form__label">Due Date</div>
                     <input id="task-due" type="date" value={dueDate} onChange={(e) => { setDueDate(e.target.value); markDirty(); }} />
-                  </div>
-                  <div>
-                    <div className="task-create-form__label">Points</div>
-                    <input id="task-points" type="number" min={0} value={points} onChange={(e) => { setPoints(Number(e.target.value)); markDirty(); }} />
                   </div>
                 </div>
 

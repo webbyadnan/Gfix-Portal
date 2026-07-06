@@ -1,11 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckSquare, Trophy, Clock, Zap, Flame } from 'lucide-react';
+import { CheckSquare, Trophy, Clock, Flame } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAuth } from '../../hooks/useAuth';
 import { tasksApi } from '../../api/tasks';
-import { pointsApi } from '../../api/points';
 import { attendanceApi } from '../../api/attendance';
 import type { Task } from '../../types';
 import ActivityFeed from '../../components/shared/ActivityFeed';
@@ -59,7 +58,6 @@ function TaskRow({ task, onClick }: { task: Task; onClick: () => void }) {
           <Clock size={11} style={{ display: 'inline', marginRight: 3 }} />
           {formatDueDate(task.dueDate)}
         </span>
-        {task.points > 0 && <span className="dash-task-row__pts">+{task.points}p</span>}
       </span>
     </button>
   );
@@ -103,11 +101,6 @@ export default function TeamDashboard() {
     queryFn: tasksApi.getMyTasksDueToday,
   });
 
-  const { data: points, isLoading: pointsLoading } = useQuery({
-    queryKey: ['points', 'weekly'],
-    queryFn: pointsApi.getMySummary,
-  });
-
   const { data: streakData, isLoading: streakLoading } = useQuery({
     queryKey: ['attendance', 'streak'],
     queryFn: attendanceApi.getMyStreak,
@@ -132,14 +125,6 @@ export default function TeamDashboard() {
 
             {/* Stats */}
             <div className="dash-stats">
-              <StatCard
-                label="Points This Week"
-                value={pointsLoading ? '—' : (points?.weeklyPoints ?? 0)}
-                meta={pointsLoading ? '' : `${points?.tasksCompleted ?? 0} tasks completed`}
-                icon={Zap}
-                color="var(--accent)"
-                glowColor="var(--accent-muted)"
-              />
               <StatCard
                 label="Tasks Due Today"
                 value={tasksLoading ? '—' : tasks.length}
