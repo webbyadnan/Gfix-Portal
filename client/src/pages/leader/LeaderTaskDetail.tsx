@@ -191,7 +191,7 @@ export default function LeaderTaskDetail() {
                 <div className="task-create-form__row">
                   <div>
                     <div className="task-create-form__label">Status</div>
-                    <select value={status} onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }}>
+                    <select value={status} onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }} disabled={task?.status === 'DONE'}>
                       {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
                   </div>

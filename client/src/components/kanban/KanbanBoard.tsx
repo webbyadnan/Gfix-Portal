@@ -116,7 +116,7 @@ export function KanbanBoard({ tasks, onTaskMove, isLoading, basePath = '/team/ta
                     )}
                     
                     {columnTasks.map((task, index) => (
-                      <Draggable key={task.id} draggableId={task.id} index={index}>
+                      <Draggable key={task.id} draggableId={task.id} index={index} isDragDisabled={task.status === 'DONE'}>
                         {(provided, snapshot) => (
                           <div
                             ref={provided.innerRef}
