@@ -954,11 +954,18 @@ export default function ChatPageBase({
 
             {/* Search */}
             <div className="chat-left__search">
-              <input
-                placeholder="Search…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+              <div className="chat-search-wrap">
+                <input
+                  placeholder="Search…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {search && (
+                  <button className="chat-search-clear" onClick={() => setSearch('')}>
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* List */}

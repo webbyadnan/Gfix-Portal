@@ -12,12 +12,13 @@ import '../phase6.css';
 export default function TeamProfile() {
   const { user, login } = useAuth();
   const [name, setName]         = useState('');
+  const [savedName, setSavedName] = useState('');
   const [email, setEmail]       = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (user) { setName(user.name); setEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); }
+    if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); }
   }, [user]);
 
   const avatarMutation = useAppMutation({
@@ -25,6 +26,17 @@ export default function TeamProfile() {
     successMessage: 'Profile picture updated!',
     onSuccess: () => { if (user) login(localStorage.getItem('gfix_token')!, { ...user, avatarUrl }); },
   });
+
+  const nameMutation = useAppMutation({
+    mutationFn: (newName: string) => profileApi.updateMyProfile({ name: newName }),
+    successMessage: 'Name updated!',
+    onSuccess: (_, newName) => {
+      setSavedName(newName);
+      if (user) login(localStorage.getItem('gfix_token')!, { ...user, name: newName });
+    },
+  });
+
+  const nameDirty = name.trim() !== savedName && name.trim().length > 0;
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -74,14 +86,21 @@ export default function TeamProfile() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                     Full Name
-                    <input readOnly disabled value={name} style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', opacity: 0.7, cursor: 'not-allowed' }} />
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <input value={name} onChange={(e) => setName(e.target.value)} style={{ flex: 1, height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
+                      {nameDirty && (
+                        <button className="tasks-btn tasks-btn--primary" style={{ whiteSpace: 'nowrap', height: 36 }} onClick={() => nameMutation.mutate(name.trim())} disabled={nameMutation.isPending}>
+                          {nameMutation.isPending ? 'Saving...' : 'Save'}
+                        </button>
+                      )}
+                    </div>
                   </label>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                     Email Address
                     <input readOnly disabled value={email} style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', opacity: 0.7, cursor: 'not-allowed' }} />
                   </label>
                   <p style={{ fontSize: 12, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', margin: 0 }}>
-                    Contact your department leader to update your name or email.
+                    Contact your admin to update your email.
                   </p>
                 </div>
               </div>

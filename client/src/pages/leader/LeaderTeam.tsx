@@ -16,6 +16,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../../components/ui/dialog';
+import '../tasks.css';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -131,7 +132,7 @@ export default function LeaderTeam() {
               <h1 className="text-3xl font-bold tracking-tight text-foreground">My Team</h1>
               <p className="text-muted-foreground mt-1 text-sm">Department members and their status</p>
             </div>
-            <button className="tasks-btn tasks-btn--primary w-full sm:w-auto" onClick={() => setShowModal(true)}>
+            <button className="tasks-btn tasks-btn--primary self-start sm:self-auto flex-shrink-0" onClick={() => setShowModal(true)}>
               <UserPlus size={15} /> Invite Team Member
             </button>
           </div>
