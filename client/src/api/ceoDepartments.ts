@@ -14,7 +14,15 @@ export const ceoDepartmentsApi = {
     return data;
   },
   
-  createDepartment: async (name: string): Promise<void> => {
-    await apiClient.post('/api/ceo/departments', { name });
+  createDepartment: async (name: string, color?: string): Promise<void> => {
+    await apiClient.post('/api/ceo/departments', { name, color });
+  },
+
+  updateDepartment: async (id: string, payload: { name?: string; color?: string }): Promise<void> => {
+    await apiClient.patch(`/api/ceo/departments/${id}`, payload);
+  },
+
+  deleteDepartment: async (id: string): Promise<void> => {
+    await apiClient.delete(`/api/ceo/departments/${id}`);
   }
 };

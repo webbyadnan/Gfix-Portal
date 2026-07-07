@@ -7,6 +7,7 @@ import { useAppMutation } from '../../hooks/useAppMutation';
 import { profileApi } from '../../api/profile';
 import { apiClient } from '../../api/client';
 import { GAvatar } from '../../components/ui/GAvatar';
+import '../tasks.css';
 import '../phase6.css';
 
 export default function TeamProfile() {
@@ -90,7 +91,7 @@ export default function TeamProfile() {
                       <input value={name} onChange={(e) => setName(e.target.value)} style={{ flex: 1, height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
                       {nameDirty && (
                         <button className="tasks-btn tasks-btn--primary" style={{ whiteSpace: 'nowrap', height: 36 }} onClick={() => nameMutation.mutate(name.trim())} disabled={nameMutation.isPending}>
-                          {nameMutation.isPending ? 'Saving...' : 'Save'}
+                          {nameMutation.isPending ? 'Saving…' : 'Save'}
                         </button>
                       )}
                     </div>

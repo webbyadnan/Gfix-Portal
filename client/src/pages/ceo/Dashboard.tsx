@@ -54,8 +54,8 @@ export default function CeoDashboard() {
           <div className="dash">
             {/* Greeting */}
             <div className="dash-greeting">
-              <h1 className="dash-greeting__title">Welcome, {user?.name?.split(' ')[0] ?? 'CEO'} 👋</h1>
-              <p className="dash-greeting__sub">GFix Digital — Organisation Overview</p>
+              <h1 className="dash-greeting__title">Welcome, {user?.name?.split(' ')[0] ?? 'CEO'}</h1>
+              <p className="dash-greeting__sub">GFix Digital Organisation Overview</p>
             </div>
 
             {/* Loading */}

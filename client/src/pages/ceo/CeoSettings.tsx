@@ -4,6 +4,7 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useToast } from '../../components/ui/Toast';
 import '../phase6.css';
+import '../tasks.css';
 
 export default function CeoSettings() {
   const toast = useToast();

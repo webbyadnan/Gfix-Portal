@@ -10,6 +10,7 @@ import { announcementsApi } from '../../api/announcements';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import '../phase6.css';
+import '../tasks.css';
 
 export default function CeoAnnouncementCreate() {
   const navigate = useNavigate();

@@ -190,13 +190,12 @@ export async function getDepartments(req: AuthRequest, res: Response): Promise<v
 // POST /api/ceo/departments
 export async function createDepartment(req: AuthRequest, res: Response): Promise<void> {
   try {
-    const { name } = req.body;
+    const { name, color } = req.body;
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
       res.status(400).json({ message: 'Department name is required.' });
       return;
     }
 
-    // Check if name already exists
     const existing = await prisma.department.findUnique({
       where: { name: name.trim() }
     });
@@ -205,15 +204,12 @@ export async function createDepartment(req: AuthRequest, res: Response): Promise
       return;
     }
 
-    // Assign color by rotating through the palette based on total count
-    const totalDepts = await prisma.department.count();
-    const color = PALETTE[totalDepts % PALETTE.length];
+    const deptColor = color && typeof color === 'string'
+      ? color
+      : PALETTE[await prisma.department.count() % PALETTE.length];
 
     const dept = await prisma.department.create({
-      data: {
-        name: name.trim(),
-        color,
-      }
+      data: { name: name.trim(), color: deptColor }
     });
 
     res.status(201).json(dept);
@@ -265,30 +261,63 @@ export async function getDepartmentDetail(req: AuthRequest, res: Response): Prom
 export async function updateDepartment(req: AuthRequest, res: Response): Promise<void> {
   try {
     const id = req.params.id as string;
-    const { name } = req.body;
+    const { name, color } = req.body;
 
-    if (!name || typeof name !== 'string' || name.trim().length === 0) {
-      res.status(400).json({ message: 'Department name is required.' });
-      return;
+    const dataToUpdate: any = {};
+
+    if (name !== undefined) {
+      if (typeof name !== 'string' || name.trim().length === 0) {
+        res.status(400).json({ message: 'Department name is required.' });
+        return;
+      }
+      const existing = await prisma.department.findUnique({
+        where: { name: name.trim() }
+      });
+      if (existing && existing.id !== id) {
+        res.status(409).json({ message: 'A department with this name already exists.' });
+        return;
+      }
+      dataToUpdate.name = name.trim();
     }
 
-    // Ensure we don't conflict with another department
-    const existing = await prisma.department.findUnique({
-      where: { name: name.trim() }
-    });
-    if (existing && existing.id !== id) {
-      res.status(409).json({ message: 'A department with this name already exists.' });
-      return;
+    if (color !== undefined) {
+      dataToUpdate.color = color;
     }
 
     const dept = await prisma.department.update({
       where: { id },
-      data: { name: name.trim() }
+      data: dataToUpdate
     });
 
     res.json(dept);
   } catch (err) {
     console.error('[ceo/updateDepartment]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/ceo/departments/:id
+export async function deleteDepartment(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+
+    const dept = await prisma.department.findUnique({ where: { id } });
+    if (!dept) {
+      res.status(404).json({ message: 'Department not found.' });
+      return;
+    }
+
+    // Unassign members first
+    await prisma.user.updateMany({
+      where: { departmentId: id },
+      data: { departmentId: null },
+    });
+
+    await prisma.department.delete({ where: { id } });
+
+    res.json({ message: 'Department deleted.' });
+  } catch (err) {
+    console.error('[ceo/deleteDepartment]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }
@@ -367,7 +396,7 @@ export async function getPeople(req: AuthRequest, res: Response): Promise<void> 
   try {
     const { departmentId } = req.query;
 
-    const whereClause: any = {};
+    const whereClause: any = { deletedAt: null };
     if (departmentId && typeof departmentId === 'string' && departmentId !== 'all') {
       whereClause.departmentId = departmentId;
     }
@@ -874,6 +903,35 @@ export async function getChannels(req: AuthRequest, res: Response): Promise<void
     res.json(formatted);
   } catch (err) {
     console.error('[ceo/getChannels]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/ceo/people/:userId
+export async function deleteUser(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const ceoId = req.userId!;
+    const targetUserId = req.params.userId as string;
+
+    if (ceoId === targetUserId) {
+      res.status(400).json({ message: 'You cannot delete your own account.' });
+      return;
+    }
+
+    const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
+    if (!targetUser) {
+      res.status(404).json({ message: 'User not found.' });
+      return;
+    }
+
+    await prisma.user.update({
+      where: { id: targetUserId },
+      data: { isActive: false, departmentId: null, deletedAt: new Date() },
+    });
+
+    res.json({ message: 'User deleted successfully.' });
+  } catch (err) {
+    console.error('[ceo/deleteUser]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

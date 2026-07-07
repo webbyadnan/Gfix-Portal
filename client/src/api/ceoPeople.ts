@@ -43,5 +43,9 @@ export const ceoPeopleApi = {
     status?: 'ACTIVE' | 'SUSPENDED';
   }): Promise<void> => {
     await apiClient.patch(`/api/ceo/people/${userId}`, payload);
+  },
+
+  deleteUser: async (userId: string): Promise<void> => {
+    await apiClient.delete(`/api/ceo/people/${userId}`);
   }
 };

@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Users, Upload, Link, Loader2 } from 'lucide-react';
+import { Search, Plus, Users, Upload, Link, Loader2, Trash2 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { ceoPeopleApi, type UserListItem } from '../../api/ceoPeople';
@@ -14,6 +14,7 @@ import { GSpinner } from '../../components/ui/GSpinner';
 import { useToast } from '../../components/ui/Toast';
 import { apiClient } from '../../api/client';
 import '../phase6.css';
+import '../tasks.css';
 
 function StatusDot({ status }: { status: UserListItem['status'] }) {
   const cls = status === 'ACTIVE' ? 'people-card__status-dot--active' : status === 'INVITED' ? 'people-card__status-dot--invited' : 'people-card__status-dot--suspended';
@@ -49,6 +50,7 @@ export default function CeoPeople() {
   const [editPassword, setEditPassword] = useState('');
   const [editError, setEditError] = useState('');
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -111,6 +113,16 @@ export default function CeoPeople() {
     },
     onError: (err: { response?: { data?: { message?: string } } }) => {
       setEditError(err.response?.data?.message ?? 'Failed to update user');
+    },
+  });
+
+  const deleteMutation = useAppMutation({
+    mutationFn: () => ceoPeopleApi.deleteUser(editingUser!.id),
+    successMessage: () => 'User deleted successfully.',
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['ceo', 'people'] });
+      setEditingUser(null);
+      setShowDeleteConfirm(false);
     },
   });
 
@@ -200,7 +212,7 @@ export default function CeoPeople() {
             </div>
 
             {/* Error or Loading */}
-            {isLoading && <div className="p6-loading"><GSpinner size="lg" /></div>}
+            {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><GSpinner size="lg" /></div>}
             {error && <div className="p6-error">Error loading people directory.</div>}
 
             {!isLoading && filtered.length === 0 && (
@@ -389,13 +401,40 @@ export default function CeoPeople() {
                 </label>
               )}
 
-              <div className="p7-modal__footer" style={{ marginTop: 10 }}>
-                <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setEditingUser(null)}>Cancel</button>
-                <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={updateMutation.isPending}>
-                  {updateMutation.isPending ? 'Saving…' : 'Save Changes'}
-                </button>
+              <div className="p7-modal__footer" style={{ marginTop: 10, justifyContent: 'space-between' }}>
+                <div>
+                  {editingUser.id !== user?.id && (
+                    <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', color: 'var(--danger)' }} onClick={() => setShowDeleteConfirm(true)}>
+                      <Trash2 size={13} /> Delete
+                    </button>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setEditingUser(null)}>Cancel</button>
+                  <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={updateMutation.isPending}>
+                    {updateMutation.isPending ? 'Saving…' : 'Save Changes'}
+                  </button>
+                </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete confirmation dialog */}
+      {showDeleteConfirm && editingUser && (
+        <div className="p7-modal-overlay" onClick={() => setShowDeleteConfirm(false)}>
+          <div className="p7-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 380 }}>
+            <h3 className="p7-modal__title">Delete Member</h3>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.5, margin: '8px 0 16px' }}>
+              Are you sure you want to permanently delete <strong>{editingUser.name}</strong>? They will be removed from the department and lose access. This action cannot be undone.
+            </p>
+            <div className="p7-modal__footer">
+              <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setShowDeleteConfirm(false)}>Cancel</button>
+              <button type="button" className="tasks-btn tasks-btn--primary" style={{ width: 'auto', background: 'var(--danger)', borderColor: 'var(--danger)' }} onClick={() => deleteMutation.mutate(undefined as any)} disabled={deleteMutation.isPending}>
+                {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}

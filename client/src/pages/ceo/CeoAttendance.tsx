@@ -13,6 +13,7 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { GSpinner } from '../../components/ui/GSpinner';
 import DepartmentIcon from '../../components/ui/GDepartmentIcon';
 import '../phase6.css';
+import '../tasks.css';
 
 const NOTE_MAX = 30;
 

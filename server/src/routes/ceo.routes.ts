@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyToken, requireRole } from '../middleware/auth';
-import { getCeoDashboard, getDepartments, createDepartment, getDepartmentDetail, updateDepartment, assignLead, getPeople, inviteUser, updateUserStatus, updateUser, getTasks, getTaskById, getAttendance, getReviews, getReviewById, getChannels } from '../controllers/ceo.controller';
+import { getCeoDashboard, getDepartments, createDepartment, getDepartmentDetail, updateDepartment, deleteDepartment, assignLead, getPeople, inviteUser, updateUserStatus, updateUser, deleteUser, getTasks, getTaskById, getAttendance, getReviews, getReviewById, getChannels } from '../controllers/ceo.controller';
 
 const router = Router();
 
@@ -25,6 +25,9 @@ router.get('/departments/:id', execAuth, getDepartmentDetail);
 // PATCH /api/ceo/departments/:id
 router.patch('/departments/:id', execAuth, updateDepartment);
 
+// DELETE /api/ceo/departments/:id
+router.delete('/departments/:id', execAuth, deleteDepartment);
+
 // POST /api/ceo/departments/:id/assign-lead
 // Judgment call: MD is permitted to assign leads. Since MD has cross-departmental operational oversight, managing department leadership falls squarely in their purview.
 router.post('/departments/:id/assign-lead', execAuth, assignLead);
@@ -40,6 +43,9 @@ router.patch('/people/:userId/status', execAuth, updateUserStatus);
 
 // PATCH /api/ceo/people/:userId
 router.patch('/people/:userId', execAuth, updateUser);
+
+// DELETE /api/ceo/people/:userId
+router.delete('/people/:userId', execAuth, deleteUser);
 
 // GET /api/ceo/tasks
 router.get('/tasks', execAuth, getTasks);
