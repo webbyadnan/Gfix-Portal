@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-export type ChannelType = 'DEPARTMENT' | 'DM' | 'ORG';
+export type ChannelType = 'DEPARTMENT' | 'DM' | 'ORG' | 'PROJECT';
 
 export interface LastMessage {
   content: string;

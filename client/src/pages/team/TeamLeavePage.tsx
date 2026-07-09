@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { TableSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { leaveApi, type CreateLeavePayload, type LeaveType } from '../../api/leave';
+import { GDatePicker } from '../../components/ui/GDatePicker';
 import { Calendar, Plus } from 'lucide-react';
 
 const STATUS_COLOR = {
@@ -86,21 +87,19 @@ export default function TeamLeavePage() {
                   <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label>Start Date</Label>
-                        <Input 
-                          type="date" 
-                          value={formData.startDate} 
-                          onChange={(e) => setFormData({...formData, startDate: e.target.value})}
-                          required
+                        <GDatePicker
+                          label="Start Date"
+                          value={formData.startDate}
+                          onChange={(val) => setFormData({...formData, startDate: val})}
+                          required={true}
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label>End Date</Label>
-                        <Input 
-                          type="date" 
-                          value={formData.endDate} 
-                          onChange={(e) => setFormData({...formData, endDate: e.target.value})}
-                          required
+                        <GDatePicker
+                          label="End Date"
+                          value={formData.endDate}
+                          onChange={(val) => setFormData({...formData, endDate: val})}
+                          required={true}
                         />
                       </div>
                     </div>

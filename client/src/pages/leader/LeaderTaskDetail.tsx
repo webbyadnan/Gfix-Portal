@@ -14,6 +14,7 @@ import { taskAttachmentsApi } from '../../api/taskAttachments';
 import type { TaskStatus } from '../../api/leaderTasks';
 import { GStatusBadge } from '../../components/ui/GStatusBadge';
 import { GSpinner } from '../../components/ui/GSpinner';
+import { GDatePicker } from '../../components/ui/GDatePicker';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
@@ -202,9 +203,13 @@ export default function LeaderTaskDetail() {
                 </div>
 
                 <div className="task-create-form__row">
-                  <div>
-                    <div className="task-create-form__label">Due Date</div>
-                    <input id="task-due" type="date" value={dueDate} onChange={(e) => { setDueDate(e.target.value); markDirty(); }} />
+                  <div className="w-full">
+                    <GDatePicker
+                      id="task-due"
+                      label="Due Date"
+                      value={dueDate}
+                      onChange={(val) => { setDueDate(val); markDirty(); }}
+                    />
                   </div>
                 </div>
 

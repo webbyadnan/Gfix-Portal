@@ -21,6 +21,7 @@ import commentsRoutes      from './routes/comments.routes';
 import attachmentsRoutes   from './routes/attachments.routes';
 import leaveRoutes         from './routes/leave';
 import { aiRoutes }          from './routes/ai';
+import teamProjectsRoutes    from './routes/teamProjects.routes';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -66,6 +67,7 @@ app.use('/api/tasks',        commentsRoutes);
 app.use('/api/tasks',        attachmentsRoutes);
 app.use('/api/leave',        leaveRoutes);
 app.use('/api/ai',           aiRoutes);
+app.use('/api/team/projects', teamProjectsRoutes);
 
 import http from 'http';
 import { initSocket } from './socket';

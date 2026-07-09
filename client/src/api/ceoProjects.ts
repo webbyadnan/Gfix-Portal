@@ -1,0 +1,149 @@
+import { apiClient } from './client';
+
+export interface ProjectLeader {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  role?: string;
+  department: { name: string; color: string; } | null;
+}
+
+export interface ProjectMemberUser {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  role: string;
+  department: { name: string; color: string; } | null;
+}
+
+export interface ProjectMember {
+  id: string;
+  projectId: string;
+  userId: string;
+  user: ProjectMemberUser;
+}
+
+export interface ProjectTask {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  status: 'TODO' | 'IN_PROGRESS' | 'DONE';
+  priority: 'LOW' | 'MEDIUM' | 'HIGH';
+  assigneeId: string;
+  dueDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  assignee: ProjectMemberUser;
+}
+
+export interface Project {
+  id: string;
+  title: string;
+  description: string | null;
+  deadline: string | null;
+  status: 'ACTIVE' | 'ARCHIVED';
+  progress: number;
+  leaderId: string;
+  chatChannelId: string | null;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  leader: ProjectLeader;
+  members: ProjectMember[];
+  tasks: ProjectTask[];
+}
+
+export interface ProjectUser {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  role: string;
+  department: {
+    id: string;
+    name: string;
+    color: string;
+  } | null;
+}
+
+export interface CreateProjectPayload {
+  title: string;
+  description?: string;
+  deadline?: string | null;
+  leaderId: string;
+  memberIds: string[];
+}
+
+export const ceoProjectsApi = {
+  getProjects: async (status: 'ACTIVE' | 'ARCHIVED'): Promise<Project[]> => {
+    const { data } = await apiClient.get<Project[]>(`/api/ceo/projects?status=${status}`);
+    return data;
+  },
+
+  getAllUsers: async (): Promise<ProjectUser[]> => {
+    const { data } = await apiClient.get<ProjectUser[]>('/api/ceo/users/all');
+    return data;
+  },
+
+  createProject: async (payload: CreateProjectPayload): Promise<Project> => {
+    const { data } = await apiClient.post<Project>('/api/ceo/projects', payload);
+    return data;
+  },
+
+  getProjectDetail: async (id: string): Promise<Project> => {
+    const { data } = await apiClient.get<Project>(`/api/ceo/projects/${id}`);
+    return data;
+  },
+
+  updateProject: async (
+    id: string,
+    payload: { title?: string; description?: string | null; deadline?: string | null }
+  ): Promise<Project> => {
+    const { data } = await apiClient.patch<Project>(`/api/ceo/projects/${id}`, payload);
+    return data;
+  },
+
+  updateProjectStatus: async (id: string, status: 'ACTIVE' | 'ARCHIVED'): Promise<Project> => {
+    const { data } = await apiClient.patch<Project>(`/api/ceo/projects/${id}/status`, { status });
+    return data;
+  },
+
+  addMember: async (id: string, userId: string): Promise<Project> => {
+    const { data } = await apiClient.post<Project>(`/api/ceo/projects/${id}/members`, { userId });
+    return data;
+  },
+
+  removeMember: async (id: string, userId: string): Promise<Project> => {
+    const { data } = await apiClient.delete<Project>(`/api/ceo/projects/${id}/members/${userId}`);
+    return data;
+  },
+
+  changeLeader: async (id: string, leaderId: string): Promise<Project> => {
+    const { data } = await apiClient.patch<Project>(`/api/ceo/projects/${id}/leader`, { leaderId });
+    return data;
+  },
+
+  createTask: async (
+    id: string,
+    payload: { title: string; description?: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; dueDate?: string | null; assigneeId: string }
+  ): Promise<ProjectTask> => {
+    const { data } = await apiClient.post<ProjectTask>(`/api/ceo/projects/${id}/tasks`, payload);
+    return data;
+  },
+
+  updateTask: async (
+    id: string,
+    taskId: string,
+    payload: {
+      title?: string;
+      description?: string | null;
+      priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+      dueDate?: string | null;
+      assigneeId?: string;
+      status?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+    }
+  ): Promise<ProjectTask> => {
+    const { data } = await apiClient.patch<ProjectTask>(`/api/ceo/projects/${id}/tasks/${taskId}`, payload);
+    return data;
+  },
+};

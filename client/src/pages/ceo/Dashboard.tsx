@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { UserCheck, CheckSquare, Users, ArrowRight } from 'lucide-react';
+import { UserCheck, CheckSquare, Users, ArrowRight, FolderKanban } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { ceoDashboardApi } from '../../api/ceoDashboard';
@@ -86,6 +86,13 @@ export default function CeoDashboard() {
                     label="Active Tasks"
                     value={data.activeTasks}
                     icon={CheckSquare}
+                    color="var(--accent)"
+                    glowColor="var(--accent-muted)"
+                  />
+                  <StatCard
+                    label="Active Projects"
+                    value={data.activeProjectsCount}
+                    icon={FolderKanban}
                     color="var(--accent)"
                     glowColor="var(--accent-muted)"
                   />
@@ -181,6 +188,47 @@ export default function CeoDashboard() {
                         </ResponsiveContainer>
                       </div>
                     </div>
+
+                    {/* Active Projects Widget */}
+                    <h2 className="dash-section__title" style={{ marginTop: 24 }}>Active Projects</h2>
+                    <div className="dash-panel" style={{ padding: 18 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        {data.activeProjects.map((project) => (
+                          <div key={project.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                              <Link to={`/ceo/projects/${project.id}`} style={{ fontWeight: 600, color: 'var(--text-primary)' }} className="hover:text-[var(--accent)] transition-colors">
+                                {project.title}
+                              </Link>
+                              <span style={{ fontSize: 11, color: 'var(--text-secondary)' }} className="font-mono">
+                                {Math.round(project.progress)}% Complete
+                              </span>
+                            </div>
+                            <div className="dash-progress-bar">
+                              <div 
+                                className="dash-progress-bar__fill" 
+                                style={{ width: `${Math.min(100, Math.max(0, project.progress))}%`, backgroundColor: 'var(--accent)' }}
+                              />
+                            </div>
+                            {project.deadline && (
+                              <span style={{ fontSize: 10, color: 'var(--text-tertiary)' }} className="font-mono">
+                                Due: {new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                        {data.activeProjects.length === 0 && (
+                          <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic', padding: '10px 0' }}>
+                            No active projects.
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, marginTop: 12 }}>
+                        <Link to="/ceo/projects" className="flex items-center gap-1 text-xs text-[var(--accent)] font-medium hover:underline">
+                          View all projects <ArrowRight size={12} style={{ display: 'inline' }} />
+                        </Link>
+                      </div>
+                    </div>
+
                   </div>
                 </div>
               </>

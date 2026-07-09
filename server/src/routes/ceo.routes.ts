@@ -1,6 +1,36 @@
 import { Router } from 'express';
 import { verifyToken, requireRole } from '../middleware/auth';
-import { getCeoDashboard, getDepartments, createDepartment, getDepartmentDetail, updateDepartment, deleteDepartment, assignLead, getPeople, inviteUser, updateUserStatus, updateUser, deleteUser, getTasks, getTaskById, getAttendance, getReviews, getReviewById, getChannels } from '../controllers/ceo.controller';
+import {
+  getCeoDashboard,
+  getDepartments,
+  createDepartment,
+  getDepartmentDetail,
+  updateDepartment,
+  deleteDepartment,
+  assignLead,
+  getPeople,
+  inviteUser,
+  updateUserStatus,
+  updateUser,
+  deleteUser,
+  getTasks,
+  getTaskById,
+  getAttendance,
+  getReviews,
+  getReviewById,
+  getChannels,
+  getAllActiveUsers,
+  getCeoProjects,
+  createProject,
+  getProjectDetail,
+  updateProject,
+  updateProjectStatus,
+  addProjectMember,
+  removeProjectMember,
+  changeProjectLeader,
+  createProjectTask,
+  updateProjectTask
+} from '../controllers/ceo.controller';
 
 const router = Router();
 
@@ -64,5 +94,18 @@ router.get('/reviews/:id', execAuth, getReviewById);
 
 // GET /api/ceo/chat/channels
 router.get('/chat/channels', execAuth, getChannels);
+
+// ─── Projects ───────────────────────────────────────────────────────────────
+router.get('/users/all', execAuth, getAllActiveUsers);
+router.get('/projects', execAuth, getCeoProjects);
+router.post('/projects', execAuth, createProject);
+router.get('/projects/:id', execAuth, getProjectDetail);
+router.patch('/projects/:id', execAuth, updateProject);
+router.patch('/projects/:id/status', execAuth, updateProjectStatus);
+router.post('/projects/:id/members', execAuth, addProjectMember);
+router.delete('/projects/:id/members/:userId', execAuth, removeProjectMember);
+router.patch('/projects/:id/leader', execAuth, changeProjectLeader);
+router.post('/projects/:id/tasks', execAuth, createProjectTask);
+router.patch('/projects/:id/tasks/:taskId', execAuth, updateProjectTask);
 
 export default router;

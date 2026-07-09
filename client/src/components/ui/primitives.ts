@@ -30,3 +30,7 @@ export { GDivider } from './GDivider';
 export type { DividerProps as GDividerProps } from './GDivider';
 
 export { GStatusBadge, GPriorityBadge } from './GStatusBadge';
+
+export { GDatePicker } from './GDatePicker';
+export type { GDatePickerProps } from './GDatePicker';
+

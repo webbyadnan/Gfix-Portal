@@ -19,11 +19,20 @@ export interface CeoDashboardTopPerformer {
   points: number;
 }
 
+export interface CeoDashboardActiveProject {
+  id: string;
+  title: string;
+  progress: number;
+  deadline: string | null;
+}
+
 export interface CeoDashboardResponse {
   orgAttendanceToday: number;
   activeTasks: number;
   departments: CeoDashboardDepartment[];
   topPerformers: CeoDashboardTopPerformer[];
+  activeProjectsCount: number;
+  activeProjects: CeoDashboardActiveProject[];
 }
 
 export const ceoDashboardApi = {

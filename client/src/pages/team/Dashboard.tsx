@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckSquare, Trophy, Clock, Flame } from 'lucide-react';
+import { CheckSquare, Trophy, Clock, Flame, ArrowRight } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAuth } from '../../hooks/useAuth';
 import { tasksApi } from '../../api/tasks';
 import { attendanceApi } from '../../api/attendance';
+import { teamProjectsApi } from '../../api/teamProjects';
 import type { Task } from '../../types';
 import ActivityFeed from '../../components/shared/ActivityFeed';
 import { AttendanceWidget } from '../../components/shared/AttendanceWidget';
@@ -101,10 +102,17 @@ export default function TeamDashboard() {
     queryFn: tasksApi.getMyTasksDueToday,
   });
 
+  const { data: projects = [], isLoading: projectsLoading } = useQuery({
+    queryKey: ['team', 'projects', 'active'],
+    queryFn: () => teamProjectsApi.getProjects('ACTIVE'),
+  });
+
   const { data: streakData, isLoading: streakLoading } = useQuery({
     queryKey: ['attendance', 'streak'],
     queryFn: attendanceApi.getMyStreak,
   });
+
+  const top3Projects = projects.slice(0, 3);
 
   const overdueCount = tasks.filter(isOverdue).length;
 
@@ -141,6 +149,68 @@ export default function TeamDashboard() {
                 color="var(--accent)"
                 glowColor="var(--accent-muted)"
               />
+            </div>
+
+            {/* My Projects widget */}
+            <div className="dash-section" style={{ marginTop: 8 }}>
+              <h2 className="dash-section__title">My Projects</h2>
+              <div className="dash-panel" style={{ padding: 18 }}>
+                {projectsLoading ? (
+                  <div style={{ display: 'flex', justifyContent: 'center', padding: 20 }}>
+                    <GSpinner size="sm" />
+                  </div>
+                ) : top3Projects.length === 0 ? (
+                  <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic', padding: '10px 0' }}>
+                    You are not assigned to any active projects.
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
+                    {top3Projects.map((project) => (
+                      <div key={project.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: 14 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {project.title}
+                          </span>
+                          <span style={{ fontSize: 11, color: 'var(--text-secondary)' }} className="font-mono">
+                            {Math.round(project.progress)}%
+                          </span>
+                        </div>
+                        <div className="dash-progress-bar">
+                          <div 
+                            className="dash-progress-bar__fill" 
+                            style={{ width: `${Math.min(100, Math.max(0, project.progress))}%`, backgroundColor: 'var(--accent)' }}
+                          />
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                          {project.deadline ? (
+                            <span style={{ fontSize: 10, color: 'var(--text-tertiary)' }} className="font-mono">
+                              Due: {new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                          ) : (
+                            <span style={{ fontSize: 10, color: 'var(--text-tertiary)' }}>No deadline</span>
+                          )}
+                          <button 
+                            onClick={() => navigate(`/team/projects/${project.id}`)}
+                            style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                            className="hover:underline"
+                          >
+                            Open Details
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, marginTop: 12 }}>
+                  <button 
+                    onClick={() => navigate('/team/projects')}
+                    style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--accent)', fontWeight: 600, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                    className="hover:underline"
+                  >
+                    View all <ArrowRight size={12} style={{ display: 'inline' }} />
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Main body */}

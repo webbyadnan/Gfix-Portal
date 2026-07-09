@@ -386,6 +386,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
           <div className="chat-thread-head__sub">
             {channel.type === 'DEPARTMENT' ? 'Department channel'
               : channel.type === 'ORG' ? 'Organisation'
+              : channel.type === 'PROJECT' ? 'Project channel'
               : 'Direct message'}
           </div>
         </div>
@@ -876,6 +877,7 @@ export default function ChatPageBase({
   }, [channels, search]);
 
   const deptChannels = filteredChannels.filter((ch) => ch.type === 'DEPARTMENT' || ch.type === 'ORG');
+  const projectChannels = filteredChannels.filter((ch) => ch.type === 'PROJECT');
 
   // Deduplicate DM channels: if multiple channels share the same other participant,
   // keep only the one with the most recent message (or highest createdAt)
@@ -991,10 +993,25 @@ export default function ChatPageBase({
                 </>
               )}
 
+              {/* Project channels */}
+              {projectChannels.length > 0 && (
+                <>
+                  <div className="chat-section-label" style={{ marginTop: deptChannels.length ? 8 : 0 }}>Project Channels</div>
+                  {projectChannels.map((ch) => (
+                    <ChannelRow
+                      key={ch.id}
+                      ch={ch}
+                      active={activeId === ch.id}
+                      onClick={() => handleSelectChannel(ch.id)}
+                    />
+                  ))}
+                </>
+              )}
+
               {/* DMs */}
               {dmChannels.length > 0 && (
                 <>
-                  <div className="chat-section-label" style={{ marginTop: deptChannels.length ? 8 : 0 }}>Direct Messages</div>
+                  <div className="chat-section-label" style={{ marginTop: (deptChannels.length || projectChannels.length) ? 8 : 0 }}>Direct Messages</div>
                   {dmChannels.map((ch) => (
                     <ChannelRow
                       key={ch.id}

@@ -1,0 +1,336 @@
+import { Response } from 'express';
+import { prisma } from '../lib/prisma';
+import { AuthRequest } from '../middleware/auth';
+
+// Helper to compute and update project progress
+async function recomputeProjectProgress(tx: any, projectId: string): Promise<number> {
+  const totalTasks = await tx.projectTask.count({
+    where: { projectId }
+  });
+
+  if (totalTasks === 0) {
+    await tx.project.update({
+      where: { id: projectId },
+      data: { progress: 0 }
+    });
+    return 0;
+  }
+
+  const doneTasks = await tx.projectTask.count({
+    where: { projectId, status: 'DONE' }
+  });
+
+  const progress = Math.round((doneTasks / totalTasks) * 100);
+  await tx.project.update({
+    where: { id: projectId },
+    data: { progress }
+  });
+  return progress;
+}
+
+// GET /api/leader/projects
+export async function getLeaderProjects(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId as string;
+    const status = req.query.status === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE';
+
+    const projects = await prisma.project.findMany({
+      where: {
+        leaderId,
+        status,
+      },
+      include: {
+        leader: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            department: { select: { name: true, color: true } }
+          }
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    res.json(projects);
+  } catch (err) {
+    console.error('[leader/getLeaderProjects]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/leader/projects/:id
+export async function getLeaderProjectDetail(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const leaderId = req.userId as string;
+
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: {
+        leader: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            role: true,
+            department: { select: { name: true, color: true } }
+          }
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          }
+        },
+        tasks: {
+          include: {
+            assignee: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    });
+
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    // 403 guard: check if the logged-in leader is the project leader
+    if (project.leaderId !== leaderId) {
+      res.status(403).json({ message: 'Access denied: You are not the leader of this project' });
+      return;
+    }
+
+    res.json(project);
+  } catch (err) {
+    console.error('[leader/getLeaderProjectDetail]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/leader/projects/:id/tasks
+export async function createLeaderProjectTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const leaderId = req.userId as string;
+    const { title, description, priority, dueDate, assigneeId } = req.body as {
+      title: string;
+      description?: string;
+      priority: 'LOW' | 'MEDIUM' | 'HIGH';
+      dueDate?: string | null;
+      assigneeId: string;
+    };
+
+    if (!title || typeof title !== 'string' || !title.trim()) {
+      res.status(400).json({ message: 'Task title is required' });
+      return;
+    }
+
+    if (!assigneeId) {
+      res.status(400).json({ message: 'Assignee is required' });
+      return;
+    }
+
+    if (!priority || !['LOW', 'MEDIUM', 'HIGH'].includes(priority)) {
+      res.status(400).json({ message: 'Valid priority is required' });
+      return;
+    }
+
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: { members: true }
+    });
+
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    // 403 guard: check if the logged-in leader is the project leader
+    if (project.leaderId !== leaderId) {
+      res.status(403).json({ message: 'Access denied: You are not the leader of this project' });
+      return;
+    }
+
+    if (project.status === 'ARCHIVED') {
+      res.status(400).json({ message: 'Cannot add tasks to an archived project' });
+      return;
+    }
+
+    const isMember = project.members.some(m => m.userId === assigneeId);
+    if (!isMember) {
+      res.status(400).json({ message: 'Assignee must be a project member' });
+      return;
+    }
+
+    const newTask = await prisma.$transaction(async (tx) => {
+      const task = await tx.projectTask.create({
+        data: {
+          projectId: id,
+          title: title.trim(),
+          description: description?.trim() || null,
+          priority,
+          dueDate: dueDate ? new Date(dueDate) : null,
+          assigneeId,
+          status: 'TODO'
+        },
+        include: {
+          assignee: {
+            select: {
+              id: true,
+              name: true,
+              avatarUrl: true,
+              role: true,
+              department: { select: { name: true, color: true } }
+            }
+          }
+        }
+      });
+
+      await recomputeProjectProgress(tx, id);
+      return task;
+    });
+
+    res.status(201).json(newTask);
+  } catch (err) {
+    console.error('[leader/createLeaderProjectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/leader/projects/:id/tasks/:taskId
+export async function updateLeaderProjectTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const taskId = req.params.taskId as string;
+    const leaderId = req.userId as string;
+    const { title, description, priority, dueDate, assigneeId, status } = req.body as {
+      title?: string;
+      description?: string | null;
+      priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+      dueDate?: string | null;
+      assigneeId?: string;
+      status?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+    };
+
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: { members: true }
+    });
+
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    // 403 guard: check if the logged-in leader is the project leader
+    if (project.leaderId !== leaderId) {
+      res.status(403).json({ message: 'Access denied: You are not the leader of this project' });
+      return;
+    }
+
+    if (project.status === 'ARCHIVED') {
+      res.status(400).json({ message: 'Cannot edit tasks of an archived project' });
+      return;
+    }
+
+    const task = await prisma.projectTask.findUnique({ where: { id: taskId } });
+    if (!task || task.projectId !== id) {
+      res.status(404).json({ message: 'Task not found in this project' });
+      return;
+    }
+
+    const data: any = {};
+    if (title !== undefined) {
+      if (!title.trim()) {
+        res.status(400).json({ message: 'Task title cannot be empty' });
+        return;
+      }
+      data.title = title.trim();
+    }
+    if (description !== undefined) {
+      data.description = description ? description.trim() : null;
+    }
+    if (priority !== undefined) {
+      if (!['LOW', 'MEDIUM', 'HIGH'].includes(priority)) {
+        res.status(400).json({ message: 'Invalid priority' });
+        return;
+      }
+      data.priority = priority;
+    }
+    if (dueDate !== undefined) {
+      data.dueDate = dueDate ? new Date(dueDate) : null;
+    }
+    if (assigneeId !== undefined) {
+      const isMember = project.members.some(m => m.userId === assigneeId);
+      if (!isMember) {
+        res.status(400).json({ message: 'Assignee must be a project member' });
+        return;
+      }
+      data.assigneeId = assigneeId;
+    }
+    if (status !== undefined) {
+      if (!['TODO', 'IN_PROGRESS', 'DONE'].includes(status)) {
+        res.status(400).json({ message: 'Invalid status' });
+        return;
+      }
+      data.status = status;
+    }
+
+    const updatedTask = await prisma.$transaction(async (tx) => {
+      const updated = await tx.projectTask.update({
+        where: { id: taskId },
+        data,
+        include: {
+          assignee: {
+            select: {
+              id: true,
+              name: true,
+              avatarUrl: true,
+              role: true,
+              department: { select: { name: true, color: true } }
+            }
+          }
+        }
+      });
+
+      await recomputeProjectProgress(tx, id);
+      return updated;
+    });
+
+    res.json(updatedTask);
+  } catch (err) {
+    console.error('[leader/updateLeaderProjectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

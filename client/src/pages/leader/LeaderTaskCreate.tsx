@@ -11,6 +11,7 @@ import { leaderTaskDetailApi, type CreateTaskPayload, type Priority } from '../.
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { GSpinner } from '../../components/ui/GSpinner';
+import { GDatePicker } from '../../components/ui/GDatePicker';
 import '../tasks.css';
 
 const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
@@ -104,9 +105,14 @@ export default function LeaderTaskCreate() {
                 </div>
 
                 <div className="task-create-form__row">
-                  <div>
-                    <label className="task-create-form__label" htmlFor="task-due">Due Date</label>
-                    <input id="task-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
+                  <div className="w-full">
+                    <GDatePicker
+                      id="task-due"
+                      label="Due Date"
+                      value={dueDate}
+                      onChange={setDueDate}
+                      required={true}
+                    />
                   </div>
                 </div>
 

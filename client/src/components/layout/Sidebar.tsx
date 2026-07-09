@@ -9,8 +9,9 @@ import { GTooltip } from '../ui/GTooltip';
 import {
   LayoutDashboard, Building2, Users, CheckSquare,
   Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
-  Settings, LogOut, User as UserIcon, Sun, Menu, X,
+  Settings, LogOut, User as UserIcon, Sun, Menu, X, FolderKanban,
 } from 'lucide-react';
+import { apiClient } from '../../api/client';
 import './Sidebar.css';
 
 interface NavItem {
@@ -26,7 +27,11 @@ interface NavSection {
 
 const ceoSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/ceo/dashboard',     icon: LayoutDashboard }] },
-  { title: 'Organization',  items: [{ label: 'Departments',  to: '/ceo/departments',   icon: Building2 }, { label: 'People', to: '/ceo/people', icon: Users }] },
+  { title: 'Management',    items: [
+      { label: 'People', to: '/ceo/people', icon: Users },
+      { label: 'Projects', to: '/ceo/projects', icon: FolderKanban },
+      { label: 'Departments',  to: '/ceo/departments',   icon: Building2 }
+  ] },
   { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Attendance', to: '/ceo/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/ceo/reviews',       icon: Star }] },
@@ -34,14 +39,21 @@ const ceoSections: NavSection[] = [
 
 const leaderSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/leader/dashboard',     icon: LayoutDashboard }] },
-  { title: 'Management',    items: [{ label: 'My Team',      to: '/leader/team',          icon: Users }, { label: 'Tasks', to: '/leader/tasks', icon: CheckSquare }, { label: 'Attendance', to: '/leader/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/leader/leave', icon: Sun }] },
+  { title: 'Management',    items: [{ label: 'My Team',      to: '/leader/team',          icon: Users }] },
+  { title: 'Work',          items: [
+      { label: 'Projects', to: '/leader/projects', icon: FolderKanban },
+      { label: 'Team Projects', to: '/team/projects', icon: FolderKanban },
+      { label: 'Tasks', to: '/leader/tasks', icon: CheckSquare },
+      { label: 'Attendance', to: '/leader/attendance', icon: Calendar },
+      { label: 'Leave/PTO', to: '/leader/leave', icon: Sun }
+  ] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/leader/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
 const teamSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/team/dashboard',     icon: LayoutDashboard }] },
-  { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Attendance', to: '/team/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }] },
+  { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Projects', to: '/team/projects', icon: FolderKanban }, { label: 'Attendance', to: '/team/attendance', icon: Calendar }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/team/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
@@ -71,9 +83,49 @@ export default function Sidebar() {
     setMobileOpen(false);
   }, [location.pathname]);
 
+  const [showLeaderProjects, setShowLeaderProjects] = useState(false);
+  const [showTeamProjects, setShowTeamProjects] = useState(false);
+
+  useEffect(() => {
+    if (user?.role === 'LEADER') {
+      Promise.all([
+        apiClient.get('/api/leader/projects?status=ACTIVE'),
+        apiClient.get('/api/leader/projects?status=ARCHIVED'),
+        apiClient.get('/api/team/projects?status=ACTIVE'),
+        apiClient.get('/api/team/projects?status=ARCHIVED')
+      ]).then(([activeRes, archivedRes, teamActiveRes, teamArchivedRes]) => {
+        const hasLeaderProjects = (activeRes.data?.length || 0) + (archivedRes.data?.length || 0) > 0;
+        setShowLeaderProjects(hasLeaderProjects);
+
+        const allTeamProjects = [...(teamActiveRes.data || []), ...(teamArchivedRes.data || [])];
+        const memberOnlyProjects = allTeamProjects.filter(p => p.leaderId !== user.id);
+        setShowTeamProjects(memberOnlyProjects.length > 0);
+      }).catch(err => console.error('Failed to check projects', err));
+    }
+  }, [user]);
+
   if (!user) return null;
 
-  const sections = sectionsMap[user.role];
+  let sections = sectionsMap[user.role];
+  if (user.role === 'LEADER') {
+    sections = sections.map(section => {
+      if (section.title === 'Work') {
+        return {
+          ...section,
+          items: section.items.filter(item => {
+            if (item.to === '/leader/projects') {
+              return showLeaderProjects;
+            }
+            if (item.to === '/team/projects') {
+              return showTeamProjects;
+            }
+            return true;
+          })
+        };
+      }
+      return section;
+    });
+  }
 
   const settingsPath = user.role === 'CEO' || user.role === 'MD' ? '/ceo/settings' : null;
 

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { verifyToken, requireRole } from '../middleware/auth';
 import { getLeaderDashboard, getTeamMembers, inviteTeamMember, updateTeamMember, removeTeamMember, getDeptTasks, getLeaderTask, updateLeaderTask, createLeaderTask, deleteLeaderTask, getLeaderAttendance, getLeaderReviewsOverview, createLeaderReview, getMemberDetail, approveTask, rejectTask } from '../controllers/leader.controller';
+import { getLeaderProjects, getLeaderProjectDetail, createLeaderProjectTask, updateLeaderProjectTask } from '../controllers/leaderProjects.controller';
 
 const router = Router();
 
@@ -55,5 +56,17 @@ router.get('/reviews/overview', getLeaderReviewsOverview);
 
 // POST /api/leader/reviews
 router.post('/reviews', createLeaderReview);
+
+// GET /api/leader/projects
+router.get('/projects', getLeaderProjects);
+
+// GET /api/leader/projects/:id
+router.get('/projects/:id', getLeaderProjectDetail);
+
+// POST /api/leader/projects/:id/tasks
+router.post('/projects/:id/tasks', createLeaderProjectTask);
+
+// PATCH /api/leader/projects/:id/tasks/:taskId
+router.patch('/projects/:id/tasks/:taskId', updateLeaderProjectTask);
 
 export default router;

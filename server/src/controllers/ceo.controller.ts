@@ -8,6 +8,8 @@ import { createAndSendInvite } from '../lib/inviteHelper';
 import { fetchTaskList } from '../lib/taskQuery';
 import { fetchAttendanceList } from '../lib/attendanceQuery';
 import { Role } from '@prisma/client';
+import { createNotification } from '../lib/notifications';
+import { sendProjectAssignmentEmail } from '../lib/mailer';
 
 // GET /api/ceo/dashboard
 export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<void> {
@@ -131,11 +133,29 @@ export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<
       };
     });
 
+    const activeProjectsCount = await prisma.project.count({
+      where: { status: 'ACTIVE' },
+    });
+
+    const activeProjects = await prisma.project.findMany({
+      where: { status: 'ACTIVE' },
+      take: 3,
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        progress: true,
+        deadline: true,
+      },
+    });
+
     res.json({
       orgAttendanceToday,
       activeTasks,
       departments,
       topPerformers,
+      activeProjectsCount,
+      activeProjects,
     });
   } catch (err) {
     console.error('[ceo/getCeoDashboard]', err);
@@ -840,8 +860,25 @@ export async function getChannels(req: AuthRequest, res: Response): Promise<void
       }
     });
 
-    // Combine them
-    let allChannels = [...deptChannels, ...dmChannels];
+    // 3. Fetch the user's project channels
+    const projectChannels = await prisma.chatChannel.findMany({
+      where: {
+        type: 'PROJECT',
+        members: { some: { userId } }
+      },
+      include: {
+        members: {
+          include: { user: { select: { id: true, name: true, avatarUrl: true } } }
+        },
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          include: { author: { select: { name: true } } }
+        }
+      }
+    });
+
+    let allChannels = [...deptChannels, ...dmChannels, ...projectChannels];
 
     // Filter out DM channels where the other member is no longer active
     allChannels = allChannels.filter((ch) => {
@@ -932,6 +969,979 @@ export async function deleteUser(req: AuthRequest, res: Response): Promise<void>
     res.json({ message: 'User deleted successfully.' });
   } catch (err) {
     console.error('[ceo/deleteUser]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/ceo/users/all
+export async function getAllActiveUsers(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const users = await prisma.user.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        name: true,
+        avatarUrl: true,
+        role: true,
+        department: {
+          select: {
+            id: true,
+            name: true,
+            color: true
+          }
+        }
+      },
+      orderBy: { name: 'asc' }
+    });
+    res.json(users);
+  } catch (err) {
+    console.error('[ceo/getAllActiveUsers]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/ceo/projects?status=ACTIVE|ARCHIVED
+export async function getCeoProjects(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const status = (req.query.status as string) === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE';
+    
+    const projects = await prisma.project.findMany({
+      where: { status },
+      include: {
+        leader: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            department: { select: { name: true, color: true } }
+          }
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    res.json(projects);
+  } catch (err) {
+    console.error('[ceo/getCeoProjects]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/ceo/projects
+export async function createProject(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const createdById = req.userId!;
+    const { title, description, deadline, leaderId, memberIds } = req.body as {
+      title: string;
+      description?: string;
+      deadline?: string | null;
+      leaderId: string;
+      memberIds: string[];
+    };
+
+    if (!title || typeof title !== 'string' || !title.trim()) {
+      res.status(400).json({ message: 'Project title is required.' });
+      return;
+    }
+
+    if (!leaderId) {
+      res.status(400).json({ message: 'Project leader is required.' });
+      return;
+    }
+
+    // Combine leader and memberIds, removing duplicates
+    const allMemberIds = Array.from(new Set([leaderId, ...memberIds]));
+
+    if (allMemberIds.length < 2) {
+      res.status(400).json({ message: 'At least 2 members total are required (including the leader).' });
+      return;
+    }
+
+    // Run in a transaction
+    const newProject = await prisma.$transaction(async (tx) => {
+      // 1. Create the ChatChannel of type 'PROJECT'
+      const channel = await tx.chatChannel.create({
+        data: {
+          name: title.trim(),
+          type: 'PROJECT',
+          members: {
+            create: allMemberIds.map((userId) => ({
+              userId,
+            })),
+          },
+        },
+      });
+
+      // 2. Create the Project
+      const project = await tx.project.create({
+        data: {
+          title: title.trim(),
+          description: description?.trim() || null,
+          deadline: deadline ? new Date(deadline) : null,
+          status: 'ACTIVE',
+          progress: 0,
+          leaderId,
+          createdById,
+          chatChannelId: channel.id,
+          members: {
+            create: allMemberIds.map((userId) => ({
+              userId,
+            })),
+          },
+        },
+        include: {
+          leader: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              avatarUrl: true,
+              department: { select: { name: true, color: true } }
+            }
+          },
+          members: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                  avatarUrl: true,
+                  role: true,
+                  department: { select: { name: true, color: true } }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      return project;
+    });
+
+    // Dispatch notifications and emails in the background
+    Promise.resolve().then(async () => {
+      try {
+        const leaderName = newProject.leader.name;
+        for (const member of newProject.members) {
+          const u = member.user;
+          const isLeader = u.id === leaderId;
+          const roleLabel = isLeader ? 'Project Lead' : 'Project Member';
+
+          // Determine navigation path based on member's role
+          let linkPath = `/team/projects/${newProject.id}`;
+          if (isLeader && u.role === 'LEADER') {
+            linkPath = `/leader/projects/${newProject.id}`;
+          } else if (u.role === 'CEO' || u.role === 'MD') {
+            linkPath = `/ceo/projects/${newProject.id}`;
+          }
+
+          // Send web notification
+          await createNotification({
+            userId: u.id,
+            type: 'ANNOUNCEMENT',
+            title: 'New Project Assignment',
+            body: `You have been added to the project: ${newProject.title} (${roleLabel})`,
+            linkPath,
+            entityId: newProject.id
+          }).catch(err => console.error(`Failed to notify user ${u.id}:`, err));
+
+          // Send email
+          await sendProjectAssignmentEmail({
+            toEmail: u.email,
+            toName: u.name,
+            projectTitle: newProject.title,
+            projectDescription: newProject.description || undefined,
+            projectDeadline: newProject.deadline ? newProject.deadline.toISOString() : null,
+            projectLeaderName: leaderName,
+            projectRole: roleLabel,
+            projectId: newProject.id
+          }).catch(err => console.error(`Failed to email user ${u.email}:`, err));
+        }
+      } catch (asyncErr) {
+        console.error('Error in post-project-creation background tasks:', asyncErr);
+      }
+    });
+
+    res.status(201).json(newProject);
+  } catch (err) {
+    console.error('[ceo/createProject]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// Helper to compute and update project progress
+async function recomputeProjectProgress(tx: any, projectId: string): Promise<number> {
+  const totalTasks = await tx.projectTask.count({
+    where: { projectId }
+  });
+
+  if (totalTasks === 0) {
+    await tx.project.update({
+      where: { id: projectId },
+      data: { progress: 0 }
+    });
+    return 0;
+  }
+
+  const doneTasks = await tx.projectTask.count({
+    where: { projectId, status: 'DONE' }
+  });
+
+  const progress = Math.round((doneTasks / totalTasks) * 100);
+  await tx.project.update({
+    where: { id: projectId },
+    data: { progress }
+  });
+  return progress;
+}
+
+// GET /api/ceo/projects/:id
+export async function getProjectDetail(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: {
+        leader: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            role: true,
+            department: { select: { name: true, color: true } }
+          }
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          }
+        },
+        tasks: {
+          include: {
+            assignee: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    });
+
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    res.json(project);
+  } catch (err) {
+    console.error('[ceo/getProjectDetail]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/projects/:id
+export async function updateProject(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const { title, description, deadline } = req.body as {
+      title?: string;
+      description?: string | null;
+      deadline?: string | null;
+    };
+
+    const project = await prisma.project.findUnique({ where: { id } });
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    if (project.status === 'ARCHIVED') {
+      res.status(400).json({ message: 'Archived projects cannot be edited' });
+      return;
+    }
+
+    const data: any = {};
+    if (title !== undefined) {
+      if (!title.trim()) {
+        res.status(400).json({ message: 'Title cannot be empty' });
+        return;
+      }
+      data.title = title.trim();
+    }
+    if (description !== undefined) {
+      data.description = description ? description.trim() : null;
+    }
+    if (deadline !== undefined) {
+      data.deadline = deadline ? new Date(deadline) : null;
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const p = await tx.project.update({
+        where: { id },
+        data,
+        include: {
+          leader: {
+            select: {
+              id: true,
+              name: true,
+              avatarUrl: true,
+              role: true,
+              department: { select: { name: true, color: true } }
+            }
+          },
+          members: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                  avatarUrl: true,
+                  role: true,
+                  department: { select: { name: true, color: true } }
+                }
+              }
+            }
+          },
+          tasks: {
+            include: {
+              assignee: {
+                select: {
+                  id: true,
+                  name: true,
+                  avatarUrl: true,
+                  role: true,
+                  department: { select: { name: true, color: true } }
+                }
+              }
+            },
+            orderBy: { createdAt: 'desc' }
+          }
+        }
+      });
+
+      if (title !== undefined && p.chatChannelId) {
+        await tx.chatChannel.update({
+          where: { id: p.chatChannelId },
+          data: { name: title.trim() }
+        });
+      }
+
+      return p;
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[ceo/updateProject]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/projects/:id/status
+export async function updateProjectStatus(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const { status } = req.body as { status: 'ACTIVE' | 'ARCHIVED' };
+
+    if (!status || (status !== 'ACTIVE' && status !== 'ARCHIVED')) {
+      res.status(400).json({ message: 'Invalid status' });
+      return;
+    }
+
+    const project = await prisma.project.findUnique({ where: { id } });
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    const updated = await prisma.project.update({
+      where: { id },
+      data: { status },
+      include: {
+        leader: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            role: true,
+            department: { select: { name: true, color: true } }
+          }
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          }
+        },
+        tasks: {
+          include: {
+            assignee: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[ceo/updateProjectStatus]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/ceo/projects/:id/members
+export async function addProjectMember(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const { userId } = req.body as { userId: string };
+
+    if (!userId) {
+      res.status(400).json({ message: 'User ID is required' });
+      return;
+    }
+
+    const project = await prisma.project.findUnique({ where: { id } });
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    if (project.status === 'ARCHIVED') {
+      res.status(400).json({ message: 'Cannot modify members of an archived project' });
+      return;
+    }
+
+    const existingMember = await prisma.projectMember.findUnique({
+      where: {
+        projectId_userId: {
+          projectId: id,
+          userId,
+        }
+      }
+    });
+
+    if (existingMember) {
+      res.status(400).json({ message: 'User is already a member of this project' });
+      return;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.projectMember.create({
+        data: {
+          projectId: id,
+          userId,
+        }
+      });
+
+      if (project.chatChannelId) {
+        const chMember = await tx.chatMember.findUnique({
+          where: {
+            channelId_userId: {
+              channelId: project.chatChannelId,
+              userId
+            }
+          }
+        });
+        if (!chMember) {
+          await tx.chatMember.create({
+            data: {
+              channelId: project.chatChannelId,
+              userId
+            }
+          });
+        }
+      }
+    });
+
+    const updatedProject = await prisma.project.findUnique({
+      where: { id },
+      include: {
+        leader: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            role: true,
+            department: { select: { name: true, color: true } }
+          }
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          }
+        },
+        tasks: {
+          include: {
+            assignee: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    });
+
+    res.json(updatedProject);
+  } catch (err) {
+    console.error('[ceo/addProjectMember]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/ceo/projects/:id/members/:userId
+export async function removeProjectMember(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const userId = req.params.userId as string;
+
+    const project = await prisma.project.findUnique({ where: { id } });
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    if (project.status === 'ARCHIVED') {
+      res.status(400).json({ message: 'Cannot modify members of an archived project' });
+      return;
+    }
+
+    if (project.leaderId === userId) {
+      res.status(400).json({ message: 'Cannot remove the project leader. Change the leader first.' });
+      return;
+    }
+
+    const member = await prisma.projectMember.findUnique({
+      where: {
+        projectId_userId: {
+          projectId: id,
+          userId,
+        }
+      }
+    });
+
+    if (!member) {
+      res.status(404).json({ message: 'Member not found in project' });
+      return;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.projectMember.delete({
+        where: {
+          projectId_userId: {
+            projectId: id,
+            userId,
+          }
+        }
+      });
+
+      if (project.chatChannelId) {
+        await tx.chatMember.deleteMany({
+          where: {
+            channelId: project.chatChannelId,
+            userId,
+          }
+        });
+      }
+    });
+
+    const updatedProject = await prisma.project.findUnique({
+      where: { id },
+      include: {
+        leader: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            role: true,
+            department: { select: { name: true, color: true } }
+          }
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          }
+        },
+        tasks: {
+          include: {
+            assignee: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    });
+
+    res.json(updatedProject);
+  } catch (err) {
+    console.error('[ceo/removeProjectMember]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/projects/:id/leader
+export async function changeProjectLeader(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const { leaderId } = req.body as { leaderId: string };
+
+    if (!leaderId) {
+      res.status(400).json({ message: 'Leader ID is required' });
+      return;
+    }
+
+    const project = await prisma.project.findUnique({ where: { id } });
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    if (project.status === 'ARCHIVED') {
+      res.status(400).json({ message: 'Cannot modify leader of an archived project' });
+      return;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.project.update({
+        where: { id },
+        data: { leaderId }
+      });
+
+      const member = await tx.projectMember.findUnique({
+        where: {
+          projectId_userId: {
+            projectId: id,
+            userId: leaderId
+          }
+        }
+      });
+      if (!member) {
+        await tx.projectMember.create({
+          data: {
+            projectId: id,
+            userId: leaderId
+          }
+        });
+      }
+
+      if (project.chatChannelId) {
+        const chMember = await tx.chatMember.findUnique({
+          where: {
+            channelId_userId: {
+              channelId: project.chatChannelId,
+              userId: leaderId
+            }
+          }
+        });
+        if (!chMember) {
+          await tx.chatMember.create({
+            data: {
+              channelId: project.chatChannelId,
+              userId: leaderId
+            }
+          });
+        }
+      }
+    });
+
+    const updatedProject = await prisma.project.findUnique({
+      where: { id },
+      include: {
+        leader: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            role: true,
+            department: { select: { name: true, color: true } }
+          }
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          }
+        },
+        tasks: {
+          include: {
+            assignee: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    });
+
+    res.json(updatedProject);
+  } catch (err) {
+    console.error('[ceo/changeProjectLeader]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/ceo/projects/:id/tasks
+export async function createProjectTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const { title, description, priority, dueDate, assigneeId } = req.body as {
+      title: string;
+      description?: string;
+      priority: 'LOW' | 'MEDIUM' | 'HIGH';
+      dueDate?: string | null;
+      assigneeId: string;
+    };
+
+    if (!title || typeof title !== 'string' || !title.trim()) {
+      res.status(400).json({ message: 'Task title is required' });
+      return;
+    }
+
+    if (!assigneeId) {
+      res.status(400).json({ message: 'Assignee is required' });
+      return;
+    }
+
+    if (!priority || !['LOW', 'MEDIUM', 'HIGH'].includes(priority)) {
+      res.status(400).json({ message: 'Valid priority is required' });
+      return;
+    }
+
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: { members: true }
+    });
+
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    if (project.status === 'ARCHIVED') {
+      res.status(400).json({ message: 'Cannot add tasks to an archived project' });
+      return;
+    }
+
+    const isMember = project.members.some(m => m.userId === assigneeId);
+    if (!isMember) {
+      res.status(400).json({ message: 'Assignee must be a project member' });
+      return;
+    }
+
+    const newTask = await prisma.$transaction(async (tx) => {
+      const task = await tx.projectTask.create({
+        data: {
+          projectId: id,
+          title: title.trim(),
+          description: description?.trim() || null,
+          priority,
+          dueDate: dueDate ? new Date(dueDate) : null,
+          assigneeId,
+          status: 'TODO'
+        },
+        include: {
+          assignee: {
+            select: {
+              id: true,
+              name: true,
+              avatarUrl: true,
+              role: true,
+              department: { select: { name: true, color: true } }
+            }
+          }
+        }
+      });
+
+      await recomputeProjectProgress(tx, id);
+      return task;
+    });
+
+    res.status(201).json(newTask);
+  } catch (err) {
+    console.error('[ceo/createProjectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/projects/:id/tasks/:taskId
+export async function updateProjectTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+    const taskId = req.params.taskId as string;
+    const { title, description, priority, dueDate, assigneeId, status } = req.body as {
+      title?: string;
+      description?: string | null;
+      priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+      dueDate?: string | null;
+      assigneeId?: string;
+      status?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+    };
+
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: { members: true }
+    });
+
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    if (project.status === 'ARCHIVED') {
+      res.status(400).json({ message: 'Cannot edit tasks of an archived project' });
+      return;
+    }
+
+    const task = await prisma.projectTask.findUnique({ where: { id: taskId } });
+    if (!task || task.projectId !== id) {
+      res.status(404).json({ message: 'Task not found in this project' });
+      return;
+    }
+
+    const data: any = {};
+    if (title !== undefined) {
+      if (!title.trim()) {
+        res.status(400).json({ message: 'Task title cannot be empty' });
+        return;
+      }
+      data.title = title.trim();
+    }
+    if (description !== undefined) {
+      data.description = description ? description.trim() : null;
+    }
+    if (priority !== undefined) {
+      if (!['LOW', 'MEDIUM', 'HIGH'].includes(priority)) {
+        res.status(400).json({ message: 'Invalid priority' });
+        return;
+      }
+      data.priority = priority;
+    }
+    if (dueDate !== undefined) {
+      data.dueDate = dueDate ? new Date(dueDate) : null;
+    }
+    if (assigneeId !== undefined) {
+      const isMember = project.members.some(m => m.userId === assigneeId);
+      if (!isMember) {
+        res.status(400).json({ message: 'Assignee must be a project member' });
+        return;
+      }
+      data.assigneeId = assigneeId;
+    }
+    if (status !== undefined) {
+      if (!['TODO', 'IN_PROGRESS', 'DONE'].includes(status)) {
+        res.status(400).json({ message: 'Invalid status' });
+        return;
+      }
+      data.status = status;
+    }
+
+    const updatedTask = await prisma.$transaction(async (tx) => {
+      const updated = await tx.projectTask.update({
+        where: { id: taskId },
+        data,
+        include: {
+          assignee: {
+            select: {
+              id: true,
+              name: true,
+              avatarUrl: true,
+              role: true,
+              department: { select: { name: true, color: true } }
+            }
+          }
+        }
+      });
+
+      await recomputeProjectProgress(tx, id);
+      return updated;
+    });
+
+    res.json(updatedTask);
+  } catch (err) {
+    console.error('[ceo/updateProjectTask]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }
