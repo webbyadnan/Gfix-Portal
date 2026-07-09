@@ -5,11 +5,9 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAuth } from '../../hooks/useAuth';
 import { tasksApi } from '../../api/tasks';
-import { attendanceApi } from '../../api/attendance';
 import { teamProjectsApi } from '../../api/teamProjects';
 import type { Task } from '../../types';
 import ActivityFeed from '../../components/shared/ActivityFeed';
-import { AttendanceWidget } from '../../components/shared/AttendanceWidget';
 import { GSpinner } from '../../components/ui/GSpinner';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
@@ -107,11 +105,6 @@ export default function TeamDashboard() {
     queryFn: () => teamProjectsApi.getProjects('ACTIVE'),
   });
 
-  const { data: streakData, isLoading: streakLoading } = useQuery({
-    queryKey: ['attendance', 'streak'],
-    queryFn: attendanceApi.getMyStreak,
-  });
-
   const top3Projects = projects.slice(0, 3);
 
   const overdueCount = tasks.filter(isOverdue).length;
@@ -140,14 +133,6 @@ export default function TeamDashboard() {
                 icon={CheckSquare}
                 color={overdueCount > 0 ? 'var(--danger)' : 'var(--success)'}
                 glowColor={overdueCount > 0 ? 'var(--danger-muted)' : 'var(--success-muted)'}
-              />
-              <StatCard
-                label="Attendance Streak"
-                value={streakLoading ? '—' : (streakData?.streak ?? 0)}
-                meta="consecutive days"
-                icon={Flame}
-                color="var(--accent)"
-                glowColor="var(--accent-muted)"
               />
             </div>
 
@@ -217,10 +202,6 @@ export default function TeamDashboard() {
             <div className="dash-body">
               {/* Left: tasks */}
               <div className="dash-section">
-                {/* Mark your attendance */}
-                <h2 className="dash-section__title">Mark your attendance</h2>
-                <AttendanceWidget />
-
                 <h2 className="dash-section__title">My Tasks Today</h2>
 
                 {tasksLoading && (

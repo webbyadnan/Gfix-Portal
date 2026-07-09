@@ -67,6 +67,7 @@ export default function LoginPage() {
   const formRef = useRef<HTMLDivElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const textPasswordRef = useRef<HTMLInputElement>(null);
 
   // Sync browser autofill values to React state on mount
   useEffect(() => {
@@ -149,7 +150,7 @@ export default function LoginPage() {
           >
             <div>
               <h2 className="auth-heading">Sign in</h2>
-              <p className="auth-sub">Internal access only — team members only.</p>
+              <p className="auth-sub">Internal access only.</p>
             </div>
 
             {/* Error message */}
@@ -194,18 +195,37 @@ export default function LoginPage() {
                   <input
                     ref={passwordRef}
                     id="login-password"
-                    type={showPassword ? 'text' : 'password'}
+                    type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="ginput-input"
                     placeholder=" "
                     autoComplete="current-password"
+                    style={{ display: showPassword ? 'none' : '' }}
+                  />
+                  <input
+                    ref={textPasswordRef}
+                    type="text"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="ginput-input"
+                    placeholder=" "
+                    autoComplete="current-password"
+                    style={{ display: showPassword ? '' : 'none' }}
                   />
                   <label htmlFor="login-password" className="ginput-label">Password</label>
                   <button
                     type="button"
                     className="ginput-pw-toggle"
-                    onClick={() => setShowPassword((v) => !v)}
+                    onClick={() => {
+                      setShowPassword((v) => {
+                        const next = !v;
+                        setTimeout(() => {
+                          (next ? textPasswordRef : passwordRef).current?.focus();
+                        }, 0);
+                        return next;
+                      });
+                    }}
                     tabIndex={-1}
                   >
                     {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -261,7 +281,7 @@ export default function LoginPage() {
           </motion.div>
         </div>
 
-        <p className="auth-bottom">GFix Digital internal portal — invite-only access.</p>
+        <p className="auth-bottom">GFix Digital internal portal invite-only access.</p>
       </div>
 
       {/* ── Right column ── */}

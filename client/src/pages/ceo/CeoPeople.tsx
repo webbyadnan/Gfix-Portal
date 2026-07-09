@@ -139,10 +139,7 @@ export default function CeoPeople() {
   };
 
   const handleCardClick = (p: UserListItem) => {
-    if (p.status === 'INVITED') {
-      toast.error('Invited members cannot be edited until they accept their invitation.');
-      return;
-    }
+    // Allow editing invited users as well
     setEditingUser(p);
     setEditName(p.name);
     setEditEmail(p.email);
@@ -274,17 +271,17 @@ export default function CeoPeople() {
                     style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
                 </label>
               ))}
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <label className="p7-modal__select-wrap" style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Role
-                <select value={inviteRole} onChange={e => setInviteRole(e.target.value as 'LEADER' | 'TEAM')}
+                <select className="p7-modal__select" value={inviteRole} onChange={e => setInviteRole(e.target.value as 'LEADER' | 'TEAM')}
                   style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}>
                   <option value="TEAM">Team Member</option>
                   <option value="LEADER">Leader</option>
                 </select>
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <label className="p7-modal__select-wrap" style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Department <span style={{ color: 'var(--danger)' }}>*</span>
-                <select value={inviteDept} onChange={e => setInviteDept(e.target.value)}
+                <select className="p7-modal__select" value={inviteDept} onChange={e => setInviteDept(e.target.value)}
                   style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}>
                   <option value="">Select department…</option>
                   {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}

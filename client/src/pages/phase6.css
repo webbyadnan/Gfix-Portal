@@ -799,18 +799,41 @@
   position: fixed; inset: 0;
   background: rgba(0,0,0,0.55);
   display: flex; align-items: center; justify-content: center;
+  padding: 15px;
   z-index: 1000;
   backdrop-filter: blur(2px);
+  overflow-y: auto;
 }
 .p7-modal {
+  position: relative;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  width: min(480px, 94vw);
+  width: min(480px, calc(100vw - 32px));
+  max-height: min(92vh, calc(100vh - 32px));
   padding: 28px 28px 24px;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.p7-modal select,
+.p7-modal input,
+.p7-modal textarea {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.p7-modal select {
+  width: 100%;
+}
+.p7-modal__select-wrap {
+  width: 100%;
+  max-width: 100%;
+}
+.p7-modal__select {
+  width: 100% !important;
+  max-width: 100% !important;
 }
 .p7-modal__title {
   font-size: 17px;

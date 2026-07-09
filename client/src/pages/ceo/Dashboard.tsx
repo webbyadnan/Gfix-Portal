@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { UserCheck, CheckSquare, Users, ArrowRight, FolderKanban } from 'lucide-react';
+import { CheckSquare, Users, ArrowRight, FolderKanban } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { ceoDashboardApi } from '../../api/ceoDashboard';
@@ -75,13 +75,6 @@ export default function CeoDashboard() {
               <>
                 {/* ── 4-stat row ── */}
                 <div className="dash-stats">
-                  <StatCard
-                    label="Org Attendance"
-                    value={`${data.orgAttendanceToday}%`}
-                    icon={UserCheck}
-                    color="var(--success)"
-                    glowColor="var(--success-muted)"
-                  />
                   <StatCard
                     label="Active Tasks"
                     value={data.activeTasks}
@@ -163,13 +156,6 @@ export default function CeoDashboard() {
                               axisLine={false}
                               tickLine={false}
                             />
-                            <YAxis
-                              yAxisId="right"
-                              orientation="right"
-                              tick={{ fontSize: 11, fill: 'var(--text-secondary)' }}
-                              axisLine={false}
-                              tickLine={false}
-                            />
                             <RechartsTooltip
                               contentStyle={{
                                 background: 'var(--bg-surface-2)',
@@ -183,7 +169,6 @@ export default function CeoDashboard() {
                               wrapperStyle={{ paddingTop: 16, fontSize: 12, fontFamily: 'var(--font-sans)' }}
                             />
                             <Bar yAxisId="left" dataKey="activeTaskCount" name="Active Tasks" fill="var(--accent)" radius={[4, 4, 0, 0]} barSize={28} />
-                            <Bar yAxisId="right" dataKey="attendanceToday" name="Attendance (%)" fill="var(--success)" radius={[4, 4, 0, 0]} barSize={28} />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>

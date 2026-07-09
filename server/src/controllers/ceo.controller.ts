@@ -453,7 +453,7 @@ export async function getPeople(req: AuthRequest, res: Response): Promise<void> 
 
     const inviteRows = pendingInvites.map(inv => ({
       id: inv.id,
-      name: inv.email, // Show email as name for invites
+      name: inv.name ?? inv.email,
       email: inv.email,
       avatarUrl: null,
       role: inv.role,
@@ -510,7 +510,7 @@ export async function inviteUser(req: AuthRequest, res: Response): Promise<void>
   } catch (err: any) {
     console.error('[ceo/inviteUser]', err);
     if (err.message?.includes('Failed to send invite email')) {
-      res.status(502).json({ message: 'Could not send email. Check RESEND_API_KEY configuration.' });
+      res.status(502).json({ message: `Could not send email. ${err.message}` });
       return;
     }
     res.status(500).json({ message: 'Internal server error' });
@@ -536,13 +536,25 @@ export async function updateUserStatus(req: AuthRequest, res: Response): Promise
 
     const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
     if (!targetUser) {
+      // Maybe this id refers to a pending invite token instead of a user
+      const invite = await prisma.inviteToken.findUnique({ where: { id: targetUserId } });
+      if (invite) {
+        // Delete the pending invite
+        await prisma.inviteToken.delete({ where: { id: targetUserId } });
+        res.json({ message: 'Pending invite deleted successfully.' });
+        return;
+      }
+
       res.status(404).json({ message: 'User not found.' });
       return;
     }
 
     await prisma.user.update({
       where: { id: targetUserId },
-      data: { isActive: status === 'ACTIVE' },
+      data: {
+        isActive: status === 'ACTIVE',
+        ...(status === 'ACTIVE' ? { deletedAt: null } : {}),
+      },
     });
 
     res.json({ message: `User status updated to ${status}` });
@@ -559,10 +571,16 @@ export async function updateUser(req: AuthRequest, res: Response): Promise<void>
     const targetUserId = req.params.userId as string;
     const { name, email, avatarUrl, password, role, departmentId, status } = req.body;
 
-    const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
+    let targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
+    let isInvite = false;
+    let inviteRecord: any = null;
     if (!targetUser) {
-      res.status(404).json({ message: 'User not found.' });
-      return;
+      inviteRecord = await prisma.inviteToken.findUnique({ where: { id: targetUserId } });
+      if (!inviteRecord) {
+        res.status(404).json({ message: 'User not found.' });
+        return;
+      }
+      isInvite = true;
     }
 
     const dataToUpdate: any = {};
@@ -631,6 +649,37 @@ export async function updateUser(req: AuthRequest, res: Response): Promise<void>
         return;
       }
       dataToUpdate.isActive = status === 'ACTIVE';
+      if (status === 'ACTIVE') {
+        dataToUpdate.deletedAt = null;
+      }
+    }
+
+    if (isInvite) {
+      const updatedInvite = await prisma.inviteToken.update({
+        where: { id: targetUserId },
+        data: {
+          email: dataToUpdate.email ?? inviteRecord.email,
+          name: dataToUpdate.name ?? inviteRecord.name,
+          role: dataToUpdate.role ?? inviteRecord.role,
+          departmentId: dataToUpdate.departmentId ?? inviteRecord.departmentId,
+        },
+        include: { department: { select: { name: true, color: true } } }
+      });
+
+      res.json({
+        message: 'Pending invite updated successfully.',
+        user: {
+          id: updatedInvite.id,
+          name: updatedInvite.name,
+          email: updatedInvite.email,
+          avatarUrl: null,
+          role: updatedInvite.role,
+          departmentName: updatedInvite.department?.name || null,
+          departmentColor: updatedInvite.department?.color || null,
+          status: 'INVITED',
+        }
+      });
+      return;
     }
 
     const updatedUser = await prisma.user.update({
@@ -957,6 +1006,14 @@ export async function deleteUser(req: AuthRequest, res: Response): Promise<void>
 
     const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
     if (!targetUser) {
+      // If not a user, maybe it's a pending invite — delete the invite token
+      const invite = await prisma.inviteToken.findUnique({ where: { id: targetUserId } });
+      if (invite) {
+        await prisma.inviteToken.delete({ where: { id: targetUserId } });
+        res.json({ message: 'Pending invite deleted successfully.' });
+        return;
+      }
+
       res.status(404).json({ message: 'User not found.' });
       return;
     }

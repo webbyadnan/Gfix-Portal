@@ -15,11 +15,12 @@ export default function TeamProfile() {
   const [name, setName]         = useState('');
   const [savedName, setSavedName] = useState('');
   const [email, setEmail]       = useState('');
+  const [savedEmail, setSavedEmail] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); }
+    if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setSavedEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); }
   }, [user]);
 
   const avatarMutation = useAppMutation({
@@ -34,6 +35,15 @@ export default function TeamProfile() {
     onSuccess: (_, newName) => {
       setSavedName(newName);
       if (user) login(localStorage.getItem('gfix_token')!, { ...user, name: newName });
+    },
+  });
+
+  const emailMutation = useAppMutation({
+    mutationFn: (newEmail: string) => profileApi.updateMyProfile({ email: newEmail }),
+    successMessage: 'Email updated!',
+    onSuccess: (_, newEmail) => {
+      setSavedEmail(newEmail);
+      if (user) login(localStorage.getItem('gfix_token')!, { ...user, email: newEmail });
     },
   });
 
@@ -96,13 +106,29 @@ export default function TeamProfile() {
                       )}
                     </div>
                   </label>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    Email Address
-                    <input readOnly disabled value={email} style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', opacity: 0.7, cursor: 'not-allowed' }} />
-                  </label>
-                  <p style={{ fontSize: 12, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', margin: 0 }}>
-                    Contact your admin to update your email.
-                  </p>
+                  {user?.role === 'CEO' ? (
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Email Address
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <input value={email} onChange={(e) => setEmail(e.target.value)} style={{ flex: 1, height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
+                        {email.trim() !== savedEmail && email.trim().length > 0 && (
+                          <button className="tasks-btn tasks-btn--primary" style={{ whiteSpace: 'nowrap', height: 36 }} onClick={() => emailMutation.mutate(email.trim())} disabled={emailMutation.isPending}>
+                            {emailMutation.isPending ? 'Saving…' : 'Save'}
+                          </button>
+                        )}
+                      </div>
+                    </label>
+                  ) : (
+                    <>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Email Address
+                        <input readOnly disabled value={email} style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', opacity: 0.7, cursor: 'not-allowed' }} />
+                      </label>
+                      <p style={{ fontSize: 12, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', margin: 0 }}>
+                        Contact your admin to update your email.
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

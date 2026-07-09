@@ -1,11 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Users, CheckSquare, Flame } from 'lucide-react';
+import { Users, CheckSquare } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { leaderApi } from '../../api/leader';
-import { attendanceApi } from '../../api/attendance';
 import ActivityFeed from '../../components/shared/ActivityFeed';
-import { AttendanceWidget } from '../../components/shared/AttendanceWidget';
 import { GSpinner } from '../../components/ui/GSpinner';
 import '../dashboard.css';
 
@@ -33,32 +31,12 @@ function StatCard({
 
 
 
-// ── Attendance progress bar ───────────────────────────────────────────────────
-function AttendanceBar({ pct }: { pct: number }) {
-  const color = pct >= 80 ? 'var(--success)' : pct >= 50 ? 'var(--warning)' : 'var(--danger)';
-  return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-        <span style={{ fontSize: 30, fontWeight: 700, color, lineHeight: 1 }}>{pct}%</span>
-      </div>
-      <div className="dash-progress-bar">
-        <div className="dash-progress-bar__fill" style={{ width: `${pct}%`, background: color }} />
-      </div>
-    </div>
-  );
-}
-
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function LeaderDashboard() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['leader', 'dashboard'],
     queryFn: leaderApi.getDashboard,
     staleTime: 60_000,
-  });
-
-  const { data: streakData, isLoading: streakLoading } = useQuery({
-    queryKey: ['attendance', 'streak'],
-    queryFn: attendanceApi.getMyStreak,
   });
 
   const pageTitle = data?.departmentName ? `${data.departmentName} Dashboard` : 'Dashboard';
@@ -101,41 +79,12 @@ export default function LeaderDashboard() {
                     color="var(--accent)"
                     glowColor="var(--accent-muted)"
                   />
-                  <StatCard
-                    label="Attendance Streak"
-                    value={streakLoading ? '—' : (streakData?.streak ?? 0)}
-                    meta="consecutive days"
-                    icon={Flame}
-                    color="var(--accent)"
-                    glowColor="var(--accent-muted)"
-                  />
                 </div>
 
-                {/* Body */}
                 <div className="dash-body">
-                  {/* Left */}
                   <div className="dash-section">
-                    {/* Attendance Today */}
-                    <h2 className="dash-section__title">Mark your attendance</h2>
-                    <div style={{ marginBottom: 20 }}>
-                      <AttendanceWidget />
-                    </div>
-
-                    {/* Attendance progress */}
-                    <h2 className="dash-section__title">Attendance</h2>
-                    <div className="dash-panel">
-                      <div className="dash-panel__body">
-                        <AttendanceBar pct={data.attendanceToday} />
-                        <p style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 8 }}>
-                          {data.checkedInCount} of {data.totalMembers} members checked in
-                        </p>
-                      </div>
-                    </div>
-
-
                     <ActivityFeed limit={5} />
                   </div>
-
                 </div>
               </>
             )}
