@@ -10,24 +10,31 @@ async function main() {
   await prisma.pointsLog.deleteMany({});
   await prisma.review.deleteMany({});
   await prisma.taskComment.deleteMany({});
+  await prisma.taskAttachment.deleteMany({});
   await prisma.task.deleteMany({});
   await prisma.attendance.deleteMany({});
+  await prisma.chatReaction.deleteMany({});
   await prisma.chatMessage.deleteMany({});
   await prisma.chatMember.deleteMany({});
+  await prisma.projectTask.deleteMany({});
+  await prisma.projectMember.deleteMany({});
+  await prisma.project.deleteMany({});
   await prisma.chatChannel.deleteMany({});
   await prisma.announcement.deleteMany({});
   await prisma.inviteToken.deleteMany({});
+  await prisma.notification.deleteMany({});
+  await prisma.leaveRequest.deleteMany({});
   await prisma.user.deleteMany({});
   await prisma.department.deleteMany({});
 
   console.log('DB wiped.');
 
   // Create new CEO
-  const hashedPassword = await bcrypt.hash('Abbas@gfixceo', 10);
+  const hashedPassword = await bcrypt.hash('Gfix@1245', 10);
   const ceo = await prisma.user.create({
     data: {
       email: 'gfixdigital@gmail.com',
-      name: 'CEO Abbas',
+      name: 'M Abbas',
       passwordHash: hashedPassword,
       role: 'CEO',
       isActive: true,
