@@ -98,27 +98,26 @@ Go to the **Variables** tab of the service and add:
 
 ## STEP 2 — Deploy the Frontend on Vercel
 
-> The `vercel.json` is already in your repo. Vercel will auto-detect it.
-
 ### 2a. Create a Vercel Account
 Go to [vercel.com](https://vercel.com) → Sign up with GitHub.
 
 ### 2b. Import the Project
 1. Click **Add New → Project**
 2. Import `gfixdigital/Gfix-portal`
-3. Vercel reads `vercel.json` automatically — your settings will be:
-   - **Build Command**: `cd client && npm install && npm run build`
-   - **Output Directory**: `client/dist`
+3. In the project configure screen:
+   - Find the **Root Directory** setting.
+   - Click **Edit** and select the `client` directory (so Vercel builds the frontend).
+   - *Vercel will automatically detect Vite and set the build command to `npm run build` and output directory to `dist`.*
 
 ### 2c. Set Environment Variables
 In Vercel → Your Project → **Settings → Environment Variables**, add:
 
 | Key | Value |
 |-----|-------|
-| `VITE_API_URL` | `https://gfix-portal-server.onrender.com` (or your Railway URL) |
+| `VITE_API_URL` | `https://your-backend-url.railway.app` (your Render or Railway URL from Step 1) |
 
 ### 2d. Deploy
-Click **Deploy**. Your frontend will be live at:
+Click **Deploy**. Your frontend will build successfully and be live at:
 ```
 https://gfix-portal-[random].vercel.app
 ```
