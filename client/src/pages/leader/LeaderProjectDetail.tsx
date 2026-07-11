@@ -22,7 +22,7 @@ import { GSpinner } from '../../components/ui/GSpinner';
 import { useToast } from '../../components/ui/Toast';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 
 export default function LeaderProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -503,8 +503,8 @@ export default function LeaderProjectDetail() {
                       Due Date (Optional)
                     </label>
                     <GDatePicker 
-                      value={taskDueDate ? new Date(taskDueDate) : null}
-                      onChange={(date) => setTaskDueDate(date ? date.toISOString() : '')}
+                      value={taskDueDate}
+                      onChange={setTaskDueDate}
                       placeholder="Select due date"
                       disabled={isArchived || !isProjectManager}
                     />
