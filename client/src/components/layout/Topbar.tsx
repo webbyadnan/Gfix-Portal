@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation, NavLink } from 'react-router-dom';
-import { Search, Bell, User, LogOut, ClipboardList, Megaphone, Star, MessageCircle, CheckCircle2 } from 'lucide-react';
+import { Search, Bell, User, LogOut, ClipboardList, Megaphone, Star, MessageCircle, CheckCircle2, Sun, Moon, Monitor } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNotifications } from '../../hooks/useNotifications';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -55,6 +55,25 @@ export default function Topbar({ title, parent }: TopbarProps) {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
+
+  const themes = ['light', 'dark', 'system'] as const;
+  const themeIcons: Record<string, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
+  const [themeIndex, setThemeIndex] = useState(() => {
+    const saved = localStorage.getItem('gfix-theme') as 'light' | 'dark' | 'system' | null;
+    return themes.indexOf(saved ?? 'system');
+  });
+
+  const cycleTheme = () => {
+    const next = (themeIndex + 1) % themes.length;
+    const t = themes[next];
+    setThemeIndex(next);
+    localStorage.setItem('gfix-theme', t);
+    if (t === 'dark') document.documentElement.classList.add('dark');
+    else if (t === 'light') document.documentElement.classList.remove('dark');
+    else document.documentElement.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
+  };
+
+  const ThemeIcon = themeIcons[themes[themeIndex]];
 
   const clearAllMutation = useMutation({
     mutationFn: notificationsApi.clearAll,
@@ -121,6 +140,11 @@ export default function Topbar({ title, parent }: TopbarProps) {
 
       {/* ── Right: actions ── */}
       <div className="topbar__actions">
+        {/* Theme toggle */}
+        <button className="topbar__icon-btn" onClick={cycleTheme} title={`Theme: ${themes[themeIndex]}`}>
+          <ThemeIcon size={18} />
+        </button>
+
         {/* Notification bell */}
         <div ref={notifRef} style={{ position: 'relative' }}>
           <button
