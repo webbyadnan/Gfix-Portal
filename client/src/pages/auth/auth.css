@@ -56,6 +56,10 @@
   justify-content: center;
   font-family: var(--font-sans);
 }
+.auth-logo-img { display: block; }
+.auth-logo-img--light { display: none; }
+:root:not(.dark) .auth-logo-img--light { display: block; }
+:root:not(.dark) .auth-logo-img--dark { display: none; }
 .auth-logo-text {
   font-size: 18px;
   font-weight: 700;
