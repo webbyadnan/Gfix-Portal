@@ -5,3 +5,6 @@
 - Backend: Express + TypeScript
 - DB/Auth/Realtime: Supabase + Prisma
 
+## S
+            
+
