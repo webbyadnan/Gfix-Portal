@@ -7,6 +7,7 @@ import { announcementsApi, type Announcement } from '../../api/announcements';
 import { useAuth } from '../../hooks/useAuth';
 import { GSpinner } from '../../components/ui/GSpinner';
 import { GAvatar } from '../../components/ui/GAvatar';
+import '../tasks.css';
 import '../phase6.css';
 
 function relativeTime(iso: string): string {

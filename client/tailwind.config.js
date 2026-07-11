@@ -85,7 +85,7 @@ export default {
   			'chat-bubble': '0 2px 8px rgba(0,0,0,0.2), 0 1px 2px rgba(0,0,0,0.1)',
   			'chat-glass': '0 8px 32px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.1)',
   			'chat-elevated': '0 4px 24px rgba(0,0,0,0.25), 0 1px 4px rgba(0,0,0,0.1)',
-  			'chat-glow': '0 0 20px rgba(255,138,61,0.15)',
+  			'chat-glow': '0 0 20px rgba(37,99,235,0.15)',
   		},
   		animation: {
   			'shimmer': 'shimmer 2s ease-in-out infinite',

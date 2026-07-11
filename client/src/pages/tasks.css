@@ -295,6 +295,8 @@
   border: 1px solid var(--border);
 }
 .tasks-btn--ghost:hover { background: var(--bg-surface-3); color: var(--text-primary); }
+.tasks-btn--danger { background: var(--danger); color: #fff; }
+.tasks-btn--danger:hover { filter: brightness(0.85); }
 
 /* ── TaskDetail page ─────────────────────────────────── */
 .task-detail {

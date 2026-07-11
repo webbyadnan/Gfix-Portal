@@ -11,6 +11,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GSpinner } from '../../components/ui/GSpinner';
+import '../tasks.css';
 import '../phase6.css';
 
 function formatFullDate(iso: string) {
@@ -49,7 +50,7 @@ export default function AnnouncementDetail() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <Link to={listPath} className="ann-detail__back"><ArrowLeft size={13} /> Back to announcements</Link>
               {canDelete && ann && (
-                <button className="tasks-btn tasks-btn--danger" style={{ width: 'auto', height: 30, fontSize: 12 }} onClick={() => setShowDelete(true)}>
+                <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 30, fontSize: 12, color: 'var(--danger)' }} onClick={() => setShowDelete(true)}>
                   <Trash2 size={13} /> Delete
                 </button>
               )}
@@ -86,7 +87,7 @@ export default function AnnouncementDetail() {
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>Delete this announcement? This cannot be undone.</p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
               <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setShowDelete(false)}>Cancel</button>
-              <button className="tasks-btn tasks-btn--danger" style={{ width: 'auto' }} onClick={async () => {
+              <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', color: 'var(--danger)' }} onClick={async () => {
                 try { await announcementsApi.delete(id!); toast.success('Deleted.'); navigate(listPath); }
                 catch { toast.error('Failed to delete.'); }
               }}>Delete</button>

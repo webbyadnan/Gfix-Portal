@@ -113,11 +113,11 @@ export default function Topbar({ title, parent }: TopbarProps) {
       </div>
 
       {/* ── Center: search (no-op) ── */}
-      <div className="topbar__search" role="button" tabIndex={0} aria-label="Search (coming soon)">
+      {/* <div className="topbar__search" role="button" tabIndex={0} aria-label="Search (coming soon)">
         <span className="topbar__search-icon"><Search size={14} /></span>
         <span className="topbar__search-placeholder">Search…</span>
         <span className="topbar__search-kbd">⌘K</span>
-      </div>
+      </div> */}
 
       {/* ── Right: actions ── */}
       <div className="topbar__actions">

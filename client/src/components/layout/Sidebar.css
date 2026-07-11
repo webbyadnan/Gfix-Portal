@@ -37,6 +37,9 @@
   height: 50px;
   display: block;
 }
+.sidebar__logo-img--light { display: none; }
+:root:not(.dark) .sidebar__logo-img--light { display: block; }
+:root:not(.dark) .sidebar__logo-img--dark { display: none; }
 .sidebar__logo-text {
   font-size: 20px;
   font-weight: 700;

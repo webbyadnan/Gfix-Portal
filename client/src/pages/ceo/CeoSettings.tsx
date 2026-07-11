@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Building2, CreditCard, Puzzle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useToast } from '../../components/ui/Toast';
@@ -13,6 +13,41 @@ export default function CeoSettings() {
   const [timezone, setTimezone] = useState('UTC+5 (Pakistan Standard Time)');
   const [activeTab, setActiveTab] = useState<'org' | 'billing' | 'integrations'>('org');
   const [isSaving, setIsSaving] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
+
+  useEffect(() => {
+    const saved = localStorage.getItem('gfix-theme') as 'light' | 'dark' | 'system' | null;
+    const t = saved ?? 'system';
+    setTheme(t);
+    applyTheme(t);
+  }, []);
+
+  useEffect(() => {
+    if (theme !== 'system') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) => document.documentElement.classList.toggle('dark', e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, [theme]);
+
+  const applyTheme = (t: 'light' | 'dark' | 'system') => {
+    localStorage.setItem('gfix-theme', t);
+    setTheme(t);
+    if (t === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else if (t === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.classList.toggle('dark', prefersDark);
+    }
+  };
+
+  const themeOptions = [
+    { value: 'light' as const,  label: 'White Theme',    icon: Sun },
+    { value: 'dark' as const,   label: 'Black Theme',    icon: Moon },
+    { value: 'system' as const, label: 'System Default', icon: Monitor },
+  ];
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,6 +141,42 @@ export default function CeoSettings() {
                         <option value="UTC+0 (GMT)">UTC+0 (GMT)</option>
                         <option value="UTC-5 (EST)">UTC-5 (EST)</option>
                       </select>
+                    </label>
+
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Theme
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {themeOptions.map(opt => {
+                          const Icon = opt.icon;
+                          const active = theme === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => applyTheme(opt.value)}
+                              style={{
+                                flex: 1,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                padding: '10px 14px',
+                                background: active ? 'var(--accent)' : 'var(--bg-surface-2)',
+                                color: active ? '#fff' : 'var(--text-primary)',
+                                border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
+                                borderRadius: 'var(--radius-sm)',
+                                fontSize: 12,
+                                fontWeight: active ? 600 : 500,
+                                cursor: 'pointer',
+                                transition: 'all 120ms',
+                                fontFamily: 'var(--font-sans)',
+                              }}
+                            >
+                              <Icon size={16} />
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </label>
 
                     <button

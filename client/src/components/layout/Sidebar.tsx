@@ -144,9 +144,14 @@ export default function Sidebar() {
       <div className="sidebar__logo">
         <div className="sidebar__logo-wordmark">
           <img
-            src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20White.png?updatedAt=1778654333560"
+            src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png"
             alt="GFix Digital"
-            className="sidebar__logo-img"
+            className="sidebar__logo-img sidebar__logo-img--dark"
+          />
+          <img
+            src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670"
+            alt="GFix Digital"
+            className="sidebar__logo-img sidebar__logo-img--light"
           />
           <span className="sidebar__logo-text">PORTAL</span>
         </div>
