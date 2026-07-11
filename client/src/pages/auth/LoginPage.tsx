@@ -13,12 +13,6 @@ import './auth.css';
 export function AuthRightPanel() {
   return (
     <div className="auth-right">
-      {/* Stat pills */}
-      <div className="auth-stat-pills">
-        <span className="auth-stat-pill">12 tasks active</span>
-        <span className="auth-stat-pill">3 reviews due</span>
-        <span className="auth-stat-pill">4 members online</span>
-      </div>
     </div>
   );
 }

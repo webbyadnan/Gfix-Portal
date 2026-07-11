@@ -10,8 +10,6 @@ export interface TopPerformer {
 
 export interface LeaderDashboardData {
   departmentName: string;
-  attendanceToday: number;   // percentage 0-100
-  checkedInCount: number;
   totalMembers: number;
   activeTasks: number;
   topPerformers: TopPerformer[];

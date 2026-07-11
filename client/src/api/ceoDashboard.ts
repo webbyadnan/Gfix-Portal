@@ -7,7 +7,6 @@ export interface CeoDashboardDepartment {
   leadName: string;
   memberCount: number;
   activeTaskCount: number;
-  attendanceToday: number;
 }
 
 export interface CeoDashboardTopPerformer {
@@ -27,7 +26,6 @@ export interface CeoDashboardActiveProject {
 }
 
 export interface CeoDashboardResponse {
-  orgAttendanceToday: number;
   activeTasks: number;
   departments: CeoDashboardDepartment[];
   topPerformers: CeoDashboardTopPerformer[];

@@ -14,52 +14,12 @@ import { sendProjectAssignmentEmail } from '../lib/mailer';
 // GET /api/ceo/dashboard
 export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<void> {
   try {
-    // 1. Org-wide attendance % today
-    const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
-    const now = new Date();
-    const todayLocal = new Date(now.getTime() - offsetMinutes * 60000);
-    const todayStr = todayLocal.toISOString().split('T')[0];
-
-    const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
-    const todayEnd   = new Date(`${todayStr}T23:59:59.999Z`);
-
-    const totalActiveMembers = await prisma.user.count({
-      where: {
-        isActive: true,
-        role: { in: ['TEAM', 'LEADER'] }, // Only count regular employees
-      },
-    });
-
-    const checkedInMembers = await prisma.attendance.findMany({
-      where: {
-        OR: [
-          { date: { gte: todayStart, lte: todayEnd } },
-          {
-            checkIn: { gte: new Date(now.getTime() - 18 * 60 * 60 * 1000) },
-            checkOut: null,
-          },
-        ],
-        checkIn: { not: null },
-        user: {
-          isActive: true,
-          role: { in: ['TEAM', 'LEADER'] },
-        },
-      },
-      select: { userId: true },
-    });
-
-    const checkedInCount = new Set(checkedInMembers.map((m) => m.userId)).size;
-
-    const orgAttendanceToday = totalActiveMembers > 0
-      ? Math.round((checkedInCount / totalActiveMembers) * 100)
-      : 0;
-
-    // 2. Org-wide active task count
+    // 1. Org-wide active task count
     const activeTasks = await prisma.task.count({
       where: { status: { not: 'DONE' } },
     });
 
-    // 3. Departments breakdown
+    // 2. Departments breakdown
     const depts = await prisma.department.findMany({
       include: {
         members: {
@@ -73,31 +33,11 @@ export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<
       }
     });
 
-    const deptAttendance = await prisma.attendance.findMany({
-      where: {
-        OR: [
-          { date: { gte: todayStart, lte: todayEnd } },
-          {
-            checkIn: { gte: new Date(now.getTime() - 18 * 60 * 60 * 1000) },
-            checkOut: null,
-          },
-        ],
-        checkIn: { not: null },
-      },
-      select: { userId: true },
-    });
-    const checkedInUserIds = new Set(deptAttendance.map(a => a.userId));
-
     const departments = depts.map(dept => {
       const memberCount = dept.members.length;
       const activeTaskCount = dept.tasks.length;
       const lead = dept.members.find(u => u.role === 'LEADER');
       const leadName = lead ? lead.name : 'No Leader';
-      
-      const deptCheckedInCount = dept.members.filter(u => checkedInUserIds.has(u.id)).length;
-      const attendanceToday = memberCount > 0 
-        ? Math.round((deptCheckedInCount / memberCount) * 100) 
-        : 0;
 
       return {
         departmentId: dept.id,
@@ -106,12 +46,11 @@ export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<
         leadName,
         memberCount,
         activeTaskCount,
-        attendanceToday,
       };
     });
 
-    // 4. Top 5 performers org-wide
-    const ranked = await aggregateRanks(); // no departmentId = org-wide
+    // 3. Top 5 performers org-wide
+    const ranked = await aggregateRanks();
     const top5 = ranked.slice(0, 5);
     const top5UserIds = top5.map((r) => r.userId);
 
@@ -150,7 +89,6 @@ export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<
     });
 
     res.json({
-      orgAttendanceToday,
       activeTasks,
       departments,
       topPerformers,

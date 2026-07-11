@@ -150,10 +150,6 @@ export default function CeoDashboard() {
                               <span>Active Tasks</span>
                               <span className="dept-card__stat-val">{dept.activeTaskCount}</span>
                             </div>
-                            <div className="dept-card__stat-row">
-                              <span>Attendance</span>
-                              <span className="dept-card__stat-val">{dept.attendanceToday}%</span>
-                            </div>
                           </div>
                           <div className="dept-card__link">
                             View Department <ArrowRight size={11} style={{ display: 'inline' }} />
