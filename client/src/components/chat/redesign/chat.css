@@ -658,25 +658,29 @@
 .chat-msg-row:hover .chat-reply-btn { opacity: 1; }
 .chat-reply-btn:hover { color: var(--accent); border-color: var(--accent); }
 
-/* Reply-to preview inside bubble */
+/* Reply-to preview inside bubble (WhatsApp style) */
 .chat-bubble__reply-preview {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 10px;
-  margin: -9px -13px 8px;
-  background: rgba(0,0,0,0.08);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  border-bottom: 1px solid var(--border);
+  padding: 6px 10px 6px 12px;
+  margin: -5px -8px 6px -8px;
+  background: rgba(0,0,0,0.04);
+  border-radius: 6px;
+  border-left: 4px solid var(--accent);
 }
 .chat-bubble--self .chat-bubble__reply-preview {
-  background: rgba(0,0,0,0.06);
+  background: rgba(0,0,0,0.08);
+  border-left: 4px solid rgba(255, 255, 255, 0.6);
 }
 .chat-bubble__reply-name {
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--accent);
   font-family: var(--font-sans);
+}
+.chat-bubble--self .chat-bubble__reply-name {
+  color: var(--text-primary);
 }
 .chat-bubble__reply-body {
   font-size: 11.5px;

@@ -10,37 +10,9 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { GSpinner } from '../../components/ui/GSpinner';
 import './auth.css';
 
-// ── Hardcoded activity feed (visual only, no API) ─────────────
-const ACTIVITY = [
-  { name: 'Adnan Khan',    text: 'marked Python Calculator as Done',     time: '2m ago' },
-  { name: 'System',       text: 'New announcement: Weekly sync moved to Thursday', time: '1h ago' },
-  { name: 'Shah Zeb Khan',text: 'joined the Technical department',       time: '3h ago' },
-  { name: 'Aman Ullah',   text: 'submitted a performance review',        time: '5h ago' },
-];
-
-// ── Right-column visual panel (shared with AcceptInvite) ──────
 export function AuthRightPanel() {
   return (
     <div className="auth-right">
-      {/* Glassmorphism card */}
-      <div className="auth-glass-card">
-        <div className="auth-glass-header">
-          <span className="auth-live-dot" />
-          <span className="auth-glass-label">Live Activity</span>
-        </div>
-
-        {ACTIVITY.map((item, i) => (
-          <div className="auth-activity-row" key={i}>
-            <GAvatar name={item.name} size="sm" />
-            <span className="auth-activity-text">
-              <strong style={{ color: 'var(--accent)', fontWeight: 600, fontSize: 11 }}>{item.name}</strong>{' '}
-              {item.text}
-            </span>
-            <span className="auth-activity-time">{item.time}</span>
-          </div>
-        ))}
-      </div>
-
       {/* Stat pills */}
       <div className="auth-stat-pills">
         <span className="auth-stat-pill">12 tasks active</span>

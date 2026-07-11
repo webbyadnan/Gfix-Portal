@@ -165,13 +165,13 @@ export default function CeoPeople() {
     <div className="app-shell">
       <Sidebar />
       <div className="main-content">
-        <Topbar title="People Directory" />
+        <Topbar title="Team Directory" />
         <main className="page-area">
           <div className="p6-page p6-page--wide">
             {/* Header */}
             <div className="p6-header" style={{ marginBottom: 24 }}>
               <div className="p6-header__left">
-                <h1>People Directory</h1>
+                <h1>Team Directory</h1>
                 <p>Manage and view all registered users and pending invitations</p>
               </div>
               <div className="p6-header__actions">

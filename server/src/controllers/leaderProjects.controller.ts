@@ -36,8 +36,11 @@ export async function getLeaderProjects(req: AuthRequest, res: Response): Promis
 
     const projects = await prisma.project.findMany({
       where: {
-        leaderId,
         status,
+        OR: [
+          { leaderId },
+          { members: { some: { userId: leaderId } } }
+        ]
       },
       include: {
         leader: {
@@ -125,9 +128,10 @@ export async function getLeaderProjectDetail(req: AuthRequest, res: Response): P
       return;
     }
 
-    // 403 guard: check if the logged-in leader is the project leader
-    if (project.leaderId !== leaderId) {
-      res.status(403).json({ message: 'Access denied: You are not the leader of this project' });
+    // 403 guard: check if the logged-in leader is the project leader or a member
+    const isMember = project.members.some(m => m.userId === leaderId);
+    if (project.leaderId !== leaderId && !isMember) {
+      res.status(403).json({ message: 'Access denied: You are not a member or leader of this project' });
       return;
     }
 
@@ -253,12 +257,6 @@ export async function updateLeaderProjectTask(req: AuthRequest, res: Response): 
       return;
     }
 
-    // 403 guard: check if the logged-in leader is the project leader
-    if (project.leaderId !== leaderId) {
-      res.status(403).json({ message: 'Access denied: You are not the leader of this project' });
-      return;
-    }
-
     if (project.status === 'ARCHIVED') {
       res.status(400).json({ message: 'Cannot edit tasks of an archived project' });
       return;
@@ -270,35 +268,49 @@ export async function updateLeaderProjectTask(req: AuthRequest, res: Response): 
       return;
     }
 
+    const isProjectManager = project.leaderId === leaderId;
+    const isAssignee = task.assigneeId === leaderId;
+
+    if (!isProjectManager && !isAssignee) {
+      res.status(403).json({ message: 'Access denied: You are not the project manager or task assignee' });
+      return;
+    }
+
     const data: any = {};
-    if (title !== undefined) {
-      if (!title.trim()) {
-        res.status(400).json({ message: 'Task title cannot be empty' });
-        return;
+    
+    // Only Project Managers can update core fields
+    if (isProjectManager) {
+      if (title !== undefined) {
+        if (!title.trim()) {
+          res.status(400).json({ message: 'Task title cannot be empty' });
+          return;
+        }
+        data.title = title.trim();
       }
-      data.title = title.trim();
-    }
-    if (description !== undefined) {
-      data.description = description ? description.trim() : null;
-    }
-    if (priority !== undefined) {
-      if (!['LOW', 'MEDIUM', 'HIGH'].includes(priority)) {
-        res.status(400).json({ message: 'Invalid priority' });
-        return;
+      if (description !== undefined) {
+        data.description = description ? description.trim() : null;
       }
-      data.priority = priority;
-    }
-    if (dueDate !== undefined) {
-      data.dueDate = dueDate ? new Date(dueDate) : null;
-    }
-    if (assigneeId !== undefined) {
-      const isMember = project.members.some(m => m.userId === assigneeId);
-      if (!isMember) {
-        res.status(400).json({ message: 'Assignee must be a project member' });
-        return;
+      if (priority !== undefined) {
+        if (!['LOW', 'MEDIUM', 'HIGH'].includes(priority)) {
+          res.status(400).json({ message: 'Invalid priority' });
+          return;
+        }
+        data.priority = priority;
       }
-      data.assigneeId = assigneeId;
+      if (dueDate !== undefined) {
+        data.dueDate = dueDate ? new Date(dueDate) : null;
+      }
+      if (assigneeId !== undefined) {
+        const isMember = project.members.some(m => m.userId === assigneeId);
+        if (!isMember) {
+          res.status(400).json({ message: 'Assignee must be a project member' });
+          return;
+        }
+        data.assigneeId = assigneeId;
+      }
     }
+
+    // Both PM and Assignee can update status
     if (status !== undefined) {
       if (!['TODO', 'IN_PROGRESS', 'DONE'].includes(status)) {
         res.status(400).json({ message: 'Invalid status' });

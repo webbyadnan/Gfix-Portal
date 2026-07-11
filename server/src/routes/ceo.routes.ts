@@ -15,7 +15,7 @@ import {
   deleteUser,
   getTasks,
   getTaskById,
-  getAttendance,
+
   getReviews,
   getReviewById,
   getChannels,
@@ -83,8 +83,7 @@ router.get('/tasks', execAuth, getTasks);
 // GET /api/ceo/tasks/:id
 router.get('/tasks/:id', execAuth, getTaskById);
 
-// GET /api/ceo/attendance
-router.get('/attendance', execAuth, getAttendance);
+
 
 // GET /api/ceo/reviews
 router.get('/reviews', execAuth, getReviews);

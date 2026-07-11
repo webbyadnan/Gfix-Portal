@@ -475,7 +475,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
                           <div className={`chat-bubble chat-bubble--file${isSelf ? ' chat-bubble--self' : ''}`}>
                               {msg.replyTo && (
                                 <div className="chat-bubble__reply-preview">
-                                  <span className="chat-bubble__reply-name">{msg.replyTo.author.name}</span>
+                                  <span className="chat-bubble__reply-name">{msg.replyTo.authorId === myId ? 'You' : msg.replyTo.author.name}</span>
                                   <span className="chat-bubble__reply-body">{msg.replyTo.body || 'Attachment'}</span>
                                 </div>
                               )}
@@ -487,7 +487,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
                             <div className={`chat-bubble${isSelf ? ' chat-bubble--self' : ''}${msg.isSending ? ' chat-bubble--sending' : ''}`}>
                               {msg.replyTo && (
                                 <div className="chat-bubble__reply-preview">
-                                  <span className="chat-bubble__reply-name">{msg.replyTo.author.name}</span>
+                                  <span className="chat-bubble__reply-name">{msg.replyTo.authorId === myId ? 'You' : msg.replyTo.author.name}</span>
                                   <span className="chat-bubble__reply-body">{msg.replyTo.body || 'Attachment'}</span>
                                 </div>
                               )}
@@ -532,7 +532,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
         <div className="chat-reply-preview">
           <div className="chat-reply-preview__info">
             <span className="chat-reply-preview__label">Replying to</span>
-            <span className="chat-reply-preview__name">{replyTo.author.name}</span>
+            <span className="chat-reply-preview__name">{replyTo.authorId === myId ? 'You' : replyTo.author.name}</span>
             <span className="chat-reply-preview__body">{replyTo.body}</span>
           </div>
           <button className="chat-reply-preview__close" onClick={() => setReplyTo(null)}>

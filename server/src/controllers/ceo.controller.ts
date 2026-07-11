@@ -6,7 +6,7 @@ import { computeUnreadCount } from '../lib/chatHelpers';
 import { aggregateRanks } from '../lib/rankHelper';
 import { createAndSendInvite } from '../lib/inviteHelper';
 import { fetchTaskList } from '../lib/taskQuery';
-import { fetchAttendanceList } from '../lib/attendanceQuery';
+
 import { Role } from '@prisma/client';
 import { createNotification } from '../lib/notifications';
 import { sendProjectAssignmentEmail } from '../lib/mailer';
@@ -760,25 +760,7 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
 
 // ─── Attendance ─────────────────────────────────────────────────────────────
 
-// GET /api/ceo/attendance?month=&departmentId=
-export async function getAttendance(req: AuthRequest, res: Response): Promise<void> {
-  try {
-    const monthParam = req.query.month as string | undefined;
-    const departmentId = req.query.departmentId as string | undefined;
-    const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
 
-    const records = await fetchAttendanceList({
-      monthParam,
-      departmentId,
-      offsetMinutes,
-    });
-
-    res.json(records);
-  } catch (err) {
-    console.error('[ceo/getAttendance]', err);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-}
 
 // ─── Reviews ────────────────────────────────────────────────────────────────
 
@@ -1591,6 +1573,48 @@ export async function addProjectMember(req: AuthRequest, res: Response): Promise
           },
           orderBy: { createdAt: 'desc' }
         }
+      }
+    });
+
+    // Dispatch notification and email for the new member
+    Promise.resolve().then(async () => {
+      try {
+        const u = await prisma.user.findUnique({ where: { id: userId } });
+        if (u) {
+          const isLeader = u.id === updatedProject?.leaderId;
+          const roleLabel = isLeader ? 'Project Lead' : 'Project Member';
+
+          let linkPath = `/team/projects/${id}`;
+          if (isLeader && u.role === 'LEADER') {
+            linkPath = `/leader/projects/${id}`;
+          } else if (u.role === 'CEO' || u.role === 'MD') {
+            linkPath = `/ceo/projects/${id}`;
+          }
+
+          // Web notification
+          await createNotification({
+            userId: u.id,
+            type: 'ANNOUNCEMENT',
+            title: 'New Project Assignment',
+            body: `You have been added to the project: ${updatedProject?.title} (${roleLabel})`,
+            linkPath,
+            entityId: id
+          }).catch(err => console.error(`Failed to notify user ${u.id}:`, err));
+
+          // Email notification
+          await sendProjectAssignmentEmail({
+            toEmail: u.email,
+            toName: u.name,
+            projectTitle: updatedProject?.title || 'Unknown Project',
+            projectDescription: updatedProject?.description || undefined,
+            projectDeadline: updatedProject?.deadline ? updatedProject.deadline.toISOString() : null,
+            projectLeaderName: updatedProject?.leader.name || 'Unknown',
+            projectRole: roleLabel,
+            projectId: id
+          }).catch(err => console.error(`Failed to email user ${u.email}:`, err));
+        }
+      } catch (asyncErr) {
+        console.error('Error in post-project-member-add background tasks:', asyncErr);
       }
     });
 

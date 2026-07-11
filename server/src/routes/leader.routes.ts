@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyToken, requireRole } from '../middleware/auth';
-import { getLeaderDashboard, getTeamMembers, inviteTeamMember, updateTeamMember, removeTeamMember, getDeptTasks, getLeaderTask, updateLeaderTask, createLeaderTask, deleteLeaderTask, getLeaderAttendance, getLeaderReviewsOverview, createLeaderReview, getMemberDetail, approveTask, rejectTask } from '../controllers/leader.controller';
+import { getLeaderDashboard, getTeamMembers, inviteTeamMember, updateTeamMember, removeTeamMember, getDeptTasks, getLeaderTask, updateLeaderTask, createLeaderTask, deleteLeaderTask, getLeaderReviewsOverview, createLeaderReview, getMemberDetail, approveTask, rejectTask } from '../controllers/leader.controller';
 import { getLeaderProjects, getLeaderProjectDetail, createLeaderProjectTask, updateLeaderProjectTask } from '../controllers/leaderProjects.controller';
 
 const router = Router();
@@ -48,8 +48,7 @@ router.patch('/tasks/:id/approve', approveTask);
 // PATCH /api/leader/tasks/:id/reject
 router.patch('/tasks/:id/reject', rejectTask);
 
-// GET /api/leader/attendance
-router.get('/attendance', getLeaderAttendance);
+
 
 // GET /api/leader/reviews/overview
 router.get('/reviews/overview', getLeaderReviewsOverview);

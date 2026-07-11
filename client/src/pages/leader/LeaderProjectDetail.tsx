@@ -22,12 +22,14 @@ import { GSpinner } from '../../components/ui/GSpinner';
 import { useToast } from '../../components/ui/Toast';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAuth } from '../../contexts/AuthContext';
 
 export default function LeaderProjectDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
+  const { user } = useAuth();
 
   const projectId = id || '';
 
@@ -53,6 +55,7 @@ export default function LeaderProjectDetail() {
   });
 
   const isArchived = project?.status === 'ARCHIVED';
+  const isProjectManager = project?.leader.id === user?.id;
 
   // Open Drawer for Creating a Task
   const handleOpenCreateTask = () => {
@@ -69,6 +72,11 @@ export default function LeaderProjectDetail() {
 
   // Open Drawer for Editing a Task
   const handleOpenEditTask = (task: ProjectTask) => {
+    // Only PM or the assignee can edit a task
+    if (!isProjectManager && task.assigneeId !== user?.id) {
+      toast.error('You do not have permission to edit this task.');
+      return;
+    }
     setSelectedTask(task);
     setTaskTitle(task.title);
     setTaskDescription(task.description || '');
@@ -230,7 +238,7 @@ export default function LeaderProjectDetail() {
                       <h2 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
                         Task Board
                       </h2>
-                      {!isArchived && (
+                      {!isArchived && isProjectManager && (
                         <button 
                           onClick={handleOpenCreateTask} 
                           className="btn btn--primary btn--sm h-8 px-3 text-xs"
@@ -429,7 +437,7 @@ export default function LeaderProjectDetail() {
                     <input 
                       type="text" 
                       required
-                      disabled={isArchived}
+                      disabled={isArchived || !isProjectManager}
                       placeholder="e.g. Design landing page wireframes"
                       value={taskTitle}
                       onChange={(e) => setTaskTitle(e.target.value)}
@@ -444,7 +452,7 @@ export default function LeaderProjectDetail() {
                     </label>
                     <textarea 
                       placeholder="Describe what needs to be done..."
-                      disabled={isArchived}
+                      disabled={isArchived || !isProjectManager}
                       value={taskDescription}
                       onChange={(e) => setTaskDescription(e.target.value)}
                       rows={4}
@@ -453,15 +461,15 @@ export default function LeaderProjectDetail() {
                   </div>
 
                   {/* Priority */}
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1 w-1/2">
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Priority
                     </label>
                     <select 
+                      className="input bg-[var(--bg-base)]" 
                       value={taskPriority}
-                      disabled={isArchived}
-                      onChange={(e) => setTaskPriority(e.target.value as any)}
-                      className="input bg-[var(--bg-base)]"
+                      disabled={isArchived || !isProjectManager}
+                      onChange={(e) => setTaskPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')}
                     >
                       <option value="LOW">Low</option>
                       <option value="MEDIUM">Medium</option>
@@ -472,13 +480,13 @@ export default function LeaderProjectDetail() {
                   {/* Assignee (Project members only) */}
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
-                      Assignee <span className="text-red-400">*</span>
+                      Assignee
                     </label>
                     <select 
+                      className="input bg-[var(--bg-base)] text-xs" 
                       value={taskAssigneeId}
-                      disabled={isArchived}
+                      disabled={isArchived || !isProjectManager}
                       onChange={(e) => setTaskAssigneeId(e.target.value)}
-                      className="input bg-[var(--bg-base)] text-xs"
                     >
                       <option value="" disabled>Select project member...</option>
                       {project?.members.map((m) => (
@@ -491,26 +499,29 @@ export default function LeaderProjectDetail() {
 
                   {/* Due Date */}
                   <div className="flex flex-col gap-1">
-                    <GDatePicker
-                      label="Due Date"
-                      disabled={isArchived}
-                      value={taskDueDate}
-                      onChange={setTaskDueDate}
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                      Due Date (Optional)
+                    </label>
+                    <GDatePicker 
+                      value={taskDueDate ? new Date(taskDueDate) : null}
+                      onChange={(date) => setTaskDueDate(date ? date.toISOString() : '')}
+                      placeholder="Select due date"
+                      disabled={isArchived || !isProjectManager}
                     />
                   </div>
 
                   {/* Task Status (Only shown if editing) */}
-                  {selectedTask && (
-                    <div className="flex flex-col gap-1">
-                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
-                        Status
-                      </label>
-                      <select 
-                        value={taskStatus}
-                        disabled={isArchived}
-                        onChange={(e) => setTaskStatus(e.target.value as any)}
-                        className="input bg-[var(--bg-base)]"
-                      >
+                    {selectedTask && (
+                      <div className="flex flex-col gap-1 w-1/2">
+                        <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                          Status
+                        </label>
+                        <select 
+                          value={taskStatus}
+                          disabled={isArchived}
+                          onChange={(e) => setTaskStatus(e.target.value as any)}
+                          className="input bg-[var(--bg-base)]"
+                        >
                         <option value="TODO">To Do</option>
                         <option value="IN_PROGRESS">In Progress</option>
                         <option value="DONE">Done</option>

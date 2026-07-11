@@ -28,7 +28,7 @@ interface NavSection {
 const ceoSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/ceo/dashboard',     icon: LayoutDashboard }] },
   { title: 'Management',    items: [
-      { label: 'People', to: '/ceo/people', icon: Users },
+      { label: 'Team', to: '/ceo/people', icon: Users },
       { label: 'Projects', to: '/ceo/projects', icon: FolderKanban },
       { label: 'Departments',  to: '/ceo/departments',   icon: Building2 }
   ] },

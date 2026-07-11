@@ -3,7 +3,7 @@ import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { createAndSendInvite } from '../lib/inviteHelper';
 import { fetchTaskList } from '../lib/taskQuery';
-import { fetchAttendanceList } from '../lib/attendanceQuery';
+
 import { aggregateRanks } from '../lib/rankHelper';
 import { TaskStatus } from '@prisma/client';
 import { awardTaskPoints } from '../lib/taskPoints';
@@ -898,35 +898,7 @@ export async function deleteLeaderTask(req: AuthRequest, res: Response): Promise
 
 // ─── Leader Attendance ───────────────────────────────────────────────────────
 
-// GET /api/leader/attendance?month=YYYY-MM
-export async function getLeaderAttendance(req: AuthRequest, res: Response): Promise<void> {
-  try {
-    const leaderId = req.userId!;
-    const monthParam = req.query.month as string;
 
-    const leader = await prisma.user.findUnique({
-      where: { id: leaderId },
-      select: { departmentId: true },
-    });
-
-    if (!leader?.departmentId) {
-      res.status(400).json({ message: 'You are not assigned to a department.' });
-      return;
-    }
-
-    const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
-    const records = await fetchAttendanceList({
-      monthParam,
-      departmentId: leader.departmentId,
-      offsetMinutes,
-    });
-
-    res.json(records);
-  } catch (err) {
-    console.error('[leader/getLeaderAttendance]', err);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-}
 
 // ─── Leader Reviews ──────────────────────────────────────────────────────────
 

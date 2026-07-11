@@ -7,7 +7,7 @@ dotenv.config();
 import authRoutes        from './routes/auth.routes';
 import tasksRoutes       from './routes/tasks.routes';
 import pointsRoutes      from './routes/points.routes';
-import attendanceRoutes  from './routes/attendance.routes';
+
 import leaderboardRoutes from './routes/leaderboard.routes';
 import announcementsRoutes from './routes/announcements.routes';
 import reviewsRoutes     from './routes/reviews.routes';
@@ -62,7 +62,7 @@ app.use((req, res, next) => {
 app.use('/api/auth',        authRoutes);
 app.use('/api/tasks',       tasksRoutes);
 app.use('/api/points',      pointsRoutes);
-app.use('/api/attendance',  attendanceRoutes);
+
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/announcements', announcementsRoutes);
 app.use('/api/reviews',     reviewsRoutes);
