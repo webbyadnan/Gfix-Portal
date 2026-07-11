@@ -135,6 +135,11 @@ export async function getLeaderProjectDetail(req: AuthRequest, res: Response): P
       return;
     }
 
+    // Task Privacy Rule: If not the project manager, only show their own tasks
+    if (project.leaderId !== leaderId) {
+      project.tasks = project.tasks.filter(task => task.assigneeId === leaderId);
+    }
+
     res.json(project);
   } catch (err) {
     console.error('[leader/getLeaderProjectDetail]', err);

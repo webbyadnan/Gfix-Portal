@@ -108,6 +108,7 @@ export async function getTeamProjectDetail(req: AuthRequest, res: Response): Pro
           }
         },
         tasks: {
+          where: { assigneeId: userId },
           include: {
             assignee: {
               select: {
