@@ -25,38 +25,25 @@ import teamProjectsRoutes    from './routes/teamProjects.routes';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+const isProd = process.env.NODE_ENV === 'production';
 
 // ── Middleware ──────────────────────────────────────────────
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
   ...(process.env.CORS_ORIGINS?.split(',').map(s => s.trim()) || []),
-];
+].filter(Boolean);
+
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
-    cb(null, true); // allow all in dev — disable in production
+    // allow requests with no origin (mobile apps, Postman, server-to-server)
+    if (!origin) return cb(null, true);
+    if (!isProd) return cb(null, true); // allow all in dev
+    if (allowedOrigins.includes(origin)) return cb(null, true);
+    cb(new Error(`CORS blocked: ${origin}`));
   },
+  credentials: true,
 }));
-app.use(express.json());
-
-// ── Health check ────────────────────────────────────────────
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-app.use((req, res, next) => {
-  const originalSend = res.send;
-  res.send = function (body) {
-    if (res.statusCode === 401) {
-      console.error('!!! GLOBAL 401 TRIGGERED !!!');
-      console.error(`URL: ${req.method} ${req.originalUrl}`);
-      console.error(`Response Body: ${body}`);
-      console.error(`Stack trace:`, new Error().stack);
-    }
-    return originalSend.call(this, body);
-  };
-  next();
-});
+app.use(express.json({ limit: '10mb' }));
 
 // ── Routes ──────────────────────────────────────────────────
 app.use('/api/auth',        authRoutes);
@@ -84,9 +71,14 @@ import { initSocket } from './socket';
 const server = http.createServer(app);
 initSocket(server);
 
+// ── Health check (after socket init so it's registered) ────
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
 // ── Start ───────────────────────────────────────────────────
 server.listen(PORT, () => {
-  console.log(`GFix Portal API & Socket.io running on http://localhost:${PORT}`);
+  console.log(`GFix Portal API & Socket.io running on port ${PORT} [${isProd ? 'production' : 'development'}]`);
 });
 
 export default app;
