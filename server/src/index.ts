@@ -31,15 +31,23 @@ const isProd = process.env.NODE_ENV === 'production';
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
   ...(process.env.CORS_ORIGINS?.split(',').map(s => s.trim()) || []),
-].filter(Boolean);
+]
+  .filter(Boolean)
+  .map(url => url.replace(/\/$/, '')); // Strip trailing slashes
 
 app.use(cors({
   origin: (origin, cb) => {
     // allow requests with no origin (mobile apps, Postman, server-to-server)
     if (!origin) return cb(null, true);
     if (!isProd) return cb(null, true); // allow all in dev
-    if (allowedOrigins.includes(origin)) return cb(null, true);
-    cb(new Error(`CORS blocked: ${origin}`));
+    
+    const normalizedOrigin = origin.replace(/\/$/, '');
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return cb(null, true);
+    }
+    
+    console.warn(`[CORS] Request from origin ${origin} was blocked. Allowed origins:`, allowedOrigins);
+    cb(null, false); // Block CORS without crashing the Express route
   },
   credentials: true,
 }));
