@@ -14,7 +14,7 @@ export async function fetchTaskList({
   page?: number;
   pageSize?: number;
 }) {
-  const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'DONE', 'OVERDUE'];
+  const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE'];
   const statusFilter: TaskStatus | undefined =
     status && VALID_STATUSES.includes(status as TaskStatus)
       ? (status as TaskStatus)

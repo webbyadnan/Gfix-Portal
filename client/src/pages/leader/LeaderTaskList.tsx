@@ -18,6 +18,7 @@ const STATUS_TABS = [
   { label: 'All',              value: ''      },
   { label: 'To Do',            value: 'TODO'  },
   { label: 'In Progress',      value: 'IN_PROGRESS' },
+  { label: 'Pending Approval', value: 'PENDING_APPROVAL' },
   { label: 'Done',             value: 'DONE'  },
   { label: 'Overdue',          value: 'OVERDUE' },
 ] as const;

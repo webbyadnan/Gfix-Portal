@@ -73,6 +73,7 @@ enum NotificationType {
   ANNOUNCEMENT
   REVIEW
   CHAT_MESSAGE
+  MEETING_SCHEDULED
 }
 
 // ─────────────────────────────────────────────
@@ -85,6 +86,7 @@ model User {
   name         String
   passwordHash String
   role         Role     @default(TEAM)
+  isOM         Boolean  @default(false) // Operations Manager flag — stacks on top of existing role
   avatarUrl    String?
   departmentId String?
   isActive     Boolean  @default(true)
@@ -105,6 +107,7 @@ model User {
   chatMemberships ChatMember[]
   notifications   Notification[]
   taskComments    TaskComment[]
+  projectTaskComments ProjectTaskComment[]
   chatReactions   ChatReaction[]
   leaveRequests   LeaveRequest[] @relation("LeaveRequester")
   leavesReviewed  LeaveRequest[] @relation("LeaveReviewer")
@@ -112,6 +115,11 @@ model User {
   createdProjects  Project[]       @relation("ProjectCreator")
   projectMemberships ProjectMember[]
   projectTasks     ProjectTask[]   @relation("ProjectTaskAssignee")
+  omNotificationsSent     OmNotification[] @relation("OmSentNotifications")
+  omNotificationsReceived OmNotification[] @relation("OmReceivedNotifications")
+  omEmailsSent            OmEmail[]        @relation("OmSentEmails")
+  meetingsCreated         Meeting[]        @relation("MeetingCreator")
+  meetingsInvited         MeetingInvitee[]
 
   @@map("users")
 }
@@ -351,6 +359,7 @@ model LeaveRequest {
   reason       String
   reviewerId   String?
   reviewNote   String?
+  reviewedAt   DateTime?   // timestamp of when the OM approved/rejected
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
@@ -399,6 +408,7 @@ model ProjectMember {
 enum ProjectTaskStatus {
   TODO
   IN_PROGRESS
+  PENDING_APPROVAL
   DONE
 }
 
@@ -415,8 +425,37 @@ model ProjectTask {
   updatedAt   DateTime          @updatedAt
   project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assignee    User              @relation("ProjectTaskAssignee", fields: [assigneeId], references: [id])
+  comments    ProjectTaskComment[]
+  attachments ProjectTaskAttachment[]
 
   @@map("project_tasks")
+}
+
+model ProjectTaskComment {
+  id         String      @id @default(cuid())
+  taskId     String
+  authorId   String
+  body       String
+  createdAt  DateTime    @default(now())
+
+  task       ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author     User        @relation(fields: [authorId], references: [id])
+
+  @@map("project_task_comments")
+}
+
+model ProjectTaskAttachment {
+  id         String      @id @default(cuid())
+  taskId     String
+  fileName   String
+  fileUrl    String?
+  driveLink  String?
+  fileSize   Int?
+  uploadedAt DateTime    @default(now())
+
+  task       ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("project_task_attachments")
 }
 
 enum ProjectStatus {
@@ -428,4 +467,63 @@ enum Priority {
   LOW
   MEDIUM
   HIGH
+}
+
+// ─────────────────────────────────────────────
+// Operations Manager (OM) Models
+// ─────────────────────────────────────────────
+
+model OmNotification {
+  id        String   @id @default(cuid())
+  sentById  String
+  sentToId  String
+  title     String
+  body      String
+  sentAt    DateTime @default(now())
+
+  sentBy    User     @relation("OmSentNotifications",    fields: [sentById], references: [id])
+  sentTo    User     @relation("OmReceivedNotifications", fields: [sentToId], references: [id])
+
+  @@map("om_notifications")
+}
+
+model OmEmail {
+  id          String   @id @default(cuid())
+  sentById    String
+  recipients  String[]
+  subject     String
+  body        String
+  sentAt      DateTime @default(now())
+
+  sentBy      User     @relation("OmSentEmails", fields: [sentById], references: [id])
+
+  @@map("om_emails")
+}
+
+model Meeting {
+  id           String           @id @default(cuid())
+  title        String
+  description  String?          @db.Text
+  meetUrl      String
+  scheduledAt  DateTime
+  createdById  String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  createdBy    User             @relation("MeetingCreator", fields: [createdById], references: [id])
+  invitees     MeetingInvitee[]
+
+  @@map("meetings")
+}
+
+model MeetingInvitee {
+  id        String   @id @default(cuid())
+  meetingId String
+  userId    String
+
+  meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, userId])
+  @@map("meeting_invitees")
 }

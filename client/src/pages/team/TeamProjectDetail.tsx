@@ -4,12 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { 
   ArrowLeft, 
   Calendar, 
-  X, 
   ShieldAlert, 
   Crown, 
   Clock,
   Play,
-  CheckCircle2
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
@@ -22,6 +22,7 @@ import { GBadge } from '../../components/ui/GBadge';
 import { GSpinner } from '../../components/ui/GSpinner';
 import { useToast } from '../../components/ui/Toast';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 
 export default function TeamProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -30,14 +31,14 @@ export default function TeamProjectDetail() {
   const toast = useToast();
   const { user } = useAuth();
   const currentUserId = user?.id || '';
+  const currentUserRole = user?.role || 'TEAM';
 
   const projectId = id || '';
 
-  // Drawer (slide-over) state for reading task details
+  // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
-  // Query
   const { data: project, isLoading: projectLoading, error: projectError } = useQuery({
     queryKey: ['team', 'project', projectId],
     queryFn: () => teamProjectsApi.getProjectDetail(projectId),
@@ -45,25 +46,18 @@ export default function TeamProjectDetail() {
     retry: false,
   });
 
-  const handleUpdateStatus = async (taskId: string, nextStatus: 'TODO' | 'IN_PROGRESS' | 'DONE') => {
-    try {
-      await teamProjectsApi.updateTaskStatus(projectId, taskId, nextStatus);
-      toast.success('Task status updated.');
-      qc.invalidateQueries({ queryKey: ['team', 'project', projectId] });
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to update task status.');
-    }
-  };
-
-  const handleOpenDetails = (task: ProjectTask) => {
-    setSelectedTask(task);
+  const handleOpenDetails = (taskId: string) => {
+    setSelectedTaskId(taskId);
     setDrawerOpen(true);
   };
 
   // Group tasks by status
   const todoTasks = project?.tasks.filter((t) => t.status === 'TODO') || [];
   const inProgressTasks = project?.tasks.filter((t) => t.status === 'IN_PROGRESS') || [];
+  const pendingTasks = project?.tasks.filter((t) => t.status === 'PENDING_APPROVAL') || [];
   const doneTasks = project?.tasks.filter((t) => t.status === 'DONE') || [];
+
+  const invalidateKeys = [['team', 'project', projectId]];
 
   return (
     <div className="app-shell">
@@ -73,7 +67,7 @@ export default function TeamProjectDetail() {
         <main className="page-area">
           <div className="flex flex-col gap-6">
             
-            {/* Breadcrumb / Back Navigation */}
+            {/* Breadcrumb */}
             <div className="flex items-center gap-2">
               <button 
                 onClick={() => navigate('/team/projects')}
@@ -93,20 +87,19 @@ export default function TeamProjectDetail() {
                 <div className="text-center">
                   <h3 className="font-bold text-sm">Access Denied / Not Found</h3>
                   <p className="text-xs text-red-400 mt-1">
-                    {(projectError as any)?.response?.data?.message || "You don't have access to this project or it does not exist."}
+                    {(projectError as any)?.response?.data?.message || "You don't have access to this project."}
                   </p>
                 </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 
-                {/* Left Side: Header Card + Kanban Board */}
+                {/* Left: Header + Kanban */}
                 <div className="lg:col-span-2 flex flex-col gap-6">
                   
-                  {/* Section 1: Project Header Card (Read-only) */}
+                  {/* Project Header Card */}
                   <GCard className="flex flex-col gap-5 p-6 relative overflow-hidden">
                     <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--accent)]/[0.03] rounded-full blur-3xl pointer-events-none" />
-
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center gap-3">
@@ -121,7 +114,7 @@ export default function TeamProjectDetail() {
                           {project.description ? (
                             project.description
                           ) : (
-                            <span className="italic text-[var(--text-tertiary)]">No description provided for this project.</span>
+                            <span className="italic text-[var(--text-tertiary)]">No description provided.</span>
                           )}
                         </p>
                       </div>
@@ -135,7 +128,7 @@ export default function TeamProjectDetail() {
                       </div>
                       <div className="w-full h-2.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
                         <div 
-                          className="h-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-hover,var(--accent))] rounded-full transition-all duration-300"
+                          className="h-full rounded-full transition-all duration-300"
                           style={{ 
                             width: `${Math.min(100, Math.max(0, project.progress))}%`,
                             backgroundColor: 'var(--accent)'
@@ -144,7 +137,7 @@ export default function TeamProjectDetail() {
                       </div>
                     </div>
 
-                    {/* Timeline / Meta Info */}
+                    {/* Timeline */}
                     <div className="flex items-center gap-6 text-[11px] text-[var(--text-tertiary)] font-mono">
                       <div className="flex items-center gap-1.5">
                         <Calendar size={13} />
@@ -157,128 +150,69 @@ export default function TeamProjectDetail() {
                     </div>
                   </GCard>
 
-                  {/* Section 3: Kanban Task Board */}
+                  {/* Kanban Board */}
                   <div className="flex flex-col gap-4">
-                    <h2 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
-                      Task Board
-                    </h2>
+                    <h2 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">Task Board</h2>
 
-                    {/* Columns */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
                       
-                      {/* Column: TO DO */}
-                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
-                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">To Do</span>
-                          </div>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                            {todoTasks.length}
-                          </span>
-                        </div>
+                      {/* TO DO */}
+                      <KanbanColumn title="To Do" color="bg-slate-500" count={todoTasks.length}>
+                        {todoTasks.map((t) => (
+                          <TaskCard 
+                            key={t.id} task={t} myUserId={currentUserId}
+                            onViewDetails={() => handleOpenDetails(t.id)}
+                          />
+                        ))}
+                      </KanbanColumn>
 
-                        <div className="flex flex-col gap-2">
-                          {todoTasks.length === 0 ? (
-                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                          ) : (
-                            todoTasks.map((t) => (
-                              <TaskCard 
-                                key={t.id} 
-                                task={t} 
-                                myUserId={currentUserId}
-                                onUpdateStatus={handleUpdateStatus}
-                                onViewDetails={handleOpenDetails}
-                              />
-                            ))
-                          )}
-                        </div>
-                      </div>
+                      {/* IN PROGRESS */}
+                      <KanbanColumn title="In Progress" color="bg-amber-500" count={inProgressTasks.length}>
+                        {inProgressTasks.map((t) => (
+                          <TaskCard 
+                            key={t.id} task={t} myUserId={currentUserId}
+                            onViewDetails={() => handleOpenDetails(t.id)}
+                          />
+                        ))}
+                      </KanbanColumn>
 
-                      {/* Column: IN PROGRESS */}
-                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">In Progress</span>
-                          </div>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                            {inProgressTasks.length}
-                          </span>
-                        </div>
+                      {/* PENDING APPROVAL */}
+                      <KanbanColumn title="Pending" color="bg-violet-500" count={pendingTasks.length}>
+                        {pendingTasks.map((t) => (
+                          <TaskCard 
+                            key={t.id} task={t} myUserId={currentUserId}
+                            onViewDetails={() => handleOpenDetails(t.id)}
+                          />
+                        ))}
+                      </KanbanColumn>
 
-                        <div className="flex flex-col gap-2">
-                          {inProgressTasks.length === 0 ? (
-                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                          ) : (
-                            inProgressTasks.map((t) => (
-                              <TaskCard 
-                                key={t.id} 
-                                task={t} 
-                                myUserId={currentUserId}
-                                onUpdateStatus={handleUpdateStatus}
-                                onViewDetails={handleOpenDetails}
-                              />
-                            ))
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Column: DONE */}
-                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Done</span>
-                          </div>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                            {doneTasks.length}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                          {doneTasks.length === 0 ? (
-                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                          ) : (
-                            doneTasks.map((t) => (
-                              <TaskCard 
-                                key={t.id} 
-                                task={t} 
-                                myUserId={currentUserId}
-                                onUpdateStatus={handleUpdateStatus}
-                                onViewDetails={handleOpenDetails}
-                              />
-                            ))
-                          )}
-                        </div>
-                      </div>
+                      {/* DONE */}
+                      <KanbanColumn title="Done" color="bg-emerald-500" count={doneTasks.length}>
+                        {doneTasks.map((t) => (
+                          <TaskCard 
+                            key={t.id} task={t} myUserId={currentUserId}
+                            onViewDetails={() => handleOpenDetails(t.id)}
+                          />
+                        ))}
+                      </KanbanColumn>
 
                     </div>
                   </div>
-
                 </div>
 
-                {/* Right Side: Members Panel */}
+                {/* Right: Members */}
                 <div className="flex flex-col gap-6">
-                  
-                  {/* Section 2: Members Panel (Read-only) */}
                   <GCard className="p-5 flex flex-col gap-4">
                     <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                       <h2 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
                         Project Members
                       </h2>
                     </div>
-
-                    {/* Member List */}
                     <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto pr-1">
                       {project.members.map((member) => {
                         const isLeader = project.leaderId === member.userId;
-                        
                         return (
-                          <div 
-                            key={member.id} 
-                            className="flex items-center justify-between p-2 hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors"
-                          >
+                          <div key={member.id} className="flex items-center justify-between p-2 hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors">
                             <div className="flex items-center gap-2.5">
                               <div className="relative">
                                 <GAvatar size="sm" name={member.user.name} src={member.user.avatarUrl} />
@@ -288,31 +222,14 @@ export default function TeamProjectDetail() {
                                   </div>
                                 )}
                               </div>
-
                               <div className="flex flex-col">
                                 <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1">
                                   {member.user.name}
                                   {isLeader && (
-                                    <span className="text-[9px] px-1 py-0.2 bg-amber-500/15 text-amber-500 border border-amber-500/25 rounded font-bold uppercase tracking-wide">
-                                      Project Lead
-                                    </span>
+                                    <span className="text-[9px] px-1 py-0.2 bg-amber-500/15 text-amber-500 border border-amber-500/25 rounded font-bold uppercase tracking-wide">Lead</span>
                                   )}
                                 </span>
-                                <span className="text-[10px] text-[var(--text-tertiary)]">
-                                  {member.user.role}
-                                </span>
-                                {member.user.department && (
-                                  <span 
-                                    className="text-[9px] px-1 py-0.5 rounded font-semibold mt-1 self-start"
-                                    style={{ 
-                                      backgroundColor: `${member.user.department.color}15`, 
-                                      color: member.user.department.color,
-                                      border: `1px solid ${member.user.department.color}30`
-                                    }}
-                                  >
-                                    {member.user.department.name}
-                                  </span>
-                                )}
+                                <span className="text-[10px] text-[var(--text-tertiary)]">{member.user.role}</span>
                               </div>
                             </div>
                           </div>
@@ -320,256 +237,101 @@ export default function TeamProjectDetail() {
                       })}
                     </div>
                   </GCard>
-
                 </div>
-
               </div>
             )}
-
           </div>
         </main>
       </div>
 
-      {/* Slide-over Task Details Drawer (Read-only view) */}
+      {/* Task Detail Drawer */}
       <AnimatePresence>
-        {drawerOpen && selectedTask && (
+        {drawerOpen && selectedTaskId && project && (
           <>
-            {/* Backdrop */}
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.4 }}
-              exit={{ opacity: 0 }}
+              initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }}
               onClick={() => setDrawerOpen(false)}
               className="fixed inset-0 bg-black z-[9990]"
             />
-            {/* Slide-over panel */}
             <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
+              initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
               transition={{ type: 'tween', duration: 0.22, ease: 'easeOut' }}
-              className="fixed right-0 top-0 bottom-0 w-[450px] bg-[var(--bg-surface)] border-l border-[var(--border)] shadow-2xl z-[9991] flex flex-col"
+              className="fixed right-0 top-0 bottom-0 w-[480px] bg-[var(--bg-surface)] border-l border-[var(--border)] shadow-2xl z-[9991] flex flex-col"
             >
-              <div className="flex flex-col h-full">
-                {/* Header */}
-                <div className="flex items-center justify-between p-4 border-b border-[var(--border)]">
-                  <h3 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
-                    Task Details
-                  </h3>
-                  <button 
-                    type="button" 
-                    onClick={() => setDrawerOpen(false)}
-                    className="p-1 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors rounded-md"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-
-                {/* Form Body (Read-only) */}
-                <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-5">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">Title</span>
-                    <h2 className="text-md font-semibold text-[var(--text-primary)]">{selectedTask.title}</h2>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">Description</span>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">
-                      {selectedTask.description || <span className="italic text-[var(--text-tertiary)]">No description provided.</span>}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">Priority</span>
-                      <div>
-                        <GBadge 
-                          variant={
-                            selectedTask.priority === 'HIGH' ? 'danger' :
-                            selectedTask.priority === 'MEDIUM' ? 'warning' : 'muted'
-                          }
-                        >
-                          {selectedTask.priority}
-                        </GBadge>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">Status</span>
-                      <div>
-                        <GBadge 
-                          variant={
-                            selectedTask.status === 'DONE' ? 'success' :
-                            selectedTask.status === 'IN_PROGRESS' ? 'warning' : 'muted'
-                          }
-                        >
-                          {selectedTask.status === 'TODO' ? 'To Do' :
-                           selectedTask.status === 'IN_PROGRESS' ? 'In Progress' : 'Done'}
-                        </GBadge>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">Assignee</span>
-                    <div className="flex items-center gap-2">
-                      <GAvatar size="xs" name={selectedTask.assignee.name} src={selectedTask.assignee.avatarUrl} />
-                      <span className="text-xs font-semibold text-[var(--text-primary)]">{selectedTask.assignee.name}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">Due Date</span>
-                    <span className="text-xs text-[var(--text-secondary)] font-mono">
-                      {selectedTask.dueDate 
-                        ? new Date(selectedTask.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-                        : 'No due date'
-                      }
-                    </span>
-                  </div>
-                </div>
-
-                {/* Footer */}
-                <div className="p-4 border-t border-[var(--border)] flex justify-end bg-[var(--bg-surface-2)]">
-                  <button 
-                    type="button" 
-                    onClick={() => setDrawerOpen(false)}
-                    className="btn btn--ghost h-9 px-4 text-xs"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
+              <ProjectTaskDrawer
+                taskId={selectedTaskId}
+                projectId={projectId}
+                currentUserId={currentUserId}
+                currentUserRole={currentUserRole}
+                projectLeaderId={project.leaderId}
+                invalidateKeys={invalidateKeys}
+                onClose={() => setDrawerOpen(false)}
+              />
             </motion.div>
           </>
         )}
       </AnimatePresence>
-
     </div>
   );
 }
 
-// ─────────────────────────────────────────────
-// Task Card Sub-component
-// ─────────────────────────────────────────────
+// ─── Kanban Column ────────────────────────────────────────────────────────────
+function KanbanColumn({ title, color, count, children }: {
+  title: string; color: string; count: number; children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[300px]">
+      <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+        <div className="flex items-center gap-1.5">
+          <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
+          <span className="text-xs font-bold text-[var(--text-primary)] uppercase">{title}</span>
+        </div>
+        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+          {count}
+        </span>
+      </div>
+      <div className="flex flex-col gap-2">
+        {count === 0 ? (
+          <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+        ) : children}
+      </div>
+    </div>
+  );
+}
+
+// ─── Task Card ────────────────────────────────────────────────────────────────
 interface TaskCardProps {
   task: ProjectTask;
   myUserId: string;
-  onUpdateStatus: (taskId: string, nextStatus: 'TODO' | 'IN_PROGRESS' | 'DONE') => void;
-  onViewDetails: (task: ProjectTask) => void;
+  onViewDetails: () => void;
 }
 
-function TaskCard({ task, myUserId, onUpdateStatus, onViewDetails }: TaskCardProps) {
+function TaskCard({ task, myUserId, onViewDetails }: TaskCardProps) {
   const isAssignedToMe = task.assigneeId === myUserId;
 
   const getPriorityColor = (p: string) => {
     switch (p) {
-      case 'HIGH':
-        return 'text-red-400 bg-red-500/10 border-red-500/30';
-      case 'MEDIUM':
-        return 'text-amber-400 bg-amber-500/10 border-amber-500/30';
-      default:
-        return 'text-blue-400 bg-blue-500/10 border-blue-500/30';
+      case 'HIGH': return 'text-red-400 bg-red-500/10 border-red-500/30';
+      case 'MEDIUM': return 'text-amber-400 bg-amber-500/10 border-amber-500/30';
+      default: return 'text-blue-400 bg-blue-500/10 border-blue-500/30';
     }
   };
 
-  // Render conditional update status action button
-  const renderAction = () => {
-    if (!isAssignedToMe) return null;
-
-    if (task.status === 'TODO') {
-      return (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onUpdateStatus(task.id, 'IN_PROGRESS');
-          }}
-          className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white transition-colors uppercase select-none"
-        >
-          <Play size={10} fill="currentColor" /> Start
-        </button>
-      );
-    }
-
-    if (task.status === 'IN_PROGRESS') {
-      return (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onUpdateStatus(task.id, 'DONE');
-          }}
-          className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors uppercase select-none"
-        >
-          <CheckCircle2 size={10} /> Complete
-        </button>
-      );
-    }
-
-    return null;
-  };
-
-  if (!isAssignedToMe) {
-    // Non-interactive card for tasks not assigned to the current user
-    return (
-      <div 
-        className="p-3 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-sm opacity-60 cursor-default select-none flex flex-col gap-2.5"
-      >
-        <h4 className="text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-snug">
-          {task.title}
-        </h4>
-
-        {task.description && (
-          <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
-            {task.description}
-          </p>
-        )}
-
-        <div className="flex items-center justify-between border-t border-[var(--border)]/50 pt-2">
-          <div className="flex items-center gap-1.5">
-            <span 
-              className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getPriorityColor(task.priority)}`}
-            >
-              {task.priority}
-            </span>
-            {task.dueDate && (
-              <span className="text-[9px] text-[var(--text-tertiary)] font-mono flex items-center gap-1">
-                <Calendar size={10} />
-                {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center" title={`Assigned to ${task.assignee.name}`}>
-            <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Interactive card for tasks assigned to me
   return (
     <div 
-      onClick={() => onViewDetails(task)}
-      className="p-3 bg-[var(--bg-surface)] border border-[var(--border)] hover:border-[var(--border-bright)] rounded-lg shadow-sm hover:shadow cursor-pointer transition-all flex flex-col gap-2.5 group"
+      onClick={isAssignedToMe ? onViewDetails : undefined}
+      className={`p-3 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-sm flex flex-col gap-2 transition-all
+        ${isAssignedToMe 
+          ? 'hover:border-[var(--border-bright)] hover:shadow cursor-pointer group' 
+          : 'opacity-60 cursor-default'}`}
     >
-      <h4 className="text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-snug group-hover:text-[var(--accent)] transition-colors">
+      <h4 className={`text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-snug ${isAssignedToMe ? 'group-hover:text-[var(--accent)] transition-colors' : ''}`}>
         {task.title}
       </h4>
 
-      {task.description && (
-        <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
-          {task.description}
-        </p>
-      )}
-
       <div className="flex items-center justify-between border-t border-[var(--border)]/50 pt-2 gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span 
-            className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getPriorityColor(task.priority)}`}
-          >
+          <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getPriorityColor(task.priority)}`}>
             {task.priority}
           </span>
           {task.dueDate && (
@@ -578,14 +340,13 @@ function TaskCard({ task, myUserId, onUpdateStatus, onViewDetails }: TaskCardPro
               {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
             </span>
           )}
+          {task.status === 'PENDING_APPROVAL' && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border text-violet-400 bg-violet-500/10 border-violet-500/30 flex items-center gap-0.5">
+              <AlertCircle size={8} /> Review
+            </span>
+          )}
         </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {renderAction()}
-          <div title={`Assigned to you`}>
-            <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} className="border border-[var(--accent)]" />
-          </div>
-        </div>
+        <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
       </div>
     </div>
   );

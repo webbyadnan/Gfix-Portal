@@ -10,6 +10,7 @@ import {
   LayoutDashboard, Building2, Users, CheckSquare,
   Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
   Settings, LogOut, User as UserIcon, Sun, Menu, X, FolderKanban,
+  FileBarChart, CalendarCheck, BellRing, Mail,
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import './Sidebar.css';
@@ -33,7 +34,7 @@ const ceoSections: NavSection[] = [
       { label: 'Departments',  to: '/ceo/departments',   icon: Building2 }
   ] },
   { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }] },
-  { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
+  { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/ceo/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
@@ -46,14 +47,14 @@ const leaderSections: NavSection[] = [
       { label: 'Tasks', to: '/leader/tasks', icon: CheckSquare },
       { label: 'Leave/PTO', to: '/leader/leave', icon: Sun }
   ] },
-  { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
+  { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/leader/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
 const teamSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/team/dashboard',     icon: LayoutDashboard }] },
   { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Projects', to: '/team/projects', icon: FolderKanban }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }] },
-  { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
+  { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/team/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
@@ -223,6 +224,47 @@ export default function Sidebar() {
           );
         })}
       </nav>
+
+      {/* ── Section 3b: OM Operations (visible only when isOM=true) ── */}
+      {user.isOM && (
+        <nav className="sidebar__nav" style={{ borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+          <div className="sidebar__section">
+            {!isCollapsed
+              ? <div className="sidebar__section-title" style={{ color: 'var(--accent)' }}>OPERATIONS</div>
+              : <div className="sidebar__divider" />
+            }
+            <div className="sidebar__section-items">
+              {([
+                { label: 'Dashboard',      to: '/om/dashboard',      icon: LayoutDashboard },
+                { label: 'Inbox',          to: '/om/chat',           icon: MessageSquare },
+                { label: 'Reports',        to: '/om/reports',        icon: FileBarChart },
+                { label: 'Leave Requests', to: '/om/leave',          icon: CalendarCheck },
+                { label: 'Meetings',       to: '/om/meetings',       icon: Calendar },
+                { label: 'Announcements',  to: '/ceo/announcements',  icon: Megaphone },
+                { label: 'Notifications',  to: '/om/notifications',  icon: BellRing },
+                { label: 'Email Compose',  to: '/om/email',          icon: Mail },
+              ] as NavItem[]).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <MaybeTooltip key={item.to} label={item.label} collapsed={isCollapsed}>
+                    <NavLink
+                      to={item.to}
+                      className={({ isActive }) =>
+                        `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
+                      }
+                    >
+                      <span className="sidebar__icon">
+                        <Icon size={18} strokeWidth={1.5} />
+                      </span>
+                      {!isCollapsed && <span className="sidebar__label">{item.label}</span>}
+                    </NavLink>
+                  </MaybeTooltip>
+                );
+              })}
+            </div>
+          </div>
+        </nav>
+      )}
 
       {/* ── Section 4: Footer (Settings + Sign out) ── */}
       <div className="sidebar__footer">

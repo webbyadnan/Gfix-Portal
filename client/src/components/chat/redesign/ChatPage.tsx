@@ -475,7 +475,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
                           <div className={`chat-bubble chat-bubble--file${isSelf ? ' chat-bubble--self' : ''}`}>
                               {msg.replyTo && (
                                 <div className="chat-bubble__reply-preview">
-                                  <span className="chat-bubble__reply-name">{msg.replyTo.authorId === myId ? 'You' : msg.replyTo.author.name}</span>
+                                  <span className="chat-bubble__reply-name">{msg.replyTo.author.id === myId ? 'You' : msg.replyTo.author.name}</span>
                                   <span className="chat-bubble__reply-body">{msg.replyTo.body || 'Attachment'}</span>
                                 </div>
                               )}
@@ -487,7 +487,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
                             <div className={`chat-bubble${isSelf ? ' chat-bubble--self' : ''}${msg.isSending ? ' chat-bubble--sending' : ''}`}>
                               {msg.replyTo && (
                                 <div className="chat-bubble__reply-preview">
-                                  <span className="chat-bubble__reply-name">{msg.replyTo.authorId === myId ? 'You' : msg.replyTo.author.name}</span>
+                                  <span className="chat-bubble__reply-name">{msg.replyTo.author.id === myId ? 'You' : msg.replyTo.author.name}</span>
                                   <span className="chat-bubble__reply-body">{msg.replyTo.body || 'Attachment'}</span>
                                 </div>
                               )}

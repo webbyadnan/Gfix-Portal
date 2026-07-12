@@ -8,6 +8,7 @@ import { aggregateRanks } from '../lib/rankHelper';
 import { TaskStatus } from '@prisma/client';
 import { awardTaskPoints } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
+import { sendTaskAssignmentEmail } from '../lib/mailer';
 
 // GET /api/leader/dashboard
 export async function getLeaderDashboard(req: AuthRequest, res: Response): Promise<void> {
@@ -33,44 +34,7 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
       where: { departmentId, isActive: true },
     });
 
-    // ── 2. Attendance today ────────────────────────────────────────────────────
-    const offsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
-    const now = new Date();
-    const todayLocal = new Date(now.getTime() - offsetMinutes * 60000);
-    const todayStr = todayLocal.toISOString().split('T')[0];
-
-    const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
-    const todayEnd   = new Date(`${todayStr}T23:59:59.999Z`);
-
-    const deptMemberIds = await prisma.user
-      .findMany({
-        where: { departmentId, isActive: true },
-        select: { id: true },
-      })
-      .then((users) => users.map((u) => u.id));
-
-    const checkedInMembers = await prisma.attendance.findMany({
-      where: {
-        userId: { in: deptMemberIds },
-        OR: [
-          { date: { gte: todayStart, lte: todayEnd } },
-          {
-            checkIn: { gte: new Date(now.getTime() - 18 * 60 * 60 * 1000) },
-            checkOut: null,
-          },
-        ],
-        checkIn: { not: null },
-      },
-      select: { userId: true },
-    });
-
-    const checkedInCount = new Set(checkedInMembers.map((m) => m.userId)).size;
-
-    const attendanceToday = totalMembers > 0
-      ? Math.round((checkedInCount / totalMembers) * 100)
-      : 0;
-
-    // ── 3. Active tasks in department ─────────────────────────────────────────
+    // ── 2. Active tasks in department ─────────────────────────────────────────
     const activeTasks = await prisma.task.count({
       where: {
         departmentId,
@@ -78,7 +42,7 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
       },
     });
 
-    // ── 4. Top 5 performers in department (reuses shared ranking helper) ──────
+    // ── 3. Top 5 performers in department ─────────────────────────────────────
     const ranked = await aggregateRanks(departmentId);
     const top5 = ranked.slice(0, 5);
     const top5UserIds = top5.map((r) => r.userId);
@@ -102,8 +66,6 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
 
     res.json({
       departmentName,
-      attendanceToday,        // e.g. 75 (percentage)
-      checkedInCount,
       totalMembers,
       activeTasks,
       topPerformers,
@@ -140,11 +102,6 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
         email: true,
         avatarUrl: true,
         isActive: true,
-        attendance: {
-          orderBy: { date: 'desc' },
-          take: 1,
-          select: { date: true },
-        },
       },
       orderBy: { name: 'asc' },
     });
@@ -171,7 +128,7 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
       avatarUrl: m.avatarUrl,
       status: m.isActive ? 'ACTIVE' : 'INACTIVE',
       points: pointsMap.get(m.id) ?? 0,
-      lastAttendance: m.attendance[0]?.date ?? null,
+      lastAttendance: null,
       isPending: false,
     }));
 
@@ -415,23 +372,8 @@ export async function getMemberDetail(req: AuthRequest, res: Response): Promise<
     });
     const allTimePoints = pointsSum._sum?.amount || 0;
 
-    // This-month attendance %
-    const now = new Date();
-    const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const endOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
-    
-    const monthRecords = await prisma.attendance.findMany({
-      where: {
-        userId,
-        date: { gte: startOfMonth, lte: endOfMonth }
-      }
-    });
-    
-    let attendanceMonthPercent = 0;
-    if (monthRecords.length > 0) {
-      const positiveDays = monthRecords.filter(r => r.status === 'PRESENT' || r.status === 'LATE').length;
-      attendanceMonthPercent = Math.round((positiveDays / monthRecords.length) * 100);
-    }
+    // This-month attendance % — attendance tracking removed
+    const attendanceMonthPercent = 0;
 
     // Latest review summary
     const latestReview = await prisma.review.findFirst({
@@ -736,7 +678,7 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
     if (assigneeId && assigneeId !== task.assigneeId) {
       const assignee = await prisma.user.findUnique({
         where: { id: assigneeId },
-        select: { role: true },
+        select: { role: true, email: true, name: true },
       });
       if (assignee) {
         await createNotification({
@@ -747,6 +689,18 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
           linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
           entityId: id,
         });
+
+        // Send task assignment email in the background
+        sendTaskAssignmentEmail({
+          toEmail: assignee.email,
+          toName: assignee.name,
+          taskTitle: updated.title,
+          taskDescription: updated.description,
+          taskDeadline: updated.dueDate,
+          taskPriority: priority || (updated.priority === 3 ? 'HIGH' : updated.priority === 2 ? 'MEDIUM' : 'LOW'),
+          taskId: id,
+          taskRole: assignee.role,
+        }).catch(err => console.error('Failed to send task assignment email:', err));
       }
     }
 
@@ -787,8 +741,8 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
       return;
     }
 
-    if (typeof points !== 'number' || points <= 0) {
-      res.status(400).json({ message: 'Points must be greater than 0.' });
+    if (typeof points !== 'number' || points < 0) {
+      res.status(400).json({ message: 'Points must be 0 or greater.' });
       return;
     }
     
@@ -825,7 +779,7 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
     if (assigneeId) {
       const assignee = await prisma.user.findUnique({
         where: { id: assigneeId },
-        select: { role: true },
+        select: { role: true, email: true, name: true },
       });
       if (assignee) {
         await createNotification({
@@ -836,6 +790,18 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
           linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
           entityId: task.id,
         });
+
+        // Send task assignment email in the background
+        sendTaskAssignmentEmail({
+          toEmail: assignee.email,
+          toName: assignee.name,
+          taskTitle: task.title,
+          taskDescription: task.description,
+          taskDeadline: task.dueDate,
+          taskPriority: priority || 'MEDIUM',
+          taskId: task.id,
+          taskRole: assignee.role,
+        }).catch(err => console.error('Failed to send task assignment email:', err));
       }
     }
 

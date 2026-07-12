@@ -15,6 +15,7 @@ export async function getMyProfile(req: AuthRequest, res: Response): Promise<voi
         avatarUrl: true,
         departmentId: true,
         createdAt: true,
+        isOM: true,
       },
     });
 

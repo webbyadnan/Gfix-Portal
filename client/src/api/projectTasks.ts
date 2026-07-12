@@ -1,0 +1,100 @@
+import { apiClient } from './client';
+
+export interface ProjectTaskComment {
+  id: string;
+  taskId: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+  author: { id: string; name: string; avatarUrl: string | null };
+}
+
+export interface ProjectTaskAttachment {
+  id: string;
+  taskId: string;
+  fileName: string;
+  fileUrl: string | null;
+  driveLink: string | null;
+  fileSize: number | null;
+  uploadedAt: string;
+}
+
+export interface ProjectTaskFull {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
+  priority: 'LOW' | 'MEDIUM' | 'HIGH';
+  assigneeId: string;
+  dueDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  assignee: { id: string; name: string; avatarUrl: string | null; role: string; email: string };
+  comments: ProjectTaskComment[];
+  attachments: ProjectTaskAttachment[];
+}
+
+export const projectTasksApi = {
+  getTask: async (taskId: string): Promise<ProjectTaskFull> => {
+    const { data } = await apiClient.get<ProjectTaskFull>(`/api/project-tasks/${taskId}`);
+    return data;
+  },
+
+  updateStatus: async (
+    taskId: string,
+    status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE'
+  ): Promise<ProjectTaskFull> => {
+    const { data } = await apiClient.patch<ProjectTaskFull>(`/api/project-tasks/${taskId}/status`, { status });
+    return data;
+  },
+
+  approve: async (taskId: string): Promise<ProjectTaskFull> => {
+    const { data } = await apiClient.patch<ProjectTaskFull>(`/api/project-tasks/${taskId}/approve`, {});
+    return data;
+  },
+
+  reject: async (taskId: string, reason?: string): Promise<ProjectTaskFull> => {
+    const { data } = await apiClient.patch<ProjectTaskFull>(`/api/project-tasks/${taskId}/reject`, { reason });
+    return data;
+  },
+
+  // Comments
+  getComments: async (taskId: string): Promise<ProjectTaskComment[]> => {
+    const { data } = await apiClient.get<ProjectTaskComment[]>(`/api/project-tasks/${taskId}/comments`);
+    return data;
+  },
+
+  createComment: async (taskId: string, body: string): Promise<ProjectTaskComment> => {
+    const { data } = await apiClient.post<ProjectTaskComment>(`/api/project-tasks/${taskId}/comments`, { body });
+    return data;
+  },
+
+  // Attachments
+  getAttachments: async (taskId: string): Promise<ProjectTaskAttachment[]> => {
+    const { data } = await apiClient.get<ProjectTaskAttachment[]>(`/api/project-tasks/${taskId}/attachments`);
+    return data;
+  },
+
+  uploadFile: async (taskId: string, file: File): Promise<ProjectTaskAttachment> => {
+    const form = new FormData();
+    form.append('file', file);
+    const { data } = await apiClient.post<ProjectTaskAttachment>(
+      `/api/project-tasks/${taskId}/attachments/upload`,
+      form
+    );
+    return data;
+  },
+
+  addDriveLink: async (taskId: string, fileName: string, driveLink: string): Promise<ProjectTaskAttachment> => {
+    const { data } = await apiClient.post<ProjectTaskAttachment>(
+      `/api/project-tasks/${taskId}/attachments/drive-link`,
+      { fileName, driveLink }
+    );
+    return data;
+  },
+
+  deleteAttachment: async (taskId: string, attachmentId: string): Promise<void> => {
+    await apiClient.delete(`/api/project-tasks/${taskId}/attachments/${attachmentId}`);
+  },
+};

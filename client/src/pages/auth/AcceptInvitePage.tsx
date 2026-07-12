@@ -168,8 +168,6 @@ export default function AcceptInvitePage() {
         <p className="auth-bottom">GFix Digital internal portal — invite-only access.</p>
       </div>
 
-      {/* ── Right column ── */}
-      <AuthRightPanel />
     </div>
   );
 }

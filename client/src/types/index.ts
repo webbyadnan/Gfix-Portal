@@ -1,7 +1,7 @@
 // Shared TypeScript types — import from here, not from API files.
 
 export type Role = 'CEO' | 'MD' | 'LEADER' | 'TEAM';
-export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'OVERDUE';
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE';
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY';
 export type ReviewStatus = 'PENDING' | 'COMPLETED';
 
@@ -119,6 +119,7 @@ export interface AuthUser {
   role: Role;
   departmentId?: string;
   avatarUrl?: string;
+  isOM?: boolean; // Operations Manager flag
 }
 
 export interface LoginResponse {

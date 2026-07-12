@@ -22,41 +22,39 @@ import attachmentsRoutes   from './routes/attachments.routes';
 import leaveRoutes         from './routes/leave';
 import { aiRoutes }          from './routes/ai';
 import teamProjectsRoutes    from './routes/teamProjects.routes';
+import omRoutes              from './routes/om.routes';
+import meetingsRoutes        from './routes/meetings.routes';
+import projectTasksRoutes    from './routes/projectTasks.routes';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+const isProd = process.env.NODE_ENV === 'production';
 
 // ── Middleware ──────────────────────────────────────────────
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
   ...(process.env.CORS_ORIGINS?.split(',').map(s => s.trim()) || []),
-];
+]
+  .filter(Boolean)
+  .map(url => url.replace(/\/$/, '')); // Strip trailing slashes
+
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
-    cb(null, true); // allow all in dev — disable in production
-  },
-}));
-app.use(express.json());
-
-// ── Health check ────────────────────────────────────────────
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-app.use((req, res, next) => {
-  const originalSend = res.send;
-  res.send = function (body) {
-    if (res.statusCode === 401) {
-      console.error('!!! GLOBAL 401 TRIGGERED !!!');
-      console.error(`URL: ${req.method} ${req.originalUrl}`);
-      console.error(`Response Body: ${body}`);
-      console.error(`Stack trace:`, new Error().stack);
+    // allow requests with no origin (mobile apps, Postman, server-to-server)
+    if (!origin) return cb(null, true);
+    if (!isProd) return cb(null, true); // allow all in dev
+    
+    const normalizedOrigin = origin.replace(/\/$/, '');
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return cb(null, true);
     }
-    return originalSend.call(this, body);
-  };
-  next();
-});
+    
+    console.warn(`[CORS] Request from origin ${origin} was blocked. Allowed origins:`, allowedOrigins);
+    cb(null, false); // Block CORS without crashing the Express route
+  },
+  credentials: true,
+}));
+app.use(express.json({ limit: '10mb' }));
 
 // ── Routes ──────────────────────────────────────────────────
 app.use('/api/auth',        authRoutes);
@@ -77,6 +75,9 @@ app.use('/api/tasks',        attachmentsRoutes);
 app.use('/api/leave',        leaveRoutes);
 app.use('/api/ai',           aiRoutes);
 app.use('/api/team/projects', teamProjectsRoutes);
+app.use('/api/om',           omRoutes);
+app.use('/api/meetings',     meetingsRoutes);
+app.use('/api/project-tasks', projectTasksRoutes);
 
 import http from 'http';
 import { initSocket } from './socket';
@@ -84,9 +85,14 @@ import { initSocket } from './socket';
 const server = http.createServer(app);
 initSocket(server);
 
+// ── Health check (after socket init so it's registered) ────
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
 // ── Start ───────────────────────────────────────────────────
 server.listen(PORT, () => {
-  console.log(`GFix Portal API & Socket.io running on http://localhost:${PORT}`);
+  console.log(`GFix Portal API & Socket.io running on port ${PORT} [${isProd ? 'production' : 'development'}]`);
 });
 
 export default app;

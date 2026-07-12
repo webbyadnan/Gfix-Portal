@@ -45,6 +45,7 @@ export async function login(req: Request, res: Response): Promise<void> {
         role: user.role,
         departmentId: user.departmentId,
         avatarUrl: user.avatarUrl,
+        isOM: user.isOM,
       },
     });
   } catch (err) {

@@ -22,7 +22,8 @@ import { GSpinner } from '../../components/ui/GSpinner';
 import { useToast } from '../../components/ui/Toast';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
+import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 
 export default function LeaderProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -43,8 +44,12 @@ export default function LeaderProjectDetail() {
   const [taskPriority, setTaskPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
   const [taskAssigneeId, setTaskAssigneeId] = useState('');
   const [taskDueDate, setTaskDueDate] = useState('');
-  const [taskStatus, setTaskStatus] = useState<'TODO' | 'IN_PROGRESS' | 'DONE'>('TODO');
+  const [taskStatus, setTaskStatus] = useState<'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE'>('TODO');
   const [submittingTask, setSubmittingTask] = useState(false);
+
+  // Task detail drawer state (for assignees viewing task details)
+  const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
+  const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
 
   // Query
   const { data: project, isLoading: projectLoading, error: projectError } = useQuery({
@@ -83,8 +88,14 @@ export default function LeaderProjectDetail() {
     setTaskPriority(task.priority);
     setTaskAssigneeId(task.assigneeId);
     setTaskDueDate(task.dueDate ? task.dueDate.split('T')[0] : '');
-    setTaskStatus(task.status);
+    setTaskStatus(task.status as any);
     setDrawerOpen(true);
+  };
+
+  // Open detail drawer (for assignees or all members clicking a task)
+  const handleOpenTaskDetail = (task: ProjectTask) => {
+    setDetailTaskId(task.id);
+    setDetailDrawerOpen(true);
   };
 
   // Submit Task (Create or Edit)
@@ -137,6 +148,7 @@ export default function LeaderProjectDetail() {
   // Group tasks by status
   const todoTasks = project?.tasks.filter((t) => t.status === 'TODO') || [];
   const inProgressTasks = project?.tasks.filter((t) => t.status === 'IN_PROGRESS') || [];
+  const pendingTasks = project?.tasks.filter((t) => t.status === 'PENDING_APPROVAL') || [];
   const doneTasks = project?.tasks.filter((t) => t.status === 'DONE') || [];
 
   return (
@@ -249,7 +261,7 @@ export default function LeaderProjectDetail() {
                     </div>
 
                     {/* Columns */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
                       
                       {/* Column: TO DO */}
                       <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
@@ -268,7 +280,7 @@ export default function LeaderProjectDetail() {
                             <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
                           ) : (
                             todoTasks.map((t) => (
-                              <TaskCard key={t.id} task={t} onClick={handleOpenEditTask} />
+                              <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
                             ))
                           )}
                         </div>
@@ -291,7 +303,30 @@ export default function LeaderProjectDetail() {
                             <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
                           ) : (
                             inProgressTasks.map((t) => (
-                              <TaskCard key={t.id} task={t} onClick={handleOpenEditTask} />
+                              <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Column: PENDING APPROVAL */}
+                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
+                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Pending</span>
+                          </div>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                            {pendingTasks.length}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          {pendingTasks.length === 0 ? (
+                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+                          ) : (
+                            pendingTasks.map((t) => (
+                              <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
                             ))
                           )}
                         </div>
@@ -314,7 +349,7 @@ export default function LeaderProjectDetail() {
                             <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
                           ) : (
                             doneTasks.map((t) => (
-                              <TaskCard key={t.id} task={t} onClick={handleOpenEditTask} />
+                              <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
                             ))
                           )}
                         </div>
@@ -503,8 +538,8 @@ export default function LeaderProjectDetail() {
                       Due Date (Optional)
                     </label>
                     <GDatePicker 
-                      value={taskDueDate ? new Date(taskDueDate) : null}
-                      onChange={(date) => setTaskDueDate(date ? date.toISOString() : '')}
+                      value={taskDueDate}
+                      onChange={setTaskDueDate}
                       placeholder="Select due date"
                       disabled={isArchived || !isProjectManager}
                     />
@@ -555,6 +590,34 @@ export default function LeaderProjectDetail() {
         )}
       </AnimatePresence>
 
+      {/* Task Detail Drawer (full approval + comments + attachments) */}
+      <AnimatePresence>
+        {detailDrawerOpen && detailTaskId && project && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }}
+              onClick={() => setDetailDrawerOpen(false)}
+              className="fixed inset-0 bg-black z-[9992]"
+            />
+            <motion.div
+              initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+              transition={{ type: 'tween', duration: 0.22, ease: 'easeOut' }}
+              className="fixed right-0 top-0 bottom-0 w-[480px] bg-[var(--bg-surface)] border-l border-[var(--border)] shadow-2xl z-[9993] flex flex-col"
+            >
+              <ProjectTaskDrawer
+                taskId={detailTaskId}
+                projectId={projectId}
+                currentUserId={user?.id || ''}
+                currentUserRole={user?.role || 'LEADER'}
+                projectLeaderId={project.leaderId}
+                invalidateKeys={[['leader', 'project', projectId]]}
+                onClose={() => setDetailDrawerOpen(false)}
+              />
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
     </div>
   );
 }
@@ -565,28 +628,37 @@ export default function LeaderProjectDetail() {
 interface TaskCardProps {
   task: ProjectTask;
   onClick: (task: ProjectTask) => void;
+  onEdit?: () => void;
 }
 
-function TaskCard({ task, onClick }: TaskCardProps) {
+function TaskCard({ task, onClick, onEdit }: TaskCardProps) {
   const getPriorityColor = (p: string) => {
     switch (p) {
-      case 'HIGH':
-        return 'text-red-400 bg-red-500/10 border-red-500/30';
-      case 'MEDIUM':
-        return 'text-amber-400 bg-amber-500/10 border-amber-500/30';
-      default:
-        return 'text-blue-400 bg-blue-500/10 border-blue-500/30';
+      case 'HIGH': return 'text-red-400 bg-red-500/10 border-red-500/30';
+      case 'MEDIUM': return 'text-amber-400 bg-amber-500/10 border-amber-500/30';
+      default: return 'text-blue-400 bg-blue-500/10 border-blue-500/30';
     }
   };
 
   return (
     <div 
       onClick={() => onClick(task)}
-      className="p-3 bg-[var(--bg-surface)] border border-[var(--border)] hover:border-[var(--border-bright)] rounded-lg shadow-sm hover:shadow cursor-pointer transition-all flex flex-col gap-2.5"
+      className="p-3 bg-[var(--bg-surface)] border border-[var(--border)] hover:border-[var(--border-bright)] rounded-lg shadow-sm hover:shadow cursor-pointer transition-all flex flex-col gap-2.5 group"
     >
-      <h4 className="text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-snug">
-        {task.title}
-      </h4>
+      <div className="flex items-start justify-between gap-1">
+        <h4 className="text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-snug group-hover:text-[var(--accent)] transition-colors">
+          {task.title}
+        </h4>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onEdit(); }}
+            className="shrink-0 text-[9px] text-[var(--text-tertiary)] hover:text-[var(--accent)] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-[var(--border)] hover:border-[var(--accent)] transition-colors"
+          >
+            Edit
+          </button>
+        )}
+      </div>
 
       {task.description && (
         <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
@@ -595,11 +667,8 @@ function TaskCard({ task, onClick }: TaskCardProps) {
       )}
 
       <div className="flex items-center justify-between border-t border-[var(--border)]/50 pt-2">
-        {/* Priority and Date Info */}
         <div className="flex items-center gap-1.5">
-          <span 
-            className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getPriorityColor(task.priority)}`}
-          >
+          <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getPriorityColor(task.priority)}`}>
             {task.priority}
           </span>
           {task.dueDate && (
@@ -608,15 +677,13 @@ function TaskCard({ task, onClick }: TaskCardProps) {
               {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
             </span>
           )}
+          {task.status === 'PENDING_APPROVAL' && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border text-violet-400 bg-violet-500/10 border-violet-500/30 flex items-center gap-0.5">
+              <AlertCircle size={8} /> Review
+            </span>
+          )}
         </div>
-
-        {/* Assignee Avatar */}
-        <div 
-          className="flex items-center" 
-          title={`Assigned to ${task.assignee.name}`}
-        >
-          <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
-        </div>
+        <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
       </div>
     </div>
   );

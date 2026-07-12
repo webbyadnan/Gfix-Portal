@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { verifyToken, requireRole, type AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { z } from 'zod';
+import { createNotification } from '../lib/notifications';
 
 const router = Router();
 
@@ -82,8 +83,24 @@ router.post('/', verifyToken, async (req: AuthRequest, res, next) => {
         endDate: new Date(body.endDate),
         type: body.type,
         reason: body.reason,
-      }
+      },
+      include: { user: { select: { name: true } } },
     });
+
+    // Notify the current OM (if one exists) about the new leave request
+    const om = await prisma.user.findFirst({ where: { isOM: true, isActive: true }, select: { id: true } });
+    if (om) {
+      // Fire-and-forget — don't block the response
+      createNotification({
+        userId: om.id,
+        type: 'ANNOUNCEMENT', // reusing closest existing type; OM-specific type can be added later
+        title: 'New Leave Request',
+        body: `${leave.user?.name ?? 'A team member'} submitted a ${body.type.toLowerCase()} leave request.`,
+        linkPath: '/om/leave',
+        entityId: leave.id,
+      }).catch((err) => console.error('[leave/notify-om]', err));
+    }
+
     res.status(201).json(leave);
   } catch (error) {
     next(error);

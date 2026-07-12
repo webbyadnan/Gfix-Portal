@@ -29,7 +29,10 @@ import {
   removeProjectMember,
   changeProjectLeader,
   createProjectTask,
-  updateProjectTask
+  updateProjectTask,
+  getCurrentOM,
+  assignOM,
+  revokeOM,
 } from '../controllers/ceo.controller';
 
 const router = Router();
@@ -42,9 +45,16 @@ router.get('/dashboard', requireRole(['CEO', 'MD']), getCeoDashboard);
 
 // The rest of the routes are accessible to CEO and MD
 const execAuth = requireRole(['CEO', 'MD']);
+const execOrOM = (req: any, res: any, next: any) => {
+  if (req.userRole === 'CEO' || req.userRole === 'MD' || req.isOM) {
+    next();
+  } else {
+    res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
+  }
+};
 
 // GET /api/ceo/departments
-router.get('/departments', execAuth, getDepartments);
+router.get('/departments', execOrOM, getDepartments);
 
 // POST /api/ceo/departments
 router.post('/departments', execAuth, createDepartment);
@@ -106,5 +116,11 @@ router.delete('/projects/:id/members/:userId', execAuth, removeProjectMember);
 router.patch('/projects/:id/leader', execAuth, changeProjectLeader);
 router.post('/projects/:id/tasks', execAuth, createProjectTask);
 router.patch('/projects/:id/tasks/:taskId', execAuth, updateProjectTask);
+
+// ─── Operations Manager (CEO-only) ──────────────────────────────────────────
+const ceoOnly = requireRole(['CEO']);
+router.get('/om/current',   ceoOnly, getCurrentOM);
+router.patch('/om/assign',  ceoOnly, assignOM);
+router.patch('/om/revoke',  ceoOnly, revokeOM);
 
 export default router;

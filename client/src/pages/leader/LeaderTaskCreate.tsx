@@ -60,7 +60,7 @@ export default function LeaderTaskCreate() {
     if (!dueDate) { setSaveError('Due date is required.'); toast.error('Due date is required.'); return; }
     createMutation.mutate({
       title: title.trim(), description: description.trim() || undefined,
-      dueDate, points: 0, priority,
+      dueDate, points: 10, priority,
       assigneeId: assigneeId || undefined,
     });
   };

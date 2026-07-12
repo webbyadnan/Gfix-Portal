@@ -9,11 +9,18 @@ import { trackConnection, trackDisconnection, getOnlineUserIds } from './lib/pre
 let io: SocketIOServer;
 
 export function initSocket(server: HttpServer) {
+  const allowedOrigins = [
+    process.env.CLIENT_URL || 'http://localhost:5173',
+    ...(process.env.CORS_ORIGINS?.split(',').map(s => s.trim()) || []),
+  ].filter(Boolean);
+
   io = new SocketIOServer(server, {
     cors: {
-      origin: process.env.CLIENT_URL || 'http://localhost:5173',
+      origin: allowedOrigins,
       methods: ['GET', 'POST'],
+      credentials: true,
     },
+    transports: ['websocket', 'polling'], // polling as fallback
   });
 
   io.use(async (socket, next) => {

@@ -9,9 +9,9 @@ import { createNotification, createNotifications, roleBasePath } from '../lib/no
  * Returns the Prisma `where` clause that restricts announcements
  * to only those the given user is allowed to see (ORG-wide or their department).
  */
-async function getVisibilityWhere(userId: string, role?: string) {
-  if (role === 'CEO' || role === 'MD') {
-    return {}; // CEO and MD see all announcements
+async function getVisibilityWhere(userId: string, role?: string, isOM?: boolean) {
+  if (role === 'CEO' || role === 'MD' || isOM) {
+    return {}; // CEO, MD, and OM see all announcements
   }
 
   const user = await prisma.user.findUnique({
@@ -39,7 +39,7 @@ export async function getMyAnnouncements(req: AuthRequest, res: Response): Promi
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const pageSize = Math.max(1, parseInt(req.query.pageSize as string) || 20);
 
-    const visibilityWhere = await getVisibilityWhere(userId, req.userRole);
+    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM);
 
     const [total, data] = await Promise.all([
       prisma.announcement.count({ where: visibilityWhere }),
@@ -80,7 +80,7 @@ export async function getAnnouncementById(req: AuthRequest, res: Response): Prom
     const userId = req.userId!;
     const { id } = req.params as { id: string };
 
-    const visibilityWhere = await getVisibilityWhere(userId, req.userRole);
+    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM);
 
     // Apply the exact same visibility rule as the list endpoint
     const announcement = await prisma.announcement.findFirst({
@@ -132,7 +132,7 @@ export async function createAnnouncement(req: AuthRequest, res: Response): Promi
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { departmentId: true, role: true },
+      select: { departmentId: true, role: true, isOM: true },
     });
 
     if (!user) {
@@ -140,21 +140,22 @@ export async function createAnnouncement(req: AuthRequest, res: Response): Promi
       return;
     }
 
-    if (user.role !== 'LEADER' && user.role !== 'CEO' && user.role !== 'MD') {
-      res.status(403).json({ message: 'Only Leaders, MDs, and the CEO can create announcements.' });
+    if (user.role !== 'LEADER' && user.role !== 'CEO' && user.role !== 'MD' && !req.isOM) {
+      res.status(403).json({ message: 'Only Leaders, MDs, CEO, and the Operations Manager can create announcements.' });
       return;
     }
 
     let finalDepartmentId: string | null = null;
+    const isOM = req.isOM || user.isOM;
 
-    if (user.role === 'LEADER') {
+    if (user.role === 'LEADER' && !isOM) {
       // Leaders must have a department to post a department announcement
       if (!user.departmentId) {
         res.status(400).json({ message: 'You are not assigned to a department.' });
         return;
       }
       finalDepartmentId = user.departmentId;
-    } else if (user.role === 'CEO' || user.role === 'MD') {
+    } else if (user.role === 'CEO' || user.role === 'MD' || isOM) {
       if (audience === 'DEPARTMENT') {
         if (!departmentId) {
           res.status(400).json({ message: 'Department ID is required for department-scoped announcements.' });

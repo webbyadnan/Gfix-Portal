@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Lock, HelpCircle, Send, Loader2, Paperclip } from 'lucide-react';
+import { ArrowLeft, Lock, HelpCircle, Send, Loader2, Paperclip, Clock } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAppMutation } from '../../hooks/useAppMutation';
@@ -18,12 +18,15 @@ import { GDatePicker } from '../../components/ui/GDatePicker';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
+import { leaderApproveApi } from '../../api/leaderApprove';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: 'TODO', label: 'To Do' },
   { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'PENDING_APPROVAL', label: 'Pending Approval' },
   { value: 'DONE', label: 'Done' },
   { value: 'OVERDUE', label: 'Overdue' },
 ];
@@ -58,6 +61,8 @@ export default function LeaderTaskDetail() {
   const [saveError,      setSaveError]      = useState('');
   const [saveSuccess,    setSaveSuccess]    = useState(false);
   const [commentBody,    setCommentBody]    = useState('');
+  const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [rejectReason,     setRejectReason]     = useState('');
 
   const { data: task, isLoading, error } = useQuery({
     queryKey: ['leader', 'task', id],
@@ -96,6 +101,41 @@ export default function LeaderTaskDetail() {
     onSuccess: () => { setCommentBody(''); qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] }); },
   });
 
+  const approveMutation = useAppMutation({
+    mutationFn: () => leaderApproveApi.approve(id!),
+    successMessage: 'Task approved and marked as Done!',
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['leader', 'task', id] });
+      qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getApiErrorMessage(err, 'Failed to approve task.'));
+    },
+  });
+
+  const rejectMutation = useAppMutation({
+    mutationFn: (reason: string) => leaderApproveApi.reject(id!, reason),
+    successMessage: 'Task sent back for changes.',
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['leader', 'task', id] });
+      qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
+      setShowRejectDialog(false);
+      setRejectReason('');
+    },
+    onError: (err: unknown) => {
+      toast.error(getApiErrorMessage(err, 'Failed to request changes.'));
+    },
+  });
+
+  const handleApprove = () => {
+    approveMutation.mutate();
+  };
+
+  const handleRejectSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    rejectMutation.mutate(rejectReason.trim());
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     setSaveError('');
@@ -112,7 +152,10 @@ export default function LeaderTaskDetail() {
     try {
       await taskAttachmentsApi.uploadFile(id, file);
       qc.invalidateQueries({ queryKey: ['leader', 'task', 'attachments', id] });
-    } catch { toast.error('Upload failed.'); }
+      toast.success('File uploaded successfully!');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Upload failed.'));
+    }
   };
 
   const handleAddDriveLink = () => {
@@ -171,6 +214,36 @@ export default function LeaderTaskDetail() {
               <h1 className="tasks-page__title">{task?.title}</h1>
               <GStatusBadge status={task!.status} />
             </div>
+
+            {task && task.status === 'PENDING_APPROVAL' && (
+              <div className="task-banner task-banner--warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 12 }}>
+                <div>
+                  <div className="task-banner__title">Pending Approval</div>
+                  <div className="task-banner__sub">
+                    Submitted by <strong>{task.assignee?.name || 'Assignee'}</strong>. Review this task and choose to approve or request changes.
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="tasks-btn tasks-btn--primary"
+                    style={{ background: 'var(--success)', borderColor: 'var(--success)' }}
+                    onClick={handleApprove}
+                    disabled={approveMutation.isPending || rejectMutation.isPending}
+                  >
+                    {approveMutation.isPending ? 'Approving…' : 'Approve'}
+                  </button>
+                  <button
+                    type="button"
+                    className="tasks-btn tasks-btn--danger"
+                    onClick={() => setShowRejectDialog(true)}
+                    disabled={approveMutation.isPending || rejectMutation.isPending}
+                  >
+                    Request Changes
+                  </button>
+                </div>
+              </div>
+            )}
 
 
 
@@ -293,6 +366,62 @@ export default function LeaderTaskDetail() {
           </div>
         </main>
       </div>
+
+      {/* Reject/Request Changes Dialog */}
+      <Dialog open={showRejectDialog} onOpenChange={(open) => { if (!open) setShowRejectDialog(false); }}>
+        <DialogContent className="sm:max-w-[400px] bg-card text-card-foreground border-border">
+          <form onSubmit={handleRejectSubmit}>
+            <DialogHeader>
+              <DialogTitle className="text-xl">Request Changes</DialogTitle>
+              <DialogDescription className="text-muted-foreground">
+                Specify what needs to be changed before this task can be approved.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div style={{ padding: '16px 0 8px' }}>
+              <div className="task-create-form__label">Reason / Notes</div>
+              <textarea
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="e.g. Please update the documentation format..."
+                rows={4}
+                required
+                style={{
+                  width: '100%',
+                  background: 'var(--bg-surface-2)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '9px 12px',
+                  fontSize: 13,
+                  color: 'var(--text-primary)',
+                  outline: 'none',
+                  resize: 'vertical',
+                }}
+              />
+            </div>
+
+            <DialogFooter className="pt-4">
+              <button
+                type="button"
+                className="tasks-btn tasks-btn--ghost"
+                style={{ width: 'auto' }}
+                onClick={() => { setShowRejectDialog(false); setRejectReason(''); }}
+                disabled={rejectMutation.isPending}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="tasks-btn tasks-btn--primary"
+                style={{ width: 'auto', background: 'var(--danger)', borderColor: 'var(--danger)' }}
+                disabled={rejectMutation.isPending || !rejectReason.trim()}
+              >
+                {rejectMutation.isPending ? 'Submitting…' : 'Submit'}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
