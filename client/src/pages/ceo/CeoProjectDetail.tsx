@@ -986,10 +986,6 @@ export default function CeoProjectDetail() {
         </div>
       </GModal>
 
-    </div>
-  );
-}
-
       {/* Task Detail Drawer (full approval + comments + attachments) */}
       <AnimatePresence>
         {detailDrawerOpen && detailTaskId && project && (
