@@ -1,0 +1,436 @@
+import { Response } from 'express';
+import { AuthRequest } from '../middleware/auth';
+import { prisma } from '../lib/prisma';
+import { imagekit } from '../lib/imagekit';
+import { createNotification } from '../lib/notifications';
+import { awardTaskPoints } from '../lib/taskPoints';
+
+// ── Shared include for full project task detail ──────────────────────────────
+const projectTaskFullInclude = {
+  assignee: { select: { id: true, name: true, avatarUrl: true, role: true, email: true } },
+  comments: {
+    orderBy: { createdAt: 'asc' as const },
+    include: { author: { select: { id: true, name: true, avatarUrl: true } } },
+  },
+  attachments: { orderBy: { uploadedAt: 'desc' as const } },
+};
+
+// ── GET /api/project-tasks/:taskId ──────────────────────────────────────────
+export async function getProjectTaskDetail(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { taskId } = req.params as { taskId: string };
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: {
+        ...projectTaskFullInclude,
+        project: { include: { members: true } },
+      },
+    });
+
+    if (!task) {
+      res.status(404).json({ message: 'Task not found' });
+      return;
+    }
+
+    const isMember = task.project.members.some((m) => m.userId === userId);
+    if (!isMember) {
+      res.status(403).json({ message: 'Access denied' });
+      return;
+    }
+
+    res.json(task);
+  } catch (err) {
+    console.error('[projectTasks/getProjectTaskDetail]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── PATCH /api/project-tasks/:taskId/status — assignee submits for approval ─
+export async function updateProjectTaskStatus(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { taskId } = req.params as { taskId: string };
+    const { status: newStatus } = req.body as { status: string };
+
+    const allowed = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
+    if (!newStatus || !allowed.includes(newStatus)) {
+      res.status(400).json({ message: 'Invalid status' });
+      return;
+    }
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: { project: { include: { members: true } } },
+    });
+
+    if (!task) {
+      res.status(404).json({ message: 'Task not found' });
+      return;
+    }
+
+    const isMember = task.project.members.some((m) => m.userId === userId);
+    if (!isMember) {
+      res.status(403).json({ message: 'Access denied' });
+      return;
+    }
+
+    // Assignee can only move their own task; project leader can approve/reject
+    const isAssignee = task.assigneeId === userId;
+    const isLeader = task.project.leaderId === userId;
+
+    if (!isAssignee && !isLeader) {
+      res.status(403).json({ message: 'Access denied: Not assignee or project leader' });
+      return;
+    }
+
+    // Assignees can only move TODO->IN_PROGRESS or IN_PROGRESS->PENDING_APPROVAL
+    if (isAssignee && !isLeader) {
+      if (task.status === 'TODO' && newStatus !== 'IN_PROGRESS') {
+        res.status(400).json({ message: 'Tasks must move from TODO to IN_PROGRESS first' });
+        return;
+      }
+      if (task.status === 'IN_PROGRESS' && newStatus !== 'PENDING_APPROVAL') {
+        res.status(400).json({ message: 'Submit for leader approval first' });
+        return;
+      }
+      if (task.status === 'DONE') {
+        res.status(400).json({ message: 'Completed tasks cannot be changed' });
+        return;
+      }
+      if (task.status === 'PENDING_APPROVAL') {
+        res.status(400).json({ message: 'Task is awaiting leader approval' });
+        return;
+      }
+    }
+
+    const updated = await prisma.projectTask.update({
+      where: { id: taskId },
+      data: { status: newStatus as any },
+      include: projectTaskFullInclude,
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[projectTasks/updateProjectTaskStatus]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── PATCH /api/project-tasks/:taskId/approve — project leader approves ──────
+export async function approveProjectTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { taskId } = req.params as { taskId: string };
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: { project: true },
+    });
+
+    if (!task) {
+      res.status(404).json({ message: 'Task not found' });
+      return;
+    }
+
+    // Only the project leader (or CEO) can approve
+    const isLeader = task.project.leaderId === userId;
+    const actor = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+    if (!isLeader && actor?.role !== 'CEO') {
+      res.status(403).json({ message: 'Only the project leader can approve tasks' });
+      return;
+    }
+
+    if (task.status !== 'PENDING_APPROVAL') {
+      res.status(400).json({ message: 'Task is not pending approval' });
+      return;
+    }
+
+    const updated = await prisma.projectTask.update({
+      where: { id: taskId },
+      data: { status: 'DONE' },
+      include: projectTaskFullInclude,
+    });
+
+    // Recompute project progress
+    await recomputeProjectProgress(task.projectId);
+
+    // Notify assignee
+    const assignee = await prisma.user.findUnique({
+      where: { id: task.assigneeId },
+      select: { role: true },
+    });
+    if (assignee) {
+      const path = assignee.role === 'LEADER' ? 'leader' : assignee.role === 'CEO' ? 'ceo' : 'team';
+      await createNotification({
+        userId: task.assigneeId,
+        type: 'TASK_ASSIGNED',
+        title: 'Project task approved',
+        body: `Your task "${task.title}" has been approved.`,
+        linkPath: `/${path}/projects/${task.projectId}`,
+        entityId: taskId,
+      });
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[projectTasks/approveProjectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── PATCH /api/project-tasks/:taskId/reject — project leader rejects ─────────
+export async function rejectProjectTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { taskId } = req.params as { taskId: string };
+    const { reason } = req.body as { reason?: string };
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: { project: true },
+    });
+
+    if (!task) {
+      res.status(404).json({ message: 'Task not found' });
+      return;
+    }
+
+    const isLeader = task.project.leaderId === userId;
+    const actor = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+    if (!isLeader && actor?.role !== 'CEO') {
+      res.status(403).json({ message: 'Only the project leader can reject tasks' });
+      return;
+    }
+
+    if (task.status !== 'PENDING_APPROVAL') {
+      res.status(400).json({ message: 'Task is not pending approval' });
+      return;
+    }
+
+    const updated = await prisma.projectTask.update({
+      where: { id: taskId },
+      data: { status: 'IN_PROGRESS' },
+      include: projectTaskFullInclude,
+    });
+
+    // Notify assignee
+    const assignee = await prisma.user.findUnique({
+      where: { id: task.assigneeId },
+      select: { role: true },
+    });
+    if (assignee) {
+      const path = assignee.role === 'LEADER' ? 'leader' : assignee.role === 'CEO' ? 'ceo' : 'team';
+      const body = reason
+        ? `"${task.title}" was sent back: ${reason}`
+        : `"${task.title}" was sent back for changes.`;
+      await createNotification({
+        userId: task.assigneeId,
+        type: 'TASK_ASSIGNED',
+        title: 'Project task needs changes',
+        body,
+        linkPath: `/${path}/projects/${task.projectId}`,
+        entityId: taskId,
+      });
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[projectTasks/rejectProjectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── GET /api/project-tasks/:taskId/comments ──────────────────────────────────
+export async function getProjectTaskComments(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { taskId } = req.params as { taskId: string };
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: { project: { include: { members: true } } },
+    });
+    if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
+
+    const isMember = task.project.members.some((m) => m.userId === userId);
+    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+
+    const comments = await prisma.projectTaskComment.findMany({
+      where: { taskId },
+      orderBy: { createdAt: 'asc' },
+      include: { author: { select: { id: true, name: true, avatarUrl: true } } },
+    });
+
+    res.json(comments);
+  } catch (err) {
+    console.error('[projectTasks/getProjectTaskComments]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── POST /api/project-tasks/:taskId/comments ─────────────────────────────────
+export async function createProjectTaskComment(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { taskId } = req.params as { taskId: string };
+    const { body } = req.body as { body: string };
+
+    if (!body?.trim()) {
+      res.status(400).json({ message: 'Comment body is required' });
+      return;
+    }
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: { project: { include: { members: true } } },
+    });
+    if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
+
+    const isMember = task.project.members.some((m) => m.userId === userId);
+    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+
+    const comment = await prisma.projectTaskComment.create({
+      data: { taskId, authorId: userId, body: body.trim() },
+      include: { author: { select: { id: true, name: true, avatarUrl: true } } },
+    });
+
+    res.status(201).json(comment);
+  } catch (err) {
+    console.error('[projectTasks/createProjectTaskComment]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── GET /api/project-tasks/:taskId/attachments ───────────────────────────────
+export async function getProjectTaskAttachments(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { taskId } = req.params as { taskId: string };
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: { project: { include: { members: true } } },
+    });
+    if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
+
+    const isMember = task.project.members.some((m) => m.userId === userId);
+    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+
+    const attachments = await prisma.projectTaskAttachment.findMany({
+      where: { taskId },
+      orderBy: { uploadedAt: 'desc' },
+    });
+
+    res.json(attachments);
+  } catch (err) {
+    console.error('[projectTasks/getProjectTaskAttachments]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── POST /api/project-tasks/:taskId/attachments/upload ───────────────────────
+export async function uploadProjectTaskAttachment(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { taskId } = req.params as { taskId: string };
+
+    if (!req.file) {
+      res.status(400).json({ message: 'No file provided' });
+      return;
+    }
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: { project: { include: { members: true } } },
+    });
+    if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
+
+    const isMember = task.project.members.some((m) => m.userId === userId);
+    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+
+    const result = await imagekit.upload({
+      file: req.file.buffer,
+      fileName: req.file.originalname,
+      folder: '/gfix-portal/project-tasks',
+    });
+
+    const attachment = await prisma.projectTaskAttachment.create({
+      data: {
+        taskId,
+        fileName: result.name,
+        fileUrl: result.url,
+        fileSize: result.size,
+      },
+    });
+
+    res.status(201).json(attachment);
+  } catch (err) {
+    console.error('[projectTasks/uploadProjectTaskAttachment]', err);
+    res.status(500).json({ message: 'Upload failed' });
+  }
+}
+
+// ── POST /api/project-tasks/:taskId/attachments/drive-link ───────────────────
+export async function addProjectTaskDriveLink(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { taskId } = req.params as { taskId: string };
+    const { fileName, driveLink } = req.body as { fileName: string; driveLink: string };
+
+    if (!fileName?.trim() || !driveLink?.trim()) {
+      res.status(400).json({ message: 'File name and drive link are required' });
+      return;
+    }
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: { project: { include: { members: true } } },
+    });
+    if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
+
+    const isMember = task.project.members.some((m) => m.userId === userId);
+    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+
+    const attachment = await prisma.projectTaskAttachment.create({
+      data: { taskId, fileName: fileName.trim(), driveLink: driveLink.trim() },
+    });
+
+    res.status(201).json(attachment);
+  } catch (err) {
+    console.error('[projectTasks/addProjectTaskDriveLink]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── DELETE /api/project-tasks/:taskId/attachments/:id ────────────────────────
+export async function deleteProjectTaskAttachment(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { taskId, id } = req.params as { taskId: string; id: string };
+
+    const attachment = await prisma.projectTaskAttachment.findUnique({ where: { id } });
+    if (!attachment || attachment.taskId !== taskId) {
+      res.status(404).json({ message: 'Attachment not found' });
+      return;
+    }
+
+    await prisma.projectTaskAttachment.delete({ where: { id } });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[projectTasks/deleteProjectTaskAttachment]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── Helper ────────────────────────────────────────────────────────────────────
+async function recomputeProjectProgress(projectId: string): Promise<void> {
+  const totalTasks = await prisma.projectTask.count({ where: { projectId } });
+  if (totalTasks === 0) {
+    await prisma.project.update({ where: { id: projectId }, data: { progress: 0 } });
+    return;
+  }
+  const doneTasks = await prisma.projectTask.count({ where: { projectId, status: 'DONE' } });
+  const progress = Math.round((doneTasks / totalTasks) * 100);
+  await prisma.project.update({ where: { id: projectId }, data: { progress } });
+}

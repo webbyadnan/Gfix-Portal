@@ -24,6 +24,7 @@ import { aiRoutes }          from './routes/ai';
 import teamProjectsRoutes    from './routes/teamProjects.routes';
 import omRoutes              from './routes/om.routes';
 import meetingsRoutes        from './routes/meetings.routes';
+import projectTasksRoutes    from './routes/projectTasks.routes';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -76,6 +77,7 @@ app.use('/api/ai',           aiRoutes);
 app.use('/api/team/projects', teamProjectsRoutes);
 app.use('/api/om',           omRoutes);
 app.use('/api/meetings',     meetingsRoutes);
+app.use('/api/project-tasks', projectTasksRoutes);
 
 import http from 'http';
 import { initSocket } from './socket';
