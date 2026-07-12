@@ -255,7 +255,7 @@ export function ProjectTaskDrawer({
                     variant={
                       task.status === 'DONE' ? 'success' :
                       task.status === 'PENDING_APPROVAL' ? 'warning' :
-                      task.status === 'IN_PROGRESS' ? 'info' : 'muted'
+                      task.status === 'IN_PROGRESS' ? 'accent' : 'muted'
                     }
                   >
                     {STATUS_LABEL[task.status]}

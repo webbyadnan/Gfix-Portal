@@ -140,7 +140,7 @@ export const ceoProjectsApi = {
       priority?: 'LOW' | 'MEDIUM' | 'HIGH';
       dueDate?: string | null;
       assigneeId?: string;
-      status?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+      status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
     }
   ): Promise<ProjectTask> => {
     const { data } = await apiClient.patch<ProjectTask>(`/api/ceo/projects/${id}/tasks/${taskId}`, payload);
