@@ -82,6 +82,7 @@ export async function acceptInvite(req: Request, res: Response): Promise<void> {
             departmentId: invite.departmentId,
             isActive: true,
             deletedAt: null,
+            agreedToTerms: true,
           },
         })
       : await prisma.user.create({
@@ -91,6 +92,7 @@ export async function acceptInvite(req: Request, res: Response): Promise<void> {
             passwordHash,
             role: invite.role,
             departmentId: invite.departmentId,
+            agreedToTerms: true,
           },
         });
 

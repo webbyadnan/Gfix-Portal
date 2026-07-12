@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { User, Lock, AlertTriangle } from 'lucide-react';
+import { User, Lock, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { authApi } from '../../api/auth';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
@@ -23,6 +23,17 @@ export default function AcceptInvitePage() {
   const [error, setError]       = useState('');
   const [loading, setLoading]   = useState(false);
   const [shaking, setShaking]   = useState(false);
+  
+  const [rules, setRules] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
+
+  useEffect(() => {
+    fetch('/rules.txt')
+      .then((res) => res.text())
+      .then((text) => setRules(text))
+      .catch((err) => console.error('Failed to load rules:', err));
+  }, []);
 
   const triggerShake = () => {
     setShaking(true);
@@ -34,6 +45,12 @@ export default function AcceptInvitePage() {
     if (password !== confirm) {
       setError('Passwords do not match.');
       toast.error('Passwords do not match.');
+      triggerShake();
+      return;
+    }
+    if (!agreed) {
+      setError('You must read and agree to all terms, rules & policies.');
+      toast.error('You must read and agree to all terms, rules & policies.');
       triggerShake();
       return;
     }
@@ -132,24 +149,73 @@ export default function AcceptInvitePage() {
                 onChange={(e) => setConfirm(e.target.value)}
                 icon={<Lock size={14} />}
                 autoComplete="new-password"
-                error={confirm.length > 0 && confirm !== password ? 'Passwords do not match' : undefined}
+                 error={confirm.length > 0 && confirm !== password ? 'Passwords do not match' : undefined}
               />
+
+              {/* Terms, Rules & Policies */}
+              <div className="flex flex-col gap-1.5 mt-2">
+                <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1">
+                  <ShieldCheck size={12} className="text-[var(--accent)]" />
+                  Terms, Rules & Policies
+                </span>
+                
+                <div
+                  onScroll={(e) => {
+                    const target = e.currentTarget;
+                    if (target.scrollHeight - target.scrollTop <= target.clientHeight + 25) {
+                      setHasScrolledToBottom(true);
+                    }
+                  }}
+                  className="p-3 rounded-lg border border-[var(--border)] bg-[var(--bg-surface-2)]/40 overflow-y-auto max-h-36 text-[11px] text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap select-none"
+                  style={{
+                    fontFamily: 'var(--font-sans)',
+                    scrollbarWidth: 'thin',
+                    scrollbarColor: 'var(--border) transparent',
+                  }}
+                >
+                  {rules || 'Loading terms and policies...'}
+                </div>
+
+                <label className="flex items-start gap-2 mt-1 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    disabled={!hasScrolledToBottom}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                    className="mt-0.5 rounded border-[var(--border)] text-[var(--accent)] focus:ring-[var(--accent)] focus:ring-offset-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{
+                      accentColor: 'var(--accent)',
+                      width: 14,
+                      height: 14,
+                      cursor: hasScrolledToBottom ? 'pointer' : 'not-allowed',
+                    }}
+                  />
+                  <span className="text-xs text-[var(--text-secondary)] leading-tight">
+                    I read and agree to follow all GFix Digital Terms, Rules & Policies
+                    {!hasScrolledToBottom && (
+                      <span className="block text-[10px] text-amber-500/80 font-medium mt-0.5 animate-pulse">
+                        (Please scroll all rules to the bottom to unlock this checkbox)
+                      </span>
+                    )}
+                  </span>
+                </label>
+              </div>
 
               <button
                 id="btn-accept-invite"
                 type="submit"
-                disabled={loading}
+                disabled={loading || !agreed}
                 style={{
                   width: '100%',
                   padding: '11px',
-                  background: loading ? 'var(--accent-muted)' : 'var(--accent)',
-                  color: loading ? 'var(--accent)' : 'var(--bg-base)',
-                  border: loading ? '1px solid rgba(255,138,61,0.3)' : 'none',
+                  background: (loading || !agreed) ? 'var(--accent-muted)' : 'var(--accent)',
+                  color: (loading || !agreed) ? 'var(--accent)' : 'var(--bg-base)',
+                  border: (loading || !agreed) ? '1px solid rgba(255,138,61,0.3)' : 'none',
                   borderRadius: 'var(--radius-sm)',
                   fontSize: 14,
                   fontWeight: 600,
                   fontFamily: 'var(--font-sans)',
-                  cursor: loading ? 'not-allowed' : 'pointer',
+                  cursor: (loading || !agreed) ? 'not-allowed' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

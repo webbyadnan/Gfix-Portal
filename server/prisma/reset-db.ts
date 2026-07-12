@@ -7,6 +7,8 @@ async function main() {
   console.log('Resetting DB...');
   
   // Clear all tables
+  await prisma.projectTaskComment.deleteMany({});
+  await prisma.projectTaskAttachment.deleteMany({});
   await prisma.pointsLog.deleteMany({});
   await prisma.review.deleteMany({});
   await prisma.taskComment.deleteMany({});
@@ -24,13 +26,17 @@ async function main() {
   await prisma.inviteToken.deleteMany({});
   await prisma.notification.deleteMany({});
   await prisma.leaveRequest.deleteMany({});
+  await prisma.omNotification.deleteMany({});
+  await prisma.omEmail.deleteMany({});
+  await prisma.meetingInvitee.deleteMany({});
+  await prisma.meeting.deleteMany({});
   await prisma.user.deleteMany({});
   await prisma.department.deleteMany({});
 
   console.log('DB wiped.');
 
   // Create new CEO
-  const hashedPassword = await bcrypt.hash('Gfix@1245', 10);
+  const hashedPassword = await bcrypt.hash('Abbas@portal', 10);
   const ceo = await prisma.user.create({
     data: {
       email: 'gfixdigital@gmail.com',
@@ -38,6 +44,7 @@ async function main() {
       passwordHash: hashedPassword,
       role: 'CEO',
       isActive: true,
+      agreedToTerms: true,
     },
   });
 
