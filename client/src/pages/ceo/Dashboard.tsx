@@ -72,7 +72,7 @@ export default function CeoDashboard() {
     <div className="app-shell">
       <Sidebar />
       <div className="main-content">
-        <Topbar title="Admin Dashboard" />
+        <Topbar title="Dashboard" />
         <main className="page-area">
           <div className="dash">
             {/* Greeting */}
