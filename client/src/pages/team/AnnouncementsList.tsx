@@ -89,6 +89,17 @@ export default function AnnouncementsList() {
   );
 }
 
+function stripHtml(html: string): string {
+  const text = html.replace(/<[^>]*>/g, '');
+  return text
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
 function AnnCard({ ann, onClick }: { ann: Announcement; onClick: () => void }) {
   return (
     <div className={`ann-card${ann.isPinned ? ' ann-card--pinned' : ''}`} onClick={onClick} role="button" tabIndex={0} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onClick()}>
@@ -101,7 +112,7 @@ function AnnCard({ ann, onClick }: { ann: Announcement; onClick: () => void }) {
           </div>
           <span className="ann-card__meta">{relativeTime(ann.createdAt)}</span>
         </div>
-        <div className="ann-card__snippet">{ann.body}</div>
+        <div className="ann-card__snippet">{stripHtml(ann.body)}</div>
         <div className="ann-card__footer">
           <div className="ann-card__author">
             <GAvatar src={ann.author.avatarUrl} name={ann.author.name} size="xs" />
