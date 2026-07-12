@@ -6,6 +6,6 @@
 - DB/Auth/Realtime: Supabase + Prisma
 
 ## S
-## 1 
+## 1 2
             
 
