@@ -3,10 +3,14 @@
 
 /* ── Two-column shell ───────────────────────────────────────── */
 .auth-shell {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 100vh;
+  width: 100vw;
   overflow: hidden;
+  position: relative;
+  background: var(--bg-base);
 }
 
 /* ── Left column (form) ─────────────────────────────────────── */
@@ -14,10 +18,17 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  padding: 40px;
-  background: var(--bg-base);
-  overflow-y: auto;
+  justify-content: center;
+  padding: 48px 40px 36px 40px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 440px;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+  z-index: 10;
+  margin: 24px;
 }
 
 .auth-left-inner {
@@ -194,47 +205,36 @@
   font-family: var(--font-mono);
 }
 
-/* ── Right column (visual) ──────────────────────────────────── */
-.auth-right {
-  position: relative;
-  background: var(--bg-surface);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px;
-  overflow: hidden;
-}
-
 /* Animated gradient mesh */
-.auth-right::before,
-.auth-right::after {
+.auth-shell::before,
+.auth-shell::after {
   content: '';
   position: absolute;
   border-radius: 50%;
-  filter: blur(80px);
+  filter: blur(100px);
   pointer-events: none;
   animation: mesh-drift 20s infinite alternate ease-in-out;
+  z-index: 1;
 }
-.auth-right::before {
-  width: 400px;
-  height: 400px;
-  background: radial-gradient(circle, rgba(255,138,61,0.06), transparent 70%);
-  top: -80px;
-  right: -80px;
+.auth-shell::before {
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(37,99,235,0.08), transparent 70%);
+  top: -150px;
+  right: -150px;
   animation-delay: 0s;
 }
-.auth-right::after {
-  width: 360px;
-  height: 360px;
-  background: radial-gradient(circle, rgba(79,209,197,0.06), transparent 70%);
-  bottom: -60px;
-  left: -60px;
+.auth-shell::after {
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(79,209,197,0.08), transparent 70%);
+  bottom: -120px;
+  left: -120px;
   animation-delay: -10s;
 }
 @keyframes mesh-drift {
   0%   { transform: translate(0, 0); }
-  100% { transform: translate(30px, -30px); }
+  100% { transform: translate(40px, -40px); }
 }
 
 /* Activity glassmorphism card */
@@ -450,11 +450,13 @@
   padding-left: 2px;
 }
 
-/* ── Mobile: hide right column ──────────────────────────────── */
-@media (max-width: 768px) {
-  .auth-shell {
-    grid-template-columns: 1fr;
+/* ── Mobile Layout ──────────────────────────────── */
+@media (max-width: 480px) {
+  .auth-left {
+    padding: 32px 24px 24px 24px;
+    margin: 16px;
   }
-  .auth-right { display: none; }
-  .auth-left { justify-content: center; padding: 32px 24px; }
+  .auth-wordmark {
+    margin-bottom: 32px;
+  }
 }

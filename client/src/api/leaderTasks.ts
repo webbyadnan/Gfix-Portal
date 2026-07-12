@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'OVERDUE';
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE';
 
 export interface DeptTask {
   id: string;

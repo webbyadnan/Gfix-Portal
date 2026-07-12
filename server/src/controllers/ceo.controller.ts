@@ -9,7 +9,7 @@ import { fetchTaskList } from '../lib/taskQuery';
 
 import { Role } from '@prisma/client';
 import { createNotification } from '../lib/notifications';
-import { sendProjectAssignmentEmail } from '../lib/mailer';
+import { sendProjectAssignmentEmail, sendTaskAssignmentEmail } from '../lib/mailer';
 
 // GET /api/ceo/dashboard
 export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<void> {
@@ -1107,6 +1107,8 @@ export async function createProject(req: AuthRequest, res: Response): Promise<vo
       });
 
       return project;
+    }, {
+      timeout: 15000
     });
 
     // Dispatch notifications and emails in the background
@@ -1846,6 +1848,7 @@ export async function createProjectTask(req: AuthRequest, res: Response): Promis
             select: {
               id: true,
               name: true,
+              email: true,
               avatarUrl: true,
               role: true,
               department: { select: { name: true, color: true } }
@@ -1857,6 +1860,20 @@ export async function createProjectTask(req: AuthRequest, res: Response): Promis
       await recomputeProjectProgress(tx, id);
       return task;
     });
+
+    if (newTask.assignee) {
+      sendTaskAssignmentEmail({
+        toEmail: newTask.assignee.email,
+        toName: newTask.assignee.name,
+        taskTitle: newTask.title,
+        taskDescription: newTask.description,
+        taskDeadline: newTask.dueDate,
+        taskPriority: newTask.priority,
+        taskId: newTask.id,
+        taskRole: newTask.assignee.role,
+        projectId: id,
+      }).catch(err => console.error('Failed to send project task assignment email:', err));
+    }
 
     res.status(201).json(newTask);
   } catch (err) {
@@ -1946,6 +1963,7 @@ export async function updateProjectTask(req: AuthRequest, res: Response): Promis
             select: {
               id: true,
               name: true,
+              email: true,
               avatarUrl: true,
               role: true,
               department: { select: { name: true, color: true } }
@@ -1958,9 +1976,86 @@ export async function updateProjectTask(req: AuthRequest, res: Response): Promis
       return updated;
     });
 
+    if (assigneeId && assigneeId !== task.assigneeId && updatedTask.assignee) {
+      sendTaskAssignmentEmail({
+        toEmail: updatedTask.assignee.email,
+        toName: updatedTask.assignee.name,
+        taskTitle: updatedTask.title,
+        taskDescription: updatedTask.description,
+        taskDeadline: updatedTask.dueDate,
+        taskPriority: updatedTask.priority,
+        taskId: updatedTask.id,
+        taskRole: updatedTask.assignee.role,
+        projectId: id,
+      }).catch(err => console.error('Failed to send project task assignment email:', err));
+    }
+
     res.json(updatedTask);
   } catch (err) {
     console.error('[ceo/updateProjectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── Operations Manager endpoints ─────────────────────────────────────────────
+// ALL three are CEO-only (enforced at the route level via requireRole(['CEO'])).
+
+// GET /api/ceo/om/current
+export async function getCurrentOM(_req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const om = await prisma.user.findFirst({
+      where: { isOM: true, isActive: true },
+      select: { id: true, name: true, email: true, role: true, avatarUrl: true },
+    });
+    res.json(om ?? null);
+  } catch (err) {
+    console.error('[ceo/getCurrentOM]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/om/assign  — body: { userId }
+export async function assignOM(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { userId } = req.body as { userId: string };
+    if (!userId) { res.status(400).json({ message: 'userId is required' }); return; }
+
+    // 409 guard: only one OM at a time
+    const existing = await prisma.user.findFirst({ where: { isOM: true, isActive: true } });
+    if (existing) {
+      res.status(409).json({
+        message: 'An Operations Manager is already assigned. Revoke the current OM first.',
+      });
+      return;
+    }
+
+    const target = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, role: true, avatarUrl: true, isActive: true },
+    });
+    if (!target || !target.isActive) { res.status(404).json({ message: 'User not found or inactive' }); return; }
+
+    await prisma.user.update({ where: { id: userId }, data: { isOM: true } });
+    res.json({ ...target, isOM: true });
+  } catch (err) {
+    console.error('[ceo/assignOM]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/om/revoke  — body: { userId }
+export async function revokeOM(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { userId } = req.body as { userId: string };
+    if (!userId) { res.status(400).json({ message: 'userId is required' }); return; }
+
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!target) { res.status(404).json({ message: 'User not found' }); return; }
+
+    await prisma.user.update({ where: { id: userId }, data: { isOM: false } });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[ceo/revokeOM]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

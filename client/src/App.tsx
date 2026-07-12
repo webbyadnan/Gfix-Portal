@@ -60,6 +60,16 @@ const TeamLeavePage       = lazy(() => import('./pages/team/TeamLeavePage'));
 const TeamProjects        = lazy(() => import('./pages/team/TeamProjects'));
 const TeamProjectDetail   = lazy(() => import('./pages/team/TeamProjectDetail'));
 
+// Shared
+const MyMeetings          = lazy(() => import('./pages/meetings/MyMeetings'));
+
+// OM (Operations Manager)
+const OmReports       = lazy(() => import('./pages/om/OmReports'));
+const OmLeave         = lazy(() => import('./pages/om/OmLeave'));
+const OmNotifications = lazy(() => import('./pages/om/OmNotifications'));
+const OmEmail         = lazy(() => import('./pages/om/OmEmail'));
+const OmMeetings      = lazy(() => import('./pages/om/OmMeetings'));
+
 // ── Query client ────────────────────────────────────────────
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -76,7 +86,13 @@ function RequireAuth({ children, roles }: { children: ReactElement; roles?: Role
 
   if (isLoading) return <div className="loading-screen">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (roles && !roles.includes(user.role)) return <Navigate to="/login" replace />;
+  if (roles && !roles.includes(user.role)) {
+    // Operations Manager has permission to view and post announcements under CEO scope
+    const isAnnouncementPath = window.location.pathname.startsWith('/ceo/announcements');
+    if (!(user.isOM && isAnnouncementPath)) {
+      return <Navigate to="/login" replace />;
+    }
+  }
 
   return children;
 }
@@ -93,6 +109,46 @@ function RoleRedirect() {
   };
   return <Navigate to={home[user.role]} replace />;
 }
+
+// OM guard — redirects non-OM users back to their role home
+function RequireOM({ children }: { children: ReactElement }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <div className="loading-screen">Loading…</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!user.isOM) {
+    const home: Record<Role, string> = {
+      CEO: '/ceo/dashboard', MD: '/ceo/dashboard',
+      LEADER: '/leader/dashboard', TEAM: '/team/dashboard',
+    };
+    return <Navigate to={home[user.role]} replace />;
+  }
+  return children;
+}
+
+function OmDashboardRedirect() {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  const home: Record<Role, string> = {
+    CEO: '/ceo/dashboard',
+    MD: '/ceo/dashboard',
+    LEADER: '/leader/dashboard',
+    TEAM: '/team/dashboard',
+  };
+  return <Navigate to={home[user.role]} replace />;
+}
+
+function OmChatRedirect() {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  const chatPaths: Record<Role, string> = {
+    CEO: '/ceo/chat',
+    MD: '/ceo/chat',
+    LEADER: '/leader/chat',
+    TEAM: '/team/chat',
+  };
+  return <Navigate to={chatPaths[user.role]} replace />;
+}
+
 
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
 
@@ -302,6 +358,32 @@ export default function App() {
               {/* Shared */}
               <Route path="/notifications" element={
                 <RequireAuth><NotificationsPage /></RequireAuth>
+              } />
+              <Route path="/meetings" element={
+                <RequireAuth><MyMeetings /></RequireAuth>
+              } />
+
+              {/* ── Operations Manager panel ── */}
+              <Route path="/om/dashboard" element={
+                <RequireOM><OmDashboardRedirect /></RequireOM>
+              } />
+              <Route path="/om/chat" element={
+                <RequireOM><OmChatRedirect /></RequireOM>
+              } />
+              <Route path="/om/reports" element={
+                <RequireOM><OmReports /></RequireOM>
+              } />
+              <Route path="/om/leave" element={
+                <RequireOM><OmLeave /></RequireOM>
+              } />
+              <Route path="/om/notifications" element={
+                <RequireOM><OmNotifications /></RequireOM>
+              } />
+              <Route path="/om/email" element={
+                <RequireOM><OmEmail /></RequireOM>
+              } />
+              <Route path="/om/meetings" element={
+                <RequireOM><OmMeetings /></RequireOM>
               } />
 
               {/* Fallback */}

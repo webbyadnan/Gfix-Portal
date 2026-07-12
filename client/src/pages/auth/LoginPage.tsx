@@ -11,10 +11,7 @@ import { GSpinner } from '../../components/ui/GSpinner';
 import './auth.css';
 
 export function AuthRightPanel() {
-  return (
-    <div className="auth-right">
-    </div>
-  );
+  return null;
 }
 
 // ── Login Page ────────────────────────────────────────────────
@@ -257,8 +254,6 @@ export default function LoginPage() {
         <p className="auth-bottom">GFix Digital internal portal invite-only access.</p>
       </div>
 
-      {/* ── Right column ── */}
-      <AuthRightPanel />
     </div>
   );
 }

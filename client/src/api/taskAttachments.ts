@@ -10,7 +10,10 @@ export const taskAttachmentsApi = {
   uploadFile: async (taskId: string, file: File): Promise<TaskAttachment> => {
     const form = new FormData();
     form.append('file', file);
-    const { data } = await apiClient.post<TaskAttachment>(`/api/tasks/${taskId}/attachments/upload`, form);
+    const { data } = await apiClient.post<TaskAttachment>(
+      `/api/tasks/${taskId}/attachments/upload`,
+      form
+    );
     return data;
   },
 

@@ -206,6 +206,18 @@ export default function CeoPeople() {
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
               </select>
+
+              {filterDept !== 'all' && (
+                <button
+                  className="tasks-btn tasks-btn--ghost text-xs"
+                  style={{ width: 'auto', height: 32 }}
+                  onClick={() => {
+                    navigate(`/om/reports?tab=leave&deptId=${filterDept}`);
+                  }}
+                >
+                  Leave Report
+                </button>
+              )}
             </div>
 
             {/* Error or Loading */}

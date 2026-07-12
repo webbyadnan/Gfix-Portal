@@ -19,8 +19,14 @@ export async function verifyChannelAccess(
   const isMember = channel.members.some((m) => m.userId === userId);
 
   if (!isMember) {
-    if ((userRole === 'CEO' || userRole === 'MD') && channel.type === 'DEPARTMENT') {
-      // CEO/MD may view department channels
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { isOM: true },
+    });
+    const isOM = user?.isOM ?? false;
+
+    if ((userRole === 'CEO' || userRole === 'MD' || isOM) && (channel.type === 'DEPARTMENT' || channel.type === 'PROJECT')) {
+      // CEO/MD/OM may view department and project channels
     } else {
       return { ok: false, status: 403, message: "You don't have access to this chat" };
     }

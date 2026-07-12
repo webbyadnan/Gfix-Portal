@@ -1,13 +1,15 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { JWT_SECRET } from '../lib/jwtSecret';
+import { prisma } from '../lib/prisma';
 
 export interface AuthRequest extends Request {
   userId?: string;
   userRole?: string;
+  isOM?: boolean; // Operations Manager flag — TODO: include isOM in JWT payload to avoid this per-request DB call
 }
 
-export function verifyToken(req: AuthRequest, res: Response, next: NextFunction): void {
+export async function verifyToken(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     console.error('401 - No token provided for URL:', req.originalUrl);
@@ -23,6 +25,15 @@ export function verifyToken(req: AuthRequest, res: Response, next: NextFunction)
     };
     req.userId = payload.userId;
     req.userRole = payload.role;
+
+    // Attach isOM — one extra DB call per request.
+    // TODO: include isOM in the JWT payload at login/invite to eliminate this call.
+    const dbUser = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { isOM: true },
+    });
+    req.isOM = dbUser?.isOM ?? false;
+
     next();
   } catch (err) {
     console.error('401 - Invalid token for URL:', req.originalUrl);

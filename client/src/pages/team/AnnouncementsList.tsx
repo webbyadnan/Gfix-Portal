@@ -30,8 +30,8 @@ export default function AnnouncementsList() {
     staleTime: 5 * 60_000,
   });
 
-  const canPost = user?.role === 'LEADER' || user?.role === 'CEO' || user?.role === 'MD';
-  const createPath = (user?.role === 'CEO' || user?.role === 'MD') ? '/ceo/announcements/new' : '/leader/announcements/new';
+  const canPost = user?.role === 'LEADER' || user?.role === 'CEO' || user?.role === 'MD' || user?.isOM;
+  const createPath = (user?.role === 'CEO' || user?.role === 'MD' || user?.isOM) ? '/ceo/announcements/new' : '/leader/announcements/new';
 
   const pinned  = (data?.data ?? []).filter(a => a.isPinned);
   const regular = (data?.data ?? []).filter(a => !a.isPinned);

@@ -59,4 +59,20 @@ export const leaveApi = {
     const { data } = await apiClient.patch<LeaveRequest>(`/api/leave/${id}/status`, payload);
     return data;
   },
+
+  // OM-specific leave requests api
+  getOmLeaves: async (params?: { status?: string; month?: string }): Promise<LeaveRequest[]> => {
+    const { data } = await apiClient.get<LeaveRequest[]>('/api/om/leave', { params });
+    return data;
+  },
+
+  approveOmLeave: async (id: string): Promise<LeaveRequest> => {
+    const { data } = await apiClient.patch<LeaveRequest>(`/api/om/leave/${id}/approve`);
+    return data;
+  },
+
+  rejectOmLeave: async (id: string, note?: string): Promise<LeaveRequest> => {
+    const { data } = await apiClient.patch<LeaveRequest>(`/api/om/leave/${id}/reject`, { note });
+    return data;
+  },
 };

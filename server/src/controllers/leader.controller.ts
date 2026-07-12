@@ -8,6 +8,7 @@ import { aggregateRanks } from '../lib/rankHelper';
 import { TaskStatus } from '@prisma/client';
 import { awardTaskPoints } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
+import { sendTaskAssignmentEmail } from '../lib/mailer';
 
 // GET /api/leader/dashboard
 export async function getLeaderDashboard(req: AuthRequest, res: Response): Promise<void> {
@@ -677,7 +678,7 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
     if (assigneeId && assigneeId !== task.assigneeId) {
       const assignee = await prisma.user.findUnique({
         where: { id: assigneeId },
-        select: { role: true },
+        select: { role: true, email: true, name: true },
       });
       if (assignee) {
         await createNotification({
@@ -688,6 +689,18 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
           linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
           entityId: id,
         });
+
+        // Send task assignment email in the background
+        sendTaskAssignmentEmail({
+          toEmail: assignee.email,
+          toName: assignee.name,
+          taskTitle: updated.title,
+          taskDescription: updated.description,
+          taskDeadline: updated.dueDate,
+          taskPriority: priority || (updated.priority === 3 ? 'HIGH' : updated.priority === 2 ? 'MEDIUM' : 'LOW'),
+          taskId: id,
+          taskRole: assignee.role,
+        }).catch(err => console.error('Failed to send task assignment email:', err));
       }
     }
 
@@ -766,7 +779,7 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
     if (assigneeId) {
       const assignee = await prisma.user.findUnique({
         where: { id: assigneeId },
-        select: { role: true },
+        select: { role: true, email: true, name: true },
       });
       if (assignee) {
         await createNotification({
@@ -777,6 +790,18 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
           linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
           entityId: task.id,
         });
+
+        // Send task assignment email in the background
+        sendTaskAssignmentEmail({
+          toEmail: assignee.email,
+          toName: assignee.name,
+          taskTitle: task.title,
+          taskDescription: task.description,
+          taskDeadline: task.dueDate,
+          taskPriority: priority || 'MEDIUM',
+          taskId: task.id,
+          taskRole: assignee.role,
+        }).catch(err => console.error('Failed to send task assignment email:', err));
       }
     }
 

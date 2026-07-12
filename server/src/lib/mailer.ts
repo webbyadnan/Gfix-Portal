@@ -5,7 +5,7 @@ const resendApiKey = process.env.RESEND_API_KEY || '';
 if (!resendApiKey) {
   console.error('[mailer] RESEND_API_KEY is not set. Email sending will fail.');
 }
-const resend = new Resend(resendApiKey);
+export const resend = new Resend(resendApiKey);
 const logoUrl = 'https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20White.png?updatedAt=1778654333560';
 
 interface EmailTemplateOptions {
@@ -224,3 +224,92 @@ export async function sendProjectAssignmentEmail({
     throw new Error(`Failed to send project assignment email: ${err.message || err}`);
   }
 }
+
+/**
+ * Sends a task assignment notification email to a team member.
+ */
+export async function sendTaskAssignmentEmail({
+  toEmail,
+  toName,
+  taskTitle,
+  taskDescription,
+  taskDeadline,
+  taskPriority,
+  taskId,
+  taskRole,
+  projectId,
+}: {
+  toEmail: string;
+  toName: string;
+  taskTitle: string;
+  taskDescription?: string | null;
+  taskDeadline?: Date | null;
+  taskPriority: string;
+  taskId: string;
+  taskRole: string;
+  projectId?: string;
+}): Promise<void> {
+  const baseUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+  let taskUrl = '';
+  
+  if (projectId) {
+    if (taskRole === 'LEADER') {
+      taskUrl = `${baseUrl}/leader/projects/${projectId}`;
+    } else if (taskRole === 'CEO') {
+      taskUrl = `${baseUrl}/ceo/projects/${projectId}`;
+    } else {
+      taskUrl = `${baseUrl}/team/projects/${projectId}`;
+    }
+  } else {
+    if (taskRole === 'LEADER') {
+      taskUrl = `${baseUrl}/leader/tasks/${taskId}`;
+    } else if (taskRole === 'CEO') {
+      taskUrl = `${baseUrl}/ceo/tasks/${taskId}`;
+    } else {
+      taskUrl = `${baseUrl}/team/tasks/${taskId}`;
+    }
+  }
+
+  const deadlineStr = taskDeadline ? new Date(taskDeadline).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  }) : 'No deadline';
+
+  const html = buildEmailHtml({
+    title: projectId ? 'New Project Task Assigned' : 'New Task Assigned',
+    greeting: `Hi ${toName},`,
+    bodyHtml: `
+      <p style="margin:0 0 18px;font-size:16px;line-height:26px;color:#475569;">You have been assigned a new task: <strong>${taskTitle}</strong>${projectId ? ' in a project' : ''}.</p>
+      <div style="background:#fcfcfc;border:1px solid #f0f0f0;border-radius:12px;padding:16px;margin-bottom:20px;">
+        <h4 style="margin:0 0 10px;color:#0f172a;font-size:14px;text-transform:uppercase;letter-spacing:0.5px;">Task details</h4>
+        <p style="margin:0 0 8px;font-size:14px;color:#334155;"><strong>Priority:</strong> ${taskPriority}</p>
+        <p style="margin:0 0 8px;font-size:14px;color:#334155;"><strong>Deadline:</strong> ${deadlineStr}</p>
+        <p style="margin:0;font-size:14px;color:#334155;"><strong>Description:</strong> ${taskDescription ? taskDescription.replace(/<[^>]*>/g, '') : 'No description provided'}</p>
+      </div>
+      <p style="margin:0;font-size:14px;line-height:22px;color:#475569;">Please click the button below to view the details and start working on it.</p>
+    `,
+    ctaText: projectId ? 'View Project Details' : 'View Task Details',
+    ctaUrl: taskUrl,
+    footerNote: 'This is an automated notification from the GFix Digital Portal.',
+  });
+
+  const from = await getFromAddress();
+  console.log('[mailer/sendTaskAssignmentEmail] from=', from, 'to=', toEmail);
+  try {
+    const { error } = await resend.emails.send({
+      from,
+      to: toEmail,
+      subject: projectId ? `New Project Task Assigned: ${taskTitle}` : `New Task Assigned: ${taskTitle}`,
+      html,
+    });
+
+    if (error) {
+      throw new Error(`Failed to send task assignment email: ${error.message}`);
+    }
+  } catch (err: any) {
+    console.error('[mailer/sendTaskAssignmentEmail]', err);
+    throw new Error(`Failed to send task assignment email: ${err.message || err}`);
+  }
+}
+

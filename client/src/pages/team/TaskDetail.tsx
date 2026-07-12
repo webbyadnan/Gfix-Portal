@@ -10,6 +10,7 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useToast } from '../../components/ui/Toast';
 import { useAppMutation } from '../../hooks/useAppMutation';
+import { getApiErrorMessage } from '../../lib/apiError';
 import { tasksApi } from '../../api/tasks';
 import { taskCommentsApi } from '../../api/taskComments';
 import { taskAttachmentsApi } from '../../api/taskAttachments';
@@ -23,15 +24,18 @@ import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const STATUS_LABEL: Record<Task['status'], string> = {
-  TODO: 'To Do', IN_PROGRESS: 'In Progress',
-  DONE: 'Done', OVERDUE: 'Overdue',
+  TODO: 'To Do',
+  IN_PROGRESS: 'In Progress',
+  PENDING_APPROVAL: 'Pending Approval',
+  DONE: 'Done',
+  OVERDUE: 'Overdue',
 };
 const NEXT_ACTION: Partial<Record<Task['status'], { label: string; next: Task['status'] }>> = {
   TODO:        { label: 'Start working',        next: 'IN_PROGRESS' },
-  IN_PROGRESS: { label: 'Mark Complete',        next: 'DONE'        },
+  IN_PROGRESS: { label: 'Submit for Approval',  next: 'PENDING_APPROVAL' },
   OVERDUE:     { label: 'Move to In Progress',  next: 'IN_PROGRESS' },
 };
-const STEPS: Task['status'][] = ['TODO', 'IN_PROGRESS', 'DONE'];
+const STEPS: Task['status'][] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -114,8 +118,9 @@ export default function TeamTaskDetail() {
     try {
       await taskAttachmentsApi.uploadFile(id, file);
       qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
-    } catch {
-      toast.error('File upload failed.');
+      toast.success('File uploaded successfully!');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'File upload failed.'));
     } finally { setUploading(false); }
   };
 
@@ -212,6 +217,15 @@ export default function TeamTaskDetail() {
                   </div>
                 ) : (
                   <div className="task-stepper">
+                    {task.status === 'PENDING_APPROVAL' && (
+                      <div className="task-banner task-banner--warning" style={{ marginBottom: 20 }}>
+                        <div className="task-banner__icon"><Clock size={22} /></div>
+                        <div>
+                          <div className="task-banner__title">Pending Approval</div>
+                          <div className="task-banner__sub">Submitted to your leader for approval.</div>
+                        </div>
+                      </div>
+                    )}
                     <div className="task-stepper__track">
                       <div className="task-stepper__line" />
                       {STEPS.map((s, i) => {

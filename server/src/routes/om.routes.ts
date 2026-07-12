@@ -1,0 +1,502 @@
+import { Router } from 'express';
+import { verifyToken } from '../middleware/auth';
+import { requireOM } from '../middleware/requireOM';
+import { prisma } from '../lib/prisma';
+import { z } from 'zod';
+import type { AuthRequest } from '../middleware/auth';
+
+const router = Router();
+
+// All OM routes require both a valid token AND isOM=true
+router.use(verifyToken);
+router.use(requireOM);
+
+// ─── OM Leave endpoints ────────────────────────────────────────────────────────
+
+// GET /api/om/leave?status=PENDING|APPROVED|REJECTED&month=YYYY-MM
+router.get('/leave', async (req: AuthRequest, res, next) => {
+  try {
+    const { status, month } = req.query as { status?: string; month?: string };
+
+    const where: any = {};
+    if (status) where.status = status;
+    if (month) {
+      const [year, mon] = month.split('-').map(Number);
+      const start = new Date(year, mon - 1, 1);
+      const end   = new Date(year, mon, 1);
+      where.createdAt = { gte: start, lt: end };
+    }
+
+    const leaves = await prisma.leaveRequest.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        user: {
+          select: {
+            id: true, name: true, avatarUrl: true, role: true,
+            department: { select: { id: true, name: true } },
+          },
+        },
+        reviewer: { select: { id: true, name: true } },
+      },
+    });
+    res.json(leaves);
+  } catch (err) { next(err); }
+});
+
+// PATCH /api/om/leave/:id/approve
+router.patch('/leave/:id/approve', async (req: AuthRequest, res, next) => {
+  try {
+    const id = req.params.id as string;
+    const leave = await prisma.leaveRequest.findUnique({ where: { id } });
+    if (!leave) { res.status(404).json({ message: 'Leave request not found' }); return; }
+
+    const updated = await prisma.leaveRequest.update({
+      where: { id },
+      data: { status: 'APPROVED', reviewerId: req.userId!, reviewedAt: new Date() },
+      include: { user: { select: { id: true, name: true, avatarUrl: true, role: true } }, reviewer: { select: { id: true, name: true } } },
+    });
+    res.json(updated);
+  } catch (err) { next(err); }
+});
+
+// PATCH /api/om/leave/:id/reject
+const rejectSchema = z.object({ note: z.string().optional() });
+
+router.patch('/leave/:id/reject', async (req: AuthRequest, res, next) => {
+  try {
+    const id = req.params.id as string;
+    const { note } = rejectSchema.parse(req.body);
+    const leave = await prisma.leaveRequest.findUnique({ where: { id } });
+    if (!leave) { res.status(404).json({ message: 'Leave request not found' }); return; }
+
+    const updated = await prisma.leaveRequest.update({
+      where: { id },
+      data: { status: 'REJECTED', reviewerId: req.userId!, reviewedAt: new Date(), reviewNote: note ?? null },
+      include: { user: { select: { id: true, name: true, avatarUrl: true, role: true } }, reviewer: { select: { id: true, name: true } } },
+    });
+    res.json(updated);
+  } catch (err) { next(err); }
+});
+
+// ─── OM Email endpoints ────────────────────────────────────────────────────────
+
+const sendEmailSchema = z.object({
+  recipients: z.array(z.string().email()).nonempty(),
+  subject: z.string().min(1),
+  body: z.string().min(1),
+});
+
+// POST /api/om/email/send
+router.post('/email/send', async (req: AuthRequest, res, next) => {
+  try {
+    const { recipients, subject, body } = sendEmailSchema.parse(req.body);
+
+    const omUser = await prisma.user.findUnique({
+      where: { id: req.userId! },
+      select: { name: true, email: true },
+    });
+
+    if (!omUser) {
+      res.status(404).json({ message: 'OM user not found' });
+      return;
+    }
+
+    // Build GFix Branded Email template
+    const { buildOmEmailHtml } = await import('../lib/omEmailTemplate');
+    const htmlContent = buildOmEmailHtml({
+      omName: omUser.name,
+      subject,
+      body,
+    });
+
+    const { resend } = await import('../lib/mailer');
+    let lastMessageId = '';
+
+    // Send email to each recipient
+    for (const recipient of recipients) {
+      const { data, error } = await resend.emails.send({
+        from: `${omUser.name} via GFix Digital <operations@gfixdigital.com>`,
+        to: recipient,
+        replyTo: omUser.email,
+        subject: subject,
+        html: htmlContent,
+      });
+
+      if (error) {
+        console.error(`[OM Email] Failed to send email to ${recipient}:`, error);
+        throw new Error(`Failed to send email to ${recipient}: ${error.message}`);
+      }
+
+      if (data) {
+        lastMessageId = data.id;
+      }
+    }
+
+    // Store in database
+    const saved = await prisma.omEmail.create({
+      data: {
+        sentById: req.userId!,
+        recipients,
+        subject,
+        body,
+      },
+    });
+
+    res.json({ sent: true, messageId: lastMessageId, emailId: saved.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/om/email/sent?page=&pageSize=
+router.get('/email/sent', async (req: AuthRequest, res, next) => {
+  try {
+    const page = parseInt(req.query.page as string || '1', 10);
+    const pageSize = parseInt(req.query.pageSize as string || '10', 10);
+    const skip = (page - 1) * pageSize;
+
+    const [emails, total] = await Promise.all([
+      prisma.omEmail.findMany({
+        where: { sentById: req.userId! },
+        orderBy: { sentAt: 'desc' },
+        skip,
+        take: pageSize,
+        include: {
+          sentBy: {
+            select: { name: true, email: true, avatarUrl: true },
+          },
+        },
+      }),
+      prisma.omEmail.count({
+        where: { sentById: req.userId! },
+      }),
+    ]);
+
+    res.json({
+      emails,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/om/users
+router.get('/users', async (req: AuthRequest, res, next) => {
+  try {
+    const users = await prisma.user.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        avatarUrl: true,
+        role: true,
+        department: {
+          select: {
+            name: true,
+            color: true,
+          }
+        }
+      },
+      orderBy: { name: 'asc' },
+    });
+    res.json(users);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/om/departments
+router.get('/departments', async (req: AuthRequest, res, next) => {
+  try {
+    const departments = await prisma.department.findMany({
+      orderBy: { name: 'asc' },
+    });
+    res.json(departments);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Helper function for querying leave report data
+async function getLeaveReportData(userId?: string, departmentId?: string, month?: string) {
+  const where: any = {};
+  if (userId) {
+    where.userId = userId;
+  }
+  if (departmentId) {
+    where.user = {
+      departmentId: departmentId,
+    };
+  }
+  if (month) {
+    const [year, mon] = month.split('-').map(Number);
+    const start = new Date(year, mon - 1, 1);
+    const end   = new Date(year, mon, 1);
+    where.createdAt = { gte: start, lt: end };
+  }
+
+  return prisma.leaveRequest.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          role: true,
+          department: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      },
+      reviewer: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
+  });
+}
+
+// GET /api/om/reports/leave?userId=&departmentId=&month=
+router.get('/reports/leave', async (req: AuthRequest, res, next) => {
+  try {
+    const { userId, departmentId, month } = req.query as { userId?: string; departmentId?: string; month?: string };
+    const leaves = await getLeaveReportData(userId, departmentId, month);
+    res.json(leaves);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/om/reports/member?userId=&month=
+router.get('/reports/member', async (req: AuthRequest, res, next) => {
+  try {
+    const { userId, month } = req.query as { userId?: string; month?: string };
+    if (!userId) {
+      res.status(400).json({ message: 'User ID is required' });
+      return;
+    }
+    const leaves = await getLeaveReportData(userId, undefined, month);
+    res.json(leaves);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/om/reports/department?departmentId=&month=
+router.get('/reports/department', async (req: AuthRequest, res, next) => {
+  try {
+    const { departmentId, month } = req.query as { departmentId?: string; month?: string };
+    if (!departmentId) {
+      res.status(400).json({ message: 'Department ID is required' });
+      return;
+    }
+    const leaves = await getLeaveReportData(undefined, departmentId, month);
+    res.json(leaves);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/om/reports/org?month=
+router.get('/reports/org', async (req: AuthRequest, res, next) => {
+  try {
+    const { month } = req.query as { month?: string };
+    const leaves = await getLeaveReportData(undefined, undefined, month);
+    res.json(leaves);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const sendNotificationSchema = z.object({
+  recipientType: z.enum(['ALL', 'DEPARTMENT', 'USER']),
+  targetId: z.string().optional(),
+  title: z.string().min(1),
+  body: z.string().min(1),
+});
+
+// POST /api/om/notifications/send
+router.post('/notifications/send', async (req: AuthRequest, res, next) => {
+  try {
+    const { recipientType, targetId, title, body } = sendNotificationSchema.parse(req.body);
+
+    const omUser = await prisma.user.findUnique({
+      where: { id: req.userId! },
+      select: { name: true, email: true },
+    });
+
+    if (!omUser) {
+      res.status(404).json({ message: 'OM user not found' });
+      return;
+    }
+
+    let targetUsers: { id: string; email: string; name: string }[] = [];
+    if (recipientType === 'ALL') {
+      targetUsers = await prisma.user.findMany({
+        where: { isActive: true },
+        select: { id: true, email: true, name: true },
+      });
+    } else if (recipientType === 'DEPARTMENT') {
+      if (!targetId) {
+        res.status(400).json({ message: 'Department ID is required' });
+        return;
+      }
+      targetUsers = await prisma.user.findMany({
+        where: { isActive: true, departmentId: targetId },
+        select: { id: true, email: true, name: true },
+      });
+    } else if (recipientType === 'USER') {
+      if (!targetId) {
+        res.status(400).json({ message: 'User ID is required' });
+        return;
+      }
+      const singleUser = await prisma.user.findUnique({
+        where: { id: targetId, isActive: true },
+        select: { id: true, email: true, name: true },
+      });
+      if (singleUser) {
+        targetUsers = [singleUser];
+      }
+    }
+
+    const { createNotification } = await import('../lib/notifications');
+    const { buildOmEmailHtml } = await import('../lib/omEmailTemplate');
+    const { resend } = await import('../lib/mailer');
+
+    const htmlContent = buildOmEmailHtml({
+      omName: omUser.name,
+      subject: title,
+      body,
+    });
+
+    // Send to each recipient, create notification, and record OmNotification
+    for (const rec of targetUsers) {
+      // 1. Create standard database notification (emits socket)
+      await createNotification({
+        userId: rec.id,
+        type: 'ANNOUNCEMENT',
+        title: title,
+        body: body,
+        linkPath: '/notifications',
+      }).catch(err => console.error(`[OM Notification] Failed to create notification for ${rec.id}:`, err));
+
+      // 2. Create OmNotification record
+      await prisma.omNotification.create({
+        data: {
+          sentById: req.userId!,
+          sentToId: rec.id,
+          title,
+          body,
+        },
+      }).catch(err => console.error(`[OM Notification] Failed to save OmNotification for ${rec.id}:`, err));
+
+      // 3. Send email via Resend
+      await resend.emails.send({
+        from: `${omUser.name} via GFix Digital <operations@gfixdigital.com>`,
+        to: rec.email,
+        replyTo: omUser.email,
+        subject: title,
+        html: htmlContent,
+      }).catch(err => console.error(`[OM Notification] Failed to send email to ${rec.email}:`, err));
+    }
+
+    res.json({ sent: true, count: targetUsers.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/om/notifications?page=&pageSize=
+router.get('/notifications', async (req: AuthRequest, res, next) => {
+  try {
+    const page = parseInt(req.query.page as string || '1', 10);
+    const pageSize = parseInt(req.query.pageSize as string || '10', 10);
+    const skip = (page - 1) * pageSize;
+
+    const [notifications, total] = await Promise.all([
+      prisma.omNotification.findMany({
+        where: { sentToId: req.userId! },
+        orderBy: { sentAt: 'desc' },
+        skip,
+        take: pageSize,
+        include: {
+          sentBy: {
+            select: { name: true, email: true, avatarUrl: true, role: true },
+          },
+        },
+      }),
+      prisma.omNotification.count({
+        where: { sentToId: req.userId! },
+      }),
+    ]);
+
+    res.json({
+      notifications,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/om/notifications/sent?page=&pageSize=
+router.get('/notifications/sent', async (req: AuthRequest, res, next) => {
+  try {
+    const page = parseInt(req.query.page as string || '1', 10);
+    const pageSize = parseInt(req.query.pageSize as string || '10', 10);
+    const skip = (page - 1) * pageSize;
+
+    const [notifications, total] = await Promise.all([
+      prisma.omNotification.findMany({
+        where: { sentById: req.userId! },
+        orderBy: { sentAt: 'desc' },
+        skip,
+        take: pageSize,
+        include: {
+          sentTo: {
+            select: { name: true, email: true, avatarUrl: true, role: true },
+          },
+        },
+      }),
+      prisma.omNotification.count({
+        where: { sentById: req.userId! },
+      }),
+    ]);
+
+    res.json({
+      notifications,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Placeholder routes — will be wired in future sprints ──────────────────────
+router.get('/reports',       (_req, res) => res.json({ message: 'OM Reports — coming soon' }));
+
+export default router;
