@@ -109,6 +109,94 @@
   font-family: var(--font-sans);
 }
 
+/* ── View Switcher (OM Portal) ───────────────────────── */
+.sidebar__view-switcher {
+  padding: 12px 14px 4px;
+  position: relative;
+  flex-shrink: 0;
+}
+.sidebar--collapsed .sidebar__view-switcher {
+  padding: 12px 0 4px;
+  display: flex;
+  justify-content: center;
+}
+.sidebar__view-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background 150ms;
+}
+.sidebar__view-btn:hover {
+  background: var(--bg-surface-3);
+}
+.sidebar__view-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 14px;
+  right: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  z-index: 50;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar__view-option {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  background: none;
+  border: none;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 150ms, color 150ms;
+}
+.sidebar__view-option:hover {
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+}
+.sidebar__view-option--active {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--bg-surface-2);
+}
+.sidebar__view-btn-collapsed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 150ms;
+}
+.sidebar__view-btn-collapsed:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-3);
+}
+.sidebar__view-btn-collapsed--active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+
+
 /* ── Nav ─────────────────────────────────────────────── */
 .sidebar__nav {
   flex: 1;
