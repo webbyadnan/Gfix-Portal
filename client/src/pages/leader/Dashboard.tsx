@@ -21,8 +21,9 @@ export default function LeaderDashboard() {
               </div>
               <LiveClock />
             </div>
-          <div style={{ marginTop: 32, padding: 24, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text-muted)', fontSize: 13 }}>
-            ✅ Foundation ready. Build Leader Dashboard using Page Build Template next.
+            <div style={{ marginTop: 32, padding: 24, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text-muted)', fontSize: 13 }}>
+              ✅ Foundation ready. Build Leader Dashboard using Page Build Template next.
+            </div>
           </div>
         </main>
       </div>

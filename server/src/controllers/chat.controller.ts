@@ -468,23 +468,7 @@ export async function createOrGetDm(req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    // Look for a DM the current user left but the other person is still in — rejoin it
-    const leftChannel = await prisma.chatChannel.findFirst({
-      where: {
-        type: 'DM',
-        members: { some: { userId: targetUserId } },
-        NOT: { members: { some: { userId } } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (leftChannel) {
-      await prisma.chatMember.create({
-        data: { channelId: leftChannel.id, userId },
-      });
-      res.json({ channelId: leftChannel.id });
-      return;
-    }
+    // If no active DM exists, create a new one
 
     const channel = await prisma.chatChannel.create({
       data: {
@@ -751,16 +735,10 @@ export async function leaveChannel(req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    // Remove the user from the channel
-    await prisma.chatMember.delete({
-      where: { channelId_userId: { channelId, userId } },
+    // For DM channels, deleting the chat deletes the entire channel and its history
+    await prisma.chatChannel.delete({
+      where: { id: channelId },
     });
-
-    // If no members remain, clean up the entire channel (cascades messages/reactions)
-    const remainingMembers = await prisma.chatMember.count({ where: { channelId } });
-    if (remainingMembers === 0) {
-      await prisma.chatChannel.delete({ where: { id: channelId } });
-    }
 
     res.json({ success: true });
   } catch (err) {
