@@ -11,7 +11,11 @@ import {
   Building,
   Heart,
   Headset,
-  Hash
+  Hash,
+  GraduationCap,
+  Rocket,
+  BookOpen,
+  UserPlus
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -26,7 +30,16 @@ export default function DepartmentIcon({ name, size = 16, className = '' }: Depa
 
   let Icon: LucideIcon = Hash;
 
-  if (normalizedName.includes('dev') || normalizedName.includes('engineering') || normalizedName.includes('code')) {
+  // Specific department names (check before broad keyword matches)
+  if (normalizedName.includes('mentor')) {
+    Icon = GraduationCap;
+  } else if (normalizedName.includes('career')) {
+    Icon = Rocket;
+  } else if (normalizedName.includes('training')) {
+    Icon = BookOpen;
+  } else if (normalizedName.includes('new joiner') || normalizedName.includes('onboard')) {
+    Icon = UserPlus;
+  } else if (normalizedName.includes('dev') || normalizedName.includes('engineering') || normalizedName.includes('code') || normalizedName.includes('tech')) {
     Icon = Code;
   } else if (normalizedName.includes('design') || normalizedName.includes('creative')) {
     Icon = Palette;

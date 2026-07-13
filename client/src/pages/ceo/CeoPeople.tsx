@@ -129,7 +129,7 @@ export default function CeoPeople() {
   const filtered = useMemo(() => {
     if (!people) return [];
     const q = search.toLowerCase().trim();
-    return q ? people.filter(p => p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)) : people;
+    return q ? people.filter(p => (p.name ?? '').toLowerCase().includes(q) || (p.email ?? '').toLowerCase().includes(q)) : people;
   }, [people, search]);
 
   const handleInviteSubmit = (e: React.FormEvent) => {

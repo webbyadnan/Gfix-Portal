@@ -125,11 +125,11 @@ export default function CeoProjects() {
 
   // Filters
   const filteredLeaderUsers = allUsers.filter((u) =>
-    u.name.toLowerCase().includes(leaderSearch.toLowerCase())
+    (u.name ?? '').toLowerCase().includes(leaderSearch.toLowerCase())
   );
 
   const filteredMemberUsers = allUsers.filter((u) =>
-    u.name.toLowerCase().includes(memberSearch.toLowerCase())
+    (u.name ?? '').toLowerCase().includes(memberSearch.toLowerCase())
   );
 
   return (

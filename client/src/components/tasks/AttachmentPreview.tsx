@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Dialog, DialogContent } from '../ui/dialog';
-import { FileText, ExternalLink, Download } from 'lucide-react';
+import { FileText, ExternalLink, Download, X } from 'lucide-react';
 import { Button } from '../ui/button';
 
 export function isImage(fileName: string) {
@@ -65,15 +65,22 @@ export function AttachmentItem({ att }: { att: Attachment }) {
       
       {imagePreview && (
         <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogContent className="max-w-5xl bg-transparent border-none shadow-none p-0 flex flex-col items-center justify-center">
-            <div className="w-full flex justify-end mb-2">
-               <a href={att.fileUrl!} download={att.fileName} target="_blank" rel="noopener noreferrer">
-                 <Button variant="secondary" size="sm" className="gap-1.5 bg-black/60 hover:bg-black/80 text-white border-none backdrop-blur-md">
+          <DialogContent showCloseButton={false} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100vw', height: '100vh', maxWidth: '100vw', maxHeight: '100vh', background: 'transparent', border: 'none', boxShadow: 'none', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', transform: 'none' }}>
+            <div style={{ position: 'relative', display: 'inline-flex', maxWidth: '100%', maxHeight: '100%' }}>
+              {/* Close button */}
+              <button onClick={() => setPreviewOpen(false)} style={{ position: 'absolute', top: 8, right: 8, zIndex: 60, width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, background: 'rgba(0,0,0,0.5)', color: '#fff', border: 'none', cursor: 'pointer', backdropFilter: 'blur(4px)' }}>
+                <X size={20} />
+              </button>
+
+              <div className="inline-flex relative group" style={{ maxWidth: '100%', maxHeight: '100%' }}>
+                <img src={att.fileUrl!} alt={att.fileName} style={{ maxWidth: '100%', maxHeight: '100vh', width: 'auto', height: 'auto', objectFit: 'contain' }} className="rounded-md shadow-2xl" />
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Button variant="secondary" size="sm" className="gap-1.5 bg-black/60 hover:bg-black/80 text-white border-none backdrop-blur-md shadow-lg" onClick={async (e) => { e.stopPropagation(); try { const res = await fetch(att.fileUrl!); const blob = await res.blob(); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = att.fileName; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); } catch { window.open(att.fileUrl!, '_blank'); } }}>
                     <Download size={14} /> Download Image
-                 </Button>
-               </a>
+                  </Button>
+                </div>
+              </div>
             </div>
-            <img src={att.fileUrl!} alt={att.fileName} className="max-w-full max-h-[85vh] object-contain rounded-md shadow-2xl bg-black/20" />
           </DialogContent>
         </Dialog>
       )}

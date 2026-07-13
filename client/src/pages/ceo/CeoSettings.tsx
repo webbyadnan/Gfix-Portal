@@ -157,8 +157,8 @@ export default function CeoSettings() {
   };
 
   const filteredUsers = allUsers.filter(u =>
-    u.name.toLowerCase().includes(search.toLowerCase()) ||
-    u.email.toLowerCase().includes(search.toLowerCase())
+    (u.name ?? '').toLowerCase().includes(search.toLowerCase()) ||
+    (u.email ?? '').toLowerCase().includes(search.toLowerCase())
   );
 
   // Overlay style
@@ -232,10 +232,10 @@ export default function CeoSettings() {
                           <p style={{ fontSize: 13, color: 'var(--text-tertiary)', margin: 0 }}>Loading…</p>
                         ) : currentOM ? (
                           /* Current OM card */
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                             <GAvatar size="lg" name={currentOM.name} src={currentOM.avatarUrl} />
-                            <div style={{ flex: 1 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
                                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{currentOM.name}</span>
                                 <RoleBadge role={currentOM.role} />
                                 <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)', borderRadius: 4, padding: '1px 6px' }}>OM</span>
@@ -245,7 +245,7 @@ export default function CeoSettings() {
                             <button
                               type="button"
                               className="tasks-btn tasks-btn--ghost"
-                              style={{ height: 30, fontSize: 12, color: 'var(--danger)', borderColor: 'var(--danger)', width: 'auto', padding: '0 14px' }}
+                              style={{ height: 30, fontSize: 12, color: 'var(--danger)', borderColor: 'var(--danger)', width: 'auto', padding: '0 14px', flexShrink: 0 }}
                               onClick={() => setShowConfirmRevoke(true)}
                             >
                               Revoke OM Role

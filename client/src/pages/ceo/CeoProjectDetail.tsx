@@ -259,7 +259,7 @@ export default function CeoProjectDetail() {
   const nonMemberUsers = allUsers.filter((u) => !memberUserIds.includes(u.id));
 
   const filteredAddMemberUsers = nonMemberUsers.filter((u) =>
-    u.name.toLowerCase().includes(memberSearchQuery.toLowerCase())
+    (u.name ?? '').toLowerCase().includes(memberSearchQuery.toLowerCase())
   );
 
   // Group tasks by status
