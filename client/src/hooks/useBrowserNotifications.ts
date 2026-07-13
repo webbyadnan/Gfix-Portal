@@ -18,10 +18,8 @@ export function useBrowserNotifications() {
   useEffect(() => {
     if (!token) return;
 
-    const socket = getSocket();
-    if (!socket) return;
-
-    const handleNotification = (notification: AppNotification) => {
+    const handleNotification = (e: Event) => {
+      const notification = (e as CustomEvent).detail as AppNotification;
       if (!('Notification' in window)) return;
       if (Notification.permission !== 'granted') return;
       if (!document.hidden) return;
@@ -41,9 +39,9 @@ export function useBrowserNotifications() {
       };
     };
 
-    socket.on('new_notification', handleNotification);
+    window.addEventListener('new_notification', handleNotification);
     return () => {
-      socket.off('new_notification', handleNotification);
+      window.removeEventListener('new_notification', handleNotification);
     };
   }, [token]);
 }

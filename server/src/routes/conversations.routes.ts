@@ -7,6 +7,8 @@ import {
   createOrGetDepartmentConversation,
   getMessages,
   getConversation,
+  sendMessage,
+  markRead,
 } from '../controllers/conversations.controller';
 
 const router = Router();
@@ -17,5 +19,7 @@ router.post('/', verifyToken, createOrGetConversation);
 router.post('/department', verifyToken, createOrGetDepartmentConversation);
 router.get('/:id', verifyToken, getConversation);
 router.get('/:id/messages', verifyToken, getMessages);
+router.post('/:id/messages', verifyToken, sendMessage);
+router.patch('/:id/read', verifyToken, markRead);
 
 export default router;

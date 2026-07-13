@@ -1,9 +1,11 @@
 import { createContext, useContext, useEffect, useState, useRef, useCallback, type ReactNode } from 'react';
-import { io, type Socket } from 'socket.io-client';
 import { useAuth } from '../hooks/useAuth';
+import { supabase } from '../lib/supabaseClient';
+import { useQueryClient } from '@tanstack/react-query';
+import { conversationsApi } from '../api/conversations';
 
 interface ChatContextValue {
-  socket: Socket | null;
+  socket: null;
   connected: boolean;
   typingUsers: Record<string, boolean>;
   chatSend: (conversationId: string, content?: string, replyTo?: { id: string; senderId: string; content: string } | null, attachments?: { url: string; type: string; name: string }[]) => void;
@@ -13,41 +15,35 @@ interface ChatContextValue {
 
 const ChatContext = createContext<ChatContextValue | null>(null);
 
-const SOCKET_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
-
 export function ChatProvider({ children }: { children: ReactNode }) {
-  const { token } = useAuth();
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const { token, user } = useAuth();
   const [connected, setConnected] = useState(false);
   const [typingUsers, setTypingUsers] = useState<Record<string, boolean>>({});
   const typingTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const queryClient = useQueryClient();
+
+  const typingChannelRef = useRef<any>(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !user) {
+      setConnected(false);
+      return;
+    }
 
-    const s = io(SOCKET_URL, {
-      auth: { token },
-      reconnection: true,
+    setConnected(true);
+
+    // 1. Subscribe to typing broadcast events via Supabase Realtime broadcast channel
+    const typingChannel = supabase.channel('typing-indicator', {
+      config: {
+        broadcast: { self: false }
+      }
     });
 
-    s.on('connect', () => setConnected(true));
-    s.on('disconnect', () => setConnected(false));
+    typingChannel.on('broadcast', { event: 'typing' }, ({ payload }) => {
+      const { conversationId, userId, isTyping } = payload;
+      const key = `${conversationId}:${userId}`;
 
-    setSocket(s);
-
-    return () => {
-      s.disconnect();
-      setSocket(null);
-      setConnected(false);
-    };
-  }, [token]);
-
-  useEffect(() => {
-    if (!socket) return;
-
-    const onChatTyping = (payload: { conversationId: string; userId: string; isTyping: boolean }) => {
-      const key = `${payload.conversationId}:${payload.userId}`;
-      if (payload.isTyping) {
+      if (isTyping) {
         setTypingUsers(prev => ({ ...prev, [key]: true }));
         if (typingTimers.current[key]) clearTimeout(typingTimers.current[key]);
         typingTimers.current[key] = setTimeout(() => {
@@ -65,36 +61,145 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         });
         if (typingTimers.current[key]) clearTimeout(typingTimers.current[key]);
       }
+    });
+
+    typingChannel.subscribe();
+    typingChannelRef.current = typingChannel;
+
+    // Helper to resolve sender details for new incoming messages
+    const resolveSender = (senderId: string) => {
+      if (senderId === user.id) {
+        return { id: user.id, name: user.name, avatarUrl: user.avatarUrl };
+      }
+
+      // Try to find in conversations list
+      const conversations = queryClient.getQueryData<any[]>(['conversations']);
+      if (conversations) {
+        for (const conv of conversations) {
+          const found = conv.otherUsers?.find((u: any) => u.id === senderId);
+          if (found) return { id: found.id, name: found.name, avatarUrl: found.avatarUrl };
+        }
+      }
+
+      // Try to find in chat-members list
+      const members = queryClient.getQueryData<any[]>(['chat-members']);
+      if (members) {
+        const found = members.find((u: any) => u.id === senderId);
+        if (found) return { id: found.id, name: found.name, avatarUrl: found.avatarUrl };
+      }
+
+      return { id: senderId, name: 'User', avatarUrl: null };
     };
 
-    const onChatMessage = (payload: { conversationId: string; message: unknown }) => {
-      window.dispatchEvent(new CustomEvent('chat:message', { detail: payload }));
-    };
+    // 2. Subscribe to DB insertions on the "messages" table
+    const messagesChannel = supabase
+      .channel('db-messages')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'messages' },
+        async (payload) => {
+          const newMsg = payload.new;
+          if (!newMsg) return;
 
-    socket.on('chat:typing', onChatTyping);
-    socket.on('chat:message', onChatMessage);
+          const sender = resolveSender(newMsg.senderId);
+          const messageWithSender = {
+            ...newMsg,
+            sender,
+          };
+
+          window.dispatchEvent(
+            new CustomEvent('chat:message', {
+              detail: {
+                conversationId: newMsg.conversationId,
+                message: messageWithSender,
+              },
+            })
+          );
+        }
+      )
+      .subscribe();
+
+    // 3. Subscribe to DB updates on the "Conversation" table
+    const conversationChannel = supabase
+      .channel('db-conversation')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'Conversation' },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        }
+      )
+      .subscribe();
+
+    // 4. Subscribe to DB insertions on the "notifications" table
+    const notificationsChannel = supabase
+      .channel('db-notifications')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications' },
+        (payload) => {
+          const newNotify = payload.new;
+          if (newNotify && newNotify.userId === user.id) {
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['conversations/unread/total'] });
+
+            window.dispatchEvent(
+              new CustomEvent('new_notification', { detail: newNotify })
+            );
+          }
+        }
+      )
+      .subscribe();
 
     return () => {
-      socket.off('chat:typing', onChatTyping);
-      socket.off('chat:message', onChatMessage);
-      Object.values(typingTimers.current).forEach(t => clearTimeout(t));
+      typingChannel.unsubscribe();
+      messagesChannel.unsubscribe();
+      conversationChannel.unsubscribe();
+      notificationsChannel.unsubscribe();
+      typingChannelRef.current = null;
+      setConnected(false);
     };
-  }, [socket]);
+  }, [token, user, queryClient]);
 
-  const chatSend = useCallback((conversationId: string, content?: string, replyTo?: { id: string; senderId: string; content: string } | null, attachments?: { url: string; type: string; name: string }[]) => {
-    socket?.emit('chat:send', { conversationId, content, replyTo, attachments });
-  }, [socket]);
+  const chatSend = useCallback(async (
+    conversationId: string,
+    content?: string,
+    replyTo?: { id: string; senderId: string; content: string } | null,
+    attachments?: { url: string; type: string; name: string }[]
+  ) => {
+    try {
+      await conversationsApi.sendMessage(conversationId, content, replyTo, attachments);
+    } catch (err) {
+      console.error('[SupabaseRealtime] failed to sendMessage:', err);
+    }
+  }, []);
 
   const chatTyping = useCallback((conversationId: string, isTyping: boolean) => {
-    socket?.emit('chat:typing', { conversationId, isTyping });
-  }, [socket]);
+    if (typingChannelRef.current && user) {
+      typingChannelRef.current.send({
+        type: 'broadcast',
+        event: 'typing',
+        payload: {
+          conversationId,
+          userId: user.id,
+          isTyping,
+        }
+      });
+    }
+  }, [user]);
 
-  const chatMarkRead = useCallback((conversationId: string) => {
-    socket?.emit('chat:markRead', { conversationId });
-  }, [socket]);
+  const chatMarkRead = useCallback(async (conversationId: string) => {
+    try {
+      await conversationsApi.markRead(conversationId);
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      queryClient.invalidateQueries({ queryKey: ['conversations/unread/total'] });
+    } catch (err) {
+      console.error('[SupabaseRealtime] failed to markRead:', err);
+    }
+  }, [queryClient]);
 
   return (
-    <ChatContext.Provider value={{ socket, connected, typingUsers, chatSend, chatTyping, chatMarkRead }}>
+    <ChatContext.Provider value={{ socket: null, connected, typingUsers, chatSend, chatTyping, chatMarkRead }}>
       {children}
     </ChatContext.Provider>
   );
