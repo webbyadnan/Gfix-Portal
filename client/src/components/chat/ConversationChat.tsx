@@ -33,7 +33,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const [replyTo, setReplyTo] = useState<{ id: string; senderId: string; content: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
-  const typingTimer = useRef<ReturnType<typeof setTimeout>>();
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data: members } = useQuery({
     queryKey: ['chat-members'],
