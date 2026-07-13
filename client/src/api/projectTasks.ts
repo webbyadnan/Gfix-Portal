@@ -81,7 +81,12 @@ export const projectTasksApi = {
     form.append('file', file);
     const { data } = await apiClient.post<ProjectTaskAttachment>(
       `/api/project-tasks/${taskId}/attachments/upload`,
-      form
+      form,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
     );
     return data;
   },
