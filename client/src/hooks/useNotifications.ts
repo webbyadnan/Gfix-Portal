@@ -12,7 +12,9 @@ export function useNotifications() {
     queryKey: ['notifications'],
     queryFn: () => notificationsApi.getAll(1),
     enabled: !!token,
-    staleTime: 30_000,
+    staleTime: 15_000,
+    refetchInterval: 10_000,          // poll every 10s — fallback when realtime RLS blocks events
+    refetchOnWindowFocus: true,       // also refresh when user switches back to tab
   });
 
   const markAsReadMutation = useMutation({

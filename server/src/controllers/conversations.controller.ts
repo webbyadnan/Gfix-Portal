@@ -2,7 +2,26 @@ import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 
-// GET /api/conversations
+// ─── Helpers ───────────────────────────────────────────────────────────────
+
+async function enrichConversation(conv: any, userId: string) {
+  const otherIds = conv.participants.filter((id: string) => id !== userId);
+  const [users, department] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: otherIds } },
+      select: { id: true, name: true, avatarUrl: true, role: true },
+    }),
+    conv.departmentId
+      ? prisma.department.findUnique({
+          where: { id: conv.departmentId },
+          select: { id: true, name: true, color: true },
+        })
+      : Promise.resolve(null),
+  ]);
+  return { ...conv, otherUsers: users, department };
+}
+
+// ─── GET /api/conversations ────────────────────────────────────────────────
 export async function getMyConversations(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
@@ -12,6 +31,7 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
       where: { id: userId },
       select: { departmentId: true },
     });
+
     if (user?.departmentId) {
       const dept = await prisma.department.findUnique({
         where: { id: user.departmentId },
@@ -22,7 +42,7 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
           where: { type: 'department', departmentId: user.departmentId! },
         });
         if (!existing) {
-          const memberIds = dept.members.map(m => m.id);
+          const memberIds = dept.members.map((m) => m.id);
           await prisma.conversation.create({
             data: {
               type: 'department',
@@ -41,18 +61,16 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
       }
     }
 
+    // BUG FIX: was `deletedBy: { has: userId }` — should be NOT has
     const conversations = await prisma.conversation.findMany({
       where: {
         participants: { has: userId },
-        deletedBy: { has: userId },
+        NOT: { deletedBy: { has: userId } },
       },
       orderBy: { updatedAt: 'desc' },
     });
 
-    const enriched = await Promise.all(conversations.map(async (conv) => {
-      return enrichConversation(conv, userId);
-    }));
-
+    const enriched = await Promise.all(conversations.map((conv) => enrichConversation(conv, userId)));
     res.json(enriched);
   } catch (err) {
     console.error('[conversations/getMyConversations]', err);
@@ -60,7 +78,7 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
   }
 }
 
-// GET /api/conversations/unread/total
+// ─── GET /api/conversations/unread/total ───────────────────────────────────
 export async function getUnreadTotal(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
@@ -79,22 +97,21 @@ export async function getUnreadTotal(req: AuthRequest, res: Response): Promise<v
   }
 }
 
-// POST /api/conversations  — body: { participantId }
+// ─── POST /api/conversations  ─────────────────────────────────────────────
 export async function createOrGetConversation(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
     const { participantId } = req.body as { participantId: string };
-    if (!participantId) { res.status(400).json({ message: 'participantId is required' }); return; }
+    if (!participantId) {
+      res.status(400).json({ message: 'participantId is required' });
+      return;
+    }
 
     const existing = await prisma.conversation.findFirst({
-      where: {
-        type: 'dm',
-        participants: { hasEvery: [userId, participantId] },
-      },
+      where: { type: 'dm', participants: { hasEvery: [userId, participantId] } },
     });
     if (existing) {
-      const enriched = await enrichConversation(existing, userId);
-      res.json(enriched);
+      res.json(await enrichConversation(existing, userId));
       return;
     }
 
@@ -105,55 +122,51 @@ export async function createOrGetConversation(req: AuthRequest, res: Response): 
         unreadCount: { [userId]: 0, [participantId]: 0 },
       },
     });
-    const enriched = await enrichConversation(conversation, userId);
-    res.json(enriched);
+    res.json(await enrichConversation(conversation, userId));
   } catch (err) {
     console.error('[conversations/createOrGet]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }
 
-// POST /api/conversations/department  — body: { departmentId }
+// ─── POST /api/conversations/department ───────────────────────────────────
 export async function createOrGetDepartmentConversation(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
     const { departmentId } = req.body as { departmentId: string };
-    if (!departmentId) { res.status(400).json({ message: 'departmentId is required' }); return; }
+    if (!departmentId) {
+      res.status(400).json({ message: 'departmentId is required' });
+      return;
+    }
 
     const department = await prisma.department.findUnique({
       where: { id: departmentId },
       include: { members: { select: { id: true } } },
     });
-    if (!department) { res.status(404).json({ message: 'Department not found' }); return; }
-
-    const existing = await prisma.conversation.findFirst({
-      where: {
-        type: 'department',
-        departmentId,
-      },
-    });
-
-    if (existing) {
-      const memberIds = department.members.map(m => m.id);
-      const missing = memberIds.filter((id: string) => !existing.participants.includes(id));
-      const extra = existing.participants.filter((id: string) => !memberIds.includes(id) && id !== userId);
-      if (missing.length > 0 || extra.length > 0) {
-        const updated = await prisma.conversation.update({
-          where: { id: existing.id },
-          data: {
-            participants: memberIds,
-          },
-        });
-        const enriched = await enrichConversation(updated, userId);
-        res.json(enriched);
-        return;
-      }
-      const enriched = await enrichConversation(existing, userId);
-      res.json(enriched);
+    if (!department) {
+      res.status(404).json({ message: 'Department not found' });
       return;
     }
 
-    const memberIds = department.members.map(m => m.id);
+    const memberIds = department.members.map((m) => m.id);
+    const existing = await prisma.conversation.findFirst({
+      where: { type: 'department', departmentId },
+    });
+
+    if (existing) {
+      const missing = memberIds.filter((id: string) => !existing.participants.includes(id));
+      if (missing.length > 0) {
+        const updated = await prisma.conversation.update({
+          where: { id: existing.id },
+          data: { participants: memberIds },
+        });
+        res.json(await enrichConversation(updated, userId));
+        return;
+      }
+      res.json(await enrichConversation(existing, userId));
+      return;
+    }
+
     const conversation = await prisma.conversation.create({
       data: {
         type: 'department',
@@ -163,29 +176,31 @@ export async function createOrGetDepartmentConversation(req: AuthRequest, res: R
         unreadCount: Object.fromEntries(memberIds.map((id: string) => [id, 0])),
       },
     });
-    const enriched = await enrichConversation(conversation, userId);
-    res.json(enriched);
+    res.json(await enrichConversation(conversation, userId));
   } catch (err) {
     console.error('[conversations/createOrGetDepartment]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }
 
-async function enrichConversation(conv: any, userId: string) {
-  const otherIds = conv.participants.filter((id: string) => id !== userId);
-  const users = await prisma.user.findMany({
-    where: { id: { in: otherIds } },
-    select: { id: true, name: true, avatarUrl: true, role: true },
-  });
-  let department = null;
-  if (conv.departmentId) {
-    department = await prisma.department.findUnique({
-      where: { id: conv.departmentId },
-      select: { id: true, name: true, color: true },
-    });
+// ─── GET /api/conversations/:id ───────────────────────────────────────────
+export async function getConversation(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+    res.json(await enrichConversation(conv, userId));
+  } catch (err) {
+    console.error('[conversations/getConversation]', err);
+    res.status(500).json({ message: 'Internal server error' });
   }
-  return { ...conv, otherUsers: users, department };
 }
+
+// ─── GET /api/conversations/:id/messages ──────────────────────────────────
 export async function getMessages(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
@@ -203,26 +218,29 @@ export async function getMessages(req: AuthRequest, res: Response): Promise<void
       where: {
         conversationId: id,
         deleted: false,
-        deletedFor: { has: userId },
       },
       orderBy: { createdAt: 'desc' },
-      take: limit + 1,
+      take: limit * 2, // fetch slightly more to account for any JS-filtered out messages
       ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
     });
 
-    const hasMore = messages.length > limit;
-    const result = hasMore ? messages.slice(0, limit) : messages;
+    // In-memory filter for deletedFor to avoid Prisma PostgreSQL array queries returning empty list
+    const filtered = messages.filter((m) => !m.deletedFor.includes(userId));
+    const hasMore = filtered.length > limit;
+    const result = hasMore ? filtered.slice(0, limit) : filtered;
 
-    const enriched = await Promise.all(result.map(async (msg) => {
-      const sender = await prisma.user.findUnique({
-        where: { id: msg.senderId },
-        select: { id: true, name: true, avatarUrl: true },
-      });
-      return { ...msg, sender };
-    }));
+    // Batch-fetch senders to avoid N+1
+    const senderIds = [...new Set(result.map((m) => m.senderId))];
+    const senders = await prisma.user.findMany({
+      where: { id: { in: senderIds } },
+      select: { id: true, name: true, avatarUrl: true },
+    });
+    const senderMap = Object.fromEntries(senders.map((s) => [s.id, s]));
+
+    const enriched = result.map((msg) => ({ ...msg, sender: senderMap[msg.senderId] ?? null }));
 
     res.json({
-      messages: enriched.reverse(),
+      messages: enriched.reverse(), // oldest first
       nextCursor: hasMore ? result[result.length - 1].id : null,
     });
   } catch (err) {
@@ -231,29 +249,7 @@ export async function getMessages(req: AuthRequest, res: Response): Promise<void
   }
 }
 
-// GET /api/conversations/:id
-export async function getConversation(req: AuthRequest, res: Response): Promise<void> {
-  try {
-    const userId = req.userId!;
-    const id = req.params.id as string;
-    const conv = await prisma.conversation.findUnique({ where: { id } });
-    if (!conv || !conv.participants.includes(userId)) {
-      res.status(404).json({ message: 'Conversation not found' });
-      return;
-    }
-    const otherIds = conv.participants.filter((pid: string) => pid !== userId);
-    const users = await prisma.user.findMany({
-      where: { id: { in: otherIds } },
-      select: { id: true, name: true, avatarUrl: true, role: true },
-    });
-    res.json({ ...conv, otherUsers: users });
-  } catch (err) {
-    console.error('[conversations/getConversation]', err);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-}
-
-// POST /api/conversations/:id/messages
+// ─── POST /api/conversations/:id/messages ─────────────────────────────────
 export async function sendMessage(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
@@ -280,6 +276,7 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
       },
     });
 
+    // Update unread counts for all OTHER participants
     const unreadCount = (conv.unreadCount as Record<string, number>) ?? {};
     for (const participantId of conv.participants) {
       if (participantId !== userId) {
@@ -301,6 +298,22 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
       select: { id: true, name: true, avatarUrl: true },
     });
 
+    // Create notifications for all other participants
+    const recipients = conv.participants.filter((p) => p !== userId);
+    if (recipients.length > 0) {
+      await prisma.notification.createMany({
+        data: recipients.map((recipientId) => ({
+          userId: recipientId,
+          type: 'CHAT_MESSAGE' as const,
+          title: sender?.name ?? 'New Message',
+          body: content ? content.slice(0, 80) : '📎 Attachment',
+          linkPath: `/chat/${conversationId}`,
+          entityId: conversationId,
+        })),
+        skipDuplicates: true,
+      });
+    }
+
     res.status(201).json({ ...message, sender });
   } catch (err) {
     console.error('[conversations/sendMessage]', err);
@@ -308,7 +321,7 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
   }
 }
 
-// PATCH /api/conversations/:id/read
+// ─── PATCH /api/conversations/:id/read ────────────────────────────────────
 export async function markRead(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
@@ -335,3 +348,41 @@ export async function markRead(req: AuthRequest, res: Response): Promise<void> {
   }
 }
 
+// ─── DELETE /api/conversations/:id/clear (CEO only) ───────────────────────
+export async function clearConversation(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const role = req.userRole;
+    const conversationId = req.params.id as string;
+
+    const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    if (role !== 'CEO' && role !== 'MD') {
+      res.status(403).json({ message: 'Only CEO/MD can clear conversations' });
+      return;
+    }
+
+    // Hard delete all messages in this conversation
+    await prisma.message.deleteMany({ where: { conversationId } });
+
+    // Reset lastMessage and unreadCounts
+    const emptyUnread = Object.fromEntries(conv.participants.map((id) => [id, 0]));
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        lastMessage: { set: null },
+        unreadCount: emptyUnread,
+        updatedAt: new Date(),
+      },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[conversations/clearConversation]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

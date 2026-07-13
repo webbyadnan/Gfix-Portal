@@ -9,6 +9,7 @@ import {
   getConversation,
   sendMessage,
   markRead,
+  clearConversation,
 } from '../controllers/conversations.controller';
 
 const router = Router();
@@ -21,5 +22,6 @@ router.get('/:id', verifyToken, getConversation);
 router.get('/:id/messages', verifyToken, getMessages);
 router.post('/:id/messages', verifyToken, sendMessage);
 router.patch('/:id/read', verifyToken, markRead);
+router.delete('/:id/clear', verifyToken, clearConversation);
 
 export default router;

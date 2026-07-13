@@ -27,10 +27,11 @@ export interface MessageData {
   deleted: boolean;
   deletedFor: string[];
   createdAt: string;
-  sender: { id: string; name: string; avatarUrl: string | null };
+  sender: { id: string; name: string; avatarUrl: string | null } | null;
 }
 
 export const conversationsApi = {
+  // Returns raw array — access via .data on Axios response
   getList: () =>
     apiClient.get<Conversation[]>('/api/conversations'),
 
@@ -65,4 +66,7 @@ export const conversationsApi = {
 
   markRead: (id: string) =>
     apiClient.patch<{ success: boolean }>(`/api/conversations/${id}/read`),
+
+  clearConversation: (id: string) =>
+    apiClient.delete<{ success: boolean }>(`/api/conversations/${id}/clear`),
 };
