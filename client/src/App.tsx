@@ -8,6 +8,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { RealtimeProvider } from './hooks/RealtimeProvider';
 import CommandPalette from './components/layout/CommandPalette';
 import type { Role } from './types';
+import VersionChecker from './components/layout/VersionChecker';
 
 // Static imports for instant page loads
 import LoginPage from './pages/auth/LoginPage';
@@ -179,6 +180,7 @@ export default function App() {
         <ErrorBoundary>
           <AuthProvider>
             <RealtimeProvider>
+              <VersionChecker />
               <BrowserRouter>
                 <Toaster
                   position="bottom-right"

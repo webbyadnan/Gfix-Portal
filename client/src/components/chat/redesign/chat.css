@@ -782,3 +782,94 @@
   .chat-left--hidden { transform: translateX(-100%); }
   .chat-right { width: 100%; }
 }
+
+/* ── Reactions ─────────────────────────────────────────────────────────────── */
+.chat-msg-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.chat-msg-reactions--self {
+  justify-content: flex-end;
+}
+.chat-reaction-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 2px 6px;
+  cursor: pointer;
+  user-select: none;
+  transition: all 120ms ease;
+}
+.chat-reaction-badge:hover {
+  background: var(--bg-surface-3);
+  border-color: var(--border-bright);
+}
+.chat-reaction-badge--active {
+  background: rgba(255, 138, 61, 0.15);
+  border-color: var(--accent);
+}
+.chat-reaction-emoji {
+  font-size: 11px;
+}
+.chat-reaction-count {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.chat-reaction-badge--active .chat-reaction-count {
+  color: var(--accent);
+}
+
+.chat-react-btn {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text-tertiary);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 120ms, color 120ms;
+  flex-shrink: 0;
+  margin-bottom: 2px;
+}
+.chat-msg-row:hover .chat-react-btn {
+  opacity: 1;
+}
+.chat-react-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Context menu quick reactions */
+.chat-context-reactions {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  gap: 4px;
+}
+.chat-context-reaction-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  padding: 4px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: background 120ms, transform 100ms;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.chat-context-reaction-btn:hover {
+  background: var(--bg-surface-2);
+  transform: scale(1.2);
+}
+

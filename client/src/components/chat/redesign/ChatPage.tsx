@@ -4,7 +4,7 @@ import React, {
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import {
-  Pencil, ChevronDown, Paperclip, Send, MessageSquare, X, Search, Info, Trash2, CornerUpLeft,
+  Pencil, ChevronDown, Paperclip, Send, MessageSquare, X, Search, Info, Trash2, CornerUpLeft, Smile,
 } from 'lucide-react';
 import { getSocket } from '../../../lib/socketClient';
 import { chatApi, type ChatChannelPreview, type ChatMessage } from '../../../api/chat';
@@ -165,9 +165,25 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
     };
     socket.on('message_deleted', handleMsgDeleted);
 
+    const handleReactionUpdated = (payload: { messageId: string; channelId: string; reactions: any[] }) => {
+      if (payload.channelId !== channel.id) return;
+      qc.setQueryData(['chat', 'messages', channel.id], (old: any) => {
+        if (!old) return old;
+        const pages = old.pages.map((p: any) => ({
+          ...p,
+          messages: (p.messages ?? []).map((m: ChatMessage) =>
+            m.id === payload.messageId ? { ...m, reactions: payload.reactions } : m
+          ),
+        }));
+        return { ...old, pages };
+      });
+    };
+    socket.on('reaction_updated', handleReactionUpdated);
+
     return () => {
       socket.off('new_message', handleNewMsg);
       socket.off('message_deleted', handleMsgDeleted);
+      socket.off('reaction_updated', handleReactionUpdated);
       socket.emit('leave_channel', channel.id);
     };
   }, [channel.id, myId, qc]);
@@ -249,6 +265,46 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
       return { ...old, pages };
     });
   }, [channel.id, qc]);
+
+  const handleToggleReaction = useCallback(async (messageId: string, emoji: string) => {
+    try {
+      const msg = allMessages.find((m) => m.id === messageId);
+      if (!msg) return;
+      const myReaction = msg.reactions?.find((r) => r.emoji === emoji && r.userId === myId);
+
+      const updateCache = (reactions: any[]) => {
+        qc.setQueryData(['chat', 'messages', channel.id], (old: any) => {
+          if (!old) return old;
+          const pages = old.pages.map((p: any) => ({
+            ...p,
+            messages: (p.messages ?? []).map((m: ChatMessage) =>
+              m.id === messageId ? { ...m, reactions } : m
+            ),
+          }));
+          return { ...old, pages };
+        });
+      };
+
+      if (myReaction) {
+        const nextReactions = (msg.reactions ?? []).filter((r) => r.id !== myReaction.id);
+        updateCache(nextReactions);
+        await chatApi.removeReaction(messageId, emoji);
+      } else {
+        const tempReaction = {
+          id: `temp-${Date.now()}`,
+          emoji,
+          userId: myId,
+          user: { id: myId, name: 'You' }
+        };
+        const nextReactions = [...(msg.reactions ?? []), tempReaction];
+        updateCache(nextReactions);
+        await chatApi.addReaction(messageId, emoji);
+      }
+    } catch (e) {
+      console.error(e);
+      qc.invalidateQueries({ queryKey: ['chat', 'messages', channel.id] });
+    }
+  }, [channel.id, allMessages, myId, qc]);
 
   // Auto-scroll on new messages
   useEffect(() => {
@@ -470,20 +526,20 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
                           </div>
                         )}
 
-                        {/* Bubble */}
-                        {msg.fileUrl ? (
-                          <div className={`chat-bubble chat-bubble--file${isSelf ? ' chat-bubble--self' : ''}`}>
+                        {/* Bubble Wrap */}
+                        <div className={`chat-msg-body-wrap${isSelf ? ' chat-msg-body-wrap--self' : ''}`}>
+                          {msg.fileUrl ? (
+                            <div className={`chat-bubble chat-bubble--file${isSelf ? ' chat-bubble--self' : ''}`}>
                               {msg.replyTo && (
                                 <div className="chat-bubble__reply-preview">
                                   <span className="chat-bubble__reply-name">{msg.replyTo.author.id === myId ? 'You' : msg.replyTo.author.name}</span>
                                   <span className="chat-bubble__reply-body">{msg.replyTo.body || 'Attachment'}</span>
                                 </div>
                               )}
-                            <Paperclip size={13} />
-                            <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Attachment</a>
-                          </div>
-                        ) : (
-                            <div className={`chat-msg-body-wrap${isSelf ? ' chat-msg-body-wrap--self' : ''}`}>
+                              <Paperclip size={13} />
+                              <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Attachment</a>
+                            </div>
+                          ) : (
                             <div className={`chat-bubble${isSelf ? ' chat-bubble--self' : ''}${msg.isSending ? ' chat-bubble--sending' : ''}`}>
                               {msg.replyTo && (
                                 <div className="chat-bubble__reply-preview">
@@ -498,13 +554,47 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
                                 </span>
                               </div>
                             </div>
-                            <button
-                              className="chat-reply-btn"
-                              title="Reply"
-                              onClick={() => setReplyTo(msg)}
-                            >
-                              <CornerUpLeft size={14} />
-                            </button>
+                          )}
+
+                          <button
+                            className="chat-reply-btn"
+                            title="Reply"
+                            onClick={() => setReplyTo(msg)}
+                          >
+                            <CornerUpLeft size={14} />
+                          </button>
+                          <button
+                            className="chat-react-btn"
+                            title="React"
+                            onClick={(e) => setMsgMenu({ msg, x: e.clientX, y: e.clientY })}
+                          >
+                            <Smile size={14} />
+                          </button>
+                        </div>
+
+                        {/* Reactions list */}
+                        {msg.reactions && msg.reactions.length > 0 && (
+                          <div className={`chat-msg-reactions${isSelf ? ' chat-msg-reactions--self' : ''}`}>
+                            {Object.entries(
+                              msg.reactions.reduce((acc, r) => {
+                                acc[r.emoji] = acc[r.emoji] || [];
+                                acc[r.emoji].push(r);
+                                return acc;
+                              }, {} as Record<string, typeof msg.reactions>)
+                            ).map(([emoji, reacts]) => {
+                              const hasReacted = reacts.some((r) => r.userId === myId);
+                              return (
+                                <button
+                                  key={emoji}
+                                  className={`chat-reaction-badge${hasReacted ? ' chat-reaction-badge--active' : ''}`}
+                                  onClick={() => handleToggleReaction(msg.id, emoji)}
+                                  title={reacts.map((r) => r.user.name).join(', ')}
+                                >
+                                  <span className="chat-reaction-emoji">{emoji}</span>
+                                  <span className="chat-reaction-count">{reacts.length}</span>
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -604,6 +694,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
           onDeleteForMe={handleDeleteForMe}
           onDeleteForEveryone={handleDeleteForEveryone}
           deleting={deletingMsg}
+          onToggleReaction={handleToggleReaction}
         />
       )}
     </>
@@ -668,7 +759,7 @@ function NewDmModal({ onClose, onChannelOpen }: NewDmModalProps) {
 
 // ── Message Context Menu ─────────────────────────────────────────────────────
 function MessageContextMenu({
-  msg, menu, myId, onClose, onDeleteForMe, onDeleteForEveryone, deleting,
+  msg, menu, myId, onClose, onDeleteForMe, onDeleteForEveryone, deleting, onToggleReaction,
 }: {
   msg: ChatMessage;
   menu: { x: number; y: number };
@@ -677,6 +768,7 @@ function MessageContextMenu({
   onDeleteForMe: (msg: ChatMessage) => void;
   onDeleteForEveryone: (msg: ChatMessage) => void;
   deleting: boolean;
+  onToggleReaction: (messageId: string, emoji: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const isOwn = msg.authorId === myId;
@@ -690,13 +782,33 @@ function MessageContextMenu({
   }, [onClose]);
 
   const maxX = window.innerWidth - 220;
-  const maxY = window.innerHeight - 150;
+  const maxY = window.innerHeight - 180;
   const left = Math.min(menu.x, maxX);
   const top = Math.min(menu.y, maxY);
+
+  const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
   return (
     <div className="chat-context-overlay" onClick={onClose}>
       <div ref={ref} className="chat-context-menu" style={{ left, top }} onClick={(e) => e.stopPropagation()}>
+        <div className="chat-context-reactions">
+          {quickEmojis.map((emoji) => {
+            const hasReacted = msg.reactions?.some((r) => r.emoji === emoji && r.userId === myId);
+            return (
+              <button
+                key={emoji}
+                className="chat-context-reaction-btn"
+                style={{ background: hasReacted ? 'rgba(255, 138, 61, 0.2)' : 'none' }}
+                onClick={() => {
+                  onToggleReaction(msg.id, emoji);
+                  onClose();
+                }}
+              >
+                {emoji}
+              </button>
+            );
+          })}
+        </div>
         <button
           className="chat-context-menu__item"
           onClick={() => onDeleteForMe(msg)}
