@@ -8,6 +8,15 @@ import { trackConnection, trackDisconnection, getOnlineUserIds } from './lib/pre
 
 let io: SocketIOServer;
 
+async function verifyConversationParticipant(conversationId: string, userId: string) {
+  const conv = await prisma.conversation.findUnique({
+    where: { id: conversationId },
+  });
+  if (!conv) return null;
+  if (!conv.participants.includes(userId)) return null;
+  return conv;
+}
+
 export function initSocket(server: HttpServer) {
   const allowedOrigins = [
     process.env.CLIENT_URL || 'http://localhost:5173',
@@ -20,7 +29,7 @@ export function initSocket(server: HttpServer) {
       methods: ['GET', 'POST'],
       credentials: true,
     },
-    transports: ['websocket', 'polling'], // polling as fallback
+    transports: ['websocket', 'polling'],
   });
 
   io.use(async (socket, next) => {
@@ -72,6 +81,178 @@ export function initSocket(server: HttpServer) {
         userName: user.name,
         isTyping: false,
       });
+    });
+
+    // ── Conversation-based real-time chat ──
+
+    socket.on('chat:send', async (payload: {
+      conversationId: string;
+      content?: string;
+      replyTo?: { id: string; senderId: string; content: string } | null;
+      attachments?: { url: string; type: string; name: string }[];
+    }) => {
+      try {
+        const conv = await verifyConversationParticipant(payload.conversationId, user.id);
+        if (!conv) return;
+
+        const message = await prisma.message.create({
+          data: {
+            conversationId: payload.conversationId,
+            senderId: user.id,
+            content: payload.content,
+            replyTo: payload.replyTo ?? undefined,
+            attachments: payload.attachments ?? undefined,
+          },
+        });
+
+        await prisma.conversation.update({
+          where: { id: payload.conversationId },
+          data: {
+            lastMessage: { content: payload.content, senderId: user.id, createdAt: message.createdAt },
+            updatedAt: new Date(),
+          },
+        });
+
+        const messageWithSender = {
+          ...message,
+          sender: { id: user.id, name: user.name, avatarUrl: user.avatarUrl },
+        };
+
+        for (const participantId of conv.participants) {
+          io.to(`user:${participantId}`).emit('chat:message', {
+            conversationId: payload.conversationId,
+            message: messageWithSender,
+          });
+        }
+      } catch (err) {
+        console.error('[socket] chat:send error', err);
+      }
+    });
+
+    socket.on('chat:typing', async (payload: { conversationId: string; isTyping: boolean }) => {
+      try {
+        const conv = await verifyConversationParticipant(payload.conversationId, user.id);
+        if (!conv) return;
+
+        for (const participantId of conv.participants) {
+          if (participantId !== user.id) {
+            io.to(`user:${participantId}`).emit('chat:typing', {
+              conversationId: payload.conversationId,
+              userId: user.id,
+              isTyping: payload.isTyping,
+            });
+          }
+        }
+      } catch (err) {
+        console.error('[socket] chat:typing error', err);
+      }
+    });
+
+    socket.on('chat:markRead', async (payload: { conversationId: string }) => {
+      try {
+        const conv = await verifyConversationParticipant(payload.conversationId, user.id);
+        if (!conv) return;
+
+        const unreadCount = (conv.unreadCount as Record<string, number>) ?? {};
+        unreadCount[user.id] = 0;
+
+        await prisma.conversation.update({
+          where: { id: payload.conversationId },
+          data: { unreadCount },
+        });
+
+        for (const participantId of conv.participants) {
+          if (participantId !== user.id) {
+            io.to(`user:${participantId}`).emit('chat:read', {
+              conversationId: payload.conversationId,
+              userId: user.id,
+            });
+          }
+        }
+      } catch (err) {
+        console.error('[socket] chat:markRead error', err);
+      }
+    });
+
+    socket.on('chat:delete', async (payload: { conversationId: string; messageId: string; scope: 'all' | 'self' }) => {
+      try {
+        const conv = await verifyConversationParticipant(payload.conversationId, user.id);
+        if (!conv) return;
+
+        if (payload.scope === 'all') {
+          await prisma.message.update({
+            where: { id: payload.messageId },
+            data: { deleted: true },
+          });
+        } else {
+          const msg = await prisma.message.findUnique({ where: { id: payload.messageId } });
+          if (msg) {
+            const deletedFor = [...(msg.deletedFor || []), user.id];
+            await prisma.message.update({
+              where: { id: payload.messageId },
+              data: { deletedFor },
+            });
+          }
+        }
+
+        for (const participantId of conv.participants) {
+          io.to(`user:${participantId}`).emit('chat:deleted', {
+            conversationId: payload.conversationId,
+            messageId: payload.messageId,
+            scope: payload.scope,
+          });
+        }
+      } catch (err) {
+        console.error('[socket] chat:delete error', err);
+      }
+    });
+
+    socket.on('chat:clear', async (payload: { conversationId: string }) => {
+      try {
+        const conv = await verifyConversationParticipant(payload.conversationId, user.id);
+        if (!conv) return;
+
+        const clearedBy = [...(conv.clearedBy || []), user.id];
+        await prisma.conversation.update({
+          where: { id: payload.conversationId },
+          data: { clearedBy },
+        });
+
+        io.to(`user:${user.id}`).emit('chat:cleared', {
+          conversationId: payload.conversationId,
+          clearedBy: user.id,
+        });
+      } catch (err) {
+        console.error('[socket] chat:clear error', err);
+      }
+    });
+
+    socket.on('chat:mute', async (payload: { conversationId: string; muted: boolean }) => {
+      try {
+        const conv = await verifyConversationParticipant(payload.conversationId, user.id);
+        if (!conv) return;
+
+        const mutedBy = conv.mutedBy || [];
+        if (payload.muted) {
+          if (!mutedBy.includes(user.id)) mutedBy.push(user.id);
+        } else {
+          const idx = mutedBy.indexOf(user.id);
+          if (idx !== -1) mutedBy.splice(idx, 1);
+        }
+
+        await prisma.conversation.update({
+          where: { id: payload.conversationId },
+          data: { mutedBy },
+        });
+
+        io.to(`user:${user.id}`).emit('chat:muted', {
+          conversationId: payload.conversationId,
+          userId: user.id,
+          muted: payload.muted,
+        });
+      } catch (err) {
+        console.error('[socket] chat:mute error', err);
+      }
     });
 
     socket.on('disconnect', () => {

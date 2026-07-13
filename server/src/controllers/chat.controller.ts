@@ -417,7 +417,10 @@ export async function getMessageableUsers(req: AuthRequest, res: Response): Prom
 
     const users = await prisma.user.findMany({
       where,
-      select: { id: true, name: true, avatarUrl: true, role: true },
+      select: {
+        id: true, name: true, avatarUrl: true, role: true,
+        department: { select: { id: true, name: true, color: true } },
+      },
       orderBy: { name: 'asc' },
       take: 100,
     });

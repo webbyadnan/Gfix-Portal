@@ -1,15 +1,17 @@
-import { chatApi } from '../../api/chat';
-import { useChatChannelRealtime } from '../../hooks/useChatChannelRealtime';
-import ChatPageBase from '../../components/chat/redesign/ChatPage';
+import Sidebar from '../../components/layout/Sidebar';
+import Topbar from '../../components/layout/Topbar';
+import ConversationChat from '../../components/chat/ConversationChat';
 
 export default function TeamChatPage() {
-  useChatChannelRealtime(['chat', 'channels', 'me']);
-
   return (
-    <ChatPageBase
-      channelListQueryKey={['chat', 'channels', 'me']}
-      channelListFn={chatApi.getMyChannels}
-      basePath="/team/chat"
-    />
+    <div className="app-shell">
+      <Sidebar />
+      <div className="main-content">
+        <Topbar title="Chat" />
+        <main className="page-area" style={{ padding: 0, overflow: 'hidden' }}>
+          <ConversationChat basePath="/team/chat" />
+        </main>
+      </div>
+    </div>
   );
 }
