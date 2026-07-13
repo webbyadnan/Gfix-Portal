@@ -2445,3 +2445,33 @@ export async function rejectCeoTask(req: AuthRequest, res: Response): Promise<vo
   }
 }
 
+// GET /api/ceo/settings/maintenance
+export async function getMaintenanceStatus(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const setting = await prisma.systemSetting.findUnique({
+      where: { key: 'maintenanceMode' },
+    });
+    res.json({ enabled: setting?.value === 'true' });
+  } catch (err) {
+    console.error('[ceo/getMaintenanceStatus]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// POST /api/ceo/settings/maintenance
+export async function setMaintenanceStatus(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { enabled } = req.body as { enabled: boolean };
+    await prisma.systemSetting.upsert({
+      where: { key: 'maintenanceMode' },
+      update: { value: String(enabled) },
+      create: { key: 'maintenanceMode', value: String(enabled) },
+    });
+    res.json({ success: true, enabled });
+  } catch (err) {
+    console.error('[ceo/setMaintenanceStatus]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+

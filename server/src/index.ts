@@ -26,6 +26,8 @@ import omRoutes              from './routes/om.routes';
 import meetingsRoutes        from './routes/meetings.routes';
 import projectTasksRoutes    from './routes/projectTasks.routes';
 import conversationRoutes    from './routes/conversations.routes';
+import { maintenanceMiddleware } from './middleware/maintenance';
+
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -56,6 +58,7 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json({ limit: '10mb' }));
+app.use(maintenanceMiddleware);
 
 // ── Routes ──────────────────────────────────────────────────
 app.use('/api/auth',        authRoutes);

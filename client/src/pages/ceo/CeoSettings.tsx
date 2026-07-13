@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor, ShieldCheck, Search, X } from 'lucide-react';
+import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor, ShieldCheck, Search, X, Wrench } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
@@ -38,6 +38,17 @@ const omApi = {
   },
 };
 
+const maintenanceApi = {
+  getStatus: async (): Promise<boolean> => {
+    const { data } = await apiClient.get<{ enabled: boolean }>('/api/ceo/settings/maintenance');
+    return data.enabled;
+  },
+  setStatus: async (enabled: boolean): Promise<boolean> => {
+    const { data } = await apiClient.post<{ enabled: boolean }>('/api/ceo/settings/maintenance', { enabled });
+    return data.enabled;
+  },
+};
+
 // ── Role badge helper ──────────────────────────────────────────────────────────
 function RoleBadge({ role }: { role: string }) {
   const colors: Record<string, string> = {
@@ -72,6 +83,7 @@ export default function CeoSettings() {
   const [selectedUser, setSelectedUser] = useState<OmUser | null>(null);
   const [showConfirmAssign, setShowConfirmAssign] = useState(false);
   const [showConfirmRevoke, setShowConfirmRevoke] = useState(false);
+  const [showConfirmMaintenance, setShowConfirmMaintenance] = useState(false);
 
   // OM queries
   const { data: currentOM, isLoading: omLoading } = useQuery({
@@ -82,6 +94,22 @@ export default function CeoSettings() {
     queryKey: ['ceo-all-users'],
     queryFn: omApi.getAllUsers,
     enabled: showAssignModal,
+  });
+
+  const { data: maintenanceEnabled = false, isLoading: maintenanceLoading } = useQuery({
+    queryKey: ['ceo-maintenance-status'],
+    queryFn: maintenanceApi.getStatus,
+  });
+
+  const maintenanceMutation = useMutation({
+    mutationFn: (enabled: boolean) => maintenanceApi.setStatus(enabled),
+    onSuccess: (enabled) => {
+      qc.setQueryData(['ceo-maintenance-status'], enabled);
+      toast.success(enabled ? 'Maintenance Mode turned ON. App is frozen.' : 'Maintenance Mode turned OFF. App is live.');
+    },
+    onError: () => {
+      toast.error('Failed to update maintenance settings.');
+    },
   });
 
   const assignMutation = useMutation({
@@ -267,6 +295,46 @@ export default function CeoSettings() {
                               Assign OM Role
                             </button>
                           </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* ── Maintenance Mode section ─────────────────────── */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Wrench size={15} style={{ color: 'var(--accent)' }} />
+                        <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+                          System Maintenance Mode
+                        </h3>
+                      </div>
+                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, maxWidth: 480 }}>
+                        Toggling maintenance mode will freeze all write operations for all team members during database migrations. Only CEO and MD users will bypass this block.
+                      </p>
+
+                      <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        {maintenanceLoading ? (
+                          <p style={{ fontSize: 13, color: 'var(--text-tertiary)', margin: 0 }}>Loading…</p>
+                        ) : (
+                          <>
+                            <div>
+                              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span style={{ width: 8, height: 8, borderRadius: '50%', background: maintenanceEnabled ? 'var(--danger)' : 'var(--success)' }} />
+                                {maintenanceEnabled ? 'Maintenance Active (Locked)' : 'System Operational (Live)'}
+                              </div>
+                              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
+                                {maintenanceEnabled ? 'All non-CEO users are blocked from making changes.' : 'Normal user traffic is permitted.'}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className={`tasks-btn ${maintenanceEnabled ? 'tasks-btn--primary' : 'tasks-btn--danger'}`}
+                              style={{ width: 'auto', padding: '0 16px', height: 32, flexShrink: 0 }}
+                              onClick={() => setShowConfirmMaintenance(true)}
+                              disabled={maintenanceMutation.isPending}
+                            >
+                              {maintenanceEnabled ? 'Stop Maintenance' : 'Start Maintenance'}
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -463,6 +531,39 @@ export default function CeoSettings() {
                 disabled={revokeMutation.isPending}
                 onClick={() => revokeMutation.mutate(currentOM.id)}>
                 {revokeMutation.isPending ? 'Revoking…' : 'Revoke OM Role'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ── Confirm Maintenance modal ────────────────────────────────────────── */}
+      {showConfirmMaintenance && (
+        <div style={overlayStyle}>
+          <div style={modalStyle}>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+              {maintenanceEnabled ? 'Deactivate Maintenance Mode?' : 'Activate Maintenance Mode?'}
+            </h3>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              {maintenanceEnabled 
+                ? 'This will restore full portal access to all users immediately. Are you sure you want to make the website live?'
+                : 'This will lock the portal and block all non-CEO/MD users. All active tasks, chats, and check-ins will be frozen to allow database maintenance. Are you sure?'}
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 34 }}
+                onClick={() => setShowConfirmMaintenance(false)}>
+                Cancel
+              </button>
+              <button type="button" 
+                className={`tasks-btn ${maintenanceEnabled ? 'tasks-btn--primary' : 'tasks-btn--danger'}`}
+                style={{ width: 'auto', height: 34, padding: '0 18px', border: 'none', color: '#fff' }}
+                disabled={maintenanceMutation.isPending}
+                onClick={async () => {
+                  await maintenanceMutation.mutateAsync(!maintenanceEnabled);
+                  setShowConfirmMaintenance(false);
+                }}>
+                {maintenanceMutation.isPending 
+                  ? (maintenanceEnabled ? 'Deactivating…' : 'Activating…') 
+                  : (maintenanceEnabled ? 'Make Website Live' : 'Confirm Lock')}
               </button>
             </div>
           </div>
