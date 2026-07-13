@@ -24,6 +24,7 @@ export interface MessageableUser {
   name: string;
   avatarUrl: string | null;
   role: string;
+  department: { id: string; name: string; color: string } | null;
 }
 
 export interface ChatMessage {

@@ -324,6 +324,42 @@ model ChatReaction {
   @@map("chat_reactions")
 }
 
+// ─────────────────────────────────────────────
+// Real-Time Conversation / Message Models
+// ─────────────────────────────────────────────
+
+model Conversation {
+  id          String    @id @default(cuid())
+  type        String    @default("dm") // "dm" | "department"
+  name        String?   // display name for department conversations
+  departmentId String?  // link to department for department conversations
+  participants String[] // userIds
+  lastMessage Json?     // { content, senderId, createdAt }
+  unreadCount Json?     // { [userId]: number }
+  mutedBy     String[]
+  deletedBy   String[]
+  clearedBy   String[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  messages    Message[]
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  content        String?
+  attachments    Json?        // [{ url, type, name }]
+  replyTo        Json?        // { id, senderId, content }
+  deleted        Boolean      @default(false)
+  deletedFor     String[]
+  createdAt      DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+
+  @@map("messages")
+}
+
 model Notification {
   id        String           @id @default(cuid())
   userId    String

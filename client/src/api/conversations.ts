@@ -1,0 +1,53 @@
+import { apiClient } from './client';
+
+export interface Conversation {
+  id: string;
+  type: string; // "dm" | "department"
+  name: string | null;
+  departmentId: string | null;
+  participants: string[];
+  lastMessage: { content: string; senderId: string; createdAt: string } | null;
+  unreadCount: Record<string, number>;
+  mutedBy: string[];
+  deletedBy: string[];
+  clearedBy: string[];
+  createdAt: string;
+  updatedAt: string;
+  otherUsers: { id: string; name: string; avatarUrl: string | null; role: string }[];
+  department: { id: string; name: string; color: string } | null;
+}
+
+export interface MessageData {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  content: string | null;
+  attachments: { url: string; type: string; name: string }[] | null;
+  replyTo: { id: string; senderId: string; content: string } | null;
+  deleted: boolean;
+  deletedFor: string[];
+  createdAt: string;
+  sender: { id: string; name: string; avatarUrl: string | null };
+}
+
+export const conversationsApi = {
+  getList: () =>
+    apiClient.get<Conversation[]>('/api/conversations'),
+
+  getUnreadTotal: () =>
+    apiClient.get<{ total: number }>('/api/conversations/unread/total'),
+
+  createOrGet: (participantId: string) =>
+    apiClient.post<Conversation>('/api/conversations', { participantId }),
+
+  createOrGetDepartment: (departmentId: string) =>
+    apiClient.post<Conversation>('/api/conversations/department', { departmentId }),
+
+  getById: (id: string) =>
+    apiClient.get<Conversation>(`/api/conversations/${id}`),
+
+  getMessages: (id: string, cursor?: string) =>
+    apiClient.get<{ messages: MessageData[]; nextCursor: string | null }>(
+      `/api/conversations/${id}/messages${cursor ? `?cursor=${cursor}` : ''}`
+    ),
+};

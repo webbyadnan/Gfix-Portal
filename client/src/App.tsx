@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ToastProvider } from './components/ui/Toast';
 import ErrorBoundary from './components/ErrorBoundary';
 import { RealtimeProvider } from './hooks/RealtimeProvider';
+import { ChatProvider } from './context/SocketContext';
 import CommandPalette from './components/layout/CommandPalette';
 import type { Role } from './types';
 import VersionChecker from './components/layout/VersionChecker';
@@ -181,6 +182,7 @@ export default function App() {
       <ToastProvider>
         <ErrorBoundary>
           <AuthProvider>
+            <ChatProvider>
             <RealtimeProvider>
               <VersionChecker />
               <BrowserRouter>
@@ -398,6 +400,7 @@ export default function App() {
                 </Suspense>
               </BrowserRouter>
             </RealtimeProvider>
+            </ChatProvider>
           </AuthProvider>
         </ErrorBoundary>
       </ToastProvider>

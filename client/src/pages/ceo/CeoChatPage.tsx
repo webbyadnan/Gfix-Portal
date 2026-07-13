@@ -1,15 +1,17 @@
-import { useChatChannelRealtime } from '../../hooks/useChatChannelRealtime';
-import { ceoChatApi } from '../../api/ceoChat';
-import ChatPageBase from '../../components/chat/redesign/ChatPage';
+import Sidebar from '../../components/layout/Sidebar';
+import Topbar from '../../components/layout/Topbar';
+import ConversationChat from '../../components/chat/ConversationChat';
 
 export default function CeoChatPage() {
-  useChatChannelRealtime(['ceo', 'chat', 'channels']);
-
   return (
-    <ChatPageBase
-      channelListQueryKey={['ceo', 'chat', 'channels']}
-      channelListFn={ceoChatApi.getChannels}
-      basePath="/ceo/chat"
-    />
+    <div className="app-shell">
+      <Sidebar />
+      <div className="main-content">
+        <Topbar title="Chat" />
+        <main className="page-area" style={{ padding: 0, overflow: 'hidden' }}>
+          <ConversationChat basePath="/ceo/chat" />
+        </main>
+      </div>
+    </div>
   );
 }
