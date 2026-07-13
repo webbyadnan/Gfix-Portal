@@ -67,7 +67,7 @@ export default function LoginPage() {
     try {
       const { token, user } = await authApi.login(email, password);
       login(token, user);
-      toast.success(`Welcome back, ${user.name.split(' ')[0]}!`);
+      toast.success(`Welcome back, ${user.name}!`);
       const home: Record<Role, string> = {
         CEO:    '/ceo/dashboard',
         MD:     '/ceo/dashboard',

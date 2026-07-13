@@ -16,27 +16,32 @@
   gap: 12px;
   padding: 14px 18px;
   
-  /* Glassmorphism / Premium Pill */
-  background: rgba(20, 20, 22, 0.85); /* Sleek dark background */
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 99px; /* Pill shape */
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 99px;
   
   box-shadow: 
-    0 10px 40px -10px rgba(0,0,0,0.5),
-    0 0 0 1px rgba(0,0,0,0.1);
+    0 8px 32px -8px rgba(0,0,0,0.12),
+    0 0 0 1px rgba(0,0,0,0.04);
     
   min-width: 260px;
   max-width: 420px;
   pointer-events: auto;
   
-  /* Smooth entry animation */
   animation: toastEntry 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   transform-origin: bottom right;
 }
 
-/* Entering animation */
+.dark .toast {
+  background: rgba(30, 30, 35, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 
+    0 10px 40px -10px rgba(0,0,0,0.5),
+    0 0 0 1px rgba(0,0,0,0.1);
+}
+
 @keyframes toastEntry {
   0% { 
     opacity: 0; 
@@ -46,13 +51,6 @@
     opacity: 1; 
     transform: translateY(0) scale(1); 
   }
-}
-
-/* Light mode specific fallback if necessary, though dark toasts usually look premium everywhere */
-:root[data-theme="light"] .toast {
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(0, 0, 0, 0.05);
-  box-shadow: 0 10px 40px -10px rgba(0,0,0,0.1);
 }
 
 .toast__icon {
@@ -86,19 +84,15 @@
   flex: 1;
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-primary); /* Crisp white text */
+  color: var(--text-primary);
   line-height: 1.4;
   letter-spacing: 0.2px;
-}
-
-:root[data-theme="light"] .toast__message {
-  color: var(--bg-base);
 }
 
 .toast__close {
   background: none;
   border: none;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   cursor: pointer;
   padding: 4px;
   border-radius: 50%;
@@ -110,10 +104,9 @@
 
 .toast__close:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.06);
 }
 
-:root[data-theme="light"] .toast__close:hover {
-  color: var(--bg-base);
-  background: rgba(0, 0, 0, 0.05);
+.dark .toast__close:hover {
+  background: rgba(255, 255, 255, 0.1);
 }

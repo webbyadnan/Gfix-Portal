@@ -102,7 +102,7 @@ export default function NotificationsPage() {
                     Mark all read
                   </button>
                 )}
-                <button onClick={() => clearAllMutation.mutate()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: '#FF5C5C', background: '#1a1a2e', border: '1px solid #FF5C5C', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>
+                <button onClick={() => clearAllMutation.mutate()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--danger)', background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>
                   Clear all
                 </button>
               </div>
