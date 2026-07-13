@@ -112,7 +112,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
   // Flat messages oldest → newest
   const allMessages: ChatMessage[] = useMemo(() => {
     if (!thread) return [];
-    return thread.pages.flatMap((p) => [...p.messages].reverse());
+    return thread.pages.flatMap((p) => p.messages);
   }, [thread]);
 
   const hasMore = thread ? thread.pages[0]?.messages.length > 0 && thread.pages[thread.pages.length - 1]?.hasMore : false;
@@ -134,14 +134,14 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
             pageParams: [undefined],
           };
         }
-        const pages = (old.pages && old.pages.length > 0 ? old.pages : [{ messages: [], hasMore: false }]).map((p: any) => {
+        const pages = (old.pages && old.pages.length > 0 ? old.pages : [{ messages: [], hasMore: false }]).map((p: any, idx: number) => {
           const msgs = [...(p.messages ?? [])];
           const tempIdx = msgs.findIndex((m: ChatMessage) => m.id.startsWith('temp-') && m.authorId === msg.authorId && m.body === msg.body && m.createdAt <= msg.createdAt);
           if (tempIdx !== -1) {
             msgs[tempIdx] = msg;
           } else {
             const exists = msgs.some((m: ChatMessage) => m.id === msg.id);
-            if (!exists) msgs.unshift(msg);
+            if (!exists && idx === 0) msgs.push(msg);
           }
           return { ...p, messages: msgs };
         });
@@ -219,7 +219,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
         };
       }
 
-      const pages = (old.pages && old.pages.length > 0 ? old.pages : [{ messages: [], hasMore: false }]).map((p: any) => {
+      const pages = (old.pages && old.pages.length > 0 ? old.pages : [{ messages: [], hasMore: false }]).map((p: any, idx: number) => {
         const msgs = [...(p.messages ?? [])];
         const targetIndex = replaceTempId
           ? msgs.findIndex((m: ChatMessage) => m.id === replaceTempId)
@@ -229,7 +229,7 @@ function ThreadPanel({ channel, myId, onBack }: ThreadPanelProps) {
           msgs[targetIndex] = msg;
         } else {
           const exists = msgs.some((m: ChatMessage) => m.id === msg.id);
-          if (!exists) msgs.unshift(msg);
+          if (!exists && idx === 0) msgs.push(msg);
         }
 
         return { ...p, messages: msgs };
