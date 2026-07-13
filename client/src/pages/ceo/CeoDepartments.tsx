@@ -145,7 +145,7 @@ export default function CeoDepartments() {
                         {dept.leadName ? (
                           <span>{dept.leadName}</span>
                         ) : (
-                          <span style={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>Unassigned</span>
+                          <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Unassigned</span>
                         )}
                       </div>
                       <div className="dept-card__stats">
