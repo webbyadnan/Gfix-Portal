@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ReactElement } from 'react';
+import { Suspense, useEffect, type ReactElement } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -9,73 +9,73 @@ import { RealtimeProvider } from './hooks/RealtimeProvider';
 import CommandPalette from './components/layout/CommandPalette';
 import type { Role } from './types';
 
-// ── Lazy-load every page (code-split) ──────────────────────
-const LoginPage        = lazy(() => import('./pages/auth/LoginPage'));
-const AcceptInvitePage = lazy(() => import('./pages/auth/AcceptInvitePage'));
+// Static imports for instant page loads
+import LoginPage from './pages/auth/LoginPage';
+import AcceptInvitePage from './pages/auth/AcceptInvitePage';
 
-// CEO
-const CeoDashboard     = lazy(() => import('./pages/ceo/Dashboard'));
-const CeoDepartments   = lazy(() => import('./pages/ceo/CeoDepartments'));
-const CeoDepartmentDetail = lazy(() => import('./pages/ceo/CeoDepartmentDetail'));
-const CeoPeople        = lazy(() => import('./pages/ceo/CeoPeople'));
-const CeoProjects      = lazy(() => import('./pages/ceo/CeoProjects'));
-const CeoProjectDetail = lazy(() => import('./pages/ceo/CeoProjectDetail'));
-const CeoTasks         = lazy(() => import('./pages/ceo/CeoTasks'));
-const CeoTaskDetail    = lazy(() => import('./pages/ceo/CeoTaskDetail'));
+// CEO Pages
+import CeoDashboard from './pages/ceo/Dashboard';
+import CeoDepartments from './pages/ceo/CeoDepartments';
+import CeoDepartmentDetail from './pages/ceo/CeoDepartmentDetail';
+import CeoPeople from './pages/ceo/CeoPeople';
+import CeoProjects from './pages/ceo/CeoProjects';
+import CeoProjectDetail from './pages/ceo/CeoProjectDetail';
+import CeoTasks from './pages/ceo/CeoTasks';
+import CeoTaskDetail from './pages/ceo/CeoTaskDetail';
+import CeoAnnouncementCreate from './pages/ceo/CeoAnnouncementCreate';
+import CeoReviews from './pages/ceo/CeoReviews';
+import CeoReviewDetail from './pages/ceo/CeoReviewDetail';
+import CeoChat from './pages/ceo/CeoChatPage';
+import CeoSettings from './pages/ceo/CeoSettings';
+import CeoLeavePage from './pages/ceo/CeoLeavePage';
 
-const CeoAnnouncementCreate = lazy(() => import('./pages/ceo/CeoAnnouncementCreate'));
-const CeoReviews       = lazy(() => import('./pages/ceo/CeoReviews'));
-const CeoReviewDetail  = lazy(() => import('./pages/ceo/CeoReviewDetail'));
-const CeoChat          = lazy(() => import('./pages/ceo/CeoChatPage'));
-const CeoSettings      = lazy(() => import('./pages/ceo/CeoSettings'));
-const CeoLeavePage     = lazy(() => import('./pages/ceo/CeoLeavePage'));
+// Leader Pages
+import LeaderDashboard from './pages/leader/LeaderDashboard';
+import LeaderTeam from './pages/leader/LeaderTeam';
+import LeaderTaskList from './pages/leader/LeaderTaskList';
+import LeaderTaskDetail from './pages/leader/LeaderTaskDetail';
+import LeaderMemberDetail from './pages/leader/LeaderMemberDetail';
+import LeaderTaskCreate from './pages/leader/LeaderTaskCreate';
+import LeaderAnnouncementCreate from './pages/leader/LeaderAnnouncementCreate';
+import LeaderReviewsOverview from './pages/leader/LeaderReviewsOverview';
+import LeaderReviewCreate from './pages/leader/LeaderReviewCreate';
+import LeaderChatPage from './pages/leader/LeaderChatPage';
+import LeaderLeavePage from './pages/leader/LeaderLeavePage';
+import LeaderProjects from './pages/leader/LeaderProjects';
+import LeaderProjectDetail from './pages/leader/LeaderProjectDetail';
 
-// Leader
-const LeaderDashboard  = lazy(() => import('./pages/leader/LeaderDashboard'));
-const LeaderTeam       = lazy(() => import('./pages/leader/LeaderTeam'));
-const LeaderTaskList   = lazy(() => import('./pages/leader/LeaderTaskList'));
-const LeaderTaskDetail = lazy(() => import('./pages/leader/LeaderTaskDetail'));
-const LeaderMemberDetail = lazy(() => import('./pages/leader/LeaderMemberDetail'));
-const LeaderTaskCreate = lazy(() => import('./pages/leader/LeaderTaskCreate'));
+// Team Pages
+import TeamDashboard from './pages/team/Dashboard';
+import TeamTaskList from './pages/team/TaskList';
+import TeamTaskDetail from './pages/team/TaskDetail';
+import AnnouncementsList from './pages/team/AnnouncementsList';
+import AnnouncementDetail from './pages/team/AnnouncementDetail';
+import Reviews from './pages/team/Reviews';
+import TeamChatPage from './pages/team/ChatPage';
+import TeamProfile from './pages/team/TeamProfile';
+import TeamLeavePage from './pages/team/TeamLeavePage';
+import TeamProjects from './pages/team/TeamProjects';
+import TeamProjectDetail from './pages/team/TeamProjectDetail';
 
-const LeaderAnnouncementCreate = lazy(() => import('./pages/leader/LeaderAnnouncementCreate'));
-const LeaderReviewsOverview = lazy(() => import('./pages/leader/LeaderReviewsOverview'));
-const LeaderReviewCreate = lazy(() => import('./pages/leader/LeaderReviewCreate'));
-const LeaderChatPage     = lazy(() => import('./pages/leader/LeaderChatPage'));
-const LeaderLeavePage    = lazy(() => import('./pages/leader/LeaderLeavePage'));
-const LeaderProjects     = lazy(() => import('./pages/leader/LeaderProjects'));
-const LeaderProjectDetail = lazy(() => import('./pages/leader/LeaderProjectDetail'));
+// Shared Pages
+import MyMeetings from './pages/meetings/MyMeetings';
+import NotificationsPage from './pages/notifications/NotificationsPage';
 
-// Team
-const TeamDashboard       = lazy(() => import('./pages/team/Dashboard'));
-const TeamTaskList        = lazy(() => import('./pages/team/TaskList'));
-const TeamTaskDetail      = lazy(() => import('./pages/team/TaskDetail'));
-
-const AnnouncementsList   = lazy(() => import('./pages/team/AnnouncementsList'));
-const AnnouncementDetail  = lazy(() => import('./pages/team/AnnouncementDetail'));
-const Reviews             = lazy(() => import('./pages/team/Reviews'));
-const TeamChatPage        = lazy(() => import('./pages/team/ChatPage'));
-const TeamProfile         = lazy(() => import('./pages/team/TeamProfile'));
-const TeamLeavePage       = lazy(() => import('./pages/team/TeamLeavePage'));
-const TeamProjects        = lazy(() => import('./pages/team/TeamProjects'));
-const TeamProjectDetail   = lazy(() => import('./pages/team/TeamProjectDetail'));
-
-// Shared
-const MyMeetings          = lazy(() => import('./pages/meetings/MyMeetings'));
-
-// OM (Operations Manager)
-const OmReports       = lazy(() => import('./pages/om/OmReports'));
-const OmLeave         = lazy(() => import('./pages/om/OmLeave'));
-const OmNotifications = lazy(() => import('./pages/om/OmNotifications'));
-const OmEmail         = lazy(() => import('./pages/om/OmEmail'));
-const OmMeetings      = lazy(() => import('./pages/om/OmMeetings'));
+// OM Pages
+import OmReports from './pages/om/OmReports';
+import OmLeave from './pages/om/OmLeave';
+import OmNotifications from './pages/om/OmNotifications';
+import OmEmail from './pages/om/OmEmail';
+import OmMeetings from './pages/om/OmMeetings';
 
 // ── Query client ────────────────────────────────────────────
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
-      staleTime: 30_000,
+      staleTime: 5 * 60_000,       // 5 minutes stale time
+      gcTime: 30 * 60_000,          // 30 minutes garbage collection time
+      refetchOnWindowFocus: false,  // Disable automatic refetching on window focus
     },
   },
 });
@@ -125,6 +125,7 @@ function RequireOM({ children }: { children: ReactElement }) {
   return children;
 }
 
+// OM redirects
 function OmDashboardRedirect() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
@@ -148,9 +149,6 @@ function OmChatRedirect() {
   };
   return <Navigate to={chatPaths[user.role]} replace />;
 }
-
-
-const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
 
 // ── Page loading fallback ────────────────────────────────────
 function PageLoader() {
