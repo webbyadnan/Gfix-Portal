@@ -254,7 +254,13 @@ export default function TeamTaskDetail() {
                           id={`btn-status-${nextAction.next.toLowerCase()}`}
                           className="tasks-btn tasks-btn--primary"
                           style={{ minWidth: 240, justifyContent: 'center' }}
-                          onClick={() => statusMutation.mutate(nextAction.next)}
+                          onClick={() => {
+                            if (nextAction.next === 'PENDING_APPROVAL' && (!task.attachments || task.attachments.length === 0)) {
+                              toast.info('Please attach a file before submitting for approval.');
+                              return;
+                            }
+                            statusMutation.mutate(nextAction.next);
+                          }}
                           disabled={statusMutation.isPending}
                         >
                           {statusMutation.isPending ? <GSpinner size="sm" color="var(--bg-base)" /> : null}

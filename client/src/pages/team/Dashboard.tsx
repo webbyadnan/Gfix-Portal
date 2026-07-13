@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckSquare, Trophy, Clock, Flame, ArrowRight } from 'lucide-react';
+import { CheckSquare, Trophy, Clock, ArrowRight } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAuth } from '../../hooks/useAuth';
@@ -11,6 +11,7 @@ import ActivityFeed from '../../components/shared/ActivityFeed';
 import { GSpinner } from '../../components/ui/GSpinner';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
+import { LiveClock } from '../../components/shared/LiveClock';
 import '../dashboard.css';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -118,10 +119,13 @@ export default function TeamDashboard() {
           <div className="dash">
             {/* Greeting */}
             <div className="dash-greeting">
-              <h1 className="dash-greeting__title">
-                Good {getTimeOfDay()}, {user?.name?.split(' ')[0]}
-              </h1>
-              <p className="dash-greeting__sub">Here's your summary for today.</p>
+              <div>
+                <h1 className="dash-greeting__title">
+                  Good {getTimeOfDay()}, {user?.name}
+                </h1>
+                <p className="dash-greeting__sub">Here's your summary for today.</p>
+              </div>
+              <LiveClock />
             </div>
 
             {/* Stats */}

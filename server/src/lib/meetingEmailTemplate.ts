@@ -39,7 +39,7 @@ export function buildMeetingEmailHtmlV1(opts: MeetingEmailTemplateOptions): stri
           .label { font-weight: 700; color: #475569; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
           .val { font-size: 15px; color: #1e293b; margin-top: 4px; }
           .btn-container { text-align: center; margin: 32px 0 16px; }
-          .btn { background-color: #2563eb; color: #ffffff !important; padding: 12px 28px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 15px; display: inline-block; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2); }
+          .btn { background-color: #0066ff; color: #ffffff !important; padding: 12px 28px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 15px; display: inline-block; box-shadow: 0 2px 4px rgba(0, 102, 255, 0.2); }
           .footer { background-color: #f8fafc; padding: 20px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; }
         </style>
       </head>
@@ -104,7 +104,7 @@ export function buildMeetingEmailHtmlV2(opts: MeetingEmailTemplateOptions): stri
           .label { font-size: 13px; color: #64748b; font-weight: 500; margin-bottom: 6px; }
           .val { font-size: 16px; font-weight: 600; color: #0f172a; }
           .desc { font-size: 15px; color: #475569; line-height: 1.6; font-weight: 400; white-space: pre-wrap; }
-          .btn { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: #ffffff !important; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 15px; display: inline-block; text-align: center; width: calc(100% - 64px); }
+          .btn { background: #0066ff; color: #ffffff !important; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 15px; display: inline-block; text-align: center; width: calc(100% - 64px); }
           .footer { margin-top: 50px; font-size: 12px; color: #94a3b8; text-align: center; }
         </style>
       </head>
@@ -164,7 +164,7 @@ export function buildMeetingEmailHtmlV3(opts: MeetingEmailTemplateOptions): stri
           .row:last-child { margin-bottom: 0; }
           .col-label { display: table-cell; width: 100px; font-size: 13px; color: #64748b; font-weight: 500; vertical-align: top; }
           .col-val { display: table-cell; font-size: 15px; color: #e2e8f0; font-weight: 500; white-space: pre-wrap; }
-          .btn { background-color: #38bdf8; color: #0f172a !important; padding: 14px 32px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 15px; display: block; text-align: center; transition: all 0.2s; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3); }
+          .btn { background-color: #0066ff; color: #ffffff !important; padding: 14px 32px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 15px; display: block; text-align: center; transition: all 0.2s; box-shadow: 0 4px 12px rgba(0, 102, 255, 0.3); }
           .footer { padding: 24px 40px; background-color: #0f172a; border-top: 1px solid #1e293b; text-align: center; font-size: 12px; color: #475569; }
         </style>
       </head>
