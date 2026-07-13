@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Sidebar from '../../components/layout/Sidebar';
@@ -8,7 +8,7 @@ import { generateLeaveReportPDF, type LeaveReportData } from '../../components/R
 import { GSpinner } from '../../components/ui/GSpinner';
 import { GCard } from '../../components/ui/GCard';
 import { useToast } from '../../components/ui/Toast';
-import { Download, RefreshCw, FileText } from 'lucide-react';
+import { Download, RefreshCw, FileText, AlertCircle } from 'lucide-react';
 import '../tasks.css';
 import '../phase6.css';
 
@@ -20,7 +20,22 @@ export default function OmReports() {
   // Leave filters
   const [selectedUser, setSelectedUser] = useState<string>('');
   const [selectedDept, setSelectedDept] = useState<string>(() => searchParams.get('deptId') || '');
-  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [fromDate, setFromDate] = useState<string>('');
+  const [toDate, setToDate] = useState<string>('');
+  const [dateError, setDateError] = useState<string>('');
+
+  // Validate dates
+  useEffect(() => {
+    if (fromDate && toDate) {
+      if (new Date(fromDate) > new Date(toDate)) {
+        setDateError('"From Date" cannot be after "To Date"');
+      } else {
+        setDateError('');
+      }
+    } else {
+      setDateError('');
+    }
+  }, [fromDate, toDate]);
 
   // Fetch users for filter
   const { data: users = [] } = useQuery({
@@ -42,20 +57,29 @@ export default function OmReports() {
 
   // Query Leave Report Data
   const { data: leaves = [], isLoading, isError } = useQuery({
-    queryKey: ['om', 'reports', 'leave-data', selectedUser, selectedDept, selectedMonth],
+    queryKey: ['om', 'reports', 'leave-data', selectedUser, selectedDept, fromDate, toDate],
     queryFn: async () => {
+      if (dateError) return []; // Don't fetch if dates are invalid
+      
       const { data } = await apiClient.get<LeaveReportData[]>('/api/om/reports/leave', {
         params: {
           userId: selectedUser || undefined,
           departmentId: selectedDept || undefined,
-          month: selectedMonth || undefined,
+          startDate: fromDate || undefined,
+          endDate: toDate || undefined,
         },
       });
       return data;
     },
+    enabled: !dateError, // Disable query execution if there's a validation error
   });
 
   const handleExportPDF = () => {
+    if (dateError) {
+      toast.error('Please fix the date range before exporting.');
+      return;
+    }
+
     if (leaves.length === 0) {
       toast.error('No leave records found to export.');
       return;
@@ -65,10 +89,22 @@ export default function OmReports() {
       const selectedUserObj = users.find(u => u.id === selectedUser);
       const selectedDeptObj = departments.find(d => d.id === selectedDept);
 
+      // Format date range string to reuse the existing 'month' field in the PDF generator
+      let dateRangeStr = '';
+      if (fromDate && toDate) {
+        dateRangeStr = `${fromDate} to ${toDate}`;
+      } else if (fromDate) {
+        dateRangeStr = `From ${fromDate}`;
+      } else if (toDate) {
+        dateRangeStr = `Until ${toDate}`;
+      } else {
+        dateRangeStr = 'All Time';
+      }
+
       generateLeaveReportPDF(leaves, {
         memberName: selectedUserObj?.name,
         departmentName: selectedDeptObj?.name,
-        month: selectedMonth,
+        month: dateRangeStr, 
       });
       toast.success('Leave report PDF exported successfully!');
     } catch (err) {
@@ -80,7 +116,9 @@ export default function OmReports() {
   const handleResetFilters = () => {
     setSelectedUser('');
     setSelectedDept('');
-    setSelectedMonth('');
+    setFromDate('');
+    setToDate('');
+    setDateError('');
   };
 
   return (
@@ -138,7 +176,7 @@ export default function OmReports() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     {/* User Filter */}
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Member</label>
@@ -169,24 +207,45 @@ export default function OmReports() {
                       </select>
                     </div>
 
-                    {/* Month Filter */}
+                    {/* From Date Filter */}
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Month</label>
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">From Date</label>
                       <input
-                        type="month"
-                        value={selectedMonth}
-                        onChange={(e) => setSelectedMonth(e.target.value)}
+                        type="date"
+                        value={fromDate}
+                        onChange={(e) => setFromDate(e.target.value)}
                         className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                      />
+                    </div>
+
+                    {/* To Date Filter */}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">To Date</label>
+                      <input
+                        type="date"
+                        value={toDate}
+                        onChange={(e) => setToDate(e.target.value)}
+                        className={`bg-[var(--bg-surface-2)] border rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] ${
+                          dateError ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                        }`}
                       />
                     </div>
                   </div>
 
+                  {/* Validation Error Message */}
+                  {dateError && (
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--danger)] bg-[var(--danger-muted)] px-3 py-2 rounded-md">
+                      <AlertCircle size={14} />
+                      {dateError}
+                    </div>
+                  )}
+
                   <div className="flex justify-end pt-2">
                     <button
                       onClick={handleExportPDF}
-                      className="tasks-btn tasks-btn--primary flex items-center gap-2"
+                      className={`tasks-btn tasks-btn--primary flex items-center gap-2 ${dateError ? 'opacity-50 cursor-not-allowed' : ''}`}
                       style={{ width: 'auto' }}
-                      disabled={leaves.length === 0}
+                      disabled={leaves.length === 0 || !!dateError}
                     >
                       <Download size={14} /> Export PDF Report
                     </button>
