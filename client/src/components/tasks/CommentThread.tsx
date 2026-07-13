@@ -137,7 +137,8 @@ export function CommentThread({
             {hasReactions && (
               <div className="flex items-center gap-1">
                 {Object.entries(reactions).map(([emoji, userIds]) => {
-                  const hasReacted = userIds.includes(currentUserId);
+                  const userIdsList = Array.isArray(userIds) ? userIds : [];
+                  const hasReacted = userIdsList.includes(currentUserId);
                   return (
                     <button
                       key={emoji}
@@ -149,7 +150,7 @@ export function CommentThread({
                       }`}
                     >
                       <span>{emoji}</span>
-                      <span className="font-semibold">{userIds.length}</span>
+                      <span className="font-semibold">{userIdsList.length}</span>
                     </button>
                   );
                 })}
@@ -179,7 +180,7 @@ export function CommentThread({
                     {/* Picker box */}
                     <div className="absolute left-0 bottom-full mb-1.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 shadow-lg flex gap-1 z-50 animate-in fade-in slide-in-from-bottom-1 duration-150">
                       {EMOJIS.map((emoji) => {
-                        const userIds = reactions[emoji] || [];
+                        const userIds = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
                         const hasReacted = userIds.includes(currentUserId);
                         return (
                           <button
