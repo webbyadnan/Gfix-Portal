@@ -113,8 +113,13 @@ const updateStatusSchema = z.object({
   reviewNote: z.string().optional(),
 });
 
-router.patch('/:id/status', verifyToken, requireRole(['LEADER', 'MD', 'CEO']), async (req: AuthRequest, res, next) => {
+router.patch('/:id/status', verifyToken, async (req: AuthRequest, res, next) => {
   try {
+    const isAuthorized = req.userRole === 'CEO' || req.userRole === 'MD' || req.isOM;
+    if (!isAuthorized) {
+      return res.status(403).json({ message: 'Forbidden: Only CEO, MD, and OM can approve or reject leave requests.' });
+    }
+
     const id = req.params.id as string;
     const body = updateStatusSchema.parse(req.body);
 
@@ -125,11 +130,6 @@ router.patch('/:id/status', verifyToken, requireRole(['LEADER', 'MD', 'CEO']), a
 
     if (!leave) {
       return res.status(404).json({ message: 'Leave request not found.' });
-    }
-
-    const currentUser = await prisma.user.findUnique({ where: { id: req.userId! } });
-    if (currentUser?.role === 'LEADER' && currentUser.departmentId !== leave.user.departmentId) {
-      return res.status(403).json({ message: 'You can only approve leaves for your department.' });
     }
 
     const updated = await prisma.leaveRequest.update({

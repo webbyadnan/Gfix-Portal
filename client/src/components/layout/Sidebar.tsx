@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Building2, Users, CheckSquare,
   Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
   Settings, LogOut, User as UserIcon, Sun, Menu, X, FolderKanban,
-  FileBarChart, CalendarCheck, BellRing, Mail,
+  FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import './Sidebar.css';
@@ -58,6 +58,22 @@ const teamSections: NavSection[] = [
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/team/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
+const omSections: NavSection[] = [
+  {
+    title: 'Operations Menu',
+    items: [
+      { label: 'Dashboard',      to: '/om/dashboard',      icon: LayoutDashboard },
+      { label: 'Inbox',          to: '/om/chat',           icon: MessageSquare },
+      { label: 'Reports',        to: '/om/reports',        icon: FileBarChart },
+      { label: 'Leave Requests', to: '/om/leave',          icon: CalendarCheck },
+      { label: 'Meetings',       to: '/om/meetings',       icon: Calendar },
+      { label: 'Announcements',  to: '/ceo/announcements', icon: Megaphone },
+      { label: 'Notifications',  to: '/om/notifications',  icon: BellRing },
+      { label: 'Email Compose',  to: '/om/email',          icon: Mail },
+    ]
+  }
+];
+
 const sectionsMap: Record<Role, NavSection[]> = {
   CEO: ceoSections, MD: ceoSections, LEADER: leaderSections, TEAM: teamSections,
 };
@@ -78,9 +94,14 @@ export default function Sidebar() {
   const { data: chatUnread = 0 } = useChatUnreadTotal();
   const isOnChatPage = location.pathname.includes('/chat');
 
-  // Close mobile menu on navigation
+  // OM specific states
+  const [omView, setOmView] = useState<'overview' | 'operations'>('overview');
+  const [omDropdownOpen, setOmDropdownOpen] = useState(false);
+
+  // Close mobile menu & dropdown on navigation
   useEffect(() => {
     setMobileOpen(false);
+    setOmDropdownOpen(false);
   }, [location.pathname]);
 
   const [showLeaderProjects, setShowLeaderProjects] = useState(false);
@@ -106,25 +127,28 @@ export default function Sidebar() {
 
   if (!user) return null;
 
-  let sections = sectionsMap[user.role];
+  // Determine active sections based on role and OM dropdown state
+  let activeSections = sectionsMap[user.role];
+  
   if (user.role === 'LEADER') {
-    sections = sections.map(section => {
+    activeSections = activeSections.map(section => {
       if (section.title === 'Work') {
         return {
           ...section,
           items: section.items.filter(item => {
-            if (item.to === '/leader/projects') {
-              return showLeaderProjects;
-            }
-            if (item.to === '/team/projects') {
-              return showTeamProjects;
-            }
+            if (item.to === '/leader/projects') return showLeaderProjects;
+            if (item.to === '/team/projects') return showTeamProjects;
             return true;
           })
         };
       }
       return section;
     });
+  }
+
+  // If user is OM and toggled to Operations view, overwrite sections with OM links
+  if (user.isOM && omView === 'operations') {
+    activeSections = omSections;
   }
 
   const settingsPath = user.role === 'CEO' || user.role === 'MD' ? '/ceo/settings' : null;
@@ -179,9 +203,51 @@ export default function Sidebar() {
         )}
       </div>
 
+      {/* ── Section 2.5: OM View Switcher ── */}
+      {user.isOM && (
+        <div className="sidebar__view-switcher">
+          {!isCollapsed ? (
+            <>
+              <button
+                className="sidebar__view-btn"
+                onClick={() => setOmDropdownOpen(!omDropdownOpen)}
+              >
+                {omView === 'overview' ? 'Overview' : 'Operations'}
+                <ChevronDown size={16} />
+              </button>
+              {omDropdownOpen && (
+                <div className="sidebar__view-dropdown">
+                  <button
+                    className={`sidebar__view-option ${omView === 'overview' ? 'sidebar__view-option--active' : ''}`}
+                    onClick={() => { setOmView('overview'); setOmDropdownOpen(false); }}
+                  >
+                    Overview
+                  </button>
+                  <button
+                    className={`sidebar__view-option ${omView === 'operations' ? 'sidebar__view-option--active' : ''}`}
+                    onClick={() => { setOmView('operations'); setOmDropdownOpen(false); }}
+                  >
+                    Operations
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <MaybeTooltip label={omView === 'overview' ? 'Switch to Operations' : 'Switch to Overview'} collapsed={true}>
+              <button
+                className={`sidebar__view-btn-collapsed ${omView === 'operations' ? 'sidebar__view-btn-collapsed--active' : ''}`}
+                onClick={() => setOmView(omView === 'overview' ? 'operations' : 'overview')}
+              >
+                <Layers size={18} />
+              </button>
+            </MaybeTooltip>
+          )}
+        </div>
+      )}
+
       {/* ── Section 3: Nav groups ── */}
       <nav className="sidebar__nav">
-        {sections.map((section, sIdx) => {
+        {activeSections.map((section, sIdx) => {
           const badgeCount = (item: NavItem) => item.badgeKey === 'chat' ? (isOnChatPage ? 0 : chatUnread) : 0;
           return (
             <div key={section.title} className="sidebar__section">
@@ -224,47 +290,6 @@ export default function Sidebar() {
           );
         })}
       </nav>
-
-      {/* ── Section 3b: OM Operations (visible only when isOM=true) ── */}
-      {user.isOM && (
-        <nav className="sidebar__nav" style={{ borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-          <div className="sidebar__section">
-            {!isCollapsed
-              ? <div className="sidebar__section-title" style={{ color: 'var(--accent)' }}>OPERATIONS</div>
-              : <div className="sidebar__divider" />
-            }
-            <div className="sidebar__section-items">
-              {([
-                { label: 'Dashboard',      to: '/om/dashboard',      icon: LayoutDashboard },
-                { label: 'Inbox',          to: '/om/chat',           icon: MessageSquare },
-                { label: 'Reports',        to: '/om/reports',        icon: FileBarChart },
-                { label: 'Leave Requests', to: '/om/leave',          icon: CalendarCheck },
-                { label: 'Meetings',       to: '/om/meetings',       icon: Calendar },
-                { label: 'Announcements',  to: '/ceo/announcements',  icon: Megaphone },
-                { label: 'Notifications',  to: '/om/notifications',  icon: BellRing },
-                { label: 'Email Compose',  to: '/om/email',          icon: Mail },
-              ] as NavItem[]).map((item) => {
-                const Icon = item.icon;
-                return (
-                  <MaybeTooltip key={item.to} label={item.label} collapsed={isCollapsed}>
-                    <NavLink
-                      to={item.to}
-                      className={({ isActive }) =>
-                        `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
-                      }
-                    >
-                      <span className="sidebar__icon">
-                        <Icon size={18} strokeWidth={1.5} />
-                      </span>
-                      {!isCollapsed && <span className="sidebar__label">{item.label}</span>}
-                    </NavLink>
-                  </MaybeTooltip>
-                );
-              })}
-            </div>
-          </div>
-        </nav>
-      )}
 
       {/* ── Section 4: Footer (Settings + Sign out) ── */}
       <div className="sidebar__footer">

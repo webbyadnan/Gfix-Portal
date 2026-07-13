@@ -59,7 +59,7 @@ export default function CeoTasks() {
                 <h1 className="tasks-page__title">All Tasks</h1>
                 <p className="tasks-page__count">Org-wide task overview across all departments</p>
               </div>
-              <div className="tasks-page__actions">
+              <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 {/* Dept filter */}
                 <select
                   style={{ height: 32, padding: '0 28px 0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer', appearance: 'none' }}
@@ -69,7 +69,16 @@ export default function CeoTasks() {
                   <option value="all">All Departments</option>
                   {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
+
+                <button
+                  className="tasks-btn tasks-btn--primary"
+                  style={{ width: 'auto', padding: '0 14px', height: 32, fontSize: 12 }}
+                  onClick={() => navigate('/ceo/tasks/new')}
+                >
+                  Create Task
+                </button>
               </div>
+
             </div>
 
             {/* Status tabs */}

@@ -7,9 +7,11 @@ import { aggregateRanks } from '../lib/rankHelper';
 import { createAndSendInvite } from '../lib/inviteHelper';
 import { fetchTaskList } from '../lib/taskQuery';
 
-import { Role } from '@prisma/client';
-import { createNotification } from '../lib/notifications';
+import { Role, TaskStatus } from '@prisma/client';
+import { createNotification, roleBasePath } from '../lib/notifications';
 import { sendProjectAssignmentEmail, sendTaskAssignmentEmail } from '../lib/mailer';
+import { awardTaskPoints } from '../lib/taskPoints';
+
 
 // GET /api/ceo/dashboard
 export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<void> {
@@ -2059,3 +2061,387 @@ export async function revokeOM(req: AuthRequest, res: Response): Promise<void> {
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+// POST /api/ceo/tasks
+export async function createCeoTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const creatorId = req.userId!;
+    const { title, description, dueDate, points, priority, assigneeId, departmentId } = req.body as {
+      title:       string;
+      description?: string;
+      dueDate:     string;
+      points:      number;
+      priority?:   string;
+      assigneeId?: string;
+      departmentId?: string;
+    };
+
+    if (!title?.trim()) {
+      res.status(400).json({ message: 'Title is required.' });
+      return;
+    }
+
+    if (typeof points !== 'number' || points < 0) {
+      res.status(400).json({ message: 'Points must be 0 or greater.' });
+      return;
+    }
+    
+    if (!dueDate) {
+      res.status(400).json({ message: 'Due date is required.' });
+      return;
+    }
+
+    let finalDeptId = departmentId || null;
+    if (assigneeId) {
+      const assigneeUser = await prisma.user.findUnique({
+        where: { id: assigneeId }
+      });
+      if (!assigneeUser || !assigneeUser.isActive) {
+        res.status(400).json({ message: 'Assignee not found or inactive.' });
+        return;
+      }
+      if (!finalDeptId && assigneeUser.departmentId) {
+        finalDeptId = assigneeUser.departmentId;
+      }
+    }
+
+    const mappedPriority = priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : 1;
+
+    const task = await prisma.task.create({
+      data: {
+        title: title.trim(),
+        description: description?.trim() || null,
+        status: TaskStatus.TODO,
+        priority: mappedPriority,
+        points,
+        dueDate: new Date(dueDate),
+        departmentId: finalDeptId,
+        createdById: creatorId,
+        assigneeId: assigneeId || null,
+      },
+    });
+
+    if (assigneeId) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: assigneeId },
+        select: { role: true, email: true, name: true },
+      });
+      if (assignee) {
+        await createNotification({
+          userId: assigneeId,
+          type: 'TASK_ASSIGNED',
+          title: 'New task assigned to you',
+          body: title.trim(),
+          linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
+          entityId: task.id,
+        });
+
+        sendTaskAssignmentEmail({
+          toEmail: assignee.email,
+          toName: assignee.name,
+          taskTitle: task.title,
+          taskDescription: task.description,
+          taskDeadline: task.dueDate,
+          taskPriority: priority || 'MEDIUM',
+          taskId: task.id,
+          taskRole: assignee.role,
+        }).catch(err => console.error('Failed to send task assignment email:', err));
+      }
+    }
+
+    res.status(201).json(task);
+  } catch (err) {
+    console.error('[ceo/createCeoTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/tasks/:id
+export async function updateCeoTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { id } = req.params as { id: string };
+    const task = await prisma.task.findUnique({ where: { id } });
+    if (!task) {
+      res.status(404).json({ message: 'Task not found.' });
+      return;
+    }
+
+    const {
+      title, description, dueDate, points, priority, status, assigneeId, departmentId,
+    } = req.body as {
+      title?:       string;
+      description?: string;
+      dueDate?:     string | null;
+      points?:      number;
+      priority?:    string;
+      status?:      TaskStatus;
+      assigneeId?:  string | null;
+      departmentId?: string | null;
+    };
+
+    let finalDeptId = departmentId !== undefined ? departmentId : task.departmentId;
+    if (assigneeId && assigneeId !== task.assigneeId) {
+      const assigneeUser = await prisma.user.findUnique({
+        where: { id: assigneeId }
+      });
+      if (!assigneeUser || !assigneeUser.isActive) {
+        res.status(400).json({ message: 'Assignee not found or inactive.' });
+        return;
+      }
+      if (departmentId === undefined && assigneeUser.departmentId) {
+        finalDeptId = assigneeUser.departmentId;
+      }
+    }
+
+    const prevStatus   = task.status;
+    const nextStatus   = status ?? prevStatus;
+    const nextAssignee = assigneeId ?? task.assigneeId;
+    const pointsValue  = points !== undefined ? points : task.points;
+    const mappedPriority = priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : priority === 'LOW' ? 1 : undefined;
+
+    if (prevStatus === TaskStatus.DONE && status !== undefined && status !== TaskStatus.DONE) {
+      res.status(400).json({ message: 'Completed tasks cannot be moved out of DONE status.' });
+      return;
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.task.update({
+        where: { id },
+        data: {
+          ...(title       !== undefined ? { title }                       : {}),
+          ...(description !== undefined ? { description }                 : {}),
+          ...(dueDate     !== undefined ? { dueDate: dueDate ? new Date(dueDate) : null } : {}),
+          ...(points      !== undefined ? { points }                      : {}),
+          ...(mappedPriority !== undefined ? { priority: mappedPriority } : {}),
+          ...(status      !== undefined ? { status }                      : {}),
+          ...(assigneeId  !== undefined ? { assigneeId }                  : {}),
+          departmentId: finalDeptId,
+        },
+        include: {
+          assignee: { select: { id: true, name: true, avatarUrl: true } },
+          department: { select: { name: true, color: true } },
+        },
+      });
+
+      // Award points when status moves TO Done (and wasn't already Done)
+      if (nextStatus === TaskStatus.DONE && prevStatus !== TaskStatus.DONE && nextAssignee) {
+        await awardTaskPoints(tx, {
+          userId:  nextAssignee,
+          taskId:  id,
+          points:  pointsValue,
+        });
+      }
+
+      // Revert points when status moves FROM Done to something else
+      if (prevStatus === TaskStatus.DONE && nextStatus !== TaskStatus.DONE) {
+        const lastAward = await tx.pointsLog.findFirst({
+          where: {
+            sourceId: id,
+            sourceType: 'TASK',
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        if (lastAward && lastAward.amount > 0) {
+          await tx.pointsLog.create({
+            data: {
+              userId: lastAward.userId,
+              sourceType: 'TASK_REVERTED',
+              sourceId: id,
+              amount: -lastAward.amount,
+            },
+          });
+        }
+      }
+
+      return saved;
+    });
+
+    if (assigneeId && assigneeId !== task.assigneeId) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: assigneeId },
+        select: { role: true, email: true, name: true },
+      });
+      if (assignee) {
+        await createNotification({
+          userId: assigneeId,
+          type: 'TASK_ASSIGNED',
+          title: 'Task assigned to you',
+          body: updated.title,
+          linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
+          entityId: id,
+        });
+
+        sendTaskAssignmentEmail({
+          toEmail: assignee.email,
+          toName: assignee.name,
+          taskTitle: updated.title,
+          taskDescription: updated.description,
+          taskDeadline: updated.dueDate,
+          taskPriority: priority || (updated.priority === 3 ? 'HIGH' : updated.priority === 2 ? 'MEDIUM' : 'LOW'),
+          taskId: id,
+          taskRole: assignee.role,
+        }).catch(err => console.error('Failed to send task assignment email:', err));
+      }
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[ceo/updateCeoTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/ceo/tasks/:id
+export async function deleteCeoTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { id } = req.params as { id: string };
+    const task = await prisma.task.findUnique({ where: { id } });
+    if (!task) {
+      res.status(404).json({ message: 'Task not found.' });
+      return;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (task.status === TaskStatus.DONE) {
+        const lastAward = await tx.pointsLog.findFirst({
+          where: {
+            sourceId: id,
+            sourceType: 'TASK',
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        if (lastAward && lastAward.amount > 0) {
+          await tx.pointsLog.create({
+            data: {
+              userId: lastAward.userId,
+              sourceType: 'TASK_REVERTED',
+              sourceId: id,
+              amount: -lastAward.amount,
+            },
+          });
+        }
+      }
+
+      await tx.taskComment.deleteMany({ where: { taskId: id } });
+      await tx.taskAttachment.deleteMany({ where: { taskId: id } });
+      await tx.task.delete({ where: { id } });
+    });
+
+    res.json({ message: 'Task deleted.' });
+  } catch (err) {
+    console.error('[ceo/deleteCeoTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/tasks/:id/approve
+export async function approveCeoTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { id } = req.params as { id: string };
+    const task = await prisma.task.findUnique({ where: { id } });
+    if (!task) {
+      res.status(404).json({ message: 'Task not found.' });
+      return;
+    }
+
+    if (task.status !== 'PENDING_APPROVAL') {
+      res.status(400).json({ message: 'Task is not pending approval.' });
+      return;
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.task.update({
+        where: { id },
+        data: { status: 'DONE' },
+        include: {
+          assignee: { select: { id: true, name: true, avatarUrl: true } },
+        },
+      });
+
+      if (task.points > 0 && task.assigneeId) {
+        await awardTaskPoints(tx, {
+          userId: task.assigneeId,
+          taskId: id,
+          points: task.points,
+        });
+      }
+
+      return saved;
+    });
+
+    if (task.assigneeId) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: task.assigneeId },
+        select: { role: true },
+      });
+      if (assignee) {
+        await createNotification({
+          userId: task.assigneeId,
+          type: 'TASK_ASSIGNED',
+          title: 'Task approved',
+          body: `Your task "${task.title}" has been approved by management.`,
+          linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
+          entityId: id,
+        });
+      }
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[ceo/approveCeoTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/tasks/:id/reject
+export async function rejectCeoTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { id } = req.params as { id: string };
+    const { reason } = req.body as { reason?: string };
+
+    const task = await prisma.task.findUnique({ where: { id } });
+    if (!task) {
+      res.status(404).json({ message: 'Task not found.' });
+      return;
+    }
+
+    if (task.status !== 'PENDING_APPROVAL') {
+      res.status(400).json({ message: 'Task is not pending approval.' });
+      return;
+    }
+
+    const updated = await prisma.task.update({
+      where: { id },
+      data: { status: 'IN_PROGRESS' },
+      select: { id: true, status: true, updatedAt: true, title: true, assigneeId: true },
+    });
+
+    if (task.assigneeId) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: task.assigneeId },
+        select: { role: true },
+      });
+      if (assignee) {
+        const body = reason
+          ? `"${task.title}" was sent back by management: ${reason}`
+          : `"${task.title}" was sent back by management for changes.`;
+        await createNotification({
+          userId: task.assigneeId,
+          type: 'TASK_ASSIGNED',
+          title: 'Task needs changes',
+          body,
+          linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
+          entityId: id,
+        });
+      }
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[ceo/rejectCeoTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+

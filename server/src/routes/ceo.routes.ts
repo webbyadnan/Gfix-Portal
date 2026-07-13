@@ -15,6 +15,12 @@ import {
   deleteUser,
   getTasks,
   getTaskById,
+  createCeoTask,
+  updateCeoTask,
+  deleteCeoTask,
+  approveCeoTask,
+  rejectCeoTask,
+
 
   getReviews,
   getReviewById,
@@ -88,10 +94,26 @@ router.patch('/people/:userId', execAuth, updateUser);
 router.delete('/people/:userId', execAuth, deleteUser);
 
 // GET /api/ceo/tasks
-router.get('/tasks', execAuth, getTasks);
+router.get('/tasks', execOrOM, getTasks);
+
+// POST /api/ceo/tasks
+router.post('/tasks', execOrOM, createCeoTask);
 
 // GET /api/ceo/tasks/:id
-router.get('/tasks/:id', execAuth, getTaskById);
+router.get('/tasks/:id', execOrOM, getTaskById);
+
+// PATCH /api/ceo/tasks/:id
+router.patch('/tasks/:id', execOrOM, updateCeoTask);
+
+// DELETE /api/ceo/tasks/:id
+router.delete('/tasks/:id', execOrOM, deleteCeoTask);
+
+// PATCH /api/ceo/tasks/:id/approve
+router.patch('/tasks/:id/approve', execOrOM, approveCeoTask);
+
+// PATCH /api/ceo/tasks/:id/reject
+router.patch('/tasks/:id/reject', execOrOM, rejectCeoTask);
+
 
 
 

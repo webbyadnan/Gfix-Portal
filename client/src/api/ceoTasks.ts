@@ -25,6 +25,27 @@ export interface CeoTasksResponse {
   pageSize: number;
 }
 
+export interface CreateCeoTaskPayload {
+  title:        string;
+  description?: string;
+  dueDate:      string;
+  points:       number;
+  priority:     'LOW' | 'MEDIUM' | 'HIGH';
+  assigneeId?:  string;
+  departmentId?: string;
+}
+
+export interface UpdateCeoTaskPayload {
+  title?:       string;
+  description?: string;
+  dueDate?:     string | null;
+  points?:      number;
+  priority?:    'LOW' | 'MEDIUM' | 'HIGH';
+  status?:      string;
+  assigneeId?:  string | null;
+  departmentId?: string | null;
+}
+
 export const ceoTasksApi = {
   getTasks: async (
     params: { status?: string; departmentId?: string; page: number; pageSize: number }
@@ -47,5 +68,25 @@ export const ceoTasksApi = {
   getById: async (id: string): Promise<Task> => {
     const { data } = await apiClient.get<Task>(`/api/ceo/tasks/${id}`);
     return data;
+  },
+  createTask: async (payload: CreateCeoTaskPayload): Promise<Task> => {
+    const { data } = await apiClient.post<Task>('/api/ceo/tasks', payload);
+    return data;
+  },
+  updateTask: async (id: string, payload: UpdateCeoTaskPayload): Promise<Task> => {
+    const { data } = await apiClient.patch<Task>(`/api/ceo/tasks/${id}`, payload);
+    return data;
+  },
+  deleteTask: async (id: string): Promise<void> => {
+    await apiClient.delete(`/api/ceo/tasks/${id}`);
+  },
+  approveTask: async (id: string): Promise<Task> => {
+    const { data } = await apiClient.patch<Task>(`/api/ceo/tasks/${id}/approve`);
+    return data;
+  },
+  rejectTask: async (id: string, reason: string): Promise<Task> => {
+    const { data } = await apiClient.patch<Task>(`/api/ceo/tasks/${id}/reject`, { reason });
+    return data;
   }
 };
+
