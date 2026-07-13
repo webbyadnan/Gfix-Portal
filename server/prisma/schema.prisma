@@ -428,11 +428,27 @@ model Project {
   updatedAt     DateTime        @updatedAt
   members       ProjectMember[]
   tasks         ProjectTask[]
+  phases        ProjectPhase[]
   leader        User            @relation("ProjectLeader", fields: [leaderId], references: [id])
   createdBy     User            @relation("ProjectCreator", fields: [createdById], references: [id])
   chatChannel   ChatChannel?    @relation(fields: [chatChannelId], references: [id])
 
   @@map("projects")
+}
+
+model ProjectPhase {
+  id          String        @id @default(cuid())
+  projectId   String
+  title       String
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks       ProjectTask[]
+
+  @@map("project_phases")
 }
 
 model ProjectMember {
@@ -461,11 +477,13 @@ model ProjectTask {
   status      ProjectTaskStatus @default(TODO)
   priority    Priority          // reuse the Priority enum
   assigneeId  String
+  phaseId     String?
   dueDate     DateTime?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
   project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assignee    User              @relation("ProjectTaskAssignee", fields: [assigneeId], references: [id])
+  phase       ProjectPhase?     @relation(fields: [phaseId], references: [id], onDelete: SetNull)
   comments    ProjectTaskComment[]
   attachments ProjectTaskAttachment[]
 

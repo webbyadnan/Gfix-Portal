@@ -10,6 +10,8 @@ import {
   Play,
   CheckCircle2,
   AlertCircle,
+  Plus,
+  X,
 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
@@ -21,6 +23,7 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
 import { GSpinner } from '../../components/ui/GSpinner';
 import { useToast } from '../../components/ui/Toast';
+import { GDatePicker } from '../../components/ui/GDatePicker';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 
@@ -35,9 +38,23 @@ export default function TeamProjectDetail() {
 
   const projectId = id || '';
 
-  // Drawer state
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Detail Drawer state
+  const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+
+  // Form Drawer state
+  const [formDrawerOpen, setFormDrawerOpen] = useState(false);
+  const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null); // null = Creating
+
+  // Form states - Task
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskDescription, setTaskDescription] = useState('');
+  const [taskPriority, setTaskPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
+  const [taskAssigneeId, setTaskAssigneeId] = useState('');
+  const [taskDueDate, setTaskDueDate] = useState('');
+  const [taskStatus, setTaskStatus] = useState<'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE'>('TODO');
+  const [taskPhaseId, setTaskPhaseId] = useState<string>('');
+  const [submittingTask, setSubmittingTask] = useState(false);
 
   const { data: project, isLoading: projectLoading, error: projectError } = useQuery({
     queryKey: ['team', 'project', projectId],
@@ -46,9 +63,87 @@ export default function TeamProjectDetail() {
     retry: false,
   });
 
+  const isArchived = project?.status === 'ARCHIVED';
+  const isProjectManager = project?.leader.id === currentUserId;
+
   const handleOpenDetails = (taskId: string) => {
     setSelectedTaskId(taskId);
-    setDrawerOpen(true);
+    setDetailDrawerOpen(true);
+  };
+
+  const handleOpenCreateTask = () => {
+    if (isArchived || !project) return;
+    setSelectedTask(null);
+    setTaskTitle('');
+    setTaskDescription('');
+    setTaskPriority('MEDIUM');
+    setTaskAssigneeId(project.members[0]?.userId || '');
+    setTaskDueDate('');
+    setTaskPhaseId('');
+    setTaskStatus('TODO');
+    setFormDrawerOpen(true);
+  };
+
+  const handleOpenEditTask = (task: ProjectTask) => {
+    if (!isProjectManager && task.assigneeId !== currentUserId) {
+      toast.error('You do not have permission to edit this task.');
+      return;
+    }
+    setSelectedTask(task);
+    setTaskTitle(task.title);
+    setTaskDescription(task.description || '');
+    setTaskPriority(task.priority);
+    setTaskAssigneeId(task.assigneeId);
+    setTaskDueDate(task.dueDate ? task.dueDate.split('T')[0] : '');
+    setTaskPhaseId(task.phaseId || '');
+    setTaskStatus(task.status as any);
+    setFormDrawerOpen(true);
+  };
+
+  const handleSaveTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isArchived) return;
+
+    if (!taskTitle.trim()) {
+      toast.error('Task title is required.');
+      return;
+    }
+    if (!taskAssigneeId) {
+      toast.error('Task assignee is required.');
+      return;
+    }
+
+    try {
+      setSubmittingTask(true);
+      if (selectedTask === null) {
+        await teamProjectsApi.createTask(projectId, {
+          title: taskTitle.trim(),
+          description: taskDescription.trim() || undefined,
+          priority: taskPriority,
+          dueDate: taskDueDate || null,
+          assigneeId: taskAssigneeId,
+          phaseId: taskPhaseId || null,
+        });
+        toast.success('Task created successfully.');
+      } else {
+        await teamProjectsApi.updateTask(projectId, selectedTask.id, {
+          title: taskTitle.trim(),
+          description: taskDescription.trim() || null,
+          priority: taskPriority,
+          dueDate: taskDueDate || null,
+          assigneeId: taskAssigneeId,
+          status: taskStatus,
+          phaseId: taskPhaseId || null,
+        });
+        toast.success('Task updated successfully.');
+      }
+      qc.invalidateQueries({ queryKey: ['team', 'project', projectId] });
+      setFormDrawerOpen(false);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to save task.');
+    } finally {
+      setSubmittingTask(false);
+    }
   };
 
   // Group tasks by status
@@ -137,6 +232,47 @@ export default function TeamProjectDetail() {
                       </div>
                     </div>
 
+                    {/* Phases Progress */}
+                    {project.phases && project.phases.length > 0 && (
+                      <div className="flex flex-col gap-3 pt-4 border-t border-[var(--border)]">
+                        <h3 className="text-[11px] font-bold text-[var(--text-primary)] uppercase tracking-wider">Project Phases</h3>
+                        <div className="flex flex-col gap-3">
+                          {project.phases.map((phase, idx) => {
+                            const phaseTasks = project.tasks.filter(t => t.phaseId === phase.id);
+                            const doneTasks = phaseTasks.filter(t => t.status === 'DONE');
+                            const progress = phaseTasks.length > 0 ? Math.round((doneTasks.length / phaseTasks.length) * 100) : 0;
+                            
+                            return (
+                              <div key={phase.id} className="flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between text-[10px]">
+                                  <span className="font-semibold text-[var(--text-primary)]">
+                                    {idx + 1}. {phase.title}
+                                  </span>
+                                  <span className="text-[var(--text-tertiary)] font-mono">{progress}%</span>
+                                </div>
+                                <div className="w-full h-1.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
+                                  <div 
+                                    className="h-full bg-indigo-500 rounded-full transition-all duration-300"
+                                    style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between text-[9px] text-[var(--text-tertiary)] font-mono mt-0.5">
+                                  <span>{doneTasks.length} of {phaseTasks.length} tasks</span>
+                                  {phase.startDate && phase.endDate && (
+                                    <span>
+                                      {new Date(phase.startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} 
+                                      {' - '} 
+                                      {new Date(phase.endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Timeline */}
                     <div className="flex items-center gap-6 text-[11px] text-[var(--text-tertiary)] font-mono">
                       <div className="flex items-center gap-1.5">
@@ -152,7 +288,19 @@ export default function TeamProjectDetail() {
 
                   {/* Kanban Board */}
                   <div className="flex flex-col gap-4">
-                    <h2 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">Task Board</h2>
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
+                        Task Board
+                      </h2>
+                      {!isArchived && isProjectManager && (
+                        <button 
+                          onClick={handleOpenCreateTask} 
+                          className="btn btn--primary btn--sm h-8 px-3 text-xs"
+                        >
+                          <Plus size={13} /> Add Task
+                        </button>
+                      )}
+                    </div>
 
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
                       
@@ -160,8 +308,9 @@ export default function TeamProjectDetail() {
                       <KanbanColumn title="To Do" color="bg-slate-500" count={todoTasks.length}>
                         {todoTasks.map((t) => (
                           <TaskCard 
-                            key={t.id} task={t} myUserId={currentUserId}
+                            key={t.id} task={t} myUserId={currentUserId} isProjectManager={isProjectManager}
                             onViewDetails={() => handleOpenDetails(t.id)}
+                            onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
                           />
                         ))}
                       </KanbanColumn>
@@ -170,8 +319,9 @@ export default function TeamProjectDetail() {
                       <KanbanColumn title="In Progress" color="bg-amber-500" count={inProgressTasks.length}>
                         {inProgressTasks.map((t) => (
                           <TaskCard 
-                            key={t.id} task={t} myUserId={currentUserId}
+                            key={t.id} task={t} myUserId={currentUserId} isProjectManager={isProjectManager}
                             onViewDetails={() => handleOpenDetails(t.id)}
+                            onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
                           />
                         ))}
                       </KanbanColumn>
@@ -180,8 +330,9 @@ export default function TeamProjectDetail() {
                       <KanbanColumn title="Pending" color="bg-violet-500" count={pendingTasks.length}>
                         {pendingTasks.map((t) => (
                           <TaskCard 
-                            key={t.id} task={t} myUserId={currentUserId}
+                            key={t.id} task={t} myUserId={currentUserId} isProjectManager={isProjectManager}
                             onViewDetails={() => handleOpenDetails(t.id)}
+                            onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
                           />
                         ))}
                       </KanbanColumn>
@@ -190,8 +341,9 @@ export default function TeamProjectDetail() {
                       <KanbanColumn title="Done" color="bg-emerald-500" count={doneTasks.length}>
                         {doneTasks.map((t) => (
                           <TaskCard 
-                            key={t.id} task={t} myUserId={currentUserId}
+                            key={t.id} task={t} myUserId={currentUserId} isProjectManager={isProjectManager}
                             onViewDetails={() => handleOpenDetails(t.id)}
+                            onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
                           />
                         ))}
                       </KanbanColumn>
@@ -244,19 +396,189 @@ export default function TeamProjectDetail() {
         </main>
       </div>
 
-      {/* Task Detail Drawer */}
+      {/* Form Drawer */}
       <AnimatePresence>
-        {drawerOpen && selectedTaskId && project && (
+        {formDrawerOpen && (
           <>
             <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }}
-              onClick={() => setDrawerOpen(false)}
+              initial={{ opacity: 0 }} animate={{ opacity: 0.4 }} exit={{ opacity: 0 }}
+              onClick={() => setFormDrawerOpen(false)}
               className="fixed inset-0 bg-black z-[9990]"
             />
             <motion.div
               initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
               transition={{ type: 'tween', duration: 0.22, ease: 'easeOut' }}
-              className="fixed right-0 top-0 bottom-0 w-[480px] bg-[var(--bg-surface)] border-l border-[var(--border)] shadow-2xl z-[9991] flex flex-col"
+              className="fixed right-0 top-0 bottom-0 w-[450px] bg-[var(--bg-surface)] border-l border-[var(--border)] shadow-2xl z-[9991] flex flex-col"
+            >
+              <form onSubmit={handleSaveTask} className="flex flex-col h-full">
+                <div className="flex items-center justify-between p-4 border-b border-[var(--border)]">
+                  <h3 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
+                    {selectedTask ? 'Edit Project Task' : 'Add Project Task'}
+                  </h3>
+                  <button 
+                    type="button" 
+                    onClick={() => setFormDrawerOpen(false)}
+                    className="p-1 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors rounded-md"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                      Task Title <span className="text-red-400">*</span>
+                    </label>
+                    <input 
+                      type="text" 
+                      required
+                      disabled={isArchived || (!isProjectManager && selectedTask?.assigneeId !== currentUserId)}
+                      placeholder="e.g. Design landing page wireframes"
+                      value={taskTitle}
+                      onChange={(e) => setTaskTitle(e.target.value)}
+                      className="input bg-[var(--bg-base)]"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                      Description
+                    </label>
+                    <textarea 
+                      placeholder="Describe what needs to be done..."
+                      disabled={isArchived || (!isProjectManager && selectedTask?.assigneeId !== currentUserId)}
+                      value={taskDescription}
+                      onChange={(e) => setTaskDescription(e.target.value)}
+                      rows={4}
+                      className="input bg-[var(--bg-base)] min-h-[90px] py-2 resize-none"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1 w-1/2">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                      Priority
+                    </label>
+                    <select 
+                      className="input bg-[var(--bg-base)]" 
+                      value={taskPriority}
+                      disabled={isArchived || (!isProjectManager && selectedTask?.assigneeId !== currentUserId)}
+                      onChange={(e) => setTaskPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')}
+                    >
+                      <option value="LOW">Low</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="HIGH">High</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                      Assignee
+                    </label>
+                    <select 
+                      className="input bg-[var(--bg-base)] text-xs" 
+                      value={taskAssigneeId}
+                      disabled={isArchived || !isProjectManager}
+                      onChange={(e) => setTaskAssigneeId(e.target.value)}
+                    >
+                      <option value="" disabled>Select project member...</option>
+                      {project?.members.map((m) => (
+                        <option key={m.user.id} value={m.user.id}>
+                          {m.user.name} ({m.user.role})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                      Due Date (Optional)
+                    </label>
+                    <GDatePicker 
+                      value={taskDueDate}
+                      onChange={setTaskDueDate}
+                      placeholder="Select due date"
+                      disabled={isArchived || (!isProjectManager && selectedTask?.assigneeId !== currentUserId)}
+                    />
+                  </div>
+
+                  {/* Phase (Optional) */}
+                  {project?.phases && project.phases.length > 0 && (
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                        Project Phase
+                      </label>
+                      <select 
+                        value={taskPhaseId}
+                        disabled={isArchived || (!isProjectManager && selectedTask?.assigneeId !== currentUserId)}
+                        onChange={(e) => setTaskPhaseId(e.target.value)}
+                        className="input bg-[var(--bg-base)] text-xs"
+                      >
+                        <option value="">No phase assigned</option>
+                        {project.phases.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {selectedTask && (
+                    <div className="flex flex-col gap-1 w-1/2">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                        Status
+                      </label>
+                      <select 
+                        value={taskStatus}
+                        disabled={isArchived}
+                        onChange={(e) => setTaskStatus(e.target.value as any)}
+                        className="input bg-[var(--bg-base)]"
+                      >
+                        <option value="TODO">To Do</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="DONE">Done</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 border-t border-[var(--border)] flex justify-end gap-2 bg-[var(--bg-surface-2)]">
+                  <button 
+                    type="button" 
+                    onClick={() => setFormDrawerOpen(false)}
+                    className="btn btn--ghost h-9 px-4 text-xs"
+                  >
+                    {isArchived ? 'Close' : 'Cancel'}
+                  </button>
+                  {!isArchived && (
+                    <button 
+                      type="submit" 
+                      className="btn btn--primary h-9 px-4 text-xs"
+                      disabled={submittingTask}
+                    >
+                      {submittingTask ? <GSpinner size="sm" /> : 'Save Changes'}
+                    </button>
+                  )}
+                </div>
+              </form>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Task Detail Drawer */}
+      <AnimatePresence>
+        {detailDrawerOpen && selectedTaskId && project && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }}
+              onClick={() => setDetailDrawerOpen(false)}
+              className="fixed inset-0 bg-black z-[9992]"
+            />
+            <motion.div
+              initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+              transition={{ type: 'tween', duration: 0.22, ease: 'easeOut' }}
+              className="fixed right-0 top-0 bottom-0 w-[480px] bg-[var(--bg-surface)] border-l border-[var(--border)] shadow-2xl z-[9993] flex flex-col"
             >
               <ProjectTaskDrawer
                 taskId={selectedTaskId}
@@ -265,7 +587,7 @@ export default function TeamProjectDetail() {
                 currentUserRole={currentUserRole}
                 projectLeaderId={project.leaderId}
                 invalidateKeys={invalidateKeys}
-                onClose={() => setDrawerOpen(false)}
+                onClose={() => setDetailDrawerOpen(false)}
               />
             </motion.div>
           </>
@@ -303,11 +625,14 @@ function KanbanColumn({ title, color, count, children }: {
 interface TaskCardProps {
   task: ProjectTask;
   myUserId: string;
+  isProjectManager?: boolean;
   onViewDetails: () => void;
+  onEdit?: () => void;
 }
 
-function TaskCard({ task, myUserId, onViewDetails }: TaskCardProps) {
+function TaskCard({ task, myUserId, isProjectManager, onViewDetails, onEdit }: TaskCardProps) {
   const isAssignedToMe = task.assigneeId === myUserId;
+  const canInteract = isAssignedToMe || isProjectManager;
 
   const getPriorityColor = (p: string) => {
     switch (p) {
@@ -319,15 +644,26 @@ function TaskCard({ task, myUserId, onViewDetails }: TaskCardProps) {
 
   return (
     <div 
-      onClick={isAssignedToMe ? onViewDetails : undefined}
+      onClick={canInteract ? onViewDetails : undefined}
       className={`p-3 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-sm flex flex-col gap-2 transition-all
-        ${isAssignedToMe 
+        ${canInteract 
           ? 'hover:border-[var(--border-bright)] hover:shadow cursor-pointer group' 
           : 'opacity-60 cursor-default'}`}
     >
-      <h4 className={`text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-snug ${isAssignedToMe ? 'group-hover:text-[var(--accent)] transition-colors' : ''}`}>
-        {task.title}
-      </h4>
+      <div className="flex items-start justify-between gap-1">
+        <h4 className={`text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-snug ${canInteract ? 'group-hover:text-[var(--accent)] transition-colors' : ''}`}>
+          {task.title}
+        </h4>
+        {onEdit && canInteract && (
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onEdit(); }}
+            className="shrink-0 text-[9px] text-[var(--text-tertiary)] hover:text-[var(--accent)] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-[var(--border)] hover:border-[var(--accent)] transition-colors"
+          >
+            Edit
+          </button>
+        )}
+      </div>
 
       <div className="flex items-center justify-between border-t border-[var(--border)]/50 pt-2 gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -343,6 +679,11 @@ function TaskCard({ task, myUserId, onViewDetails }: TaskCardProps) {
           {task.status === 'PENDING_APPROVAL' && (
             <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border text-violet-400 bg-violet-500/10 border-violet-500/30 flex items-center gap-0.5">
               <AlertCircle size={8} /> Review
+            </span>
+          )}
+          {task.phaseId && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border text-indigo-400 bg-indigo-500/10 border-indigo-500/30">
+              Phase
             </span>
           )}
         </div>

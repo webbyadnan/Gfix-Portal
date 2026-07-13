@@ -17,7 +17,32 @@ export const teamProjectsApi = {
     taskId: string,
     status: 'TODO' | 'IN_PROGRESS' | 'DONE'
   ): Promise<ProjectTask> => {
+
     const { data } = await apiClient.patch<ProjectTask>(`/api/team/projects/${id}/tasks/${taskId}/status`, { status });
+    return data;
+  },
+
+  createTask: async (
+    id: string,
+    payload: { title: string; description?: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; dueDate?: string | null; assigneeId: string; phaseId?: string | null }
+  ): Promise<ProjectTask> => {
+    const { data } = await apiClient.post<ProjectTask>(`/api/team/projects/${id}/tasks`, payload);
+    return data;
+  },
+
+  updateTask: async (
+    id: string,
+    taskId: string,
+    payload: {
+      title?: string;
+      description?: string | null;
+      priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+      dueDate?: string | null;
+      status?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+      phaseId?: string | null;
+    }
+  ): Promise<ProjectTask> => {
+    const { data } = await apiClient.patch<ProjectTask>(`/api/team/projects/${id}/tasks/${taskId}`, payload);
     return data;
   },
 };

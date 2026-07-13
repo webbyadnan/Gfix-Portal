@@ -70,6 +70,7 @@ export default function CeoProjectDetail() {
   const [taskAssigneeId, setTaskAssigneeId] = useState('');
   const [taskDueDate, setTaskDueDate] = useState('');
   const [taskStatus, setTaskStatus] = useState<'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE'>('TODO');
+  const [taskPhaseId, setTaskPhaseId] = useState<string>('');
   const [submittingTask, setSubmittingTask] = useState(false);
 
   // Task detail drawer state
@@ -185,6 +186,7 @@ export default function CeoProjectDetail() {
     setTaskPriority('MEDIUM');
     setTaskAssigneeId(project?.members[0]?.userId || '');
     setTaskDueDate('');
+    setTaskPhaseId('');
     setTaskStatus('TODO');
     setDrawerOpen(true);
   };
@@ -197,6 +199,7 @@ export default function CeoProjectDetail() {
     setTaskPriority(task.priority);
     setTaskAssigneeId(task.assigneeId);
     setTaskDueDate(task.dueDate ? task.dueDate.split('T')[0] : '');
+    setTaskPhaseId(task.phaseId || '');
     setTaskStatus(task.status as any);
     setDrawerOpen(true);
   };
@@ -231,6 +234,7 @@ export default function CeoProjectDetail() {
           priority: taskPriority,
           dueDate: taskDueDate || null,
           assigneeId: taskAssigneeId,
+          phaseId: taskPhaseId || null,
         });
         toast.success('Task created successfully.');
       } else {
@@ -242,6 +246,7 @@ export default function CeoProjectDetail() {
           dueDate: taskDueDate || null,
           assigneeId: taskAssigneeId,
           status: taskStatus,
+          phaseId: taskPhaseId || null,
         });
         toast.success('Task updated successfully.');
       }
@@ -362,6 +367,47 @@ export default function CeoProjectDetail() {
                         />
                       </div>
                     </div>
+
+                    {/* Phases Progress */}
+                    {project.phases && project.phases.length > 0 && (
+                      <div className="flex flex-col gap-3 pt-4 border-t border-[var(--border)]">
+                        <h3 className="text-[11px] font-bold text-[var(--text-primary)] uppercase tracking-wider">Project Phases</h3>
+                        <div className="flex flex-col gap-3">
+                          {project.phases.map((phase, idx) => {
+                            const phaseTasks = project.tasks.filter(t => t.phaseId === phase.id);
+                            const doneTasks = phaseTasks.filter(t => t.status === 'DONE');
+                            const progress = phaseTasks.length > 0 ? Math.round((doneTasks.length / phaseTasks.length) * 100) : 0;
+                            
+                            return (
+                              <div key={phase.id} className="flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between text-[10px]">
+                                  <span className="font-semibold text-[var(--text-primary)]">
+                                    {idx + 1}. {phase.title}
+                                  </span>
+                                  <span className="text-[var(--text-tertiary)] font-mono">{progress}%</span>
+                                </div>
+                                <div className="w-full h-1.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
+                                  <div 
+                                    className="h-full bg-indigo-500 rounded-full transition-all duration-300"
+                                    style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between text-[9px] text-[var(--text-tertiary)] font-mono mt-0.5">
+                                  <span>{doneTasks.length} of {phaseTasks.length} tasks</span>
+                                  {phase.startDate && phase.endDate && (
+                                    <span>
+                                      {new Date(phase.startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} 
+                                      {' - '} 
+                                      {new Date(phase.endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Timeline / Meta Info */}
                     <div className="flex items-center gap-6 text-[11px] text-[var(--text-tertiary)] font-mono">
@@ -709,6 +755,28 @@ export default function CeoProjectDetail() {
                       ))}
                     </select>
                   </div>
+
+                  {/* Phase (Optional) */}
+                  {project?.phases && project.phases.length > 0 && (
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                        Project Phase
+                      </label>
+                      <select 
+                        value={taskPhaseId}
+                        disabled={isArchived}
+                        onChange={(e) => setTaskPhaseId(e.target.value)}
+                        className="input bg-[var(--bg-base)] text-xs"
+                      >
+                        <option value="">No phase assigned</option>
+                        {project.phases.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   {/* Due Date */}
                   <div className="flex flex-col gap-1">
@@ -1076,6 +1144,11 @@ function TaskCard({ task, onClick, onEdit }: TaskCardProps) {
           {task.status === 'PENDING_APPROVAL' && (
             <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border text-violet-400 bg-violet-500/10 border-violet-500/30 flex items-center gap-0.5">
               <AlertCircle size={8} /> Review
+            </span>
+          )}
+          {task.phaseId && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border text-indigo-400 bg-indigo-500/10 border-indigo-500/30">
+              Phase
             </span>
           )}
         </div>
