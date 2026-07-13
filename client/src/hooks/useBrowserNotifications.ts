@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { getSocket } from '../lib/socketClient';
 import { useAuth } from './useAuth';
+import { useToast } from '../components/ui/Toast';
 import type { AppNotification } from '../api/notifications';
 
 export function useBrowserNotifications() {
   const { token, user } = useAuth();
+  const { info } = useToast();
 
   useEffect(() => {
     if (!token || !user) return;
@@ -18,32 +19,35 @@ export function useBrowserNotifications() {
   useEffect(() => {
     if (!token) return;
 
-    const socket = getSocket();
-    if (!socket) return;
+    const handleNotification = (e: Event) => {
+      const notification = (e as CustomEvent).detail as AppNotification;
 
-    const handleNotification = (notification: AppNotification) => {
-      if (!('Notification' in window)) return;
-      if (Notification.permission !== 'granted') return;
-      if (!document.hidden) return;
+      // In-app toast when the tab is visible
+      if (!document.hidden) {
+        info(`${notification.title}: ${notification.body}`);
+      }
 
-      const n = new Notification(notification.title, {
-        body: notification.body,
-        icon: '/favicon.ico',
-        tag: notification.id,
-      });
+      // OS browser notification when the tab is hidden
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        const n = new Notification(notification.title, {
+          body: notification.body,
+          icon: '/favicon.ico',
+          tag: notification.id,
+        });
 
-      n.onclick = () => {
-        window.focus();
-        if (notification.linkPath) {
-          window.location.href = notification.linkPath;
-        }
-        n.close();
-      };
+        n.onclick = () => {
+          window.focus();
+          if (notification.linkPath) {
+            window.location.href = notification.linkPath;
+          }
+          n.close();
+        };
+      }
     };
 
-    socket.on('new_notification', handleNotification);
+    window.addEventListener('new_notification', handleNotification);
     return () => {
-      socket.off('new_notification', handleNotification);
+      window.removeEventListener('new_notification', handleNotification);
     };
-  }, [token]);
+  }, [token, info]);
 }

@@ -252,3 +252,86 @@ export async function getConversation(req: AuthRequest, res: Response): Promise<
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+// POST /api/conversations/:id/messages
+export async function sendMessage(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const conversationId = req.params.id as string;
+    const { content, replyTo, attachments } = req.body as {
+      content?: string;
+      replyTo?: { id: string; senderId: string; content: string } | null;
+      attachments?: { url: string; type: string; name: string }[];
+    };
+
+    const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    const message = await prisma.message.create({
+      data: {
+        conversationId,
+        senderId: userId,
+        content: content || null,
+        replyTo: replyTo ?? undefined,
+        attachments: attachments ?? undefined,
+      },
+    });
+
+    const unreadCount = (conv.unreadCount as Record<string, number>) ?? {};
+    for (const participantId of conv.participants) {
+      if (participantId !== userId) {
+        unreadCount[participantId] = (unreadCount[participantId] ?? 0) + 1;
+      }
+    }
+
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        lastMessage: { content, senderId: userId, createdAt: message.createdAt },
+        unreadCount,
+        updatedAt: new Date(),
+      },
+    });
+
+    const sender = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, avatarUrl: true },
+    });
+
+    res.status(201).json({ ...message, sender });
+  } catch (err) {
+    console.error('[conversations/sendMessage]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/conversations/:id/read
+export async function markRead(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const conversationId = req.params.id as string;
+
+    const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    const unreadCount = (conv.unreadCount as Record<string, number>) ?? {};
+    unreadCount[userId] = 0;
+
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { unreadCount },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[conversations/markRead]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+

@@ -32,10 +32,8 @@ export function useNotifications() {
   useEffect(() => {
     if (!token) return;
 
-    const socket = getSocket();
-    if (!socket) return;
-
-    const handleNewNotification = (notification: AppNotification) => {
+    const handleNewNotification = (e: Event) => {
+      const notification = (e as CustomEvent).detail as AppNotification;
       queryClient.setQueryData(['notifications'], (old: Awaited<ReturnType<typeof notificationsApi.getAll>> | undefined) => {
         if (!old) return old;
         const exists = old.data.some((n) => n.id === notification.id);
@@ -48,9 +46,9 @@ export function useNotifications() {
       });
     };
 
-    socket.on('new_notification', handleNewNotification);
+    window.addEventListener('new_notification', handleNewNotification);
     return () => {
-      socket.off('new_notification', handleNewNotification);
+      window.removeEventListener('new_notification', handleNewNotification);
     };
   }, [token, queryClient]);
 

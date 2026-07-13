@@ -50,4 +50,19 @@ export const conversationsApi = {
     apiClient.get<{ messages: MessageData[]; nextCursor: string | null }>(
       `/api/conversations/${id}/messages${cursor ? `?cursor=${cursor}` : ''}`
     ),
+
+  sendMessage: (
+    id: string,
+    content?: string,
+    replyTo?: { id: string; senderId: string; content: string } | null,
+    attachments?: { url: string; type: string; name: string }[]
+  ) =>
+    apiClient.post<MessageData>(`/api/conversations/${id}/messages`, {
+      content,
+      replyTo,
+      attachments,
+    }),
+
+  markRead: (id: string) =>
+    apiClient.patch<{ success: boolean }>(`/api/conversations/${id}/read`),
 };
