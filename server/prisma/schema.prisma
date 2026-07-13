@@ -572,3 +572,11 @@ model MeetingInvitee {
   @@unique([meetingId, userId])
   @@map("meeting_invitees")
 }
+
+model SystemSetting {
+  key   String @id
+  value String
+
+  @@map("system_settings")
+}
+

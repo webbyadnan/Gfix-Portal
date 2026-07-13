@@ -39,6 +39,8 @@ import {
   getCurrentOM,
   assignOM,
   revokeOM,
+  getMaintenanceStatus,
+  setMaintenanceStatus,
 } from '../controllers/ceo.controller';
 
 const router = Router();
@@ -144,5 +146,9 @@ const ceoOnly = requireRole(['CEO']);
 router.get('/om/current',   ceoOnly, getCurrentOM);
 router.patch('/om/assign',  ceoOnly, assignOM);
 router.patch('/om/revoke',  ceoOnly, revokeOM);
+
+// ─── Settings / Maintenance ─────────────────────────────────────────────────
+router.get('/settings/maintenance', execAuth, getMaintenanceStatus);
+router.post('/settings/maintenance', execAuth, setMaintenanceStatus);
 
 export default router;
