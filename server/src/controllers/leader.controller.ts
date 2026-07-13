@@ -93,9 +93,9 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
 
     const { departmentId } = leader;
 
-    // All TEAM-role members in the department (not the leader themselves)
+    // All TEAM and LEADER-role members in the department
     const members = await prisma.user.findMany({
-      where: { departmentId, role: 'TEAM', id: { not: userId } },
+      where: { departmentId, role: { in: ['TEAM', 'LEADER'] } },
       select: {
         id: true,
         name: true,

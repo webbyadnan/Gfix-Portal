@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, CheckCircle2, Clock, Calendar, AlertCircle, Paperclip, Send, Loader2,
+  ArrowLeft, CheckCircle2, Clock, Calendar, AlertCircle, Paperclip, Loader2, Trash2, HelpCircle, Lock
 } from 'lucide-react';
 import DOMPurify from 'dompurify';
 import Sidebar from '../../components/layout/Sidebar';
@@ -10,71 +10,182 @@ import Topbar from '../../components/layout/Topbar';
 import { useToast } from '../../components/ui/Toast';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { getApiErrorMessage } from '../../lib/apiError';
-import { ceoTasksApi } from '../../api/ceoTasks';
+import { ceoTasksApi, type UpdateCeoTaskPayload } from '../../api/ceoTasks';
+import { ceoProjectsApi } from '../../api/ceoProjects';
+import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { taskCommentsApi } from '../../api/taskComments';
 import { taskAttachmentsApi } from '../../api/taskAttachments';
 import { useAuth } from '../../hooks/useAuth';
 import { CommentThread } from '../../components/tasks/CommentThread';
-import type { Task } from '../../types';
+import type { Task, TaskStatus } from '../../types';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GSpinner } from '../../components/ui/GSpinner';
+import { GDatePicker } from '../../components/ui/GDatePicker';
+import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
 import '../tasks.css';
 
-// ── Constants ─────────────────────────────────────────────────────────────────
-const STATUS_LABEL: Record<Task['status'], string> = {
-  TODO: 'To Do',
-  IN_PROGRESS: 'In Progress',
-  PENDING_APPROVAL: 'Pending Approval',
-  DONE: 'Done',
-  OVERDUE: 'Overdue',
-};
-const STEPS: Task['status'][] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
+type Priority = 'LOW' | 'MEDIUM' | 'HIGH';
 
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
-}
+const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
+  { value: 'LOW', label: 'Low' },
+  { value: 'MEDIUM', label: 'Medium' },
+  { value: 'HIGH', label: 'High' },
+];
 
-// ── Not-found ─────────────────────────────────────────────────────────────────
+const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
+  { value: 'TODO', label: 'To Do' },
+  { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'PENDING_APPROVAL', label: 'Pending Approval' },
+  { value: 'DONE', label: 'Done' },
+];
+
 function NotFound() {
   return (
-    <div className="app-shell"><Sidebar /><div className="main-content"><Topbar title="Task Not Found" />
-      <main className="page-area">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, padding: 32 }}>
-          <div style={{ textAlign: 'center', maxWidth: 360 }}>
-            <AlertCircle size={40} style={{ color: 'var(--text-tertiary)', margin: '0 auto 12px' }} />
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>Task not found</h2>
-            <Link to="/ceo/tasks" className="task-detail__back" id="btn-back-notfound"><ArrowLeft size={14} /> Back to Tasks</Link>
+    <div className="app-shell">
+      <Sidebar />
+      <div className="main-content">
+        <Topbar title="Task Not Found" />
+        <main className="page-area">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, padding: 32 }}>
+            <div style={{ textAlign: 'center', maxWidth: 360 }}>
+              <AlertCircle size={40} style={{ color: 'var(--text-tertiary)', margin: '0 auto 12px' }} />
+              <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>Task not found</h2>
+              <Link to="/ceo/tasks" className="task-detail__back"><ArrowLeft size={14} /> Back to Tasks</Link>
+            </div>
           </div>
-        </div>
-      </main>
-    </div></div>
+        </main>
+      </div>
+    </div>
   );
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────────
 export default function CeoTaskDetail() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
   const { user: authUser } = useAuth();
+
+  const [title,          setTitle]          = useState('');
+  const [description,    setDescription]    = useState('');
+  const [dueDate,        setDueDate]        = useState('');
+  const [priority,       setPriority]       = useState<Priority>('MEDIUM');
+  const [status,         setStatus]         = useState<TaskStatus>('TODO');
+  const [assigneeId,     setAssigneeId]     = useState('');
+  const [departmentId,   setDepartmentId]   = useState('');
+  const [dirty,          setDirty]          = useState(false);
+  const [saveError,      setSaveError]      = useState('');
+  const [saveSuccess,    setSaveSuccess]    = useState(false);
+
   const [driveLinkName, setDriveLinkName] = useState('');
   const [driveLinkUrl,  setDriveLinkUrl]  = useState('');
   const [uploading,     setUploading]     = useState(false);
+  const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [rejectReason,     setRejectReason]     = useState('');
 
   const { data: task, isLoading, isError } = useQuery({
-    queryKey: ['tasks', 'detail', id],
+    queryKey: ['ceo', 'task', 'detail', id],
     queryFn: () => ceoTasksApi.getById(id!),
     retry: false,
+    enabled: !!id,
+  });
+
+  const { data: users } = useQuery({
+    queryKey: ['ceo', 'users', 'all'],
+    queryFn: ceoProjectsApi.getAllUsers,
+    staleTime: 60_000,
+  });
+
+  const { data: departments } = useQuery({
+    queryKey: ['ceo', 'departments'],
+    queryFn: ceoDepartmentsApi.getDepartments,
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    if (!task) return;
+    setTitle(task.title);
+    setDescription(task.description ?? '');
+    setDueDate(task.dueDate ? task.dueDate.split('T')[0] : '');
+    const mappedPriority = task.priority === 3 ? 'HIGH' : task.priority === 2 ? 'MEDIUM' : 'LOW';
+    setPriority(mappedPriority);
+    setStatus(task.status);
+    setAssigneeId(task.assigneeId ?? 'none');
+    setDepartmentId(task.departmentId ?? 'none');
+    setDirty(false);
+  }, [task]);
+
+  const markDirty = () => {
+    setDirty(true);
+    setSaveSuccess(false);
+    setSaveError('');
+  };
+
+  const saveMutation = useAppMutation({
+    mutationFn: (payload: UpdateCeoTaskPayload) => ceoTasksApi.updateTask(id!, payload),
+    successMessage: (updated) => updated.assignee?.name ? `Task updated and assigned to ${updated.assignee.name}!` : 'Task updated!',
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+      qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
+      setDirty(false);
+      setSaveSuccess(true);
+      setSaveError('');
+    },
+    showErrorToast: false,
+    onError: (err: unknown) => {
+      const msg = getApiErrorMessage(err, 'Failed to save.');
+      setSaveError(msg);
+      toast.error(msg);
+    },
+  });
+
+  const approveMutation = useAppMutation({
+    mutationFn: () => ceoTasksApi.approveTask(id!),
+    successMessage: 'Task approved and marked as Done!',
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+      qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getApiErrorMessage(err, 'Failed to approve task.'));
+    },
+  });
+
+  const rejectMutation = useAppMutation({
+    mutationFn: (reason: string) => ceoTasksApi.rejectTask(id!, reason),
+    successMessage: 'Task sent back for changes.',
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+      qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
+      setShowRejectDialog(false);
+      setRejectReason('');
+    },
+    onError: (err: unknown) => {
+      toast.error(getApiErrorMessage(err, 'Failed to request changes.'));
+    },
+  });
+
+  const deleteMutation = useAppMutation({
+    mutationFn: () => ceoTasksApi.deleteTask(id!),
+    successMessage: 'Task deleted successfully.',
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
+      navigate('/ceo/tasks');
+    },
+    onError: (err: unknown) => {
+      toast.error(getApiErrorMessage(err, 'Failed to delete task.'));
+    },
   });
 
   const commentMutation = useAppMutation({
     mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) => 
       taskCommentsApi.createComment(id!, body, replyToId),
     successMessage: 'Comment added!',
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+    },
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -83,31 +194,65 @@ export default function CeoTaskDetail() {
     setUploading(true);
     try {
       await taskAttachmentsApi.uploadFile(id, file);
-      qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
+      qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
       toast.success('File uploaded successfully!');
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'File upload failed.'));
-    } finally { setUploading(false); }
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleAddDriveLink = () => {
     if (!driveLinkName.trim() || !driveLinkUrl.trim() || !id) return;
     taskAttachmentsApi.addDriveLink(id, driveLinkName.trim(), driveLinkUrl.trim())
-      .then(() => { setDriveLinkName(''); setDriveLinkUrl(''); qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] }); })
+      .then(() => {
+        setDriveLinkName('');
+        setDriveLinkUrl('');
+        qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+      })
       .catch(() => toast.error('Failed to add link.'));
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaveError('');
+    saveMutation.mutate({
+      title: title.trim(),
+      description: description.trim() || undefined,
+      dueDate: dueDate || null,
+      priority,
+      status,
+      assigneeId: assigneeId === 'none' ? null : assigneeId,
+      departmentId: departmentId === 'none' ? null : departmentId,
+    });
+  };
+
+  const handleDelete = () => {
+    if (window.confirm('Are you sure you want to delete this task? This action cannot be undone.')) {
+      deleteMutation.mutate();
+    }
   };
 
   if (isError) return <NotFound />;
 
   if (isLoading || !task) {
     return (
-      <div className="app-shell"><Sidebar /><div className="main-content"><Topbar title="Task" />
-        <main className="page-area"><div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><GSpinner size="lg" /></div></main>
-      </div></div>
+      <div className="app-shell">
+        <Sidebar />
+        <div className="main-content">
+          <Topbar title="Task" />
+          <main className="page-area">
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+              <GSpinner size="lg" />
+            </div>
+          </main>
+        </div>
+      </div>
     );
   }
 
-  const isDone    = task.status === 'DONE';
+  const activeUsers = users ?? [];
 
   return (
     <div className="app-shell">
@@ -117,86 +262,170 @@ export default function CeoTaskDetail() {
         <main className="page-area">
           <div className="task-detail">
 
-            {/* Back */}
-            <Link to="/ceo/tasks" className="task-detail__back" id="link-back-to-tasks">
-              <ArrowLeft size={14} /> Back to All Tasks
-            </Link>
+            {/* Back & Actions */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Link to="/ceo/tasks" className="task-detail__back" id="link-back-to-tasks">
+                <ArrowLeft size={14} /> Back to All Tasks
+              </Link>
+              <button
+                type="button"
+                className="tasks-btn tasks-btn--danger"
+                style={{ width: 'auto', display: 'flex', gap: 6, alignItems: 'center', height: 32, fontSize: 12, padding: '0 12px' }}
+                onClick={handleDelete}
+                disabled={deleteMutation.isPending}
+              >
+                <Trash2 size={13} />
+                Delete Task
+              </button>
+            </div>
 
-            {/* Main card */}
-            <div className="task-card">
-              <div className="task-card__head">
-                <h1 className="task-card__title">{task.title}</h1>
-                <GStatusBadge status={task.status} />
+            {/* Status banners */}
+            {task.status === 'PENDING_APPROVAL' && (
+              <div className="task-banner task-banner--warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 12 }}>
+                <div>
+                  <div className="task-banner__title">Pending Approval</div>
+                  <div className="task-banner__sub">
+                    Submitted by <strong>{task.assignee?.name || 'Assignee'}</strong>. Review this task and choose to approve or request changes.
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="tasks-btn tasks-btn--primary"
+                    style={{ background: 'var(--success)', borderColor: 'var(--success)' }}
+                    onClick={() => approveMutation.mutate()}
+                    disabled={approveMutation.isPending || rejectMutation.isPending}
+                  >
+                    {approveMutation.isPending ? 'Approving…' : 'Approve'}
+                  </button>
+                  <button
+                    type="button"
+                    className="tasks-btn tasks-btn--danger"
+                    onClick={() => setShowRejectDialog(true)}
+                    disabled={approveMutation.isPending || rejectMutation.isPending}
+                  >
+                    Request Changes
+                  </button>
+                </div>
               </div>
-              <div className="task-card__body">
-                {/* Description */}
-                {task.description ? (
-                  <div className="task-card__desc" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(task.description) }} />
-                ) : (
-                  <p className="task-card__desc task-card__desc--empty">No description provided.</p>
-                )}
+            )}
 
-                <div className="task-card__divider" />
+            {/* Edit form */}
+            <form onSubmit={handleSave} style={{ marginTop: 16 }}>
+              <div className="task-create-form">
+                <div>
+                  <div className="task-create-form__label">Title</div>
+                  <input
+                    id="task-title"
+                    type="text"
+                    value={title}
+                    onChange={(e) => { setTitle(e.target.value); markDirty(); }}
+                    required
+                  />
+                </div>
 
-                {/* Meta */}
-                <div className="task-card__meta-grid">
+                <div>
+                  <div className="task-create-form__label">Description</div>
+                  <RichTextEditor
+                    content={description}
+                    onChange={(val) => { setDescription(val); markDirty(); }}
+                    placeholder="No description"
+                  />
+                </div>
+
+                <div className="task-create-form__row">
                   <div>
-                    <div className="task-meta-item__label"><Clock size={11} /> Due date</div>
-                    <div className="task-meta-item__value">{formatDate(task.dueDate)}</div>
+                    <div className="task-create-form__label">Status</div>
+                    <select
+                      value={status}
+                      onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }}
+                      disabled={task.status === 'DONE'}
+                    >
+                      {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
                   </div>
                   <div>
-                    <div className="task-meta-item__label">Points</div>
-                    <div className="task-meta-item__value task-meta-item__value--pts">{task.points > 0 ? `+${task.points}p` : '—'}</div>
-                  </div>
-                  <div>
-                    <div className="task-meta-item__label">Priority</div>
-                    <div><GPriorityBadge priority={task.priority} /></div>
-                  </div>
-                  <div>
-                    <div className="task-meta-item__label"><Calendar size={11} /> Created</div>
-                    <div className="task-meta-item__value">{formatDate(task.createdAt)}</div>
+                    <div className="task-create-form__label">Priority</div>
+                    <select
+                      value={priority}
+                      onChange={(e) => { setPriority(e.target.value as Priority); markDirty(); }}
+                    >
+                      {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
                   </div>
                 </div>
 
-                <div className="task-card__divider" />
+                <div className="task-create-form__row">
+                  <div className="w-full">
+                    <GDatePicker
+                      id="task-due"
+                      label="Due Date"
+                      value={dueDate}
+                      onChange={(val) => { setDueDate(val); markDirty(); }}
+                    />
+                  </div>
+                </div>
 
-                {/* Status banners */}
-                {isDone ? (
-                  <div className="task-banner task-banner--success">
-                    <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
-                    <div>
-                      <div className="task-banner__title">Task Completed 🎉</div>
-                      <div className="task-banner__sub">Finished on {formatDate(task.updatedAt)}</div>
-                    </div>
+                <div className="task-create-form__row">
+                  <div>
+                    <div className="task-create-form__label">Assignee</div>
+                    <select
+                      value={assigneeId}
+                      onChange={(e) => { setAssigneeId(e.target.value); markDirty(); }}
+                    >
+                      <option value="none">— Unassigned —</option>
+                      {activeUsers.map(u => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.role}{u.department ? ` - ${u.department.name}` : ''})
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                ) : (
-                  <div className="task-stepper">
-                    <div className="task-stepper__track">
-                      <div className="task-stepper__line" />
-                      {STEPS.map((s, i) => {
-                        const curIdx = STEPS.indexOf(task.status === 'OVERDUE' ? 'TODO' : task.status);
-                        const isAct  = i === curIdx;
-                        const isPast = i < curIdx;
-                        return (
-                          <div key={s} className="task-stepper__step">
-                            <div className={`task-stepper__dot${isPast ? ' task-stepper__dot--past' : isAct ? ' task-stepper__dot--active' : ''}`}>
-                              {isPast ? <CheckCircle2 size={14} /> : i + 1}
-                            </div>
-                            <span className={`task-stepper__label${isAct ? ' task-stepper__label--active' : ''}`}>{STATUS_LABEL[s]}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
+
+                  <div>
+                    <div className="task-create-form__label">Department</div>
+                    <select
+                      value={departmentId}
+                      onChange={(e) => { setDepartmentId(e.target.value); markDirty(); }}
+                    >
+                      <option value="none">— None / General —</option>
+                      {departments?.map(d => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
                   </div>
-                )}
+                </div>
+
+                {saveError && <p style={{ fontSize: 12, color: 'var(--danger)' }}>{saveError}</p>}
+                {saveSuccess && !dirty && <p style={{ fontSize: 12, color: 'var(--success)' }}>Changes saved successfully.</p>}
+
+                <div className="task-create-form__footer">
+                  <button
+                    type="button"
+                    className="tasks-btn tasks-btn--ghost"
+                    style={{ width: 'auto' }}
+                    onClick={() => navigate('/ceo/tasks')}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="tasks-btn tasks-btn--primary"
+                    style={{ width: 'auto' }}
+                    disabled={!dirty || saveMutation.isPending}
+                  >
+                    {saveMutation.isPending ? <GSpinner size="sm" color="var(--bg-base)" /> : null}
+                    {saveMutation.isPending ? 'Saving…' : 'Save changes'}
+                  </button>
+                </div>
               </div>
-            </div>
+            </form>
 
             {/* AI Assistant */}
             <AiAssistant taskId={id!} />
 
             {/* Attachments */}
-            <div className="task-panel">
+            <div className="task-panel" style={{ marginTop: 24 }}>
               <div className="task-panel__head">Attachments</div>
               <div className="task-panel__body">
                 {task.attachments && task.attachments.length > 0
@@ -216,7 +445,7 @@ export default function CeoTaskDetail() {
             </div>
 
             {/* Comments */}
-            <div className="task-panel">
+            <div className="task-panel" style={{ marginTop: 24 }}>
               <div className="task-panel__head">Comments</div>
               <div className="task-panel__body">
                 <CommentThread
@@ -226,7 +455,7 @@ export default function CeoTaskDetail() {
                   onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
                   onToggleReaction={async (commentId, emoji) => {
                     await taskCommentsApi.toggleReaction(task.id, commentId, emoji);
-                    qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
+                    qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
                   }}
                 />
               </div>
@@ -235,6 +464,59 @@ export default function CeoTaskDetail() {
           </div>
         </main>
       </div>
+
+      {/* Reject Dialog */}
+      {showRejectDialog && (
+        <div className="dialog-overlay" onClick={() => setShowRejectDialog(false)}>
+          <div className="dialog-box" onClick={(e) => e.stopPropagation()}>
+            <div className="dialog-box__title">Request Changes</div>
+            <form onSubmit={(e) => { e.preventDefault(); rejectMutation.mutate(rejectReason.trim()); }}>
+              <div className="dialog-box__body">
+                <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
+                  Provide a brief explanation or instructions on what needs to be changed.
+                </p>
+                <textarea
+                  style={{
+                    width: '100%',
+                    height: 80,
+                    padding: 8,
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-surface-2)',
+                    color: 'var(--text-primary)',
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: 13,
+                    outline: 'none',
+                    resize: 'none',
+                  }}
+                  placeholder="e.g. Please update the screenshots and fix the styling issues."
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="dialog-box__footer">
+                <button
+                  type="button"
+                  className="tasks-btn tasks-btn--ghost"
+                  style={{ width: 'auto' }}
+                  onClick={() => setShowRejectDialog(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="tasks-btn tasks-btn--danger"
+                  style={{ width: 'auto' }}
+                  disabled={rejectMutation.isPending}
+                >
+                  {rejectMutation.isPending ? 'Submitting…' : 'Submit'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

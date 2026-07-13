@@ -23,6 +23,8 @@ import CeoProjects from './pages/ceo/CeoProjects';
 import CeoProjectDetail from './pages/ceo/CeoProjectDetail';
 import CeoTasks from './pages/ceo/CeoTasks';
 import CeoTaskDetail from './pages/ceo/CeoTaskDetail';
+import CeoTaskCreate from './pages/ceo/CeoTaskCreate';
+
 import CeoAnnouncementCreate from './pages/ceo/CeoAnnouncementCreate';
 import CeoReviews from './pages/ceo/CeoReviews';
 import CeoReviewDetail from './pages/ceo/CeoReviewDetail';
@@ -230,9 +232,13 @@ export default function App() {
               <Route path="/ceo/tasks" element={
                 <RequireAuth roles={['CEO', 'MD']}><CeoTasks /></RequireAuth>
               } />
+              <Route path="/ceo/tasks/new" element={
+                <RequireAuth roles={['CEO', 'MD']}><CeoTaskCreate /></RequireAuth>
+              } />
               <Route path="/ceo/tasks/:id" element={
                 <RequireAuth roles={['CEO', 'MD']}><CeoTaskDetail /></RequireAuth>
               } />
+
 
               <Route path="/ceo/leave" element={
                 <RequireAuth roles={['CEO', 'MD']}><CeoLeavePage /></RequireAuth>
@@ -284,7 +290,7 @@ export default function App() {
               } />
 
               <Route path="/leader/leave" element={
-                <RequireAuth roles={['LEADER']}><LeaderLeavePage /></RequireAuth>
+                <RequireAuth roles={['LEADER']}><TeamLeavePage /></RequireAuth>
               } />
               <Route path="/leader/reviews" element={
                 <RequireAuth roles={['LEADER']}><LeaderReviewsOverview /></RequireAuth>
