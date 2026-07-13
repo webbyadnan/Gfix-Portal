@@ -4,7 +4,7 @@ import { Smile, MessageSquare, CornerDownRight, X, Loader2, Send } from 'lucide-
 interface CommentAuthor {
   id: string;
   name: string;
-  avatarUrl: string | null;
+  avatarUrl?: string | null;
 }
 
 interface CommentData {
@@ -12,17 +12,17 @@ interface CommentData {
   taskId: string;
   authorId: string;
   body: string;
-  createdAt: string;
+  createdAt: string | Date;
   author?: CommentAuthor;
   replyToId?: string | null;
-  reactions?: Record<string, string[]> | null; // emoji -> list of userIds
+  reactions?: any;
 }
 
 interface CommentThreadProps {
-  comments: CommentData[];
+  comments: any[];
   currentUserId: string;
-  onSubmitComment: (body: string, replyToId?: string) => void | Promise<void>;
-  onToggleReaction: (commentId: string, emoji: string) => void | Promise<void>;
+  onSubmitComment: (body: string, replyToId?: string) => any;
+  onToggleReaction: (commentId: string, emoji: string) => any;
   isSubmitting: boolean;
 }
 
@@ -49,7 +49,8 @@ export function CommentThread({
       .toUpperCase();
   };
 
-  const formatDate = (dateStr: string) => {
+  const formatDate = (dateStr: string | Date | undefined) => {
+    if (!dateStr) return '';
     try {
       const date = new Date(dateStr);
       return date.toLocaleDateString(undefined, {
