@@ -5,7 +5,7 @@
 - Backend: Express + TypeScript
 - DB/Auth/Realtime: Supabase + Prisma
 
-## Sj
+## Sj jah
 ## 1 2 3 4 5 6 7 8 9 0 11 1 8 28 11  11
             
 
