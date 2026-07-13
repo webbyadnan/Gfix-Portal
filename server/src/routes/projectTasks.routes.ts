@@ -7,6 +7,7 @@ import {
   rejectProjectTask,
   getProjectTaskComments,
   createProjectTaskComment,
+  toggleProjectTaskCommentReaction,
   getProjectTaskAttachments,
   uploadProjectTaskAttachment,
   addProjectTaskDriveLink,
@@ -29,6 +30,7 @@ router.patch('/:taskId/reject',                 rejectProjectTask);
 // Comments
 router.get('/:taskId/comments',                 getProjectTaskComments);
 router.post('/:taskId/comments',                createProjectTaskComment);
+router.patch('/:taskId/comments/:commentId/react', toggleProjectTaskCommentReaction);
 
 // Attachments
 router.get('/:taskId/attachments',              getProjectTaskAttachments);

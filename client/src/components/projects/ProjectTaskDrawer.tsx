@@ -19,6 +19,7 @@ import { GAvatar } from '../ui/GAvatar';
 import { GBadge } from '../ui/GBadge';
 import { GSpinner } from '../ui/GSpinner';
 import { getApiErrorMessage } from '../../lib/apiError';
+import { CommentThread } from '../tasks/CommentThread';
 
 // ─── Status helpers ──────────────────────────────────────────────────────────
 const STATUS_LABEL: Record<string, string> = {
@@ -38,9 +39,6 @@ const NEXT_ACTION: Partial<Record<string, { label: string; next: ProjectTaskFull
 function formatDate(iso: string | null | undefined) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-function getInitials(name: string) {
-  return name.split(' ').slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 }
 
 // ─── Attachment Item ─────────────────────────────────────────────────────────
@@ -141,7 +139,6 @@ export function ProjectTaskDrawer({
   const qc = useQueryClient();
   const toast = useToast();
 
-  const [commentBody, setCommentBody] = useState('');
   const [driveLinkName, setDriveLinkName] = useState('');
   const [driveLinkUrl, setDriveLinkUrl] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -178,9 +175,10 @@ export function ProjectTaskDrawer({
   });
 
   const commentMutation = useAppMutation({
-    mutationFn: (body: string) => projectTasksApi.createComment(taskId, body),
+    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) => 
+      projectTasksApi.createComment(taskId, body, replyToId),
     successMessage: 'Comment added!',
-    onSuccess: () => { setCommentBody(''); invalidate(); },
+    onSuccess: () => { invalidate(); },
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -448,44 +446,16 @@ export function ProjectTaskDrawer({
                   <Send size={11} /> Comments
                 </h4>
 
-                {task.comments.length > 0 ? (
-                  <div className="flex flex-col gap-3">
-                    {task.comments.map((c) => (
-                      <div key={c.id} className="flex gap-2.5">
-                        <div className="w-7 h-7 rounded-full bg-[var(--accent)] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                          {c.author ? getInitials(c.author.name) : '?'}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-baseline gap-2 mb-0.5">
-                            <span className="text-[11px] font-bold text-[var(--text-primary)]">{c.author?.name ?? 'Unknown'}</span>
-                            <span className="text-[10px] text-[var(--text-tertiary)] font-mono">{formatDate(c.createdAt)}</span>
-                          </div>
-                          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">{c.body}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-[var(--text-tertiary)] italic">No comments yet.</p>
-                )}
-
-                {/* Add comment */}
-                <div className="flex gap-2 mt-1">
-                  <textarea
-                    placeholder="Add a comment…"
-                    value={commentBody}
-                    onChange={(e) => setCommentBody(e.target.value)}
-                    rows={2}
-                    className="flex-1 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] resize-none focus:outline-none focus:border-[var(--accent)]"
-                  />
-                  <button
-                    onClick={() => commentMutation.mutate(commentBody)}
-                    disabled={!commentBody.trim() || commentMutation.isPending}
-                    className="w-9 h-9 shrink-0 self-end rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex items-center justify-center transition-colors disabled:opacity-50"
-                  >
-                    {commentMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-                  </button>
-                </div>
+                <CommentThread
+                  comments={task.comments ?? []}
+                  currentUserId={currentUserId}
+                  isSubmitting={commentMutation.isPending}
+                  onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
+                  onToggleReaction={async (commentId, emoji) => {
+                    await projectTasksApi.toggleReaction(taskId, commentId, emoji);
+                    invalidate();
+                  }}
+                />
               </div>
             </>
           )}

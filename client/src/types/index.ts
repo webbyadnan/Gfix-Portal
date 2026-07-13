@@ -59,6 +59,8 @@ export interface TaskComment {
   author?: Pick<User, 'id' | 'name' | 'avatarUrl'>;
   body: string;
   createdAt: string;
+  replyToId?: string | null;
+  reactions?: Record<string, string[]> | null;
 }
 
 export interface Attendance {

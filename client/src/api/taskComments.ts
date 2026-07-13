@@ -7,8 +7,13 @@ export const taskCommentsApi = {
     return data;
   },
 
-  createComment: async (taskId: string, body: string): Promise<TaskComment> => {
-    const { data } = await apiClient.post<TaskComment>(`/api/tasks/${taskId}/comments`, { body });
+  createComment: async (taskId: string, body: string, replyToId?: string): Promise<TaskComment> => {
+    const { data } = await apiClient.post<TaskComment>(`/api/tasks/${taskId}/comments`, { body, replyToId });
+    return data;
+  },
+
+  toggleReaction: async (taskId: string, commentId: string, emoji: string): Promise<TaskComment> => {
+    const { data } = await apiClient.patch<TaskComment>(`/api/tasks/${taskId}/comments/${commentId}/react`, { emoji });
     return data;
   },
 };

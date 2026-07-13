@@ -13,6 +13,8 @@ import { getApiErrorMessage } from '../../lib/apiError';
 import { ceoTasksApi } from '../../api/ceoTasks';
 import { taskCommentsApi } from '../../api/taskComments';
 import { taskAttachmentsApi } from '../../api/taskAttachments';
+import { useAuth } from '../../hooks/useAuth';
+import { CommentThread } from '../../components/tasks/CommentThread';
 import type { Task } from '../../types';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GSpinner } from '../../components/ui/GSpinner';
@@ -33,9 +35,6 @@ const STEPS: Task['status'][] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DON
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
-}
-function getInitials(name: string) {
-  return name.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('');
 }
 
 // ── Not-found ─────────────────────────────────────────────────────────────────
@@ -60,7 +59,7 @@ export default function CeoTaskDetail() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
   const toast = useToast();
-  const [commentBody,   setCommentBody]   = useState('');
+  const { user: authUser } = useAuth();
   const [driveLinkName, setDriveLinkName] = useState('');
   const [driveLinkUrl,  setDriveLinkUrl]  = useState('');
   const [uploading,     setUploading]     = useState(false);
@@ -72,9 +71,10 @@ export default function CeoTaskDetail() {
   });
 
   const commentMutation = useAppMutation({
-    mutationFn: (body: string) => taskCommentsApi.createComment(id!, body),
+    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) => 
+      taskCommentsApi.createComment(id!, body, replyToId),
     successMessage: 'Comment added!',
-    onSuccess: () => { setCommentBody(''); qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] }); },
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -219,28 +219,16 @@ export default function CeoTaskDetail() {
             <div className="task-panel">
               <div className="task-panel__head">Comments</div>
               <div className="task-panel__body">
-                {task.comments && task.comments.length > 0 ? (
-                  <div className="comment-list">
-                    {task.comments.map((c) => (
-                      <div key={c.id} className="comment-row">
-                        <div className="comment-avatar">{c.author ? getInitials(c.author.name) : '?'}</div>
-                        <div className="comment-content">
-                          <div className="comment-meta">
-                            <span className="comment-name">{c.author?.name ?? 'Unknown'}</span>
-                            <span className="comment-time">{formatDate(c.createdAt)}</span>
-                          </div>
-                          <p className="comment-body">{c.body}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No comments yet.</p>}
-                <div className="comment-input-row">
-                  <textarea placeholder="Add a comment…" value={commentBody} onChange={(e) => setCommentBody(e.target.value)} rows={2} />
-                  <button className="comment-send-btn" onClick={() => commentMutation.mutate(commentBody)} disabled={!commentBody.trim() || commentMutation.isPending}>
-                    {commentMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                  </button>
-                </div>
+                <CommentThread
+                  comments={task.comments ?? []}
+                  currentUserId={authUser?.id ?? ''}
+                  isSubmitting={commentMutation.isPending}
+                  onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
+                  onToggleReaction={async (commentId, emoji) => {
+                    await taskCommentsApi.toggleReaction(task.id, commentId, emoji);
+                    qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
+                  }}
+                />
               </div>
             </div>
 

@@ -186,10 +186,14 @@ model TaskComment {
   taskId    String
   authorId  String
   body      String
+  replyToId String?
+  reactions Json?    // structure: { [emoji]: string[] } (array of userIds)
   createdAt DateTime @default(now())
 
-  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  author    User     @relation(fields: [authorId], references: [id])
+  task      Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id])
+  replyTo   TaskComment?  @relation("TaskCommentReply", fields: [replyToId], references: [id], onDelete: Cascade)
+  replies   TaskComment[] @relation("TaskCommentReply")
 
   @@map("task_comments")
 }
@@ -437,10 +441,14 @@ model ProjectTaskComment {
   taskId     String
   authorId   String
   body       String
+  replyToId  String?
+  reactions  Json?       // structure: { [emoji]: string[] } (array of userIds)
   createdAt  DateTime    @default(now())
 
   task       ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
   author     User        @relation(fields: [authorId], references: [id])
+  replyTo    ProjectTaskComment?  @relation("ProjectTaskCommentReply", fields: [replyToId], references: [id], onDelete: Cascade)
+  replies    ProjectTaskComment[] @relation("ProjectTaskCommentReply")
 
   @@map("project_task_comments")
 }

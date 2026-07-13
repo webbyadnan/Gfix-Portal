@@ -11,6 +11,8 @@ import { leaderTaskDetailApi, type UpdateTaskPayload, type Priority } from '../.
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { taskCommentsApi } from '../../api/taskComments';
 import { taskAttachmentsApi } from '../../api/taskAttachments';
+import { useAuth } from '../../hooks/useAuth';
+import { CommentThread } from '../../components/tasks/CommentThread';
 import type { TaskStatus } from '../../api/leaderTasks';
 import { GStatusBadge } from '../../components/ui/GStatusBadge';
 import { GSpinner } from '../../components/ui/GSpinner';
@@ -95,10 +97,13 @@ export default function LeaderTaskDetail() {
     onError: (err: unknown) => { const msg = getApiErrorMessage(err, 'Failed to save.'); setSaveError(msg); toast.error(msg); },
   });
 
+  const { user: authUser } = useAuth();
+
   const commentMutation = useAppMutation({
-    mutationFn: (body: string) => taskCommentsApi.createComment(id!, body),
+    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) => 
+      taskCommentsApi.createComment(id!, body, replyToId),
     successMessage: 'Comment added!',
-    onSuccess: () => { setCommentBody(''); qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] }); },
   });
 
   const approveMutation = useAppMutation({
@@ -334,28 +339,16 @@ export default function LeaderTaskDetail() {
             <div className="task-panel">
               <div className="task-panel__head">Comments</div>
               <div className="task-panel__body">
-                {comments && comments.length > 0 ? (
-                  <div className="comment-list">
-                    {comments.map((c) => (
-                      <div key={c.id} className="comment-row">
-                        <div className="comment-avatar">{c.author ? getInitials(c.author.name) : '?'}</div>
-                        <div className="comment-content">
-                          <div className="comment-meta">
-                            <span className="comment-name">{c.author?.name ?? 'Unknown'}</span>
-                            <span className="comment-time">{formatDate(c.createdAt)}</span>
-                          </div>
-                          <p className="comment-body">{c.body}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No comments yet.</p>}
-                <div className="comment-input-row">
-                  <textarea placeholder="Add a comment…" value={commentBody} onChange={(e) => setCommentBody(e.target.value)} rows={2} />
-                  <button className="comment-send-btn" onClick={() => commentMutation.mutate(commentBody)} disabled={!commentBody.trim() || commentMutation.isPending}>
-                    {commentMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                  </button>
-                </div>
+                <CommentThread
+                  comments={comments ?? []}
+                  currentUserId={authUser?.id ?? ''}
+                  isSubmitting={commentMutation.isPending}
+                  onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
+                  onToggleReaction={async (commentId, emoji) => {
+                    await taskCommentsApi.toggleReaction(id!, commentId, emoji);
+                    qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
+                  }}
+                />
               </div>
             </div>
 

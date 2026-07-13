@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -107,6 +108,17 @@ export function RichTextEditor({ content, onChange, placeholder = 'Write somethi
       },
     },
   });
+
+  useEffect(() => {
+    if (!editor) return;
+    const currentHTML = editor.getHTML();
+    if (content !== currentHTML) {
+      if (content === '' && (currentHTML === '<p></p>' || editor.isEmpty)) {
+        return;
+      }
+      editor.commands.setContent(content);
+    }
+  }, [content, editor]);
 
   return (
     <div className={`tiptap-wrapper ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>

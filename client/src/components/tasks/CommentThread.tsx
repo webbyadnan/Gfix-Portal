@@ -1,0 +1,287 @@
+import React, { useState } from 'react';
+import { Smile, MessageSquare, CornerDownRight, X, Loader2, Send } from 'lucide-react';
+
+interface CommentAuthor {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
+interface CommentData {
+  id: string;
+  taskId: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+  author?: CommentAuthor;
+  replyToId?: string | null;
+  reactions?: Record<string, string[]> | null; // emoji -> list of userIds
+}
+
+interface CommentThreadProps {
+  comments: CommentData[];
+  currentUserId: string;
+  onSubmitComment: (body: string, replyToId?: string) => void | Promise<void>;
+  onToggleReaction: (commentId: string, emoji: string) => void | Promise<void>;
+  isSubmitting: boolean;
+}
+
+const EMOJIS = ['👍', '❤️', '😄', '🎉', '🚀'];
+
+export function CommentThread({
+  comments,
+  currentUserId,
+  onSubmitComment,
+  onToggleReaction,
+  isSubmitting
+}: CommentThreadProps) {
+  const [commentBody, setCommentBody] = useState('');
+  const [replyTo, setReplyTo] = useState<CommentData | null>(null);
+  const [showEmojiPickerFor, setShowEmojiPickerFor] = useState<string | null>(null);
+
+  const getInitials = (name?: string) => {
+    if (!name) return '?';
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .substring(0, 2)
+      .toUpperCase();
+  };
+
+  const formatDate = (dateStr: string) => {
+    try {
+      const date = new Date(dateStr);
+      return date.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return '';
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!commentBody.trim()) return;
+    try {
+      await onSubmitComment(commentBody.trim(), replyTo?.id);
+      setCommentBody('');
+      setReplyTo(null);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Group comments into map for fast lookup
+  const commentMap = new Map<string, CommentData>();
+  comments.forEach((c) => commentMap.set(c.id, c));
+
+  // Top level comments (either no replyToId, or the parent comment doesn't exist in comments array anymore)
+  const topLevelComments = comments.filter((c) => !c.replyToId || !commentMap.has(c.replyToId));
+  
+  // Child comments grouped by their parent ID
+  const repliesMap = new Map<string, CommentData[]>();
+  comments.forEach((c) => {
+    if (c.replyToId) {
+      const parentId = c.replyToId;
+      const list = repliesMap.get(parentId) || [];
+      list.push(c);
+      repliesMap.set(parentId, list);
+    }
+  });
+
+  const renderComment = (c: CommentData, isReply = false) => {
+    const reactions = c.reactions || {};
+    const hasReactions = Object.keys(reactions).length > 0;
+    
+    return (
+      <div key={c.id} className={`flex gap-3 group relative ${isReply ? 'pl-8 border-l-2 border-slate-100 dark:border-slate-800/60 mt-3.5' : 'mt-5 first:mt-0'}`}>
+        {/* Avatar */}
+        <div className="flex-shrink-0">
+          {c.author?.avatarUrl ? (
+            <img 
+              src={c.author.avatarUrl} 
+              alt={c.author.name} 
+              className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-800"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xs font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+              {getInitials(c.author?.name)}
+            </div>
+          )}
+        </div>
+
+        {/* Bubble & details */}
+        <div className="flex-1 space-y-1">
+          <div className="flex items-baseline gap-2">
+            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              {c.author?.name ?? 'Unknown'}
+            </span>
+            <span className="text-[10px] text-slate-400 dark:text-slate-500">
+              {formatDate(c.createdAt)}
+            </span>
+          </div>
+
+          <div className="bg-slate-50/50 dark:bg-slate-900/30 rounded-xl p-3 border border-slate-100/50 dark:border-slate-800/40">
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+              {c.body}
+            </p>
+          </div>
+
+          {/* Action row & Reactions */}
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px]">
+            {/* Render reaction badges */}
+            {hasReactions && (
+              <div className="flex items-center gap-1">
+                {Object.entries(reactions).map(([emoji, userIds]) => {
+                  const hasReacted = userIds.includes(currentUserId);
+                  return (
+                    <button
+                      key={emoji}
+                      onClick={() => onToggleReaction(c.id, emoji)}
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] transition-all ${
+                        hasReacted 
+                          ? 'bg-[#ff8a3d]/10 border-[#ff8a3d] text-[#ff8a3d]' 
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <span>{emoji}</span>
+                      <span className="font-semibold">{userIds.length}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Quick action buttons */}
+            <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+              {/* Add Reaction Button */}
+              <div className="relative">
+                <button
+                  onClick={() => setShowEmojiPickerFor(showEmojiPickerFor === c.id ? null : c.id)}
+                  className="flex items-center gap-0.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors p-0.5"
+                  title="React"
+                >
+                  <Smile size={12} />
+                  <span>React</span>
+                </button>
+
+                {showEmojiPickerFor === c.id && (
+                  <>
+                    {/* Backdrop */}
+                    <div 
+                      className="fixed inset-0 z-40" 
+                      onClick={() => setShowEmojiPickerFor(null)}
+                    />
+                    {/* Picker box */}
+                    <div className="absolute left-0 bottom-full mb-1.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 shadow-lg flex gap-1 z-50 animate-in fade-in slide-in-from-bottom-1 duration-150">
+                      {EMOJIS.map((emoji) => {
+                        const userIds = reactions[emoji] || [];
+                        const hasReacted = userIds.includes(currentUserId);
+                        return (
+                          <button
+                            key={emoji}
+                            onClick={() => {
+                              onToggleReaction(c.id, emoji);
+                              setShowEmojiPickerFor(null);
+                            }}
+                            className={`w-6 h-6 flex items-center justify-center rounded text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${
+                              hasReacted ? 'bg-[#ff8a3d]/10' : ''
+                            }`}
+                          >
+                            {emoji}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Reply Button */}
+              {!isReply && (
+                <button
+                  onClick={() => setReplyTo(c)}
+                  className="flex items-center gap-0.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors p-0.5"
+                  title="Reply"
+                >
+                  <MessageSquare size={12} />
+                  <span>Reply</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Render child comments recursively (limit to 1 level of visual nesting) */}
+          {!isReply && (
+            <div className="space-y-1">
+              {repliesMap.get(c.id)?.map((reply) => renderComment(reply, true))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Comments List */}
+      <div className="max-h-[380px] overflow-y-auto pr-1">
+        {topLevelComments.length > 0 ? (
+          <div className="divide-y divide-slate-100/50 dark:divide-slate-800/40">
+            {topLevelComments.map((c) => renderComment(c))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400 dark:text-slate-500 italic py-2">No comments yet.</p>
+        )}
+      </div>
+
+      {/* Input area */}
+      <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800/60">
+        {replyTo && (
+          <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-100 dark:border-slate-800 text-xs">
+            <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
+              <CornerDownRight size={12} />
+              Replying to <strong className="text-slate-700 dark:text-slate-300">{replyTo.author?.name}</strong>
+            </span>
+            <button 
+              onClick={() => setReplyTo(null)}
+              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-end gap-2 relative">
+          <textarea
+            placeholder={replyTo ? "Write a reply…" : "Add a comment…"}
+            value={commentBody}
+            onChange={(e) => setCommentBody(e.target.value)}
+            rows={2}
+            className="w-full text-xs bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 pr-10 focus:ring-1 focus:ring-[#ff8a3d] focus:border-[#ff8a3d] outline-none resize-none transition-all dark:text-slate-200"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
+          />
+          <button
+            onClick={handleSubmit}
+            disabled={!commentBody.trim() || isSubmitting}
+            className="absolute right-2 bottom-2 p-1.5 rounded-md bg-[#ff8a3d] text-white disabled:opacity-40 hover:bg-[#e0752d] transition-colors"
+          >
+            {isSubmitting ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Send size={13} />
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

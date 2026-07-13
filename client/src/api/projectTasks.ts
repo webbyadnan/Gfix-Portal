@@ -7,6 +7,8 @@ export interface ProjectTaskComment {
   body: string;
   createdAt: string;
   author: { id: string; name: string; avatarUrl: string | null };
+  replyToId?: string | null;
+  reactions?: Record<string, string[]> | null;
 }
 
 export interface ProjectTaskAttachment {
@@ -65,8 +67,13 @@ export const projectTasksApi = {
     return data;
   },
 
-  createComment: async (taskId: string, body: string): Promise<ProjectTaskComment> => {
-    const { data } = await apiClient.post<ProjectTaskComment>(`/api/project-tasks/${taskId}/comments`, { body });
+  createComment: async (taskId: string, body: string, replyToId?: string): Promise<ProjectTaskComment> => {
+    const { data } = await apiClient.post<ProjectTaskComment>(`/api/project-tasks/${taskId}/comments`, { body, replyToId });
+    return data;
+  },
+
+  toggleReaction: async (taskId: string, commentId: string, emoji: string): Promise<ProjectTaskComment> => {
+    const { data } = await apiClient.patch<ProjectTaskComment>(`/api/project-tasks/${taskId}/comments/${commentId}/react`, { emoji });
     return data;
   },
 
