@@ -8,7 +8,7 @@ export default function TeamChatPage() {
       <Sidebar />
       <div className="main-content">
         <Topbar title="Chat" />
-        <main className="page-area" style={{ padding: 0, overflow: 'hidden' }}>
+        <main className="page-area" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           <ConversationChat basePath="/team/chat" />
         </main>
       </div>

@@ -8,7 +8,7 @@ export default function LeaderChatPage() {
       <Sidebar />
       <div className="main-content">
         <Topbar title="Chat" />
-        <main className="page-area" style={{ padding: 0, overflow: 'hidden' }}>
+        <main className="page-area" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           <ConversationChat basePath="/leader/chat" />
         </main>
       </div>

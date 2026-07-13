@@ -264,6 +264,13 @@ export function initSocket(server: HttpServer) {
 }
 
 export function getIO() {
-  if (!io) throw new Error('Socket.io not initialized!');
+  if (!io) {
+    return {
+      to: () => ({
+        emit: () => {}
+      }),
+      emit: () => {}
+    } as any;
+  }
   return io;
 }

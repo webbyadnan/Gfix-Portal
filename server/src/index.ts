@@ -85,10 +85,10 @@ app.use('/api/project-tasks', projectTasksRoutes);
 app.use('/api/conversations', conversationRoutes);
 
 import http from 'http';
-import { initSocket } from './socket';
+// import { initSocket } from './socket';
 
 const server = http.createServer(app);
-initSocket(server);
+// initSocket(server); // Disabled in favor of Supabase Realtime
 
 // ── Health check (after socket init so it's registered) ────
 app.get('/health', (_req, res) => {
@@ -97,7 +97,7 @@ app.get('/health', (_req, res) => {
 
 // ── Start ───────────────────────────────────────────────────
 server.listen(PORT, () => {
-  console.log(`GFix Portal API & Socket.io running on port ${PORT} [${isProd ? 'production' : 'development'}]`);
+  console.log(`GFix Portal API running on port ${PORT} [${isProd ? 'production' : 'development'}]`);
 });
 
 export default app;

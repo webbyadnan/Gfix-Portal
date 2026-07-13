@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Send, MessageSquare, ArrowLeft, X, Users, MessageCircle } from 'lucide-react';
+import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Lock } from 'lucide-react';
 import { conversationsApi, type Conversation, type MessageData } from '../../api/conversations';
 import { chatApi, type MessageableUser } from '../../api/chat';
 import { useChat } from '../../context/SocketContext';
@@ -10,358 +10,577 @@ import { GAvatar } from '../ui/GAvatar';
 import { useToast } from '../ui/Toast';
 import './ConversationChat.css';
 
-function relativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'now';
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  return `${Math.floor(hrs / 24)}d`;
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function relativeTime(iso: string) {
+  const ms = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d}d`;
+  return new Date(iso).toLocaleDateString([], { day: '2-digit', month: 'short' });
 }
 
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function dayLabel(iso: string) {
+  const d = new Date(iso), now = new Date();
+  const yest = new Date(now); yest.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return 'Today';
+  if (d.toDateString() === yest.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function sortAndGroupByDay(msgs: MessageData[]) {
+  // Sort chronologically first — critical to avoid duplicate date separators
+  const sorted = [...msgs].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
+  const result: { label: string; items: MessageData[] }[] = [];
+  let last = '';
+  for (const m of sorted) {
+    const lbl = dayLabel(m.createdAt);
+    if (lbl !== last) { result.push({ label: lbl, items: [] }); last = lbl; }
+    result[result.length - 1].items.push(m);
+  }
+  return result;
+}
+
+// ─── Bubble ──────────────────────────────────────────────────────────────────
+
+const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+interface BubbleProps {
+  msg: MessageData;
+  isSelf: boolean;
+  showName: boolean;
+  onReply: (m: MessageData) => void;
+  pending?: boolean;
+  userId: string;
+}
+const Bubble = memo(({ msg, isSelf, showName, onReply, pending, userId }: BubbleProps) => {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [reactions, setReactions] = useState<Record<string, string[]>>({});
+
+  const handleReact = (emoji: string) => {
+    setPickerOpen(false);
+    setReactions(prev => {
+      const users = prev[emoji] ?? [];
+      const already = users.includes(userId);
+      return {
+        ...prev,
+        [emoji]: already ? users.filter(u => u !== userId) : [...users, userId],
+      };
+    });
+  };
+
+  const reactionEntries = Object.entries(reactions).filter(([, users]) => users.length > 0);
+
+  return (
+    <div className={`wc-row ${isSelf ? 'wc-row--self' : ''}`}>
+      <div className={`wc-bubble ${isSelf ? 'wc-bubble--self' : ''} ${pending ? 'wc-bubble--pending' : ''}`}>
+        {showName && !isSelf && msg.sender?.name && (
+          <span className="wc-sender">{msg.sender.name}</span>
+        )}
+        {msg.replyTo && (
+          <div className="wc-quote">
+            <span className="wc-quote__sender">
+              {msg.replyTo.senderId === userId ? 'You' : 'Reply'}
+            </span>
+            <span className="wc-quote__text">{msg.replyTo.content}</span>
+          </div>
+        )}
+        {msg.content && <p className="wc-text">{msg.content}</p>}
+        {msg.attachments?.map((a, i) => (
+          <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="wc-file">
+            <Paperclip size={12} />{a.name}
+          </a>
+        ))}
+        <div className="wc-meta">
+          <span className="wc-time">{fmtTime(msg.createdAt)}</span>
+          {isSelf && <span className="wc-tick">{pending ? '🕐' : '✓✓'}</span>}
+        </div>
+
+        {/* Reaction chips */}
+        {reactionEntries.length > 0 && (
+          <div className="wc-reactions">
+            {reactionEntries.map(([emoji, users]) => (
+              <button
+                key={emoji}
+                className={`wc-reaction-chip ${users.includes(userId) ? 'wc-reaction-chip--mine' : ''}`}
+                onClick={() => handleReact(emoji)}
+              >
+                {emoji}
+                {users.length > 1 && <span className="wc-reaction-chip__count">{users.length}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Reaction picker */}
+        {pickerOpen && (
+          <div className="wc-picker">
+            {QUICK_EMOJIS.map(e => (
+              <button key={e} onClick={() => handleReact(e)}>{e}</button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Emoji trigger button (hover) */}
+      {!pending && (
+        <button
+          className="wc-picker-trigger"
+          onClick={() => setPickerOpen(o => !o)}
+          title="React"
+        >😊</button>
+      )}
+      <button className="wc-reply-btn" onClick={() => onReply(msg)} title="Reply">↩</button>
+    </div>
+  );
+});
+
+
+// ─── Confirm Dialog ──────────────────────────────────────────────────────────
+
+function Confirm({ onOk, onCancel }: { onOk: () => void; onCancel: () => void }) {
+  return (
+    <div className="wc-overlay" onClick={onCancel}>
+      <div className="wc-dialog" onClick={e => e.stopPropagation()}>
+        <h4>Clear all messages?</h4>
+        <p>This permanently deletes every message in this conversation. Cannot be undone.</p>
+        <div className="wc-dialog__btns">
+          <button className="wc-btn wc-btn--ghost" onClick={onCancel}>Cancel</button>
+          <button className="wc-btn wc-btn--danger" onClick={onOk}>Clear Chat</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main ─────────────────────────────────────────────────────────────────────
+
+interface OptMsg extends MessageData { _tmp: true }
+
 export default function ConversationChat({ basePath }: { basePath: string }) {
-  const { channelId: conversationId } = useParams<{ channelId: string }>();
-  const navigate = useNavigate();
+  const { channelId: convId } = useParams<{ channelId: string }>();
+  const nav = useNavigate();
   const qc = useQueryClient();
   const { user } = useAuth();
   const { chatSend, chatTyping, chatMarkRead, typingUsers } = useChat();
   const toast = useToast();
 
   const [text, setText] = useState('');
-  const [messages, setMessages] = useState<MessageData[]>([]);
-  const [replyTo, setReplyTo] = useState<{ id: string; senderId: string; content: string } | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const listRef = useRef<HTMLDivElement>(null);
-  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [replyTo, setReplyTo] = useState<MessageData | null>(null);
+  const [q, setQ] = useState('');
+  const [showContacts, setShowContacts] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [optMsgs, setOptMsgs] = useState<OptMsg[]>([]);
 
-  const { data: members } = useQuery({
-    queryKey: ['chat-members'],
-    queryFn: chatApi.getMessageableUsers,
-    staleTime: 30000,
-  });
+  const msgListRef = useRef<HTMLDivElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  const atBottom = useRef(true);
+  const typingT = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const filteredMembers = (members ?? []).filter((m: MessageableUser) => {
-    if (!searchQuery) return true;
-    return m.name.toLowerCase().includes(searchQuery.toLowerCase());
-  });
-
-  const { data: convList } = useQuery({
+  // ── Queries ───────────────────────────────────────────────────
+  const { data: convListRes, isLoading: convListLoading } = useQuery({
     queryKey: ['conversations'],
     queryFn: conversationsApi.getList,
     refetchInterval: 15000,
+    staleTime: 8000,
   });
 
-  const selectedConvFromList = conversationId
-    ? convList?.data?.find((c: Conversation) => c.id === conversationId)
-    : undefined;
 
-  const shouldFetchActiveConv = !!conversationId && (!selectedConvFromList || (!selectedConvFromList.otherUsers?.length && selectedConvFromList.type !== 'department'));
-  const { data: activeConvData } = useQuery({
-    queryKey: ['conversation', conversationId],
-    queryFn: () => conversationsApi.getById(conversationId!),
-    enabled: shouldFetchActiveConv,
-    staleTime: 30000,
+  const { data: membersRaw } = useQuery({
+    queryKey: ['chat-members'],
+    queryFn: chatApi.getMessageableUsers,
+    staleTime: 60000,
   });
 
-  const activeConv = selectedConvFromList ?? activeConvData?.data;
-
-  const { data: messagesData } = useQuery({
-    queryKey: ['conversation-messages', conversationId],
-    queryFn: () => conversationsApi.getMessages(conversationId!),
-    enabled: !!conversationId,
+  const { data: msgsRes, isLoading: msgsLoading, isFetching: msgsFetching } = useQuery({
+    queryKey: ['conversation-messages', convId],
+    queryFn: () => conversationsApi.getMessages(convId!),
+    enabled: !!convId,
+    staleTime: Infinity,
+    gcTime: 5 * 60000,
   });
 
-  useEffect(() => {
-    if (messagesData?.data?.messages) {
-      setMessages(messagesData.data.messages);
-    }
-  }, [messagesData]);
+  // ── Derived data ──────────────────────────────────────────────
+  // convListRes is an AxiosResponse — .data is the array
+  const convArr: Conversation[] = convListRes?.data ?? [];
+  // membersRaw: chatApi.getMessageableUsers already unwraps .data inside the fn
+  const memberArr: MessageableUser[] = Array.isArray(membersRaw) ? membersRaw : [];
 
-  useEffect(() => {
-    if (conversationId && activeConv) {
-      chatMarkRead(conversationId);
-    }
-  }, [conversationId, activeConv, chatMarkRead]);
+  const activeConv = useMemo(() => convArr.find(c => c.id === convId), [convArr, convId]);
 
+  // msgsRes is an AxiosResponse — .data.messages is the array
+  const serverMsgs: MessageData[] = msgsRes?.data?.messages ?? [];
+
+  const allMsgs = useMemo(() => {
+    // Remove optimistic msgs that have been confirmed by the server:
+    // Match by senderId + content + same conversation (real ID is a CUID, not tmp-*)
+    const fresh = optMsgs.filter(opt =>
+      !serverMsgs.some(
+        m =>
+          m.senderId === opt.senderId &&
+          m.content === opt.content &&
+          m.conversationId === opt.conversationId
+      )
+    );
+    return [...serverMsgs, ...fresh];
+  }, [serverMsgs, optMsgs]);
+
+  const groups = useMemo(() => sortAndGroupByDay(allMsgs), [allMsgs]);
+
+  const isDept = activeConv?.type === 'department';
+  const otherUser = !isDept ? activeConv?.otherUsers?.[0] : undefined;
+  const isTyping = convId && otherUser?.id ? typingUsers[`${convId}:${otherUser.id}`] : false;
+  const isCEO = user?.role === 'CEO' || user?.role === 'MD';
+
+  const filteredConvs = useMemo(() => {
+    const filtered = convArr.filter(c => {
+      if (!q) return true;
+      const name = c.otherUsers?.[0]?.name ?? c.department?.name ?? '';
+      return name.toLowerCase().includes(q.toLowerCase());
+    });
+    // Sort: conversations with messages first, then by updatedAt desc
+    return filtered.sort((a, b) => {
+      const ta = new Date(a.updatedAt).getTime();
+      const tb = new Date(b.updatedAt).getTime();
+      return tb - ta;
+    });
+  }, [convArr, q]);
+
+  const filteredMembers = useMemo(() =>
+    memberArr.filter(m => !q || m.name.toLowerCase().includes(q.toLowerCase())),
+    [memberArr, q]);
+
+  // ── Scroll ────────────────────────────────────────────────────
+  const scrollBot = useCallback((smooth = false) => {
+    msgListRef.current?.scrollTo({ top: msgListRef.current.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  }, []);
+
+  useEffect(() => { scrollBot(false); setOptMsgs([]); setReplyTo(null); setText(''); }, [convId, scrollBot]);
+  useEffect(() => { if (atBottom.current) scrollBot(true); }, [allMsgs.length, scrollBot]);
+
+  const onScroll = useCallback(() => {
+    if (!msgListRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = msgListRef.current;
+    atBottom.current = scrollHeight - scrollTop - clientHeight < 60;
+  }, []);
+
+  // ── Mark read ─────────────────────────────────────────────────
+  useEffect(() => { if (convId && activeConv) chatMarkRead(convId); }, [convId, activeConv, chatMarkRead]);
+
+  // ── Real-time handler ─────────────────────────────────────────
   useEffect(() => {
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
-      if (detail.conversationId === conversationId) {
-        setMessages(prev => {
-          const exists = prev.some(m => m.id === detail.message.id);
-          if (exists) return prev.map(m => m.id === detail.message.id ? detail.message : m);
-          return [...prev, detail.message];
-        });
-        qc.invalidateQueries({ queryKey: ['conversations'] });
-        setTimeout(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }), 50);
-      }
+      const { conversationId: cid, message } = (e as CustomEvent).detail;
+
+      qc.setQueryData(['conversation-messages', cid], (old: any) => {
+        const prev: MessageData[] = old?.data?.messages ?? [];
+        const exists = prev.some(m => m.id === message.id);
+        const updated = exists
+          ? prev.map(m => m.id === message.id ? message : m)
+          : [...prev, message];
+        if (old?.data) return { ...old, data: { ...old.data, messages: updated } };
+        return { data: { messages: updated, nextCursor: null } };
+      });
+
+      // Clear matching optimistic messages (matched by content+sender, not tempId)
+      setOptMsgs(prev =>
+        prev.filter(
+          o =>
+            !(o.senderId === message.senderId &&
+              o.content === message.content &&
+              o.conversationId === message.conversationId)
+        )
+      );
     };
     window.addEventListener('chat:message', handler);
     return () => window.removeEventListener('chat:message', handler);
-  }, [conversationId, qc]);
+  }, [qc]);
 
-  const handleSend = useCallback(() => {
-    if (!conversationId || (!text.trim() && !replyTo)) return;
-    chatSend(conversationId, text.trim() || undefined, replyTo);
-    setText('');
-    setReplyTo(null);
-  }, [conversationId, text, replyTo, chatSend]);
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
+  // ── Input ─────────────────────────────────────────────────────
+  const onTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setText(e.target.value);
+    const el = e.target;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+    if (!convId) return;
+    chatTyping(convId, true);
+    if (typingT.current) clearTimeout(typingT.current);
+    typingT.current = setTimeout(() => chatTyping(convId, false), 1500);
   };
 
-  const handleTyping = (value: string) => {
-    setText(value);
-    if (!conversationId) return;
-    chatTyping(conversationId, true);
-    if (typingTimer.current) clearTimeout(typingTimer.current);
-    typingTimer.current = setTimeout(() => {
-      chatTyping(conversationId, false);
-    }, 1000);
+  const onSend = useCallback(() => {
+    if (!convId || !user) return;
+    const trimmed = text.trim();
+    if (!trimmed && !replyTo) return;
+
+    // Optimistic bubble
+    const tmp: OptMsg = {
+      _tmp: true, id: `tmp-${Date.now()}`, conversationId: convId,
+      senderId: user.id, content: trimmed || null, attachments: null,
+      replyTo: replyTo ? { id: replyTo.id, senderId: replyTo.senderId, content: replyTo.content ?? '' } : null,
+      deleted: false, deletedFor: [], createdAt: new Date().toISOString(),
+      sender: { id: user.id, name: user.name, avatarUrl: user.avatarUrl ?? null },
+    };
+    setOptMsgs(prev => [...prev, tmp]);
+    setText(''); setReplyTo(null);
+    if (taRef.current) taRef.current.style.height = 'auto';
+    atBottom.current = true;
+    setTimeout(() => scrollBot(true), 30);
+
+    // Send via SocketContext (which POSTs then dispatches chat:message)
+    chatSend(
+      convId, trimmed || undefined,
+      replyTo ? { id: replyTo.id, senderId: replyTo.senderId, content: replyTo.content ?? '' } : null
+    );
+  }, [convId, text, replyTo, user, chatSend, scrollBot]);
+
+  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
   };
 
-  const isDeptConv = activeConv?.type === 'department';
-  const otherUser = !isDeptConv ? activeConv?.otherUsers?.[0] : undefined;
-  const otherId = otherUser?.id;
-  const isTyping = conversationId && otherId ? typingUsers[`${conversationId}:${otherId}`] : false;
-
-  const startDm = async (participantId: string) => {
+  // ── Create DM ─────────────────────────────────────────────────
+  const startDm = useCallback(async (pid: string) => {
     try {
-      const conv = await conversationsApi.createOrGet(participantId);
+      const res = await conversationsApi.createOrGet(pid);
+      const conv = res.data;
       qc.setQueryData(['conversations'], (old: any) => {
-        if (!old?.data) return old;
-        const exists = old.data.find((c: Conversation) => c.id === conv.data.id);
-        if (exists) return old;
-        return { ...old, data: [conv.data, ...old.data] };
+        const list: Conversation[] = old?.data ?? (Array.isArray(old) ? old : []);
+        if (list.find(c => c.id === conv.id)) return old;
+        const updated = [conv, ...list];
+        return old?.data ? { ...old, data: updated } : updated;
       });
-      navigate(`${basePath}/${conv.data.id}`);
-    } catch {
-      toast.error('Could not start conversation. Make sure the server is running.');
-    }
-  };
+      setShowContacts(false);
+      nav(`${basePath}/${conv.id}`);
+    } catch { toast.error('Could not start conversation.'); }
+  }, [qc, nav, basePath, toast]);
 
-  const filteredConvs = (convList?.data ?? []).filter((conv: Conversation) => {
-    if (!searchQuery) return true;
-    const query = searchQuery.toLowerCase();
-    const userName = conv.otherUsers?.[0]?.name ?? '';
-    const deptName = conv.department?.name ?? '';
-    return userName.toLowerCase().includes(query) || deptName.toLowerCase().includes(query);
-  });
-
-  const deptConv = (convList?.data ?? []).find(c => c.type === 'department');
-  const userDeptId = user?.departmentId;
-  const showDeptContact = !!userDeptId;
-
-  const openDepartmentChat = async () => {
-    if (deptConv) {
-      navigate(`${basePath}/${deptConv.id}`);
-      return;
-    }
-    if (!userDeptId) return;
+  // ── Clear chat ────────────────────────────────────────────────
+  const doClear = useCallback(async () => {
+    if (!convId) return;
+    setConfirmClear(false);
     try {
-      const conv = await conversationsApi.createOrGetDepartment(userDeptId);
-      qc.setQueryData(['conversations'], (old: any) => {
-        if (!old?.data) return old;
-        const exists = old.data.find((c: Conversation) => c.id === conv.data.id);
-        if (exists) return old;
-        return { ...old, data: [conv.data, ...old.data] };
-      });
-      navigate(`${basePath}/${conv.data.id}`);
-    } catch {
-      toast.error('Could not open department chat.');
-    }
-  };
+      await conversationsApi.clearConversation(convId);
+      qc.setQueryData(['conversation-messages', convId], (old: any) =>
+        old?.data ? { ...old, data: { messages: [], nextCursor: null } } : { data: { messages: [], nextCursor: null } }
+      );
+      setOptMsgs([]);
+      qc.invalidateQueries({ queryKey: ['conversations'] });
+      toast.success('Conversation cleared');
+    } catch { toast.error('Failed to clear'); }
+  }, [convId, qc, toast]);
 
+  const isScreenLoading = convListLoading || (!!convId && msgsLoading);
+
+  // ─── Render ──────────────────────────────────────────────────
   return (
-    <div className="conv-chat">
-      <div className="conv-chat__sidebar">
-        <div className="conv-chat__sidebar-head">
-          <div className="conv-chat__sidebar-head-top">
-            <span>Chats</span>
+    <>
+      {confirmClear && <Confirm onOk={doClear} onCancel={() => setConfirmClear(false)} />}
+      <div className="wc">
+        {isScreenLoading && (
+          <div className="wc__onboard">
+            <MessageSquare className="wc__onboard-icon" size={48} strokeWidth={1.5} />
+            <div className="wc__onboard-text">GFix Chat</div>
+            <div className="wc__onboard-progress">
+              <div className="wc__onboard-bar" />
+            </div>
+            <div className="wc__onboard-footer">
+              <Lock size={10} style={{ display: 'inline', marginRight: 4 }} /> End-to-end encrypted. Secure & Fast.
+            </div>
           </div>
-          <div className="conv-chat__sidebar-search">
-            <Search size={14} />
-            <input
-              type="text"
-              placeholder="Search contacts or chats..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-            />
-          </div>
-        </div>
+        )}
 
-        <div className="conv-chat__sidebar-scroll">
 
-        <div className="conv-chat__members">
-          <div className="conv-chat__members-head">
-            <Users size={13} />
-            <span>Contacts</span>
+        {/* ── Sidebar ── */}
+        <aside className="wc__sidebar">
+          <div className="wc__sidebar-head">
+            <h2 className="wc__sidebar-title">Messages</h2>
+            <div className="wc__search">
+              <Search size={13} className="wc__search-icon" />
+              <input className="wc__search-input" placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
+            </div>
           </div>
-          {showDeptContact && (
+
+          <div className="wc__sidebar-scroll">
+            {/* New Chat button */}
             <button
-              className={`conv-chat__member ${deptConv?.id === conversationId ? 'conv-chat__conv--active' : ''}`}
-              onClick={openDepartmentChat}
+              className="wc__new-chat-btn"
+              onClick={() => setShowContacts(s => !s)}
             >
-              <div className="conv-chat__conv-avatar conv-chat__conv-avatar--dept" style={{ backgroundColor: deptConv?.department?.color || 'var(--accent)' }}>
-                <Users size={14} color="#fff" />
-              </div>
-              <div className="conv-chat__conv-info">
-                <div className="conv-chat__conv-name">{deptConv?.department?.name ?? deptConv?.name ?? 'Department'}</div>
-                <div className="conv-chat__conv-last">Group · {deptConv?.otherUsers?.length ?? 0} members</div>
-              </div>
-              <Users size={13} className="conv-chat__member-dm" />
+              <span>New Chat</span>
+              {showContacts ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
-          )}
-          {filteredMembers.length === 0 ? (
-            !showDeptContact && <div className="conv-chat__empty">No contacts found</div>
-          ) : (
-            filteredMembers.map((m: MessageableUser) => (
-              <button
-                key={m.id}
-                className="conv-chat__member"
-                onClick={() => startDm(m.id)}
-              >
-                <GAvatar size="sm" name={m.name} src={m.avatarUrl} />
-                <div className="conv-chat__conv-info">
-                  <div className="conv-chat__conv-name">{m.name}</div>
-                  <div className="conv-chat__conv-last">{m.department?.name ?? m.role}</div>
-                </div>
-                <MessageCircle size={13} className="conv-chat__member-dm" />
-              </button>
-            ))
-          )}
-        </div>
 
-        <div className="conv-chat__sidebar-divider" />
+            {/* Contacts dropdown */}
+            {showContacts && (
+              <div className="wc__contacts">
+                {filteredMembers.length === 0 && <p className="wc__empty">No contacts</p>}
+                {filteredMembers.map(m => (
+                  <button key={m.id} className="wc__contact-row" onClick={() => startDm(m.id)}>
+                    <GAvatar size="sm" name={m.name} src={m.avatarUrl} />
+                    <div className="wc__contact-info">
+                      <span className="wc__contact-name">{m.name}</span>
+                      <span className="wc__contact-role">{m.department?.name ?? m.role}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
 
-        <div className="conv-chat__sidebar-head-top" style={{ padding: '10px 16px 4px' }}>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Recent</span>
-        </div>
-        {filteredConvs.length === 0 ? (
-          <div className="conv-chat__empty">
-            {searchQuery ? 'No conversations match your search' : 'No conversations yet'}
+            <div className="wc__divider" />
+
+            {/* Conversation list */}
+            {filteredConvs.length === 0 && (
+              <p className="wc__empty">No recent conversations</p>
+            )}
+            {filteredConvs.map(conv => {
+              const dept = conv.type === 'department';
+              const ou = conv.otherUsers?.[0];
+              const unread = conv.unreadCount?.[user?.id ?? ''] ?? 0;
+              const last = conv.lastMessage;
+              const active = conv.id === convId;
+              return (
+                <button
+                  key={conv.id}
+                  className={`wc__conv-row ${active ? 'wc__conv-row--active' : ''}`}
+                  onClick={() => nav(`${basePath}/${conv.id}`)}
+                >
+                  {dept
+                    ? <div className="wc__dept-av" style={{ background: conv.department?.color ?? '#2563EB' }}><Users size={16} color="#fff" /></div>
+                    : <GAvatar size="sm" name={ou?.name ?? '?'} src={ou?.avatarUrl} />
+                  }
+                  <div className="wc__conv-info">
+                    <span className="wc__conv-name">
+                      {dept ? (conv.department?.name ?? conv.name ?? 'Group') : (ou?.name ?? 'Unknown')}
+                    </span>
+                    <span className={`wc__conv-last ${unread > 0 ? 'wc__conv-last--unread' : ''}`}>
+                      {last
+                        ? (last.senderId === user?.id
+                          ? `You: ${(last.content ?? '').slice(0, 35)}`
+                          : (last.content ?? '').slice(0, 35))
+                        : <span style={{fontStyle:'italic', opacity: 0.5}}>No messages yet</span>}
+                    </span>
+                  </div>
+                  <div className="wc__conv-meta">
+                    {last && <span className="wc__conv-time">{relativeTime(last.createdAt)}</span>}
+                    {unread > 0 && <span className="wc__badge">{unread > 99 ? '99+' : unread}</span>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* ── Right panel ── */}
+        {!convId ? (
+          <div className="wc__blank">
+            <MessageSquare size={56} strokeWidth={1} />
+            <h3>Select a conversation</h3>
+            <p>Click "New Chat" to start messaging someone, or pick a recent conversation.</p>
           </div>
         ) : (
-          filteredConvs.map((conv: Conversation) => {
-            const isDept = conv.type === 'department';
-            const ou = conv.otherUsers?.[0];
-            const lastMsg = conv.lastMessage as { content: string; senderId: string; createdAt: string } | null;
-            const unread = (conv.unreadCount as Record<string, number>)?.[user?.id ?? ''] ?? 0;
-            return (
-              <button
-                key={conv.id}
-                className={`conv-chat__conv ${conv.id === conversationId ? 'conv-chat__conv--active' : ''}`}
-                onClick={() => navigate(`${basePath}/${conv.id}`)}
-              >
-                {isDept ? (
-                  <div className="conv-chat__conv-avatar conv-chat__conv-avatar--dept" style={{ backgroundColor: conv.department?.color || 'var(--accent)' }}>
-                    <Users size={14} color="#fff" />
-                  </div>
-                ) : (
-                  <GAvatar size="sm" name={ou?.name ?? ''} src={ou?.avatarUrl} />
-                )}
-                <div className="conv-chat__conv-info">
-                  <div className="conv-chat__conv-name">{isDept ? (conv.department?.name ?? conv.name ?? 'Department') : (ou?.name ?? 'Unknown')}</div>
-                  <div className="conv-chat__conv-last">{lastMsg?.content ?? 'No messages yet'}</div>
-                </div>
-                <div className="conv-chat__conv-meta">
-                  {lastMsg && <span className="conv-chat__conv-time">{relativeTime(lastMsg.createdAt)}</span>}
-                  {unread > 0 && <span className="conv-chat__conv-badge">{unread}</span>}
-                </div>
-              </button>
-            );
-          }          )
-        )}
-      </div> {/* conv-chat__sidebar-scroll */}
-      </div>
-
-      {!conversationId ? (
-        <div className="conv-chat__select">
-          <div className="conv-chat__select-inner">
-            <MessageSquare size={32} opacity={0.3} />
-            <p>Select a conversation from the sidebar</p>
-          </div>
-        </div>
-      ) : (
-        <div className="conv-chat__messages-wrap">
-          <div className="conv-chat__header">
-            <button className="conv-chat__back" onClick={() => navigate(basePath)}>
-              <ArrowLeft size={16} />
-            </button>
-            <div className="conv-chat__header-info">
-              {isDeptConv ? (
-                <>
-                  <div className="conv-chat__conv-avatar conv-chat__conv-avatar--dept" style={{ backgroundColor: activeConv?.department?.color || 'var(--accent)' }}>
-                    <Users size={14} color="#fff" />
-                  </div>
-                  <span className="conv-chat__header-name">{activeConv?.department?.name ?? activeConv?.name ?? 'Department'}</span>
-                  <span className="conv-chat__header-meta">{activeConv?.otherUsers?.length ?? 0} members</span>
-                </>
-              ) : (
-                <>
-                  <GAvatar size="sm" name={otherUser?.name ?? ''} src={otherUser?.avatarUrl} />
-                  <span className="conv-chat__header-name">{otherUser?.name ?? 'Unknown'}</span>
-                  {isTyping && <span className="conv-chat__typing-indicator">typing...</span>}
-                </>
+          <main className="wc__window">
+            {/* Header */}
+            <div className="wc__header">
+              <button className="wc__back" onClick={() => nav(basePath)}><ArrowLeft size={18} /></button>
+              {isDept
+                ? <div className="wc__dept-av wc__dept-av--sm" style={{ background: activeConv?.department?.color ?? '#2563EB' }}><Users size={14} color="#fff" /></div>
+                : <GAvatar size="sm" name={otherUser?.name ?? '?'} src={otherUser?.avatarUrl} />
+              }
+              <div className="wc__header-info">
+                <span className="wc__header-name">
+                  {isDept ? (activeConv?.department?.name ?? activeConv?.name ?? 'Group') : (otherUser?.name ?? 'Unknown')}
+                </span>
+                <span className="wc__header-sub">
+                  {isDept
+                    ? `${activeConv?.participants?.length ?? 0} members`
+                    : isTyping ? 'typing…' : ''}
+                </span>
+              </div>
+              {isCEO && (
+                <button className="wc__icon-btn wc__icon-btn--danger" onClick={() => setConfirmClear(true)} title="Clear chat">
+                  <Trash2 size={16} />
+                </button>
               )}
             </div>
-          </div>
 
-          <div className="conv-chat__messages" ref={listRef}>
-            {messages.map(msg => (
-              <div key={msg.id} className={`conv-chat__msg ${msg.senderId === user?.id ? 'conv-chat__msg--self' : ''}`}>
-                {msg.replyTo && (
-                  <div className="conv-chat__reply-preview">
-                    <span className="conv-chat__reply-preview-name">{msg.replyTo.senderId === user?.id ? 'You' : 'User'}</span>
-                    <span className="conv-chat__reply-preview-body">{msg.replyTo.content}</span>
-                  </div>
-                )}
-                <div className="conv-chat__msg-bubble">
-                  {msg.content && <span>{msg.content}</span>}
-                  {msg.attachments?.map((att, i) => (
-                    <div key={i} className="conv-chat__msg-att">
-                      <a href={att.url} target="_blank" rel="noopener noreferrer">{att.name}</a>
+            {/* Messages area */}
+            <div className="wc__msgs-wrap">
+              {msgsLoading ? (
+                /* ── Loading skeleton ─ */
+                <div className="wc__skeleton-wrap">
+                  {[1, 2, 3, 4, 5, 6].map(i => (
+                    <div key={i} className={`wc__skel-row ${i % 2 === 0 ? 'wc__skel-row--self' : ''}`}>
+                      {i % 2 !== 0 && <div className="wc__skel-av" />}
+                      <div className="wc__skel-bubble" style={{ width: `${110 + (i * 37) % 120}px` }} />
                     </div>
                   ))}
-                  <div className="conv-chat__msg-time">{relativeTime(msg.createdAt)}</div>
                 </div>
-                <button
-                  className="conv-chat__reply-btn"
-                  onClick={() => setReplyTo({ id: msg.id, senderId: msg.senderId, content: msg.content ?? '' })}
-                  title="Reply"
-                >
-                  ↩
-                </button>
-              </div>
-            ))}
-          </div>
-
-          {replyTo && (
-            <div className="conv-chat__reply-bar">
-              <span>Replying to {replyTo.senderId === user?.id ? 'yourself' : 'user'}</span>
-              <button onClick={() => setReplyTo(null)}><X size={14} /></button>
+              ) : (
+                <div className="wc__msgs" ref={msgListRef} onScroll={onScroll}>
+                  {allMsgs.length === 0 && !msgsFetching && (
+                    <div className="wc__empty wc__empty--center">No messages yet. Say hello! 👋</div>
+                  )}
+                  {groups.map(g => (
+                    <div key={g.label} className="wc__day-group">
+                      <div className="wc__day-sep"><span>{g.label}</span></div>
+                      {g.items.map(msg => (
+                        <Bubble
+                          key={msg.id}
+                          msg={msg}
+                          isSelf={msg.senderId === user?.id}
+                          showName={isDept}
+                          onReply={setReplyTo}
+                          pending={!!(msg as OptMsg)._tmp}
+                          userId={user?.id ?? ''}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
 
-          <div className="conv-chat__input-wrap">
-            <input
-              className="conv-chat__input"
-              placeholder="Type a message..."
-              value={text}
-              onChange={e => handleTyping(e.target.value)}
-              onKeyDown={handleKeyDown}
-            />
-            <button className="conv-chat__send" onClick={handleSend} disabled={!text.trim() && !replyTo}>
-              <Send size={16} />
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+            {/* Reply bar */}
+            {replyTo && (
+              <div className="wc__reply-bar">
+                <div className="wc__reply-bar__body">
+                  <span className="wc__reply-bar__label">
+                    Replying to {replyTo.senderId === user?.id ? 'yourself' : (replyTo.sender?.name ?? 'User')}
+                  </span>
+                  <span className="wc__reply-bar__text">{replyTo.content}</span>
+                </div>
+                <button className="wc__icon-btn" onClick={() => setReplyTo(null)}><X size={14} /></button>
+              </div>
+            )}
+
+            {/* Input */}
+            <div className="wc__input-bar">
+              <textarea
+                ref={taRef}
+                className="wc__input"
+                placeholder="Type a message…"
+                rows={1}
+                value={text}
+                onChange={onTextChange}
+                onKeyDown={onKey}
+              />
+              <button className="wc__send" onClick={onSend} disabled={!text.trim() && !replyTo}>
+                <Send size={18} />
+              </button>
+            </div>
+          </main>
+        )}
+      </div>
+    </>
   );
 }
