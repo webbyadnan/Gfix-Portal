@@ -24,6 +24,7 @@ import { GBadge } from '../../components/ui/GBadge';
 import { ProjectDetailSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { GDatePicker } from '../../components/ui/GDatePicker';
+import { GSpinner } from '../../components/ui/GSpinner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 

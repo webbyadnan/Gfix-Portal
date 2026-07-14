@@ -15,7 +15,7 @@ export const teamProjectsApi = {
   updateTaskStatus: async (
     id: string,
     taskId: string,
-    status: 'TODO' | 'IN_PROGRESS' | 'DONE'
+    status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE'
   ): Promise<ProjectTask> => {
 
     const { data } = await apiClient.patch<ProjectTask>(`/api/team/projects/${id}/tasks/${taskId}/status`, { status });
@@ -38,7 +38,7 @@ export const teamProjectsApi = {
       description?: string | null;
       priority?: 'LOW' | 'MEDIUM' | 'HIGH';
       dueDate?: string | null;
-      status?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+      status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
       phaseId?: string | null;
     }
   ): Promise<ProjectTask> => {
