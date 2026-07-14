@@ -279,8 +279,8 @@ export default function CeoTaskDetail() {
               </button>
             </div>
 
-            {/* Status banners */}
-            {task.status === 'PENDING_APPROVAL' && (
+            {/* Status banners — CEO can only approve/reject leader tasks */}
+            {task.status === 'PENDING_APPROVAL' && (task.assignee as any)?.role === 'LEADER' && (
               <div className="task-banner task-banner--warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 12 }}>
                 <div>
                   <div className="task-banner__title">Pending Approval</div>

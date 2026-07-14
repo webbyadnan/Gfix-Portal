@@ -37,6 +37,12 @@ const NEXT_ACTION: Partial<Record<Task['status'], { label: string; next: Task['s
   IN_PROGRESS: { label: 'Submit for Approval',  next: 'PENDING_APPROVAL' },
   OVERDUE:     { label: 'Move to In Progress',  next: 'IN_PROGRESS' },
 };
+
+const SELF_ASSIGNED_NEXT_ACTION: Partial<Record<Task['status'], { label: string; next: Task['status'] }>> = {
+  TODO:        { label: 'Start working',        next: 'IN_PROGRESS' },
+  IN_PROGRESS: { label: 'Mark as Done',         next: 'DONE' },
+  OVERDUE:     { label: 'Move to In Progress',  next: 'IN_PROGRESS' },
+};
 const STEPS: Task['status'][] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
 
 function formatDate(iso: string | null | undefined): string {
@@ -155,7 +161,10 @@ export default function TeamTaskDetail() {
     );
   }
 
-  const nextAction = NEXT_ACTION[task.status];
+  const isSelfAssigned = authUser?.role === 'LEADER' && task.createdById === authUser?.id;
+  const nextAction = isSelfAssigned
+    ? SELF_ASSIGNED_NEXT_ACTION[task.status]
+    : NEXT_ACTION[task.status];
   const isDone     = task.status === 'DONE';
 
   return (
@@ -225,7 +234,11 @@ export default function TeamTaskDetail() {
                         <div className="task-banner__icon"><Clock size={22} /></div>
                         <div>
                           <div className="task-banner__title">Pending Approval</div>
-                          <div className="task-banner__sub">Submitted to your leader for approval.</div>
+                          <div className="task-banner__sub">
+                            {authUser?.role === 'LEADER'
+                              ? 'Submitted to the CEO for approval.'
+                              : 'Submitted to your leader for approval.'}
+                          </div>
                         </div>
                       </div>
                     )}

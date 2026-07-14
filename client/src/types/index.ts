@@ -34,7 +34,7 @@ export interface Task {
   departmentId?: string;
   createdById: string;
   assigneeId?: string;
-  assignee?: Pick<User, 'id' | 'name' | 'avatarUrl'>;
+  assignee?: Pick<User, 'id' | 'name' | 'avatarUrl'> & { role?: string };
   createdBy?: Pick<User, 'id' | 'name'>;
   createdAt: string;
   updatedAt: string;

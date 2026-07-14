@@ -422,6 +422,12 @@ export async function approveTask(req: AuthRequest, res: Response): Promise<void
     }
 
     const task = result.task;
+
+    if (task.assignee?.role === 'LEADER') {
+      res.status(400).json({ message: 'Only the CEO can approve leader tasks.' });
+      return;
+    }
+
     if (task.status !== 'PENDING_APPROVAL') {
       res.status(400).json({ message: 'Task is not pending approval.' });
       return;
@@ -432,7 +438,7 @@ export async function approveTask(req: AuthRequest, res: Response): Promise<void
         where: { id },
         data: { status: 'DONE' },
         include: {
-          assignee: { select: { id: true, name: true, avatarUrl: true } },
+          assignee: { select: { id: true, name: true, avatarUrl: true, role: true } },
         },
       });
 
@@ -486,6 +492,12 @@ export async function rejectTask(req: AuthRequest, res: Response): Promise<void>
     }
 
     const task = result.task;
+
+    if (task.assignee?.role === 'LEADER') {
+      res.status(400).json({ message: 'Only the CEO can reject leader tasks.' });
+      return;
+    }
+
     if (task.status !== 'PENDING_APPROVAL') {
       res.status(400).json({ message: 'Task is not pending approval.' });
       return;
@@ -537,7 +549,7 @@ async function getLeaderDeptAndVerifyTask(leaderId: string, taskId: string) {
   const task = await prisma.task.findUnique({
     where:  { id: taskId },
     include: {
-      assignee: { select: { id: true, name: true, avatarUrl: true } },
+      assignee: { select: { id: true, name: true, avatarUrl: true, role: true } },
     },
   });
   if (!task) return { error: 404 as const, message: 'Task not found.' };
@@ -637,7 +649,7 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
           ...(assigneeId  !== undefined ? { assigneeId }                  : {}),
         },
         include: {
-          assignee: { select: { id: true, name: true, avatarUrl: true } },
+          assignee: { select: { id: true, name: true, avatarUrl: true, role: true } },
         },
       });
 
