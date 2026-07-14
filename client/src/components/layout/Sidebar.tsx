@@ -13,6 +13,7 @@ import {
   FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers, History
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
+import { prefetchPath, prefetchRoleRoutes } from '../../lib/routePrefetch';
 import './Sidebar.css';
 
 interface NavItem {
@@ -147,6 +148,14 @@ export default function Sidebar() {
       }).catch(err => console.error('Failed to check projects', err));
     }
   }, [user]);
+
+  // Warm this role's main page chunks during idle time so the first navigation
+  // to each is instant (hovering a link warms it too, via prefetchPath).
+  useEffect(() => {
+    if (!user) return;
+    const sections = sectionsMap[user.role] ?? [];
+    prefetchRoleRoutes(sections.flatMap(s => s.items.map(i => i.to)));
+  }, [user?.role]);
 
   if (!user) return null;
 
@@ -286,6 +295,8 @@ export default function Sidebar() {
                     <MaybeTooltip key={item.to} label={item.label} collapsed={isCollapsed}>
                       <NavLink
                         to={item.to}
+                        onMouseEnter={() => prefetchPath(item.to)}
+                        onFocus={() => prefetchPath(item.to)}
                         className={({ isActive }) =>
                           `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
                         }
