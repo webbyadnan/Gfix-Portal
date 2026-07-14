@@ -1,43 +1,38 @@
 .version-banner-overlay {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: 28px;
+  right: 28px;
   z-index: 9999;
-  animation: version-slide-up 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: vb-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: bottom right;
 }
 
 .version-banner {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px 20px;
-  background: rgba(26, 26, 26, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-md, 12px);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
-  max-width: 420px;
-}
-
-/* Light mode support */
-:root:not(.dark) .version-banner {
-  background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(0, 0, 0, 0.08);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+  padding: 14px 18px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-subtle);
+  max-width: 400px;
 }
 
 .version-banner__content {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
+  flex: 1;
+  min-width: 0;
 }
 
 .version-banner__icon {
-  background: rgba(255, 138, 61, 0.15);
-  color: var(--accent, #ff8a3d);
-  padding: 8px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  background: var(--accent-muted);
+  color: var(--accent);
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -47,21 +42,23 @@
 .version-banner__text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
+  min-width: 0;
 }
 
 .version-banner__title {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--text-primary, #ffffff);
+  color: var(--text-primary);
   font-family: var(--font-sans), sans-serif;
+  letter-spacing: -0.01em;
 }
 
 .version-banner__desc {
   margin: 0;
   font-size: 12px;
-  color: var(--text-secondary, #b3b3b3);
+  color: var(--text-secondary);
   font-family: var(--font-sans), sans-serif;
   line-height: 1.4;
 }
@@ -69,59 +66,80 @@
 .version-banner__btn {
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: var(--accent, #ff8a3d);
+  gap: 6px;
+  background: var(--accent);
   color: #ffffff;
   border: none;
-  padding: 10px 16px;
-  border-radius: var(--radius-sm, 6px);
-  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
   font-weight: 600;
   font-family: var(--font-sans), sans-serif;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 150ms ease, transform 100ms ease;
-  box-shadow: 0 4px 12px rgba(255, 138, 61, 0.3);
+  transition: background 150ms ease, box-shadow 150ms ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  flex-shrink: 0;
 }
 
 .version-banner__btn:hover {
-  background: #ff7824;
-  transform: translateY(-1px);
+  background: var(--accent-hover);
+  box-shadow: var(--shadow-accent);
 }
 
 .version-banner__btn:active {
-  transform: translateY(0);
+  transform: scale(0.97);
 }
 
 .version-banner__btn-icon {
-  animation: version-spin 4s linear infinite;
+  animation: vb-spin 3s linear infinite;
 }
 
 .version-banner__btn:hover .version-banner__btn-icon {
-  animation-duration: 1s;
+  animation-duration: 0.8s;
 }
 
-@keyframes version-slide-up {
-  from {
-    transform: translateY(32px);
+.version-banner__dismiss {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-3);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.version-banner__dismiss:hover {
+  background: var(--danger-muted);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+@keyframes vb-enter {
+  0% {
     opacity: 0;
+    transform: translateY(16px) scale(0.96);
   }
-  to {
-    transform: translateY(0);
+  100% {
     opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes version-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+@keyframes vb-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }
 
-/* Mobile responsive adjustments */
+/* Mobile */
 @media (max-width: 640px) {
   .version-banner-overlay {
     bottom: 16px;
@@ -137,5 +155,6 @@
   }
   .version-banner__btn {
     justify-content: center;
+    padding: 10px 16px;
   }
 }

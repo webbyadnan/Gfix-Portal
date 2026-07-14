@@ -509,9 +509,14 @@ router.get('/reports/tasks', async (req: AuthRequest, res, next) => {
     if (departmentId) where.departmentId = departmentId;
     if (status && status !== 'ALL') where.status = status;
     if (startDate || endDate) {
-      where.dueDate = {};
-      if (startDate) where.dueDate.gte = new Date(startDate);
-      if (endDate) where.dueDate.lte = new Date(endDate + 'T23:59:59.999Z');
+      const dateFilter: any = {};
+      if (startDate) dateFilter.gte = new Date(startDate);
+      if (endDate) dateFilter.lte = new Date(endDate + 'T23:59:59.999Z');
+      where.OR = [
+        { dueDate: dateFilter },
+        { createdAt: dateFilter },
+        { dueDate: null },
+      ];
     }
 
     const tasks = await prisma.task.findMany({

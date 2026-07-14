@@ -105,6 +105,12 @@ export default function Sidebar() {
     setOmView(v);
     localStorage.setItem('gfix-om-view', v);
     setOmDropdownOpen(false);
+    if (v === 'overview' && location.pathname.startsWith('/om/')) {
+      const dashPath = user?.role === 'CEO' || user?.role === 'MD' ? '/ceo/dashboard'
+        : user?.role === 'LEADER' ? '/leader/dashboard'
+        : '/team/dashboard';
+      navigate(dashPath);
+    }
   };
 
   // Auto-switch to Operations when navigating to any /om/ path
@@ -113,7 +119,7 @@ export default function Sidebar() {
       setOmView('operations');
       localStorage.setItem('gfix-om-view', 'operations');
     }
-  }, [location.pathname, user?.isOM, omView]);
+  }, [location.pathname, user?.isOM]);
 
   // Close mobile menu & dropdown on navigation
   useEffect(() => {
