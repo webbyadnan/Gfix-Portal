@@ -179,6 +179,8 @@ model Task {
   comments     TaskComment[]
   attachments  TaskAttachment[]
 
+  @@index([assigneeId])
+  @@index([departmentId])
   @@map("tasks")
 }
 
@@ -196,6 +198,7 @@ model TaskComment {
   replyTo   TaskComment?  @relation("TaskCommentReply", fields: [replyToId], references: [id], onDelete: Cascade)
   replies   TaskComment[] @relation("TaskCommentReply")
 
+  @@index([taskId])
   @@map("task_comments")
 }
 
@@ -361,6 +364,8 @@ model Message {
 
   conversation   Conversation @relation(fields: [conversationId], references: [id])
 
+  // Hottest query in the app: fetch a conversation's messages newest-first.
+  @@index([conversationId, createdAt])
   @@map("messages")
 }
 
@@ -512,6 +517,8 @@ model ProjectTask {
   comments    ProjectTaskComment[]
   attachments ProjectTaskAttachment[]
 
+  @@index([projectId])
+  @@index([assigneeId])
   @@map("project_tasks")
 }
 
@@ -529,6 +536,7 @@ model ProjectTaskComment {
   replyTo    ProjectTaskComment?  @relation("ProjectTaskCommentReply", fields: [replyToId], references: [id], onDelete: Cascade)
   replies    ProjectTaskComment[] @relation("ProjectTaskCommentReply")
 
+  @@index([taskId])
   @@map("project_task_comments")
 }
 
