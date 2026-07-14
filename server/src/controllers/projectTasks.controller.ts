@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { imagekit } from '../lib/imagekit';
-import { createNotification } from '../lib/notifications';
+import { createNotification, roleBasePath } from '../lib/notifications';
 import { awardTaskPoints } from '../lib/taskPoints';
 
 // ── Shared include for full project task detail ──────────────────────────────
@@ -162,13 +162,13 @@ export async function approveProjectTask(req: AuthRequest, res: Response): Promi
       select: { role: true },
     });
     if (assignee) {
-      const path = assignee.role === 'LEADER' ? 'leader' : assignee.role === 'CEO' ? 'ceo' : 'team';
+      const path = roleBasePath(assignee.role);
       await createNotification({
         userId: task.assigneeId,
         type: 'TASK_ASSIGNED',
         title: 'Project task approved',
         body: `Your task "${task.title}" has been approved.`,
-        linkPath: `/${path}/projects/${task.projectId}`,
+        linkPath: `${path}/projects/${task.projectId}`,
         entityId: taskId,
       });
     }
@@ -221,7 +221,7 @@ export async function rejectProjectTask(req: AuthRequest, res: Response): Promis
       select: { role: true },
     });
     if (assignee) {
-      const path = assignee.role === 'LEADER' ? 'leader' : assignee.role === 'CEO' ? 'ceo' : 'team';
+      const path = roleBasePath(assignee.role);
       const body = reason
         ? `"${task.title}" was sent back: ${reason}`
         : `"${task.title}" was sent back for changes.`;
@@ -230,7 +230,7 @@ export async function rejectProjectTask(req: AuthRequest, res: Response): Promis
         type: 'TASK_ASSIGNED',
         title: 'Project task needs changes',
         body,
-        linkPath: `/${path}/projects/${task.projectId}`,
+        linkPath: `${path}/projects/${task.projectId}`,
         entityId: taskId,
       });
     }
