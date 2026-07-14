@@ -681,7 +681,7 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
     const task = await prisma.task.findUnique({
       where: { id },
       include: {
-        assignee: { select: { id: true, name: true, avatarUrl: true } },
+        assignee: { select: { id: true, name: true, avatarUrl: true, role: true } },
         department: { select: { name: true, color: true } },
       },
     });
@@ -2340,9 +2340,17 @@ export async function deleteCeoTask(req: AuthRequest, res: Response): Promise<vo
 export async function approveCeoTask(req: AuthRequest, res: Response): Promise<void> {
   try {
     const { id } = req.params as { id: string };
-    const task = await prisma.task.findUnique({ where: { id } });
+    const task = await prisma.task.findUnique({
+      where: { id },
+      include: { assignee: { select: { id: true, role: true } } },
+    });
     if (!task) {
       res.status(404).json({ message: 'Task not found.' });
+      return;
+    }
+
+    if (task.assignee?.role !== 'LEADER') {
+      res.status(400).json({ message: 'CEO can only approve or reject tasks assigned to leaders.' });
       return;
     }
 
@@ -2381,7 +2389,7 @@ export async function approveCeoTask(req: AuthRequest, res: Response): Promise<v
           userId: task.assigneeId,
           type: 'TASK_ASSIGNED',
           title: 'Task approved',
-          body: `Your task "${task.title}" has been approved by management.`,
+          body: `Your task "${task.title}" has been approved by the CEO.`,
           linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
           entityId: id,
         });
@@ -2401,9 +2409,17 @@ export async function rejectCeoTask(req: AuthRequest, res: Response): Promise<vo
     const { id } = req.params as { id: string };
     const { reason } = req.body as { reason?: string };
 
-    const task = await prisma.task.findUnique({ where: { id } });
+    const task = await prisma.task.findUnique({
+      where: { id },
+      include: { assignee: { select: { id: true, role: true } } },
+    });
     if (!task) {
       res.status(404).json({ message: 'Task not found.' });
+      return;
+    }
+
+    if (task.assignee?.role !== 'LEADER') {
+      res.status(400).json({ message: 'CEO can only approve or reject tasks assigned to leaders.' });
       return;
     }
 
@@ -2425,8 +2441,8 @@ export async function rejectCeoTask(req: AuthRequest, res: Response): Promise<vo
       });
       if (assignee) {
         const body = reason
-          ? `"${task.title}" was sent back by management: ${reason}`
-          : `"${task.title}" was sent back by management for changes.`;
+          ? `"${task.title}" was sent back by the CEO: ${reason}`
+          : `"${task.title}" was sent back by the CEO for changes.`;
         await createNotification({
           userId: task.assigneeId,
           type: 'TASK_ASSIGNED',

@@ -220,7 +220,7 @@ export default function LeaderTaskDetail() {
               <GStatusBadge status={task!.status} />
             </div>
 
-            {task && task.status === 'PENDING_APPROVAL' && (
+            {task && task.status === 'PENDING_APPROVAL' && task.assignee?.role !== 'LEADER' && (
               <div className="task-banner task-banner--warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 12 }}>
                 <div>
                   <div className="task-banner__title">Pending Approval</div>

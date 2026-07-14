@@ -7,7 +7,8 @@ import { createNotification, roleBasePath } from '../lib/notifications';
 
 // Legal status transitions — forward only, no skipping
 // TEAM users: TODO -> IN_PROGRESS -> PENDING_APPROVAL
-// LEADER/CEO: can approve (PENDING_APPROVAL -> DONE) or reject (PENDING_APPROVAL -> IN_PROGRESS)
+// LEADER (CEO-assigned): TODO -> IN_PROGRESS -> PENDING_APPROVAL (CEO approves)
+// LEADER (self-assigned): TODO -> IN_PROGRESS -> DONE (no approval needed)
 const LEGAL_NEXT: Partial<Record<TaskStatus, TaskStatus>> = {
   [TaskStatus.TODO]:             TaskStatus.IN_PROGRESS,
   [TaskStatus.IN_PROGRESS]:      TaskStatus.PENDING_APPROVAL,
@@ -112,6 +113,7 @@ export async function updateTaskStatus(req: AuthRequest, res: Response): Promise
       where: { id },
       include: {
         createdBy: { select: { id: true, role: true } },
+        assignee:  { select: { id: true, role: true } },
       },
     });
 
@@ -131,37 +133,45 @@ export async function updateTaskStatus(req: AuthRequest, res: Response): Promise
       return;
     }
 
-    // Validate legal transition
-    const legalNext = LEGAL_NEXT[task.status];
-    if (!legalNext || legalNext !== (newStatus as TaskStatus)) {
-      res.status(400).json({
-        message: `Cannot move from ${task.status} to ${newStatus}.`,
-      });
-      return;
+    // LEADER self-assigned tasks: skip PENDING_APPROVAL, go IN_PROGRESS -> DONE
+    const isSelfAssigned = userRole === 'LEADER' && task.createdById === userId;
+
+    let effectiveNext: TaskStatus;
+    if (isSelfAssigned && task.status === TaskStatus.IN_PROGRESS && newStatus === 'DONE') {
+      effectiveNext = TaskStatus.DONE;
+    } else {
+      const legalNext = LEGAL_NEXT[task.status];
+      if (!legalNext || legalNext !== (newStatus as TaskStatus)) {
+        res.status(400).json({
+          message: `Cannot move from ${task.status} to ${newStatus}.`,
+        });
+        return;
+      }
+      effectiveNext = newStatus as TaskStatus;
     }
 
     const updated = await prisma.$transaction(async (tx) => {
       const result = await tx.task.update({
         where: { id },
-        data:  { status: newStatus as TaskStatus },
+        data:  { status: effectiveNext },
         select: { id: true, status: true, updatedAt: true },
       });
 
-      if (newStatus === TaskStatus.DONE && task.points > 0) {
+      if (effectiveNext === TaskStatus.DONE && task.points > 0) {
         await awardTaskPoints(tx, { userId, taskId: id, points: task.points });
       }
 
       return result;
     });
 
-    // Notify task creator (leader) when submitted for approval
-    if (newStatus === TaskStatus.PENDING_APPROVAL && task.createdById !== userId) {
+    // Notify task creator when submitted for approval
+    if (effectiveNext === TaskStatus.PENDING_APPROVAL && task.createdById !== userId) {
       await createNotification({
         userId: task.createdById,
         type: 'TASK_ASSIGNED',
         title: 'Task pending approval',
         body: task.title,
-        linkPath: `${roleBasePath(task.createdBy?.role ?? 'LEADER')}/tasks/${id}`,
+        linkPath: `${roleBasePath(task.createdBy?.role ?? 'CEO')}/tasks/${id}`,
         entityId: id,
       });
     }
