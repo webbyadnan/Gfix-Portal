@@ -91,9 +91,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
     }
 
-    // Bump tab unread if page is not visible and message is not ours
-    if (!isMine && document.visibilityState !== 'visible') {
-      bumpTabUnread();
+    // Keep the sidebar unread badge in sync for incoming messages.
+    if (!isMine) {
+      queryClient.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
+      if (document.visibilityState !== 'visible') bumpTabUnread();
     }
   }, [queryClient, bumpTabUnread, user]);
 
@@ -211,7 +212,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           const n = payload.new;
           if (n && n.userId === user.id) {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
-            queryClient.invalidateQueries({ queryKey: ['conversations-unread-total'] });
+            // Correct key — the sidebar badge query is ['chat', 'unread-total'].
+            queryClient.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
             window.dispatchEvent(new CustomEvent('new_notification', { detail: n }));
             // Bump tab title
             bumpTabUnread();
@@ -263,6 +265,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     try {
       await conversationsApi.markRead(conversationId);
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      // Refresh the sidebar unread badge — reading a chat must clear it.
+      queryClient.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
     } catch (err) {
       console.error('[Chat] markRead failed:', err);
     }

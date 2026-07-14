@@ -120,7 +120,10 @@ export async function getUnreadTotal(req: AuthRequest, res: Response): Promise<v
   try {
     const userId = req.userId!;
     const conversations = await prisma.conversation.findMany({
-      where: { participants: { has: userId } },
+      // Exclude conversations the user has deleted/hidden — otherwise a lingering
+      // unread count on a hidden conversation shows a badge the user can never
+      // clear (they can't open it to mark it read).
+      where: { participants: { has: userId }, NOT: { deletedBy: { has: userId } } },
       select: { unreadCount: true },
     });
     const total = conversations.reduce((sum: number, conv: any) => {

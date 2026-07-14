@@ -83,8 +83,12 @@ export const chatApi = {
   },
 
   getUnreadTotal: async (): Promise<number> => {
-    const { data } = await apiClient.get<{ count: number }>('/api/chat/unread-total');
-    return data.count;
+    // Count unread from the Conversation system — that's what the active chat UI
+    // reads and marks-as-read. The legacy /api/chat/unread-total counts the old
+    // ChatMember/ChatMessage tables, which the UI never updates, so its count
+    // could never be cleared by reading (stale phantom badge).
+    const { data } = await apiClient.get<{ total: number }>('/api/conversations/unread/total');
+    return data.total;
   },
 
   getMessageableUsers: async (): Promise<MessageableUser[]> => {
