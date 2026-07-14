@@ -69,7 +69,7 @@ const omSections: NavSection[] = [
       { label: 'Leave Requests', to: '/om/leave',          icon: CalendarCheck },
       { label: 'Meetings',       to: '/om/meetings',       icon: Calendar },
       { label: 'Announcements',  to: '/ceo/announcements', icon: Megaphone },
-      { label: 'Notifications',  to: '/om/notifications',  icon: BellRing },
+      { label: 'Broadcast',      to: '/om/notifications',  icon: BellRing },
       { label: 'Email Compose',  to: '/om/email',          icon: Mail },
     ]
   }
