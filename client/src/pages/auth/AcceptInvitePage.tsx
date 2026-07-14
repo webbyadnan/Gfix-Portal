@@ -7,7 +7,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
 import type { Role } from '../../types';
 import { GInput } from '../../components/ui/GInput';
-import { GSpinner } from '../../components/ui/GSpinner';
+
 import { AuthRightPanel } from './LoginPage';
 import './auth.css';
 
@@ -224,7 +224,6 @@ export default function AcceptInvitePage() {
                   marginTop: 4,
                 }}
               >
-                {loading && <GSpinner size="sm" color="var(--accent)" />}
                 {loading ? 'Creating account…' : 'Create account & sign in'}
               </button>
             </form>

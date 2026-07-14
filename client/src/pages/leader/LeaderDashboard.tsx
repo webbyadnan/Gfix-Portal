@@ -4,7 +4,7 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { leaderApi } from '../../api/leader';
 import ActivityFeed from '../../components/shared/ActivityFeed';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { StatCardSkeleton, TaskRowSkeleton } from '../../components/ui/Skeleton';
 import '../dashboard.css';
 
 // ── Stat card ─────────────────────────────────────────────────────────────────
@@ -56,9 +56,10 @@ export default function LeaderDashboard() {
 
             {/* Loading */}
             {isLoading && (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-                <GSpinner size="lg" />
-              </div>
+              <>
+                <StatCardSkeleton count={1} />
+                <TaskRowSkeleton rows={3} />
+              </>
             )}
 
             {isError && (

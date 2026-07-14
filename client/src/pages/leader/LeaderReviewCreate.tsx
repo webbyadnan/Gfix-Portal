@@ -8,7 +8,7 @@ import { leaderTeamApi } from '../../api/leaderTeam';
 import { leaderReviewsApi } from '../../api/leaderReviews';
 import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { ReviewCreateSkeleton } from '../../components/ui/Skeleton';
 import { Slider } from '../../components/ui/slider';
 import '../phase6.css';
 
@@ -66,7 +66,7 @@ export default function LeaderReviewCreate() {
   };
 
   if (loadingMembers) return (
-    <div className="app-shell"><Sidebar /><div className="main-content"><Topbar title="Write Review" /><main className="page-area"><div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}><GSpinner size="lg" /></div></main></div></div>
+    <div className="app-shell"><Sidebar /><div className="main-content"><Topbar title="Write Review" /><main className="page-area"><ReviewCreateSkeleton /></main></div></div>
   );
 
   if (!member || member.status === 'INVITED') return (

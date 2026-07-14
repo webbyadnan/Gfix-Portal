@@ -342,7 +342,7 @@
 
 .ann-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: border-color 150ms, box-shadow 150ms;
@@ -350,10 +350,10 @@
   overflow: hidden;
 }
 .ann-card:hover {
-  border-color: var(--border-bright);
+  border-color: var(--accent);
   box-shadow: 0 2px 12px rgba(0,0,0,0.18);
 }
-.ann-card--pinned { border-color: rgba(255,138,61,.4); }
+.ann-card--pinned { border-color: var(--accent); }
 .ann-card--pinned:hover { border-color: var(--accent); }
 .ann-card__accent {
   position: absolute;

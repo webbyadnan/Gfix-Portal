@@ -19,7 +19,7 @@ import { CommentThread } from '../../components/tasks/CommentThread';
 import type { Task } from '../../types';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
 import '../tasks.css';
@@ -143,6 +143,16 @@ export default function TeamTaskDetail() {
       .catch(() => toast.error('Failed to add link.'));
   };
 
+  const handleDeleteAttachment = (attachmentId: string) => {
+    if (!id) return;
+    taskAttachmentsApi.deleteAttachment(id, attachmentId)
+      .then(() => {
+        qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
+        toast.success('Attachment removed.');
+      })
+      .catch(() => toast.error('Failed to remove attachment.'));
+  };
+
   if (isError) return <NotFound />;
 
   if (isLoading || !task) {
@@ -152,9 +162,7 @@ export default function TeamTaskDetail() {
         <div className="main-content">
           <Topbar title="Task" />
           <main className="page-area">
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-              <GSpinner size="lg" />
-            </div>
+            <TaskDetailSkeleton />
           </main>
         </div>
       </div>
@@ -276,7 +284,6 @@ export default function TeamTaskDetail() {
                           }}
                           disabled={statusMutation.isPending}
                         >
-                          {statusMutation.isPending ? <GSpinner size="sm" color="var(--bg-base)" /> : null}
                           {statusMutation.isPending ? 'Updating…' : nextAction.label}
                         </button>
                         {statusError && (
@@ -298,7 +305,7 @@ export default function TeamTaskDetail() {
               <div className="task-panel__body">
                 {task.attachments && task.attachments.length > 0 ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {task.attachments.map((att) => <AttachmentItem key={att.id} att={att} />)}
+                    {task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}
                   </div>
                 ) : (
                   <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>

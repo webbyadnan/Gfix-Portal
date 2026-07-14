@@ -7,7 +7,7 @@ import Topbar from '../../components/layout/Topbar';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { useToast } from '../../components/ui/Toast';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { DeptCardSkeleton } from '../../components/ui/Skeleton';
 import '../phase6.css';
 import '../tasks.css';
 
@@ -124,7 +124,7 @@ export default function CeoDepartments() {
               </button>
             </div>
 
-            {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><GSpinner size="md" /></div>}
+            {isLoading && <DeptCardSkeleton count={4} />}
             {error && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load departments.</div>}
 
             {!isLoading && departments?.length === 0 && (

@@ -6,7 +6,7 @@ import Topbar from '../../components/layout/Topbar';
 import { leaderMemberDetailApi } from '../../api/leaderMemberDetail';
 import { useOpenDm } from '../../hooks/useOpenDm';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { MemberDetailSkeleton } from '../../components/ui/Skeleton';
 import { GStatusBadge } from '../../components/ui/GStatusBadge';
 import '../phase6.css';
 
@@ -41,7 +41,7 @@ export default function LeaderMemberDetail() {
               </button>
             </div>
 
-            {isLoading && <GSpinner size="lg" />}
+            {isLoading && <MemberDetailSkeleton />}
             {(error || (!isLoading && !data)) && (
               <div style={{ color: 'var(--danger)', fontSize: 13, background: 'rgba(255,92,92,.08)', border: '1px solid rgba(255,92,92,.25)', borderRadius: 8, padding: '12px 16px' }}>
                 Member not found or access denied.

@@ -1,15 +1,15 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronLeft, ChevronRight, LayoutGrid, List, Trophy } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { tasksApi } from '../../api/tasks';
-import type { Task } from '../../types';
+import type { Task, TaskStatus } from '../../types';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
-import { GSpinner } from '../../components/ui/GSpinner';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -24,6 +24,14 @@ const TABS: { label: string; value: StatusFilter }[] = [
 const PAGE_SIZE = 20;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+const STATUS_PRIORITY: Record<TaskStatus, number> = {
+  IN_PROGRESS: 0,
+  TODO: 1,
+  OVERDUE: 2,
+  PENDING_APPROVAL: 3,
+  DONE: 4,
+};
+
 function formatDue(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -89,6 +97,14 @@ export default function TeamTaskList() {
   const tasks = data?.data  ?? [];
   const total = data?.total ?? 0;
 
+  const sortedTasks = useMemo(() => {
+    return [...tasks].sort((a, b) => {
+      const oa = STATUS_PRIORITY[a.status] ?? 5;
+      const ob = STATUS_PRIORITY[b.status] ?? 5;
+      return oa - ob;
+    });
+  }, [tasks]);
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -146,10 +162,8 @@ export default function TeamTaskList() {
                 {isFetching && !isLoading && <div className="tasks-table-wrap__shimmer" />}
 
                 {isLoading ? (
-                  <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
-                    <GSpinner size="md" />
-                  </div>
-                ) : tasks.length === 0 ? (
+                  <TasksTableSkeleton rows={5} cols={4} />
+                ) : sortedTasks.length === 0 ? (
                   <div className="tasks-empty">
                     <div className="tasks-empty__icon"><Trophy size={22} /></div>
                     <div className="tasks-empty__title">No tasks here</div>
@@ -166,7 +180,7 @@ export default function TeamTaskList() {
                       </tr>
                     </thead>
                     <tbody>
-                      {tasks.map((task) => {
+                      {sortedTasks.map((task) => {
                         const overdue = isOverdue(task.dueDate, task.status);
                         return (
                           <tr

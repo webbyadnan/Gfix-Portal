@@ -69,4 +69,10 @@ export const conversationsApi = {
 
   clearConversation: (id: string) =>
     apiClient.delete<{ success: boolean }>(`/api/conversations/${id}/clear`),
+
+  clearForMe: (id: string) =>
+    apiClient.post<{ success: boolean }>(`/api/conversations/${id}/clear-for-me`),
+
+  deleteForMe: (id: string) =>
+    apiClient.post<{ success: boolean }>(`/api/conversations/${id}/delete-for-me`),
 };

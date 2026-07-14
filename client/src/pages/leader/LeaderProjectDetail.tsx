@@ -18,7 +18,7 @@ import { type Project, type ProjectTask } from '../../api/ceoProjects';
 import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { ProjectDetailSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -175,9 +175,7 @@ export default function LeaderProjectDetail() {
             </div>
 
             {projectLoading ? (
-              <div className="flex justify-center items-center py-40">
-                <GSpinner size="lg" />
-              </div>
+              <ProjectDetailSkeleton />
             ) : projectError || !project ? (
               <div className="p-5 flex flex-col items-center justify-center py-20 bg-red-950/20 text-red-400 border border-red-900/50 rounded-lg text-sm gap-3 max-w-xl mx-auto">
                 <ShieldAlert size={32} className="text-red-500" />
@@ -648,7 +646,7 @@ export default function LeaderProjectDetail() {
                       className="btn btn--primary h-9 px-4 text-xs"
                       disabled={submittingTask}
                     >
-                      {submittingTask ? <GSpinner size="sm" /> : 'Save Changes'}
+                      {submittingTask ? 'Saving…' : 'Save Changes'}
                     </button>
                   )}
                 </div>

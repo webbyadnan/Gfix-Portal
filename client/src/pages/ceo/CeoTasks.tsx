@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ClipboardList } from 'lucide-react';
@@ -7,7 +7,7 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { ceoTasksApi } from '../../api/ceoTasks';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
 import DepartmentIcon from '../../components/ui/GDepartmentIcon';
@@ -20,6 +20,14 @@ const PAGE_SIZE = 20;
 
 const LABEL: Record<StatusFilter, string> = {
   ALL: 'All', TODO: 'To Do', IN_PROGRESS: 'In Progress', DONE: 'Done', OVERDUE: 'Overdue',
+};
+
+const STATUS_PRIORITY: Record<string, number> = {
+  IN_PROGRESS: 0,
+  TODO: 1,
+  OVERDUE: 2,
+  PENDING_APPROVAL: 3,
+  DONE: 4,
 };
 
 export default function CeoTasks() {
@@ -44,6 +52,14 @@ export default function CeoTasks() {
 
   const tasks = tasksResp?.data ?? [];
   const total = tasksResp?.total ?? 0;
+
+  const sortedTasks = useMemo(() => {
+    return [...tasks].sort((a, b) => {
+      const oa = STATUS_PRIORITY[a.status] ?? 5;
+      const ob = STATUS_PRIORITY[b.status] ?? 5;
+      return oa - ob;
+    });
+  }, [tasks]);
 
   return (
     <div className="app-shell">
@@ -98,7 +114,7 @@ export default function CeoTasks() {
 
             {/* Table */}
             <div className="tasks-table-wrap">
-              {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><GSpinner size="md" /></div>}
+              {isLoading && <TasksTableSkeleton rows={5} cols={6} />}
               {error    && <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>}
 
               {!isLoading && !error && tasks.length === 0 && (
@@ -122,7 +138,7 @@ export default function CeoTasks() {
                     </tr>
                   </thead>
                   <tbody>
-                    {tasks.map((task) => {
+                    {sortedTasks.map((task) => {
                       const overdue = task.dueDate && task.status !== 'DONE' && new Date(task.dueDate) < new Date();
                       return (
                         <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/ceo/tasks/${task.id}`)}>

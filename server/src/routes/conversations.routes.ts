@@ -9,6 +9,8 @@ import {
   getConversation,
   sendMessage,
   markRead,
+  clearForMe,
+  deleteForMe,
   clearConversation,
 } from '../controllers/conversations.controller';
 
@@ -22,6 +24,8 @@ router.get('/:id', verifyToken, getConversation);
 router.get('/:id/messages', verifyToken, getMessages);
 router.post('/:id/messages', verifyToken, sendMessage);
 router.patch('/:id/read', verifyToken, markRead);
+router.post('/:id/clear-for-me', verifyToken, clearForMe);
+router.post('/:id/delete-for-me', verifyToken, deleteForMe);
 router.delete('/:id/clear', verifyToken, clearConversation);
 
 export default router;

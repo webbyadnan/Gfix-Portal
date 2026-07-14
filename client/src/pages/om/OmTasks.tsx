@@ -4,7 +4,7 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { OmTasksSkeleton } from '../../components/ui/Skeleton';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { apiClient } from '../../api/client';
 import { CheckSquare, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
@@ -205,9 +205,9 @@ export default function OmTasks() {
 
             {/* Table */}
             <GCard className="p-0 overflow-hidden">
-              {isLoading ? (
-                <div className="flex justify-center items-center py-20"><GSpinner size="lg" /></div>
-              ) : isError ? (
+            {isLoading ? (
+              <OmTasksSkeleton />
+            ) : isError ? (
                 <div className="p-6 text-sm text-[var(--danger)]">Failed to load tasks. Please try again.</div>
               ) : sortedTasks.length === 0 ? (
                 <GEmptyState icon={CheckSquare} title="No tasks found" description="Try adjusting your filters to see tasks." />

@@ -43,7 +43,7 @@ function buildEmailHtml({ title, greeting, bodyHtml, ctaText, ctaUrl, footerNote
                     ${bodyHtml}
                     <table cellpadding="0" cellspacing="0" border="0" align="center" role="presentation" style="margin-top:24px;">
                       <tr>
-                        <td align="center" style="border-radius:10px;background-color:#ff8a3d;padding:14px 24px;">
+                        <td align="center" style="border-radius:10px;background-color:#0066ff;padding:14px 24px;">
                           <a href="${ctaUrl}" style="color:#ffffff;text-decoration:none;font-size:16px;font-weight:700;display:inline-block;">${ctaText}</a>
                         </td>
                       </tr>

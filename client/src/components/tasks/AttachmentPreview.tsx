@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Dialog, DialogContent } from '../ui/dialog';
-import { FileText, ExternalLink, Download, X } from 'lucide-react';
+import { FileText, ExternalLink, Download, X, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 
 export function isImage(fileName: string) {
@@ -14,7 +14,7 @@ interface Attachment {
   driveLink?: string | null;
 }
 
-export function AttachmentItem({ att }: { att: Attachment }) {
+export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: (id: string) => void }) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const imagePreview = att.fileUrl && isImage(att.fileName);
 
@@ -49,7 +49,7 @@ export function AttachmentItem({ att }: { att: Attachment }) {
            </p>
         </div>
         
-        <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="att-actions flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
           {att.fileUrl && !imagePreview && (
             <a href={att.fileUrl} target="_blank" rel="noopener noreferrer" className="p-1.5 bg-white dark:bg-slate-700 shadow-sm border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 rounded text-slate-700 dark:text-slate-200 transition-colors" onClick={e => e.stopPropagation()} title="Open in new tab">
               <ExternalLink size={14} />
@@ -59,6 +59,11 @@ export function AttachmentItem({ att }: { att: Attachment }) {
             <a href={att.driveLink} target="_blank" rel="noopener noreferrer" className="p-1.5 bg-white dark:bg-slate-700 shadow-sm border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 rounded text-slate-700 dark:text-slate-200 transition-colors" onClick={e => e.stopPropagation()} title="Open Drive Link">
               <ExternalLink size={14} />
             </a>
+          )}
+          {onDelete && (
+            <button className="p-1.5 bg-white dark:bg-slate-700 shadow-sm border border-slate-200 dark:border-slate-600 hover:bg-red-50 dark:hover:bg-red-900/30 hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-800 rounded text-slate-700 dark:text-slate-200 transition-colors" onClick={(e) => { e.stopPropagation(); onDelete(att.id); }} title="Remove attachment">
+              <Trash2 size={14} />
+            </button>
           )}
         </div>
       </div>

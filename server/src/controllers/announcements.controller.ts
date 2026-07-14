@@ -42,9 +42,9 @@ export async function getMyAnnouncements(req: AuthRequest, res: Response): Promi
     const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM);
 
     const [total, data] = await Promise.all([
-      prisma.announcement.count({ where: visibilityWhere }),
+      prisma.announcement.count({ where: { ...visibilityWhere, NOT: { clearedBy: { has: userId } } } }),
       prisma.announcement.findMany({
-        where: visibilityWhere,
+        where: { ...visibilityWhere, NOT: { clearedBy: { has: userId } } },
         orderBy: [
           { isPinned: 'desc' },
           { createdAt: 'desc' },
@@ -246,6 +246,48 @@ export async function deleteAnnouncement(req: AuthRequest, res: Response): Promi
     res.json({ message: 'Announcement deleted successfully.' });
   } catch (err) {
     console.error('[announcements/deleteAnnouncement]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── POST /api/announcements/read-all ──────────────────────────────────────
+export async function markAllAsRead(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM);
+
+    await prisma.announcement.updateMany({
+      where: {
+        ...visibilityWhere,
+        NOT: { readBy: { has: userId } },
+      },
+      data: { readBy: { push: userId } },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[announcements/markAllAsRead]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── DELETE /api/announcements (clear all for current user) ────────────────
+export async function clearAll(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM);
+
+    await prisma.announcement.updateMany({
+      where: {
+        ...visibilityWhere,
+        NOT: { clearedBy: { has: userId } },
+      },
+      data: { clearedBy: { push: userId } },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[announcements/clearAll]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

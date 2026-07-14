@@ -6,7 +6,8 @@ import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
 import { GEmptyState } from '../../components/ui/GEmptyState';
-import { GSpinner } from '../../components/ui/GSpinner';
+
+import { OmSectionSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { useAuth } from '../../hooks/useAuth';
 import { omNotificationApi, type OmSentNotification } from '../../api/omNotification';
@@ -413,7 +414,7 @@ export default function OmNotifications() {
                       >
                         {sendMutation.isPending ? (
                           <>
-                            <GSpinner size="sm" /> Sending Broadcast...
+                            Sending Broadcast...
                           </>
                         ) : (
                           <>
@@ -432,9 +433,7 @@ export default function OmNotifications() {
                     </div>
 
                     {historyLoading ? (
-                      <div className="flex justify-center items-center py-20">
-                        <GSpinner size="lg" />
-                      </div>
+                      <OmSectionSkeleton rows={4} />
                     ) : !sentHistory?.notifications || sentHistory.notifications.length === 0 ? (
                       <GEmptyState
                         icon={Megaphone}
@@ -576,9 +575,7 @@ export default function OmNotifications() {
                       Choose which department receives the broadcast notification and email.
                     </div>
                     {deptsLoading ? (
-                      <div className="flex justify-center py-6">
-                        <GSpinner size="md" />
-                      </div>
+                      <OmSectionSkeleton rows={3} />
                     ) : (
                       <div className="flex flex-col gap-2">
                         {departments.map((dept) => {
@@ -642,9 +639,7 @@ export default function OmNotifications() {
                       />
                     </div>
                     {dirLoading ? (
-                      <div className="flex justify-center py-6">
-                        <GSpinner size="md" />
-                      </div>
+                      <OmSectionSkeleton rows={3} />
                     ) : (
                       <div className="flex flex-col gap-1.5 max-h-[380px] overflow-y-auto pr-1">
                         {filteredDirectoryForPanel.map((member) => {

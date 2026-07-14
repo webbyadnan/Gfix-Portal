@@ -6,7 +6,8 @@ import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
 import { GEmptyState } from '../../components/ui/GEmptyState';
-import { GSpinner } from '../../components/ui/GSpinner';
+
+import { OmSectionSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { useAuth } from '../../hooks/useAuth';
 import { omEmailApi, type OmEmailUser } from '../../api/omEmail';
@@ -351,7 +352,7 @@ export default function OmEmail() {
                       >
                         {sendMutation.isPending ? (
                           <>
-                            <GSpinner size="sm" /> Sending Email...
+                            Sending Email...
                           </>
                         ) : (
                           <>
@@ -371,9 +372,7 @@ export default function OmEmail() {
                     </div>
 
                     {sentLoading ? (
-                      <div className="flex justify-center items-center py-20">
-                        <GSpinner size="lg" />
-                      </div>
+                      <OmSectionSkeleton rows={4} />
                     ) : !sentHistory?.emails || sentHistory.emails.length === 0 ? (
                       <GEmptyState
                         icon={Mail}
@@ -513,9 +512,7 @@ export default function OmEmail() {
 
                   {/* Members list */}
                   {dirLoading ? (
-                    <div className="flex justify-center items-center py-10">
-                      <GSpinner size="md" />
-                    </div>
+                    <OmSectionSkeleton rows={3} />
                   ) : filteredDirectory.length === 0 ? (
                     <div className="text-center py-6 text-xs text-[var(--text-tertiary)]">
                       No members found matching filter.

@@ -235,6 +235,8 @@ model Announcement {
   isPinned     Boolean  @default(false)
   departmentId String?  // null = org-wide
   authorId     String
+  readBy       String[] @default([])
+  clearedBy    String[] @default([])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

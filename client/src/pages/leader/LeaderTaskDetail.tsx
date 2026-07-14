@@ -15,7 +15,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { CommentThread } from '../../components/tasks/CommentThread';
 import type { TaskStatus } from '../../api/leaderTasks';
 import { GStatusBadge } from '../../components/ui/GStatusBadge';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
@@ -197,11 +197,21 @@ export default function LeaderTaskDetail() {
       .catch(() => toast.error('Failed to add link.'));
   };
 
+  const handleDeleteAttachment = (attachmentId: string) => {
+    if (!id) return;
+    taskAttachmentsApi.deleteAttachment(id, attachmentId)
+      .then(() => {
+        qc.invalidateQueries({ queryKey: ['leader', 'task', 'attachments', id] });
+        toast.success('Attachment removed.');
+      })
+      .catch(() => toast.error('Failed to remove attachment.'));
+  };
+
   // ── Loading ──
   if (isLoading) {
     return (
       <div className="app-shell"><Sidebar /><div className="main-content"><Topbar title="Task Detail" />
-        <main className="page-area"><div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><GSpinner size="lg" /></div></main>
+        <main className="page-area"><TaskDetailSkeleton /></main>
       </div></div>
     );
   }
@@ -329,7 +339,6 @@ export default function LeaderTaskDetail() {
                               onClick={() => statusFlowMutation.mutate(action.next)}
                               disabled={statusFlowMutation.isPending}
                             >
-                              {statusFlowMutation.isPending ? <GSpinner size="sm" color="var(--bg-base)" /> : null}
                               {statusFlowMutation.isPending ? 'Updating…' : action.label}
                             </button>
                           </div>
@@ -394,7 +403,6 @@ export default function LeaderTaskDetail() {
                 <div className="task-create-form__footer">
                   <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => navigate('/leader/tasks')}>Cancel</button>
                   <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={!dirty || saveMutation.isPending}>
-                    {saveMutation.isPending ? <GSpinner size="sm" color="var(--bg-base)" /> : null}
                     {saveMutation.isPending ? 'Saving…' : 'Save changes'}
                   </button>
                 </div>
@@ -409,7 +417,7 @@ export default function LeaderTaskDetail() {
               <div className="task-panel__head">Attachments</div>
               <div className="task-panel__body">
                 {attachments && attachments.length > 0
-                  ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{attachments.map((att) => <AttachmentItem key={att.id} att={att} />)}</div>
+                  ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}</div>
                   : <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
                 }
                 <input type="file" id="leader-task-file-upload" style={{ display: 'none' }} onChange={handleFileUpload} />
