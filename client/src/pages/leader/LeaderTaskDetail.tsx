@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Lock, HelpCircle, Send, Loader2, Paperclip, Clock } from 'lucide-react';
+import { ArrowLeft, Lock, HelpCircle, Send, Loader2, Paperclip, Clock, CheckCircle2 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAppMutation } from '../../hooks/useAppMutation';
@@ -21,6 +21,7 @@ import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
 import { leaderApproveApi } from '../../api/leaderApprove';
+import { tasksApi } from '../../api/tasks';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import '../tasks.css';
 
@@ -32,6 +33,20 @@ const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: 'DONE', label: 'Done' },
   { value: 'OVERDUE', label: 'Overdue' },
 ];
+const STATUS_LABEL: Record<TaskStatus, string> = {
+  TODO: 'To Do', IN_PROGRESS: 'In Progress', PENDING_APPROVAL: 'Pending Approval', DONE: 'Done', OVERDUE: 'Overdue',
+};
+const NEXT_ACTION: Partial<Record<TaskStatus, { label: string; next: TaskStatus }>> = {
+  TODO:        { label: 'Start Working',        next: 'IN_PROGRESS' },
+  IN_PROGRESS: { label: 'Submit for Approval',  next: 'PENDING_APPROVAL' },
+  OVERDUE:     { label: 'Move to In Progress',  next: 'IN_PROGRESS' },
+};
+const SELF_NEXT_ACTION: Partial<Record<TaskStatus, { label: string; next: TaskStatus }>> = {
+  TODO:        { label: 'Start Working',        next: 'IN_PROGRESS' },
+  IN_PROGRESS: { label: 'Mark as Done',         next: 'DONE' },
+  OVERDUE:     { label: 'Move to In Progress',  next: 'IN_PROGRESS' },
+};
+const STEPS: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
 const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
   { value: 'LOW', label: 'Low' },
   { value: 'MEDIUM', label: 'Medium' },
@@ -98,6 +113,14 @@ export default function LeaderTaskDetail() {
   });
 
   const { user: authUser } = useAuth();
+
+  const statusFlowMutation = useAppMutation({
+    mutationFn: (next: TaskStatus) => tasksApi.updateStatus(id!, next),
+    successMessage: (_data: any, next: TaskStatus) => `Task moved to ${STATUS_LABEL[next]}!`,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leader', 'task', id] }); qc.invalidateQueries({ queryKey: ['leader', 'tasks'] }); },
+    onError: (err: unknown) => { toast.error(getApiErrorMessage(err, 'Could not update status.')); },
+    showErrorToast: false,
+  });
 
   const commentMutation = useAppMutation({
     mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) => 
@@ -220,7 +243,7 @@ export default function LeaderTaskDetail() {
               <GStatusBadge status={task!.status} />
             </div>
 
-            {task && task.status === 'PENDING_APPROVAL' && task.assignee?.role !== 'LEADER' && (
+            {task && task.status === 'PENDING_APPROVAL' && task.assigneeId !== authUser?.id && task.assignee?.role !== 'LEADER' && (
               <div className="task-banner task-banner--warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 12 }}>
                 <div>
                   <div className="task-banner__title">Pending Approval</div>
@@ -250,7 +273,73 @@ export default function LeaderTaskDetail() {
               </div>
             )}
 
+            {/* Status action for tasks assigned to this leader */}
+            {task && task.assigneeId === authUser?.id && (() => {
+              const isSelf = task.createdById === authUser?.id;
+              const action = isSelf ? SELF_NEXT_ACTION[task.status] : NEXT_ACTION[task.status];
+              const isDone = task.status === 'DONE';
 
+              return (
+                <div className="task-card" style={{ marginTop: 12 }}>
+                  <div className="task-card__body">
+                    {isDone ? (
+                      <div className="task-banner task-banner--success">
+                        <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
+                        <div>
+                          <div className="task-banner__title">Task Completed</div>
+                          <div className="task-banner__sub">Finished on {formatDate(task.updatedAt)}</div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="task-stepper">
+                        {task.status === 'PENDING_APPROVAL' && (
+                          <div className="task-banner task-banner--warning" style={{ marginBottom: 20 }}>
+                            <div className="task-banner__icon"><Clock size={22} /></div>
+                            <div>
+                              <div className="task-banner__title">Pending Approval</div>
+                              <div className="task-banner__sub">Submitted to the CEO for approval.</div>
+                            </div>
+                          </div>
+                        )}
+                        <div className="task-stepper__track">
+                          <div className="task-stepper__line" />
+                          {STEPS.map((s, i) => {
+                            const curIdx = STEPS.indexOf(task.status === 'OVERDUE' ? 'TODO' : task.status);
+                            const isAct = i === curIdx;
+                            const isPast = i < curIdx;
+                            return (
+                              <div key={s} className="task-stepper__step">
+                                <div className={`task-stepper__dot${isPast ? ' task-stepper__dot--past' : isAct ? ' task-stepper__dot--active' : ''}`}>
+                                  {isPast ? <CheckCircle2 size={14} /> : i + 1}
+                                </div>
+                                <span className={`task-stepper__label${isAct ? ' task-stepper__label--active' : ''}`}>
+                                  {STATUS_LABEL[s]}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {action && (
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                            <button
+                              type="button"
+                              className="tasks-btn tasks-btn--primary"
+                              style={{ minWidth: 240, justifyContent: 'center' }}
+                              onClick={() => statusFlowMutation.mutate(action.next)}
+                              disabled={statusFlowMutation.isPending}
+                            >
+                              {statusFlowMutation.isPending ? <GSpinner size="sm" color="var(--bg-base)" /> : null}
+                              {statusFlowMutation.isPending ? 'Updating…' : action.label}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Edit form */}
             <form onSubmit={handleSave}>
