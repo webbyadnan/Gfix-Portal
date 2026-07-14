@@ -5,7 +5,7 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { leaderReviewsApi, type LeaderReviewOverviewItem } from '../../api/leaderReviews';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { ReviewMemberCardSkeleton } from '../../components/ui/Skeleton';
 import '../phase6.css';
 
 function scoreClass(s: number | null) {
@@ -37,7 +37,7 @@ export default function LeaderReviewsOverview() {
               </div>
             </div>
 
-            {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><GSpinner size="md" /></div>}
+            {isLoading && <ReviewMemberCardSkeleton count={6} />}
             {isError   && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load reviews.</div>}
 
             {!isLoading && members.length === 0 && (

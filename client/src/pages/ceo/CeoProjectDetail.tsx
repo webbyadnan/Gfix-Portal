@@ -25,7 +25,8 @@ import { ceoProjectsApi, type Project, type ProjectTask, type ProjectUser } from
 import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
-import { GSpinner } from '../../components/ui/GSpinner';
+
+import { ProjectDetailSkeleton } from '../../components/ui/Skeleton';
 import { GModal } from '../../components/ui/GModal';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { GTooltip } from '../../components/ui/GTooltip';
@@ -287,9 +288,7 @@ export default function CeoProjectDetail() {
             </div>
 
             {projectLoading ? (
-              <div className="flex justify-center items-center py-40">
-                <GSpinner size="lg" />
-              </div>
+              <ProjectDetailSkeleton />
             ) : projectError || !project ? (
               <div className="p-4 bg-red-950/20 text-red-400 border border-red-900/50 rounded-lg text-sm flex items-center gap-2">
                 <ShieldAlert size={16} />
@@ -756,7 +755,7 @@ export default function CeoProjectDetail() {
                       className="btn btn--primary h-9 px-4 text-xs"
                       disabled={submittingTask}
                     >
-                      {submittingTask ? <GSpinner size="sm" /> : 'Save Changes'}
+                      {submittingTask ? 'Saving…' : 'Save Changes'}
                     </button>
                   )}
                 </div>
@@ -821,7 +820,7 @@ export default function CeoProjectDetail() {
               className="btn btn--primary h-9 px-4"
               disabled={submittingProject}
             >
-              {submittingProject ? <GSpinner size="sm" /> : 'Save Details'}
+              {submittingProject ? 'Saving…' : 'Save Details'}
             </button>
           </div>
         </form>

@@ -7,7 +7,7 @@ import Topbar from '../../components/layout/Topbar';
 import { ceoReviewsApi, type CeoReviewData } from '../../api/ceoReviews';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { P6TableSkeleton } from '../../components/ui/Skeleton';
 import DepartmentIcon from '../../components/ui/GDepartmentIcon';
 import '../phase6.css';
 
@@ -57,7 +57,7 @@ export default function CeoReviews() {
               </select>
             </div>
 
-            {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><GSpinner size="md" /></div>}
+            {isLoading && <P6TableSkeleton rows={5} cols={5} />}
             {error     && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load reviews.</div>}
 
             {!isLoading && data?.data.length === 0 && (

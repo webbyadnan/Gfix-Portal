@@ -5,7 +5,8 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { apiClient } from '../../api/client';
 import { generateLeaveReportPDF, generateTaskReportPDF, type LeaveReportData, type TaskReportData } from '../../components/ReportPDF';
-import { GSpinner } from '../../components/ui/GSpinner';
+
+import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { GCard } from '../../components/ui/GCard';
 import { useToast } from '../../components/ui/Toast';
 import { Download, RefreshCw, FileText, AlertCircle } from 'lucide-react';
@@ -289,7 +290,7 @@ export default function OmReports() {
                 <GCard className="p-5 flex flex-col gap-4">
                   <span className="text-sm font-bold">Report Preview ({tasks.length} tasks)</span>
                   {tasksLoading ? (
-                    <div className="flex justify-center items-center py-12"><GSpinner size="md" /></div>
+                    <TasksTableSkeleton rows={4} cols={5} />
                   ) : tasksError ? (
                     <div className="text-sm text-[var(--danger)] py-4">Failed to load task data.</div>
                   ) : tasks.length === 0 ? (
@@ -447,9 +448,7 @@ export default function OmReports() {
                   </div>
 
                   {isLoading ? (
-                    <div className="flex justify-center items-center py-12">
-                      <GSpinner size="md" />
-                    </div>
+                    <TasksTableSkeleton rows={4} cols={5} />
                   ) : isError ? (
                     <div className="text-sm text-[var(--danger)] py-4">Failed to load preview data.</div>
                   ) : leaves.length === 0 ? (

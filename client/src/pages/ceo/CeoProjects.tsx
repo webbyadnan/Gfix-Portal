@@ -10,7 +10,8 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { GModal } from '../../components/ui/GModal';
-import { GSpinner } from '../../components/ui/GSpinner';
+
+import { ProjectCardSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 
@@ -169,9 +170,7 @@ export default function CeoProjects() {
 
             {/* List grid */}
             {projectsLoading ? (
-              <div className="flex justify-center items-center py-20">
-                <GSpinner size="lg" />
-              </div>
+              <ProjectCardSkeleton count={6} />
             ) : projectsError ? (
               <div className="p-4 bg-red-950/20 text-red-400 border border-red-900/50 rounded-lg text-sm flex items-center gap-2">
                 <ShieldAlert size={16} />
@@ -521,7 +520,7 @@ export default function CeoProjects() {
               className="btn btn--primary h-9 px-4"
               disabled={submitting}
             >
-              {submitting ? <GSpinner size="sm" /> : 'Create Project'}
+              {submitting ? 'Creating…' : 'Create Project'}
             </button>
           </div>
 

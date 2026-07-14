@@ -12,6 +12,8 @@ export interface Announcement {
   isPinned:     boolean;
   departmentId: string | null;
   authorId:     string;
+  readBy:       string[];
+  clearedBy:    string[];
   createdAt:    string;
   updatedAt:    string;
   author:       AnnouncementAuthor;
@@ -47,5 +49,13 @@ export const announcementsApi = {
 
   delete: async (id: string): Promise<void> => {
     await apiClient.delete(`/api/announcements/${id}`);
+  },
+
+  markAllAsRead: async (): Promise<void> => {
+    await apiClient.post('/api/announcements/read-all');
+  },
+
+  clearAll: async (): Promise<void> => {
+    await apiClient.delete('/api/announcements');
   },
 };

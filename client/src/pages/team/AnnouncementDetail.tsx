@@ -10,7 +10,7 @@ import { announcementsApi } from '../../api/announcements';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { AnnouncementDetailSkeleton } from '../../components/ui/Skeleton';
 import '../tasks.css';
 import '../phase6.css';
 
@@ -56,7 +56,7 @@ export default function AnnouncementDetail() {
               )}
             </div>
 
-            {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 56 }}><GSpinner size="lg" /></div>}
+            {isLoading && <AnnouncementDetailSkeleton />}
             {errMsg && (
               <div className="p6-empty">
                 <div className="p6-empty__icon" style={{ fontSize: 36 }}>{errMsg.includes('access') ? '🔒' : '❓'}</div>

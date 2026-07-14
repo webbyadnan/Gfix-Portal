@@ -7,7 +7,7 @@ import Topbar from '../../components/layout/Topbar';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { ceoDepartmentDetailApi, type CeoDepartmentMember } from '../../api/ceoDepartmentDetail';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { DepartmentDetailSkeleton } from '../../components/ui/Skeleton';
 import '../phase6.css';
 import '../tasks.css';
 
@@ -49,7 +49,7 @@ export default function CeoDepartmentDetail() {
               <ArrowLeft size={13} /> Back to departments
             </button>
 
-            {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><GSpinner size="md" /></div>}
+            {isLoading && <DepartmentDetailSkeleton />}
             {(error || (!isLoading && !dept)) && (
               <div style={{ color: 'var(--danger)', fontSize: 13, background: 'rgba(255,92,92,.08)', border: '1px solid rgba(255,92,92,.25)', borderRadius: 8, padding: '12px 16px' }}>
                 Department not found or access denied.

@@ -7,7 +7,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
 import type { Role } from '../../types';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+
 import './auth.css';
 
 export function AuthRightPanel() {
@@ -242,7 +242,6 @@ export default function LoginPage() {
                   marginTop: 4,
                 }}
               >
-                {loading && <GSpinner size="sm" color="var(--accent)" />}
                 {loading ? 'Signing in…' : 'Sign in'}
               </button>
 

@@ -8,8 +8,8 @@ import { tasksApi } from '../../api/tasks';
 import { teamProjectsApi } from '../../api/teamProjects';
 import type { Task } from '../../types';
 import ActivityFeed from '../../components/shared/ActivityFeed';
-import { GSpinner } from '../../components/ui/GSpinner';
 import { GEmptyState } from '../../components/ui/GEmptyState';
+import { TaskRowSkeleton, Skeleton } from '../../components/ui/Skeleton';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { LiveClock } from '../../components/shared/LiveClock';
 import '../dashboard.css';
@@ -145,8 +145,14 @@ export default function TeamDashboard() {
               <h2 className="dash-section__title">My Projects</h2>
               <div className="dash-panel" style={{ padding: 18 }}>
                 {projectsLoading ? (
-                  <div style={{ display: 'flex', justifyContent: 'center', padding: 20 }}>
-                    <GSpinner size="sm" />
+                  <div className="skeleton-project-grid" style={{ gap: 14 }}>
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <div key={i} className="skeleton-card" style={{ minHeight: 120 }}>
+                        <Skeleton width="60%" height={14} />
+                        <Skeleton width="100%" height={6} className="skeleton--rounded" />
+                        <Skeleton width="40%" height={10} />
+                      </div>
+                    ))}
                   </div>
                 ) : top3Projects.length === 0 ? (
                   <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic', padding: '10px 0' }}>
@@ -209,9 +215,7 @@ export default function TeamDashboard() {
                 <h2 className="dash-section__title">My Tasks Today</h2>
 
                 {tasksLoading && (
-                  <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
-                    <GSpinner size="md" />
-                  </div>
+                  <TaskRowSkeleton rows={4} />
                 )}
 
                 {!tasksLoading && tasks.length === 0 && (
