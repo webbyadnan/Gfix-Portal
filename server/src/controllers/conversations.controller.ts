@@ -70,7 +70,39 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
       orderBy: { updatedAt: 'desc' },
     });
 
-    const enriched = await Promise.all(conversations.map((conv) => enrichConversation(conv, userId)));
+    // Batch-enrich to avoid an N+1: gather every "other user" and every
+    // department across all conversations, then run just two queries total
+    // instead of one-or-two queries per conversation.
+    const otherIdSet = new Set<string>();
+    const deptIdSet = new Set<string>();
+    for (const conv of conversations) {
+      for (const id of conv.participants) if (id !== userId) otherIdSet.add(id);
+      if (conv.departmentId) deptIdSet.add(conv.departmentId);
+    }
+
+    const [allUsers, allDepts] = await Promise.all([
+      prisma.user.findMany({
+        where: { id: { in: [...otherIdSet] } },
+        select: { id: true, name: true, avatarUrl: true, role: true },
+      }),
+      prisma.department.findMany({
+        where: { id: { in: [...deptIdSet] } },
+        select: { id: true, name: true, color: true },
+      }),
+    ]);
+
+    const userMap = new Map(allUsers.map((u) => [u.id, u]));
+    const deptMap = new Map(allDepts.map((d) => [d.id, d]));
+
+    const enriched = conversations.map((conv) => ({
+      ...conv,
+      otherUsers: conv.participants
+        .filter((id) => id !== userId)
+        .map((id) => userMap.get(id))
+        .filter(Boolean),
+      department: conv.departmentId ? deptMap.get(conv.departmentId) ?? null : null,
+    }));
+
     res.json(enriched);
   } catch (err) {
     console.error('[conversations/getMyConversations]', err);
@@ -317,6 +349,58 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
     res.status(201).json({ ...message, sender });
   } catch (err) {
     console.error('[conversations/sendMessage]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── PATCH /api/conversations/:id/messages/:messageId ─────────────────────
+export async function editMessage(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const conversationId = req.params.id as string;
+    const messageId = req.params.messageId as string;
+    const { content } = req.body as { content?: string };
+
+    const trimmed = (content ?? '').trim();
+    if (!trimmed) {
+      res.status(400).json({ message: 'Message content cannot be empty' });
+      return;
+    }
+
+    const message = await prisma.message.findUnique({ where: { id: messageId } });
+    if (!message || message.conversationId !== conversationId || message.deleted) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+    // Only the original author can edit their own message
+    if (message.senderId !== userId) {
+      res.status(403).json({ message: 'You can only edit your own messages' });
+      return;
+    }
+
+    const updated = await prisma.message.update({
+      where: { id: messageId },
+      data: { content: trimmed, editedAt: new Date() },
+    });
+
+    // If this was the conversation's last message, keep the preview in sync
+    const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
+    const last = conv?.lastMessage as { createdAt?: string } | null;
+    if (conv && last && new Date(last.createdAt ?? 0).getTime() === updated.createdAt.getTime()) {
+      await prisma.conversation.update({
+        where: { id: conversationId },
+        data: { lastMessage: { content: trimmed, senderId: userId, createdAt: updated.createdAt } },
+      });
+    }
+
+    const sender = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, avatarUrl: true },
+    });
+
+    res.json({ ...updated, sender });
+  } catch (err) {
+    console.error('[conversations/editMessage]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

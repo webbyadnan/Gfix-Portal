@@ -11,6 +11,7 @@ import { Role, TaskStatus } from '@prisma/client';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { sendProjectAssignmentEmail, sendTaskAssignmentEmail } from '../lib/mailer';
 import { awardTaskPoints } from '../lib/taskPoints';
+import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 
 
 // GET /api/ceo/dashboard
@@ -497,6 +498,15 @@ export async function updateUserStatus(req: AuthRequest, res: Response): Promise
       },
     });
 
+    await logActivity({
+      actorId: ceoId,
+      action: status === 'ACTIVE' ? ACTIVITY_ACTIONS.USER_ACTIVATED : ACTIVITY_ACTIONS.USER_DEACTIVATED,
+      targetType: 'USER',
+      targetId: targetUserId,
+      summary: `${status === 'ACTIVE' ? 'Activated' : 'Deactivated'} user ${targetUser.name}`,
+      metadata: { targetName: targetUser.name, newStatus: status },
+    });
+
     res.json({ message: `User status updated to ${status}` });
   } catch (err) {
     console.error('[ceo/updateUserStatus]', err);
@@ -629,6 +639,28 @@ export async function updateUser(req: AuthRequest, res: Response): Promise<void>
         department: { select: { name: true, color: true } }
       }
     });
+
+    // Audit: role change and/or activation state change
+    if (targetUser && dataToUpdate.role !== undefined && dataToUpdate.role !== targetUser.role) {
+      await logActivity({
+        actorId: ceoId,
+        action: ACTIVITY_ACTIONS.USER_ROLE_CHANGED,
+        targetType: 'USER',
+        targetId: targetUserId,
+        summary: `Changed ${updatedUser.name}'s role from ${targetUser.role} to ${dataToUpdate.role}`,
+        metadata: { targetName: updatedUser.name, from: targetUser.role, to: dataToUpdate.role },
+      });
+    }
+    if (targetUser && dataToUpdate.isActive !== undefined && dataToUpdate.isActive !== targetUser.isActive) {
+      await logActivity({
+        actorId: ceoId,
+        action: dataToUpdate.isActive ? ACTIVITY_ACTIONS.USER_ACTIVATED : ACTIVITY_ACTIONS.USER_DEACTIVATED,
+        targetType: 'USER',
+        targetId: targetUserId,
+        summary: `${dataToUpdate.isActive ? 'Activated' : 'Deactivated'} user ${updatedUser.name}`,
+        metadata: { targetName: updatedUser.name, newStatus: dataToUpdate.isActive ? 'ACTIVE' : 'SUSPENDED' },
+      });
+    }
 
     res.json({
       message: 'User updated successfully.',
@@ -1167,6 +1199,15 @@ export async function createProject(req: AuthRequest, res: Response): Promise<vo
       }
     });
 
+    await logActivity({
+      actorId: createdById,
+      action: ACTIVITY_ACTIONS.PROJECT_CREATED,
+      targetType: 'PROJECT',
+      targetId: newProject.id,
+      summary: `Created project "${newProject.title}"`,
+      metadata: { title: newProject.title, leaderName: newProject.leader.name, memberCount: newProject.members.length },
+    });
+
     res.status(201).json(newProject);
   } catch (err) {
     console.error('[ceo/createProject]', err);
@@ -1262,6 +1303,7 @@ export async function getProjectDetail(req: AuthRequest, res: Response): Promise
 // PATCH /api/ceo/projects/:id
 export async function updateProject(req: AuthRequest, res: Response): Promise<void> {
   try {
+    const actorId = req.userId!;
     const id = req.params.id as string;
     const { title, description, deadline } = req.body as {
       title?: string;
@@ -1349,6 +1391,15 @@ export async function updateProject(req: AuthRequest, res: Response): Promise<vo
       return p;
     });
 
+    await logActivity({
+      actorId,
+      action: ACTIVITY_ACTIONS.PROJECT_UPDATED,
+      targetType: 'PROJECT',
+      targetId: id,
+      summary: `Updated project "${updated.title}"`,
+      metadata: { title: updated.title, fields: Object.keys(data) },
+    });
+
     res.json(updated);
   } catch (err) {
     console.error('[ceo/updateProject]', err);
@@ -1359,6 +1410,7 @@ export async function updateProject(req: AuthRequest, res: Response): Promise<vo
 // PATCH /api/ceo/projects/:id/status
 export async function updateProjectStatus(req: AuthRequest, res: Response): Promise<void> {
   try {
+    const actorId = req.userId!;
     const id = req.params.id as string;
     const { status } = req.body as { status: 'ACTIVE' | 'ARCHIVED' };
 
@@ -1416,6 +1468,15 @@ export async function updateProjectStatus(req: AuthRequest, res: Response): Prom
       }
     });
 
+    await logActivity({
+      actorId,
+      action: status === 'ARCHIVED' ? ACTIVITY_ACTIONS.PROJECT_ARCHIVED : ACTIVITY_ACTIONS.PROJECT_RESTORED,
+      targetType: 'PROJECT',
+      targetId: id,
+      summary: `${status === 'ARCHIVED' ? 'Archived' : 'Restored'} project "${updated.title}"`,
+      metadata: { title: updated.title, newStatus: status },
+    });
+
     res.json(updated);
   } catch (err) {
     console.error('[ceo/updateProjectStatus]', err);
@@ -1426,6 +1487,7 @@ export async function updateProjectStatus(req: AuthRequest, res: Response): Prom
 // POST /api/ceo/projects/:id/members
 export async function addProjectMember(req: AuthRequest, res: Response): Promise<void> {
   try {
+    const actorId = req.userId!;
     const id = req.params.id as string;
     const { userId } = req.body as { userId: string };
 
@@ -1571,6 +1633,16 @@ export async function addProjectMember(req: AuthRequest, res: Response): Promise
       }
     });
 
+    const addedName = updatedProject?.members.find((m) => m.userId === userId)?.user.name ?? 'a member';
+    await logActivity({
+      actorId,
+      action: ACTIVITY_ACTIONS.PROJECT_MEMBER_ADDED,
+      targetType: 'PROJECT',
+      targetId: id,
+      summary: `Added ${addedName} to project "${updatedProject?.title ?? ''}"`,
+      metadata: { projectTitle: updatedProject?.title, addedUserId: userId, addedName },
+    });
+
     res.json(updatedProject);
   } catch (err) {
     console.error('[ceo/addProjectMember]', err);
@@ -1686,6 +1758,7 @@ export async function removeProjectMember(req: AuthRequest, res: Response): Prom
 // PATCH /api/ceo/projects/:id/leader
 export async function changeProjectLeader(req: AuthRequest, res: Response): Promise<void> {
   try {
+    const actorId = req.userId!;
     const id = req.params.id as string;
     const { leaderId } = req.body as { leaderId: string };
 
@@ -1790,6 +1863,15 @@ export async function changeProjectLeader(req: AuthRequest, res: Response): Prom
       }
     });
 
+    await logActivity({
+      actorId,
+      action: ACTIVITY_ACTIONS.PROJECT_LEADER_CHANGED,
+      targetType: 'PROJECT',
+      targetId: id,
+      summary: `Changed leader of project "${updatedProject?.title ?? ''}" to ${updatedProject?.leader.name ?? ''}`,
+      metadata: { projectTitle: updatedProject?.title, newLeaderId: leaderId, newLeaderName: updatedProject?.leader.name },
+    });
+
     res.json(updatedProject);
   } catch (err) {
     console.error('[ceo/changeProjectLeader]', err);
@@ -1800,6 +1882,7 @@ export async function changeProjectLeader(req: AuthRequest, res: Response): Prom
 // POST /api/ceo/projects/:id/tasks
 export async function createProjectTask(req: AuthRequest, res: Response): Promise<void> {
   try {
+    const actorId = req.userId!;
     const id = req.params.id as string;
     const { title, description, priority, dueDate, assigneeId, phaseId } = req.body as {
       title: string;
@@ -1890,6 +1973,15 @@ export async function createProjectTask(req: AuthRequest, res: Response): Promis
       }).catch(err => console.error('Failed to send project task assignment email:', err));
     }
 
+    await logActivity({
+      actorId,
+      action: ACTIVITY_ACTIONS.TASK_CREATED,
+      targetType: 'PROJECT_TASK',
+      targetId: newTask.id,
+      summary: `Created task "${newTask.title}" for ${newTask.assignee?.name ?? 'a member'}`,
+      metadata: { taskTitle: newTask.title, projectId: id, assigneeName: newTask.assignee?.name },
+    });
+
     res.status(201).json(newTask);
   } catch (err) {
     console.error('[ceo/createProjectTask]', err);
@@ -1900,6 +1992,7 @@ export async function createProjectTask(req: AuthRequest, res: Response): Promis
 // PATCH /api/ceo/projects/:id/tasks/:taskId
 export async function updateProjectTask(req: AuthRequest, res: Response): Promise<void> {
   try {
+    const actorId = req.userId!;
     const id = req.params.id as string;
     const taskId = req.params.taskId as string;
     const { title, description, priority, dueDate, assigneeId, status, phaseId } = req.body as {
@@ -2009,6 +2102,17 @@ export async function updateProjectTask(req: AuthRequest, res: Response): Promis
       }).catch(err => console.error('Failed to send project task assignment email:', err));
     }
 
+    if (status !== undefined && status !== task.status) {
+      await logActivity({
+        actorId,
+        action: ACTIVITY_ACTIONS.TASK_STATUS_CHANGED,
+        targetType: 'PROJECT_TASK',
+        targetId: taskId,
+        summary: `Changed task "${updatedTask.title}" from ${task.status} to ${status}`,
+        metadata: { taskTitle: updatedTask.title, projectId: id, from: task.status, to: status },
+      });
+    }
+
     res.json(updatedTask);
   } catch (err) {
     console.error('[ceo/updateProjectTask]', err);
@@ -2055,6 +2159,16 @@ export async function assignOM(req: AuthRequest, res: Response): Promise<void> {
     if (!target || !target.isActive) { res.status(404).json({ message: 'User not found or inactive' }); return; }
 
     await prisma.user.update({ where: { id: userId }, data: { isOM: true } });
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.OM_ASSIGNED,
+      targetType: 'USER',
+      targetId: userId,
+      summary: `Assigned ${target.name} as Operations Manager`,
+      metadata: { targetName: target.name },
+    });
+
     res.json({ ...target, isOM: true });
   } catch (err) {
     console.error('[ceo/assignOM]', err);
@@ -2068,10 +2182,20 @@ export async function revokeOM(req: AuthRequest, res: Response): Promise<void> {
     const { userId } = req.body as { userId: string };
     if (!userId) { res.status(400).json({ message: 'userId is required' }); return; }
 
-    const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
     if (!target) { res.status(404).json({ message: 'User not found' }); return; }
 
     await prisma.user.update({ where: { id: userId }, data: { isOM: false } });
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.OM_REVOKED,
+      targetType: 'USER',
+      targetId: userId,
+      summary: `Revoked Operations Manager role from ${target.name}`,
+      metadata: { targetName: target.name },
+    });
+
     res.json({ success: true });
   } catch (err) {
     console.error('[ceo/revokeOM]', err);
@@ -2413,6 +2537,15 @@ export async function approveCeoTask(req: AuthRequest, res: Response): Promise<v
       }
     }
 
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.TASK_APPROVED,
+      targetType: 'TASK',
+      targetId: id,
+      summary: `Approved task "${task.title}"`,
+      metadata: { taskTitle: task.title, assigneeId: task.assigneeId },
+    });
+
     res.json(updated);
   } catch (err) {
     console.error('[ceo/approveCeoTask]', err);
@@ -2470,6 +2603,15 @@ export async function rejectCeoTask(req: AuthRequest, res: Response): Promise<vo
         });
       }
     }
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.TASK_REJECTED,
+      targetType: 'TASK',
+      targetId: id,
+      summary: `Sent back task "${task.title}" for changes`,
+      metadata: { taskTitle: task.title, assigneeId: task.assigneeId, reason: reason ?? null },
+    });
 
     res.json(updated);
   } catch (err) {

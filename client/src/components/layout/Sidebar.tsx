@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Building2, Users, CheckSquare,
   Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
   Settings, LogOut, User as UserIcon, Sun, Menu, X, FolderKanban,
-  FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers
+  FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers, History
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import './Sidebar.css';
@@ -33,7 +33,7 @@ const ceoSections: NavSection[] = [
       { label: 'Projects', to: '/ceo/projects', icon: FolderKanban },
       { label: 'Departments',  to: '/ceo/departments',   icon: Building2 }
   ] },
-  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }] },
+  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }, { label: 'Activity Log', to: '/ceo/activity', icon: History }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/ceo/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
