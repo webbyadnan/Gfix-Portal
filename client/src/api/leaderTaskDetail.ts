@@ -12,6 +12,7 @@ export interface LeaderTaskDetail {
   dueDate: string | null;
   points: number;
   assigneeId: string | null;
+  createdById: string;
   departmentId: string | null;
   createdAt: string;
   updatedAt: string;
