@@ -61,7 +61,7 @@ export default function LeaderProjectDetail() {
   });
 
   const isArchived = project?.status === 'ARCHIVED';
-  const isProjectManager = project?.leader.id === user?.id;
+  const isProjectManager = project?.leader?.id === user?.id;
 
   // Open Drawer for Creating a Task
   const handleOpenCreateTask = () => {
