@@ -27,6 +27,7 @@ export interface MessageData {
   deleted: boolean;
   deletedFor: string[];
   createdAt: string;
+  editedAt?: string | null;
   sender: { id: string; name: string; avatarUrl: string | null } | null;
 }
 
@@ -63,6 +64,9 @@ export const conversationsApi = {
       replyTo,
       attachments,
     }),
+
+  editMessage: (id: string, messageId: string, content: string) =>
+    apiClient.patch<MessageData>(`/api/conversations/${id}/messages/${messageId}`, { content }),
 
   markRead: (id: string) =>
     apiClient.patch<{ success: boolean }>(`/api/conversations/${id}/read`),

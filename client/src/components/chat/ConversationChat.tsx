@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Lock } from 'lucide-react';
+import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Lock, Pencil } from 'lucide-react';
 import { conversationsApi, type Conversation, type MessageData } from '../../api/conversations';
 import { chatApi, type MessageableUser } from '../../api/chat';
 import { useChat } from '../../context/SocketContext';
@@ -60,10 +60,11 @@ interface BubbleProps {
   isSelf: boolean;
   showName: boolean;
   onReply: (m: MessageData) => void;
+  onEdit: (m: MessageData) => void;
   pending?: boolean;
   userId: string;
 }
-const Bubble = memo(({ msg, isSelf, showName, onReply, pending, userId }: BubbleProps) => {
+const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -118,6 +119,7 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, pending, userId }: Bubble
           </a>
         ))}
         <div className="wc-meta">
+          {msg.editedAt && <span className="wc-edited">edited</span>}
           <span className="wc-time">{fmtTime(msg.createdAt)}</span>
           {isSelf && <span className="wc-tick">{pending ? '🕐' : '✓✓'}</span>}
         </div>
@@ -157,6 +159,11 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, pending, userId }: Bubble
             title="React"
           >😊</button>
             <button className="wc-hover-bar__btn" onClick={() => onReply(msg)} title="Reply">↩</button>
+            {isSelf && msg.content && (
+              <button className="wc-hover-bar__btn" onClick={() => onEdit(msg)} title="Edit">
+                <Pencil size={12} />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -196,6 +203,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
 
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<MessageData | null>(null);
+  const [editing, setEditing] = useState<MessageData | null>(null);
   const [q, setQ] = useState('');
   const [showContacts, setShowContacts] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -211,7 +219,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const { data: convListRes, isLoading: convListLoading } = useQuery({
     queryKey: ['conversations'],
     queryFn: conversationsApi.getList,
-    refetchInterval: 15000,
+    refetchInterval: 30000,
     staleTime: 8000,
   });
 
@@ -284,7 +292,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     msgListRef.current?.scrollTo({ top: msgListRef.current.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
   }, []);
 
-  useEffect(() => { scrollBot(false); setOptMsgs([]); setReplyTo(null); setText(''); }, [convId, scrollBot]);
+  useEffect(() => { scrollBot(false); setOptMsgs([]); setReplyTo(null); setEditing(null); setText(''); }, [convId, scrollBot]);
   useEffect(() => { if (atBottom.current) scrollBot(true); }, [allMsgs.length, scrollBot]);
 
   const onScroll = useCallback(() => {
@@ -302,13 +310,17 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       const { conversationId: cid, message } = (e as CustomEvent).detail;
 
       qc.setQueryData(['conversation-messages', cid], (old: any) => {
-        const prev: MessageData[] = old?.data?.messages ?? [];
+        // Only patch a conversation that's already been loaded. Seeding a cache
+        // for an unopened conversation is harmful: the messages query uses
+        // staleTime Infinity, so opening it later would show just this one
+        // message and never refetch the real history.
+        if (!old?.data) return old;
+        const prev: MessageData[] = old.data.messages ?? [];
         const exists = prev.some(m => m.id === message.id);
         const updated = exists
           ? prev.map(m => m.id === message.id ? message : m)
           : [...prev, message];
-        if (old?.data) return { ...old, data: { ...old.data, messages: updated } };
-        return { data: { messages: updated, nextCursor: null } };
+        return { ...old, data: { ...old.data, messages: updated } };
       });
 
       // Clear matching optimistic messages (matched by content+sender, not tempId)
@@ -337,9 +349,62 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     typingT.current = setTimeout(() => chatTyping(convId, false), 1500);
   };
 
+  // ── Edit an already-sent message ──────────────────────────────
+  const startEdit = useCallback((m: MessageData) => {
+    setReplyTo(null);
+    setEditing(m);
+    setText(m.content ?? '');
+    setTimeout(() => {
+      const ta = taRef.current;
+      if (ta) {
+        ta.focus();
+        ta.style.height = 'auto';
+        ta.style.height = `${Math.min(ta.scrollHeight, 130)}px`;
+      }
+    }, 0);
+  }, []);
+
+  const cancelEdit = useCallback(() => {
+    setEditing(null);
+    setText('');
+    if (taRef.current) taRef.current.style.height = 'auto';
+  }, []);
+
+  const startReply = useCallback((m: MessageData) => {
+    setEditing(null);
+    setReplyTo(m);
+  }, []);
+
+  const saveEdit = useCallback(async (msgId: string, newContent: string) => {
+    if (!convId) return;
+    try {
+      const res = await conversationsApi.editMessage(convId, msgId, newContent);
+      const updated = res.data;
+      qc.setQueryData(['conversation-messages', convId], (old: any) => {
+        const prev: MessageData[] = old?.data?.messages ?? [];
+        const messages = prev.map(m => (m.id === msgId ? { ...m, ...updated } : m));
+        return old?.data
+          ? { ...old, data: { ...old.data, messages } }
+          : { data: { messages, nextCursor: null } };
+      });
+    } catch { toast.error('Failed to edit message'); }
+  }, [convId, qc, toast]);
+
   const onSend = useCallback(() => {
     if (!convId || !user) return;
     const trimmed = text.trim();
+
+    // Editing mode: save the edit instead of sending a new message
+    if (editing) {
+      if (!trimmed) return;
+      const id = editing.id;
+      setEditing(null);
+      setText('');
+      if (taRef.current) taRef.current.style.height = 'auto';
+      saveEdit(id, trimmed);
+      return;
+    }
+
     if (!trimmed && !replyTo) return;
 
     // Optimistic bubble
@@ -361,10 +426,11 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       convId, trimmed || undefined,
       replyTo ? { id: replyTo.id, senderId: replyTo.senderId, content: replyTo.content ?? '' } : null
     );
-  }, [convId, text, replyTo, user, chatSend, scrollBot]);
+  }, [convId, text, replyTo, user, chatSend, scrollBot, editing, saveEdit]);
 
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
+    else if (e.key === 'Escape' && editing) { e.preventDefault(); cancelEdit(); }
   };
 
   // ── Create DM ─────────────────────────────────────────────────
@@ -598,7 +664,8 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           msg={msg}
                           isSelf={msg.senderId === user?.id}
                           showName={isDept}
-                          onReply={setReplyTo}
+                          onReply={startReply}
+                          onEdit={startEdit}
                           pending={!!(msg as OptMsg)._tmp}
                           userId={user?.id ?? ''}
                         />
@@ -610,7 +677,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
             </div>
 
             {/* Reply bar */}
-            {replyTo && (
+            {replyTo && !editing && (
               <div className="wc__reply-bar">
                 <div className="wc__reply-bar__body">
                   <span className="wc__reply-bar__label">
@@ -622,12 +689,23 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
               </div>
             )}
 
+            {/* Edit bar */}
+            {editing && (
+              <div className="wc__reply-bar wc__reply-bar--edit">
+                <div className="wc__reply-bar__body">
+                  <span className="wc__reply-bar__label"><Pencil size={11} /> Editing message</span>
+                  <span className="wc__reply-bar__text">{editing.content}</span>
+                </div>
+                <button className="wc__icon-btn" onClick={cancelEdit}><X size={14} /></button>
+              </div>
+            )}
+
             {/* Input */}
             <div className="wc__input-bar">
               <textarea
                 ref={taRef}
                 className="wc__input"
-                placeholder="Type a message…"
+                placeholder={editing ? 'Edit your message…' : 'Type a message…'}
                 rows={1}
                 value={text}
                 onChange={onTextChange}

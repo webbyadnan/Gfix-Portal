@@ -788,6 +788,24 @@
   text-overflow: ellipsis;
   width: 100%;
 }
+/* Edit variant — distinct accent so it reads differently from a reply */
+.wc__reply-bar--edit {
+  border-left-color: #f59e0b;
+}
+.wc__reply-bar--edit .wc__reply-bar__label {
+  color: #f59e0b;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* "edited" marker on a message bubble */
+.wc-edited {
+  font-size: 10px;
+  font-style: italic;
+  color: var(--text-tertiary);
+  user-select: none;
+}
+.wc-bubble--self .wc-edited { color: rgba(0, 0, 0, 0.55); }
 
 /* ── Context menu ─────────────────────────────────────────────── */
 .wc__ctx-menu {
