@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { apiClient } from '../../api/client';
-import { generateLeaveReportPDF, type LeaveReportData } from '../../components/ReportPDF';
+import { generateLeaveReportPDF, generateTaskReportPDF, type LeaveReportData, type TaskReportData } from '../../components/ReportPDF';
 import { GSpinner } from '../../components/ui/GSpinner';
 import { GCard } from '../../components/ui/GCard';
 import { useToast } from '../../components/ui/Toast';
@@ -24,18 +24,31 @@ export default function OmReports() {
   const [toDate, setToDate] = useState<string>('');
   const [dateError, setDateError] = useState<string>('');
 
-  // Validate dates
+  // Task filters
+  const [taskUser, setTaskUser] = useState<string>('');
+  const [taskDept, setTaskDept] = useState<string>('');
+  const [taskStatus, setTaskStatus] = useState<string>('ALL');
+  const [taskFromDate, setTaskFromDate] = useState<string>('');
+  const [taskToDate, setTaskToDate] = useState<string>('');
+  const [taskDateError, setTaskDateError] = useState<string>('');
+
+  // Validate leave dates
   useEffect(() => {
-    if (fromDate && toDate) {
-      if (new Date(fromDate) > new Date(toDate)) {
-        setDateError('"From Date" cannot be after "To Date"');
-      } else {
-        setDateError('');
-      }
+    if (fromDate && toDate && new Date(fromDate) > new Date(toDate)) {
+      setDateError('"From Date" cannot be after "To Date"');
     } else {
       setDateError('');
     }
   }, [fromDate, toDate]);
+
+  // Validate task dates
+  useEffect(() => {
+    if (taskFromDate && taskToDate && new Date(taskFromDate) > new Date(taskToDate)) {
+      setTaskDateError('"From Date" cannot be after "To Date"');
+    } else {
+      setTaskDateError('');
+    }
+  }, [taskFromDate, taskToDate]);
 
   // Fetch users for filter
   const { data: users = [] } = useQuery({
@@ -59,8 +72,7 @@ export default function OmReports() {
   const { data: leaves = [], isLoading, isError } = useQuery({
     queryKey: ['om', 'reports', 'leave-data', selectedUser, selectedDept, fromDate, toDate],
     queryFn: async () => {
-      if (dateError) return []; // Don't fetch if dates are invalid
-      
+      if (dateError) return [];
       const { data } = await apiClient.get<LeaveReportData[]>('/api/om/reports/leave', {
         params: {
           userId: selectedUser || undefined,
@@ -71,7 +83,26 @@ export default function OmReports() {
       });
       return data;
     },
-    enabled: !dateError, // Disable query execution if there's a validation error
+    enabled: !dateError,
+  });
+
+  // Query Task Report Data
+  const { data: tasks = [], isLoading: tasksLoading, isError: tasksError } = useQuery({
+    queryKey: ['om', 'reports', 'task-data', taskUser, taskDept, taskStatus, taskFromDate, taskToDate],
+    queryFn: async () => {
+      if (taskDateError) return [];
+      const { data } = await apiClient.get<TaskReportData[]>('/api/om/reports/tasks', {
+        params: {
+          userId: taskUser || undefined,
+          departmentId: taskDept || undefined,
+          status: taskStatus !== 'ALL' ? taskStatus : undefined,
+          startDate: taskFromDate || undefined,
+          endDate: taskToDate || undefined,
+        },
+      });
+      return data;
+    },
+    enabled: activeTab === 'TASK' && !taskDateError,
   });
 
   const handleExportPDF = () => {
@@ -119,6 +150,40 @@ export default function OmReports() {
     setFromDate('');
     setToDate('');
     setDateError('');
+  };
+
+  const handleExportTaskPDF = () => {
+    if (taskDateError) { toast.error('Please fix the date range before exporting.'); return; }
+    if (tasks.length === 0) { toast.error('No task records found to export.'); return; }
+    try {
+      const memberObj = users.find((u) => u.id === taskUser);
+      const deptObj = departments.find((d) => d.id === taskDept);
+      let dateRange = '';
+      if (taskFromDate && taskToDate) dateRange = `${taskFromDate} to ${taskToDate}`;
+      else if (taskFromDate) dateRange = `From ${taskFromDate}`;
+      else if (taskToDate) dateRange = `Until ${taskToDate}`;
+      else dateRange = 'All Time';
+
+      generateTaskReportPDF(tasks, {
+        memberName: memberObj?.name,
+        departmentName: deptObj?.name,
+        status: taskStatus !== 'ALL' ? taskStatus : undefined,
+        dateRange,
+      });
+      toast.success('Task report PDF exported successfully!');
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to generate task PDF report.');
+    }
+  };
+
+  const handleResetTaskFilters = () => {
+    setTaskUser('');
+    setTaskDept('');
+    setTaskStatus('ALL');
+    setTaskFromDate('');
+    setTaskToDate('');
+    setTaskDateError('');
   };
 
   return (
@@ -324,13 +389,128 @@ export default function OmReports() {
                 </GCard>
               </div>
             ) : (
-              <GCard className="p-8 flex flex-col items-center justify-center text-center">
-                <FileText size={48} className="text-[var(--text-tertiary)] mb-3" />
-                <h3 className="text-lg font-bold text-[var(--text-primary)]">Task Reports</h3>
-                <p className="text-sm text-[var(--text-secondary)] mt-1 max-w-md">
-                  Task reports are configured in the Task Board dashboard. Export options are available on respective department boards.
-                </p>
-              </GCard>
+              <div className="flex flex-col gap-6">
+                {/* Task Filters */}
+                <GCard className="p-5 flex flex-col gap-4">
+                  <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+                    <span className="text-sm font-bold">Filter Task Reports</span>
+                    <button onClick={handleResetTaskFilters} className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition">
+                      <RefreshCw size={12} /> Reset Filters
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Member</label>
+                      <select value={taskUser} onChange={(e) => setTaskUser(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                        <option value="">All Members</option>
+                        {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
+                      </select>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Department</label>
+                      <select value={taskDept} onChange={(e) => setTaskDept(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                        <option value="">All Departments</option>
+                        {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                      </select>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Status</label>
+                      <select value={taskStatus} onChange={(e) => setTaskStatus(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                        <option value="ALL">All Statuses</option>
+                        <option value="TODO">To Do</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="PENDING_APPROVAL">Pending Approval</option>
+                        <option value="DONE">Done</option>
+                        <option value="OVERDUE">Overdue</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Due From</label>
+                      <input type="date" value={taskFromDate} onChange={(e) => setTaskFromDate(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]" />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Due To</label>
+                      <input type="date" value={taskToDate} onChange={(e) => setTaskToDate(e.target.value)} className={`bg-[var(--bg-surface-2)] border rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] ${taskDateError ? 'border-[var(--danger)]' : 'border-[var(--border)]'}`} />
+                    </div>
+                  </div>
+                  {taskDateError && (
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--danger)] bg-[var(--danger-muted)] px-3 py-2 rounded-md">
+                      <AlertCircle size={14} /> {taskDateError}
+                    </div>
+                  )}
+                  <div className="flex justify-end pt-2">
+                    <button onClick={handleExportTaskPDF} disabled={tasks.length === 0 || !!taskDateError} className={`tasks-btn tasks-btn--primary flex items-center gap-2 ${taskDateError ? 'opacity-50 cursor-not-allowed' : ''}`} style={{ width: 'auto' }}>
+                      <Download size={14} /> Export PDF Report
+                    </button>
+                  </div>
+                </GCard>
+
+                {/* Task Preview Table */}
+                <GCard className="p-5 flex flex-col gap-4">
+                  <span className="text-sm font-bold">Report Preview ({tasks.length} tasks)</span>
+                  {tasksLoading ? (
+                    <div className="flex justify-center items-center py-12"><GSpinner size="md" /></div>
+                  ) : tasksError ? (
+                    <div className="text-sm text-[var(--danger)] py-4">Failed to load task data.</div>
+                  ) : tasks.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-12 text-center">
+                      <FileText size={36} className="text-[var(--text-tertiary)] mb-2" />
+                      <span className="text-sm font-medium text-[var(--text-secondary)]">No tasks found</span>
+                      <span className="text-xs text-[var(--text-tertiary)] mt-1">Adjust filters to see task data</span>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-sm">
+                        <thead>
+                          <tr className="border-b border-[var(--border)] text-[var(--text-secondary)] font-medium">
+                            <th className="py-2.5 font-semibold">Assignee</th>
+                            <th className="py-2.5 font-semibold">Department</th>
+                            <th className="py-2.5 font-semibold">Task</th>
+                            <th className="py-2.5 font-semibold">Status</th>
+                            <th className="py-2.5 font-semibold">Priority</th>
+                            <th className="py-2.5 font-semibold text-center">Pts</th>
+                            <th className="py-2.5 font-semibold">Due Date</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {tasks.map((task) => {
+                            const priorityLabel = task.priority === 3 ? 'HIGH' : task.priority === 2 ? 'MEDIUM' : 'LOW';
+                            const priorityColor = task.priority === 3 ? 'text-red-400 bg-red-950/20' : task.priority === 2 ? 'text-amber-400 bg-amber-950/20' : 'text-emerald-400 bg-emerald-950/20';
+                            const statusColor: Record<string, string> = {
+                              DONE: 'text-emerald-400 bg-emerald-950/20',
+                              IN_PROGRESS: 'text-blue-400 bg-blue-950/20',
+                              PENDING_APPROVAL: 'text-amber-400 bg-amber-950/20',
+                              OVERDUE: 'text-red-400 bg-red-950/20',
+                              TODO: 'text-[var(--text-secondary)] bg-[var(--bg-surface-3)]',
+                            };
+                            return (
+                              <tr key={task.id} className="border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--bg-surface-2)] transition">
+                                <td className="py-3 font-medium">{task.assignee?.name ?? 'Unassigned'}</td>
+                                <td className="py-3 text-[var(--text-secondary)]">{task.assignee?.department?.name ?? '—'}</td>
+                                <td className="py-3 max-w-[200px] truncate" title={task.title}>{task.title}</td>
+                                <td className="py-3">
+                                  <span className={`text-xs font-semibold px-2 py-0.5 rounded ${statusColor[task.status] ?? ''}`}>
+                                    {task.status.replace(/_/g, ' ')}
+                                  </span>
+                                </td>
+                                <td className="py-3">
+                                  <span className={`text-xs font-semibold px-2 py-0.5 rounded ${priorityColor}`}>{priorityLabel}</span>
+                                </td>
+                                <td className="py-3 text-center font-medium">{task.points}</td>
+                                <td className="py-3 text-[var(--text-secondary)] text-xs">
+                                  {task.dueDate ? new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </GCard>
+              </div>
             )}
           </div>
         </main>

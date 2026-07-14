@@ -325,6 +325,7 @@ router.get('/reports/org', async (req: AuthRequest, res, next) => {
 const sendNotificationSchema = z.object({
   recipientType: z.enum(['ALL', 'DEPARTMENT', 'USER']),
   targetId: z.string().optional(),
+  targetIds: z.array(z.string()).optional(),
   title: z.string().min(1),
   body: z.string().min(1),
 });
@@ -332,7 +333,7 @@ const sendNotificationSchema = z.object({
 // POST /api/om/notifications/send
 router.post('/notifications/send', async (req: AuthRequest, res, next) => {
   try {
-    const { recipientType, targetId, title, body } = sendNotificationSchema.parse(req.body);
+    const { recipientType, targetId, targetIds, title, body } = sendNotificationSchema.parse(req.body);
 
     const omUser = await prisma.user.findUnique({
       where: { id: req.userId! },
@@ -360,17 +361,16 @@ router.post('/notifications/send', async (req: AuthRequest, res, next) => {
         select: { id: true, email: true, name: true },
       });
     } else if (recipientType === 'USER') {
-      if (!targetId) {
-        res.status(400).json({ message: 'User ID is required' });
+      // Support both legacy single targetId and new multi targetIds
+      const ids = targetIds && targetIds.length > 0 ? targetIds : (targetId ? [targetId] : []);
+      if (ids.length === 0) {
+        res.status(400).json({ message: 'At least one user must be selected' });
         return;
       }
-      const singleUser = await prisma.user.findUnique({
-        where: { id: targetId, isActive: true },
+      targetUsers = await prisma.user.findMany({
+        where: { id: { in: ids }, isActive: true },
         select: { id: true, email: true, name: true },
       });
-      if (singleUser) {
-        targetUsers = [singleUser];
-      }
     }
 
     const { createNotification } = await import('../lib/notifications');
@@ -494,6 +494,78 @@ router.get('/notifications/sent', async (req: AuthRequest, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// GET /api/om/reports/tasks?userId=&departmentId=&status=&startDate=&endDate=
+router.get('/reports/tasks', async (req: AuthRequest, res, next) => {
+  try {
+    const { userId, departmentId, status, startDate, endDate } = req.query as {
+      userId?: string; departmentId?: string; status?: string;
+      startDate?: string; endDate?: string;
+    };
+
+    const where: any = {};
+    if (userId) where.assigneeId = userId;
+    if (departmentId) where.departmentId = departmentId;
+    if (status && status !== 'ALL') where.status = status;
+    if (startDate || endDate) {
+      where.dueDate = {};
+      if (startDate) where.dueDate.gte = new Date(startDate);
+      if (endDate) where.dueDate.lte = new Date(endDate + 'T23:59:59.999Z');
+    }
+
+    const tasks = await prisma.task.findMany({
+      where,
+      orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+      include: {
+        assignee: {
+          select: {
+            id: true, name: true, role: true,
+            department: { select: { name: true } },
+          },
+        },
+        createdBy: { select: { id: true, name: true } },
+      },
+    });
+
+    res.json(tasks);
+  } catch (err) { next(err); }
+});
+
+// GET /api/om/tasks?departmentId=&status=&assigneeId=&page=&pageSize=
+router.get('/tasks', async (req: AuthRequest, res, next) => {
+  try {
+    const { departmentId, status, assigneeId, page: pageStr, pageSize: pageSizeStr } = req.query as Record<string, string | undefined>;
+    const page = Math.max(1, parseInt(pageStr ?? '1', 10));
+    const pageSize = Math.min(50, parseInt(pageSizeStr ?? '20', 10));
+    const skip = (page - 1) * pageSize;
+
+    const where: any = {};
+    if (departmentId) where.departmentId = departmentId;
+    if (status && status !== 'ALL') where.status = status;
+    if (assigneeId) where.assigneeId = assigneeId;
+
+    const [tasks, total] = await prisma.$transaction([
+      prisma.task.findMany({
+        where,
+        orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+        skip,
+        take: pageSize,
+        include: {
+          assignee: {
+            select: {
+              id: true, name: true, avatarUrl: true, role: true,
+              department: { select: { id: true, name: true } },
+            },
+          },
+          createdBy: { select: { id: true, name: true } },
+        },
+      }),
+      prisma.task.count({ where }),
+    ]);
+
+    res.json({ data: tasks, total, page, pageSize });
+  } catch (err) { next(err); }
 });
 
 // ── Placeholder routes — will be wired in future sprints ──────────────────────

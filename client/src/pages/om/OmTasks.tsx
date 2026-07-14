@@ -1,0 +1,304 @@
+import { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import Sidebar from '../../components/layout/Sidebar';
+import Topbar from '../../components/layout/Topbar';
+import { GCard } from '../../components/ui/GCard';
+import { GAvatar } from '../../components/ui/GAvatar';
+import { GSpinner } from '../../components/ui/GSpinner';
+import { GEmptyState } from '../../components/ui/GEmptyState';
+import { apiClient } from '../../api/client';
+import { CheckSquare, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
+
+const STATUSES = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE'] as const;
+
+const STATUS_COLORS: Record<string, string> = {
+  DONE: 'text-emerald-400 bg-emerald-950/20',
+  IN_PROGRESS: 'text-blue-400 bg-blue-950/20',
+  PENDING_APPROVAL: 'text-amber-400 bg-amber-950/20',
+  OVERDUE: 'text-red-400 bg-red-950/20',
+  TODO: 'text-[var(--text-secondary)] bg-[var(--bg-surface-3)]',
+};
+
+const PRIORITY_LABEL: Record<number, string> = { 3: 'HIGH', 2: 'MEDIUM', 1: 'LOW' };
+const PRIORITY_COLOR: Record<number, string> = {
+  3: 'text-red-400 bg-red-950/20',
+  2: 'text-amber-400 bg-amber-950/20',
+  1: 'text-emerald-400 bg-emerald-950/20',
+};
+
+interface OmTask {
+  id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  priority: number;
+  points: number;
+  dueDate: string | null;
+  createdAt: string;
+  assignee: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    role: string;
+    department: { id: string; name: string } | null;
+  } | null;
+  createdBy: { id: string; name: string };
+}
+
+export default function OmTasks() {
+  const [selectedDept, setSelectedDept] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState('ALL');
+  const [selectedAssignee, setSelectedAssignee] = useState('');
+  const [page, setPage] = useState(1);
+  const [sortBy, setSortBy] = useState<'dueDate' | 'status' | 'priority'>('dueDate');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const PAGE_SIZE = 20;
+
+  const { data: departments = [] } = useQuery({
+    queryKey: ['om', 'tasks', 'departments'],
+    queryFn: async () => {
+      const { data } = await apiClient.get<any[]>('/api/om/departments');
+      return data;
+    },
+  });
+
+  const { data: users = [] } = useQuery({
+    queryKey: ['om', 'tasks', 'users'],
+    queryFn: async () => {
+      const { data } = await apiClient.get<any[]>('/api/om/users');
+      return data;
+    },
+  });
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['om', 'tasks', 'list', selectedDept, selectedStatus, selectedAssignee, page],
+    queryFn: async () => {
+      const { data } = await apiClient.get<{ data: OmTask[]; total: number; page: number; pageSize: number }>('/api/om/tasks', {
+        params: {
+          departmentId: selectedDept || undefined,
+          status: selectedStatus !== 'ALL' ? selectedStatus : undefined,
+          assigneeId: selectedAssignee || undefined,
+          page,
+          pageSize: PAGE_SIZE,
+        },
+      });
+      return data;
+    },
+  });
+
+  const tasks = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+
+  const filteredUsers = useMemo(() => {
+    if (!selectedDept) return users;
+    return users.filter((u: any) => u.department?.name === departments.find((d: any) => d.id === selectedDept)?.name);
+  }, [users, departments, selectedDept]);
+
+  const sortedTasks = useMemo(() => {
+    return [...tasks].sort((a, b) => {
+      let va: any, vb: any;
+      if (sortBy === 'dueDate') {
+        va = a.dueDate ? new Date(a.dueDate).getTime() : Infinity;
+        vb = b.dueDate ? new Date(b.dueDate).getTime() : Infinity;
+      } else if (sortBy === 'priority') {
+        va = a.priority; vb = b.priority;
+      } else {
+        va = a.status; vb = b.status;
+      }
+      if (va < vb) return sortDir === 'asc' ? -1 : 1;
+      if (va > vb) return sortDir === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }, [tasks, sortBy, sortDir]);
+
+  const toggleSort = (col: typeof sortBy) => {
+    if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else { setSortBy(col); setSortDir('asc'); }
+  };
+
+  const SortIcon = ({ col }: { col: typeof sortBy }) => {
+    if (sortBy !== col) return null;
+    return sortDir === 'asc' ? <ChevronUp size={12} className="inline ml-0.5" /> : <ChevronDown size={12} className="inline ml-0.5" />;
+  };
+
+  const handleReset = () => {
+    setSelectedDept('');
+    setSelectedStatus('ALL');
+    setSelectedAssignee('');
+    setPage(1);
+  };
+
+  const doneCount = tasks.filter((t) => t.status === 'DONE').length;
+  const overdueCount = tasks.filter((t) => t.status === 'OVERDUE').length;
+  const inProgressCount = tasks.filter((t) => t.status === 'IN_PROGRESS').length;
+
+  return (
+    <div className="app-shell">
+      <Sidebar />
+      <div className="main-content">
+        <Topbar title="OM Task Tracker" />
+        <main className="page-area">
+          <div className="flex flex-col gap-6 max-w-6xl mx-auto w-full">
+
+            {/* Header */}
+            <div className="flex items-start justify-between">
+              <div>
+                <h1 className="page-title text-2xl font-bold tracking-tight flex items-center gap-2">
+                  <CheckSquare className="text-[var(--accent)]" size={22} />
+                  Task Tracker
+                </h1>
+                <p className="page-subtitle text-sm text-[var(--text-secondary)] mt-1">
+                  Monitor all department task assignments and track member performance.
+                </p>
+              </div>
+            </div>
+
+            {/* Stats row */}
+            {!isLoading && tasks.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[
+                  { label: 'Total (Page)', value: tasks.length },
+                  { label: 'Done', value: doneCount, color: 'text-emerald-400' },
+                  { label: 'In Progress', value: inProgressCount, color: 'text-blue-400' },
+                  { label: 'Overdue', value: overdueCount, color: 'text-red-400' },
+                ].map((s) => (
+                  <GCard key={s.label} className="p-3 flex flex-col gap-0.5">
+                    <span className={`text-2xl font-extrabold ${s.color ?? 'text-[var(--text-primary)]'}`}>{s.value}</span>
+                    <span className="text-xs text-[var(--text-secondary)]">{s.label}</span>
+                  </GCard>
+                ))}
+              </div>
+            )}
+
+            {/* Filters */}
+            <GCard className="p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+                <span className="text-sm font-bold">Filters</span>
+                <button onClick={handleReset} className="flex items-center gap-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition">
+                  <RefreshCw size={11} /> Reset
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Department</label>
+                  <select value={selectedDept} onChange={(e) => { setSelectedDept(e.target.value); setSelectedAssignee(''); setPage(1); }} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                    <option value="">All Departments</option>
+                    {departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Member</label>
+                  <select value={selectedAssignee} onChange={(e) => { setSelectedAssignee(e.target.value); setPage(1); }} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                    <option value="">All Members</option>
+                    {filteredUsers.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Status</label>
+                  <select value={selectedStatus} onChange={(e) => { setSelectedStatus(e.target.value); setPage(1); }} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                    {STATUSES.map((s) => <option key={s} value={s}>{s === 'ALL' ? 'All Statuses' : s.replace(/_/g, ' ')}</option>)}
+                  </select>
+                </div>
+              </div>
+            </GCard>
+
+            {/* Table */}
+            <GCard className="p-0 overflow-hidden">
+              {isLoading ? (
+                <div className="flex justify-center items-center py-20"><GSpinner size="lg" /></div>
+              ) : isError ? (
+                <div className="p-6 text-sm text-[var(--danger)]">Failed to load tasks. Please try again.</div>
+              ) : sortedTasks.length === 0 ? (
+                <GEmptyState icon={CheckSquare} title="No tasks found" description="Try adjusting your filters to see tasks." />
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-[var(--border)] bg-[var(--bg-surface-2)]/50 text-[var(--text-secondary)]">
+                          <th className="px-4 py-3 font-semibold">Assignee</th>
+                          <th className="px-4 py-3 font-semibold">Task</th>
+                          <th className="px-4 py-3 font-semibold">Status <SortIcon col="status" /><button onClick={() => toggleSort('status')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button></th>
+                          <th className="px-4 py-3 font-semibold">Priority <button onClick={() => toggleSort('priority')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button><SortIcon col="priority" /></th>
+                          <th className="px-4 py-3 font-semibold text-center">Pts</th>
+                          <th className="px-4 py-3 font-semibold">Due Date <button onClick={() => toggleSort('dueDate')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button><SortIcon col="dueDate" /></th>
+                          <th className="px-4 py-3 font-semibold">Created By</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sortedTasks.map((task) => {
+                          const isOverdue = task.status !== 'DONE' && task.dueDate && new Date(task.dueDate) < new Date();
+                          return (
+                            <tr key={task.id} className="border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--bg-surface-2)]/50 transition">
+                              <td className="px-4 py-3">
+                                {task.assignee ? (
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
+                                    <div className="flex flex-col min-w-0">
+                                      <span className="font-semibold text-[var(--text-primary)] truncate text-xs">{task.assignee.name}</span>
+                                      <span className="text-[10px] text-[var(--text-tertiary)] truncate">{task.assignee.department?.name ?? 'No dept'}</span>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-[var(--text-tertiary)] italic text-xs">Unassigned</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 max-w-[200px]">
+                                <span className="font-medium text-[var(--text-primary)] line-clamp-2 text-xs">{task.title}</span>
+                              </td>
+                              <td className="px-4 py-3">
+                                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${STATUS_COLORS[task.status] ?? ''}`}>
+                                  {task.status.replace(/_/g, ' ')}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3">
+                                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${PRIORITY_COLOR[task.priority] ?? ''}`}>
+                                  {PRIORITY_LABEL[task.priority]}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-center font-semibold text-[var(--text-primary)]">{task.points}</td>
+                              <td className="px-4 py-3">
+                                {task.dueDate ? (
+                                  <span className={`text-xs ${isOverdue ? 'text-red-400 font-semibold' : 'text-[var(--text-secondary)]'}`}>
+                                    {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                                    {isOverdue && ' ⚠'}
+                                  </span>
+                                ) : (
+                                  <span className="text-[var(--text-tertiary)] text-xs">—</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{task.createdBy?.name}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination */}
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between px-4 py-3 border-t border-[var(--border)] bg-[var(--bg-surface-2)]/30">
+                      <span className="text-xs text-[var(--text-secondary)]">
+                        Page {page} of {totalPages} · {total} total tasks
+                      </span>
+                      <div className="flex gap-2">
+                        <button disabled={page === 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="px-3 py-1.5 border border-[var(--border)] text-xs font-semibold rounded-lg bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-3)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition">
+                          Previous
+                        </button>
+                        <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="px-3 py-1.5 border border-[var(--border)] text-xs font-semibold rounded-lg bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-3)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition">
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </GCard>
+
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

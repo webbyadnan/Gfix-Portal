@@ -25,6 +25,7 @@ export default function OmNotifications() {
   // Form State
   const [recipientType, setRecipientType] = useState<'ALL' | 'DEPARTMENT' | 'USER'>('ALL');
   const [targetId, setTargetId] = useState('');
+  const [targetIds, setTargetIds] = useState<string[]>([]);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
 
@@ -64,10 +65,10 @@ export default function OmNotifications() {
     mutationFn: omNotificationApi.sendNotification,
     onSuccess: (data) => {
       toast.success(`Broadcast sent successfully to ${data.count} recipient(s)!`);
-      // Reset form
       setTitle('');
       setBody('');
       setTargetId('');
+      setTargetIds([]);
       setMemberSearch('');
       qc.invalidateQueries({ queryKey: ['om', 'notifications', 'sent'] });
       setActiveTab('HISTORY');
@@ -83,6 +84,12 @@ export default function OmNotifications() {
     const m = directory.find((u) => u.id === targetId);
     return m ? m.name : '';
   }, [recipientType, targetId, directory]);
+
+  const toggleMemberSelection = (memberId: string) => {
+    setTargetIds((prev) =>
+      prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId]
+    );
+  };
 
   const selectedDeptName = useMemo(() => {
     if (recipientType !== 'DEPARTMENT' || !targetId) return '';
@@ -109,9 +116,7 @@ export default function OmNotifications() {
   const handleSelectMember = (memberId: string) => {
     setTargetId(memberId);
     const m = directory.find((u) => u.id === memberId);
-    if (m) {
-      setMemberSearch(m.name);
-    }
+    if (m) setMemberSearch(m.name);
     setShowMemberDropdown(false);
   };
 
@@ -132,18 +137,19 @@ export default function OmNotifications() {
       toast.error('Title and message body are required.');
       return;
     }
-    if (recipientType !== 'ALL' && !targetId) {
-      toast.error(
-        recipientType === 'DEPARTMENT'
-          ? 'Please select a target department.'
-          : 'Please select a target member.'
-      );
+    if (recipientType === 'DEPARTMENT' && !targetId) {
+      toast.error('Please select a target department.');
+      return;
+    }
+    if (recipientType === 'USER' && targetIds.length === 0) {
+      toast.error('Please select at least one member.');
       return;
     }
 
     sendMutation.mutate({
       recipientType,
-      targetId: recipientType === 'ALL' ? undefined : targetId,
+      targetId: recipientType === 'DEPARTMENT' ? targetId : undefined,
+      targetIds: recipientType === 'USER' ? targetIds : undefined,
       title,
       body,
     });
@@ -248,6 +254,7 @@ export default function OmNotifications() {
                             onClick={() => {
                               setRecipientType('USER');
                               setTargetId('');
+                              setTargetIds([]);
                               setMemberSearch('');
                             }}
                             className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-all ${
@@ -290,47 +297,60 @@ export default function OmNotifications() {
                       )}
 
                       {recipientType === 'USER' && (
-                        <div className="flex flex-col gap-1.5 bg-[var(--bg-surface-2)]/20 border border-[var(--border)] rounded-lg p-3 relative">
+                        <div className="flex flex-col gap-2 bg-[var(--bg-surface-2)]/20 border border-[var(--border)] rounded-lg p-3">
                           <label className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase">
-                            Search / Select Member:
+                            Select Members ({targetIds.length} selected):
                           </label>
+                          {/* Selected chips */}
+                          {targetIds.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {targetIds.map((id) => {
+                                const m = directory.find((u) => u.id === id);
+                                return m ? (
+                                  <span key={id} className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/40 text-[11px] font-semibold text-[var(--accent)]">
+                                    {m.name}
+                                    <button type="button" onClick={() => toggleMemberSelection(id)} className="hover:text-red-400 cursor-pointer">
+                                      <X size={10} />
+                                    </button>
+                                  </span>
+                                ) : null;
+                              })}
+                            </div>
+                          )}
                           <div className="relative mt-1">
                             <Search className="absolute left-2.5 top-2.5 text-[var(--text-tertiary)]" size={14} />
                             <input
                               type="text"
                               value={memberSearch}
-                              onChange={(e) => {
-                                setMemberSearch(e.target.value);
-                                setShowMemberDropdown(true);
-                              }}
+                              onChange={(e) => { setMemberSearch(e.target.value); setShowMemberDropdown(true); }}
                               onFocus={() => setShowMemberDropdown(true)}
-                              placeholder="Type member name..."
+                              placeholder="Search and add members..."
                               className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-all"
                             />
                             {showMemberDropdown && suggestionMatches.length > 0 && (
                               <div className="absolute top-full left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-xl z-50 py-1">
-                                {suggestionMatches.map((m) => (
-                                  <div
-                                    key={m.id}
-                                    onClick={() => handleSelectMember(m.id)}
-                                    className="flex items-center gap-2 px-3 py-2 text-xs cursor-pointer hover:bg-[var(--bg-surface-2)] text-[var(--text-primary)] transition-all"
-                                  >
-                                    <GAvatar size="xs" name={m.name} src={m.avatarUrl} />
-                                    <div className="flex flex-col min-w-0">
-                                      <span className="truncate font-semibold">{m.name}</span>
-                                      <span className="text-[10px] text-[var(--text-tertiary)] font-mono truncate">{m.email}</span>
+                                {suggestionMatches.map((m) => {
+                                  const already = targetIds.includes(m.id);
+                                  return (
+                                    <div
+                                      key={m.id}
+                                      onClick={() => { toggleMemberSelection(m.id); setMemberSearch(''); setShowMemberDropdown(false); }}
+                                      className={`flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer transition-all ${already ? 'bg-[var(--accent)]/10 text-[var(--accent)]' : 'hover:bg-[var(--bg-surface-2)] text-[var(--text-primary)]'}`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <GAvatar size="xs" name={m.name} src={m.avatarUrl} />
+                                        <div className="flex flex-col min-w-0">
+                                          <span className="truncate font-semibold">{m.name}</span>
+                                          <span className="text-[10px] text-[var(--text-tertiary)] font-mono truncate">{m.email}</span>
+                                        </div>
+                                      </div>
+                                      {already && <Check size={12} className="text-[var(--accent)] flex-shrink-0" />}
                                     </div>
-                                  </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             )}
                           </div>
-                          {targetId && (
-                            <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--border)]/40">
-                              <span className="text-[10px] font-semibold text-[var(--text-tertiary)]">TARGET:</span>
-                              <span className="text-xs font-bold text-[var(--accent)]">{selectedMemberName}</span>
-                            </div>
-                          )}
                         </div>
                       )}
 
@@ -596,8 +616,20 @@ export default function OmNotifications() {
                     <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                       <div className="flex items-center gap-2">
                         <Users className="text-[var(--accent)]" size={18} />
-                        <h2 className="text-base font-semibold text-[var(--text-primary)]">Quick Select Member</h2>
+                        <h2 className="text-base font-semibold text-[var(--text-primary)]">Select Members</h2>
                       </div>
+                      {targetIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setTargetIds([])}
+                          className="text-[10px] text-[var(--danger)] hover:underline cursor-pointer"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">
+                      {targetIds.length === 0 ? 'Select one or more members below.' : `${targetIds.length} member(s) selected.`}
                     </div>
                     <div className="relative">
                       <Search className="absolute left-2.5 top-2.5 text-[var(--text-tertiary)]" size={12} />
@@ -614,13 +646,13 @@ export default function OmNotifications() {
                         <GSpinner size="md" />
                       </div>
                     ) : (
-                      <div className="flex flex-col gap-2 max-h-[380px] overflow-y-auto pr-1">
+                      <div className="flex flex-col gap-1.5 max-h-[380px] overflow-y-auto pr-1">
                         {filteredDirectoryForPanel.map((member) => {
-                          const isSelected = targetId === member.id;
+                          const isSelected = targetIds.includes(member.id);
                           return (
                             <div
                               key={member.id}
-                              onClick={() => handleSelectMember(member.id)}
+                              onClick={() => toggleMemberSelection(member.id)}
                               className={`flex items-center justify-between p-2 rounded-lg border transition-all cursor-pointer ${
                                 isSelected
                                   ? 'bg-[var(--accent)]/10 border-[var(--accent)]'
@@ -629,11 +661,16 @@ export default function OmNotifications() {
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <GAvatar size="xs" name={member.name} src={member.avatarUrl} />
-                                <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                                  {member.name}
-                                </span>
+                                <div className="flex flex-col min-w-0">
+                                  <span className="text-xs font-semibold text-[var(--text-primary)] truncate">{member.name}</span>
+                                  <span className="text-[9px] text-[var(--text-tertiary)] font-mono truncate">{member.email}</span>
+                                </div>
                               </div>
-                              {isSelected && <Check size={14} className="text-[var(--accent)]" />}
+                              <div className={`w-4 h-4 rounded border flex-shrink-0 flex items-center justify-center transition-all ${
+                                isSelected ? 'bg-[var(--accent)] border-[var(--accent)]' : 'border-[var(--border)] bg-[var(--bg-surface-2)]'
+                              }`}>
+                                {isSelected && <Check size={10} className="text-white" />}
+                              </div>
                             </div>
                           );
                         })}

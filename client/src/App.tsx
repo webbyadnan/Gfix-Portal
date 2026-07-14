@@ -71,6 +71,7 @@ import OmLeave from './pages/om/OmLeave';
 import OmNotifications from './pages/om/OmNotifications';
 import OmEmail from './pages/om/OmEmail';
 import OmMeetings from './pages/om/OmMeetings';
+import OmTasks from './pages/om/OmTasks';
 
 // ── Query client ────────────────────────────────────────────
 const queryClient = new QueryClient({
@@ -392,6 +393,9 @@ export default function App() {
               } />
               <Route path="/om/meetings" element={
                 <RequireOM><OmMeetings /></RequireOM>
+              } />
+              <Route path="/om/tasks" element={
+                <RequireOM><OmTasks /></RequireOM>
               } />
 
               {/* Fallback */}

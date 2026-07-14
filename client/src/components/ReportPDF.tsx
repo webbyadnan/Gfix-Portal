@@ -204,3 +204,125 @@ export function generateLeaveReportPDF(
   const filename = `Leave_Report_${filters.month || 'AllTime'}_${Date.now()}.pdf`;
   doc.save(filename);
 }
+
+export interface TaskReportData {
+  id: string;
+  title: string;
+  status: string;
+  priority: number;
+  points: number;
+  dueDate: string | null;
+  createdAt: string;
+  assignee: {
+    name: string;
+    role: string;
+    department: { name: string } | null;
+  } | null;
+  createdBy: { name: string };
+}
+
+export function generateTaskReportPDF(
+  tasks: TaskReportData[],
+  filters: { memberName?: string; departmentName?: string; status?: string; dateRange?: string }
+) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  const priorityLabel = (p: number) => p === 3 ? 'HIGH' : p === 2 ? 'MEDIUM' : 'LOW';
+
+  // Cover page header bar
+  doc.setFillColor(37, 99, 235);
+  doc.rect(0, 0, 297, 15, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text('GFIX DIGITAL', 15, 10);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text('OPERATIONS PORTAL', 250, 10);
+
+  doc.setTextColor(30, 41, 59);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(28);
+  doc.text('Task Performance Report', 15, 80);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(12);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Summary of task assignments and completion status across the organization.', 15, 90);
+
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.5);
+  doc.line(15, 98, 282, 98);
+
+  doc.setTextColor(30, 41, 59);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('REPORT DETAILS', 15, 115);
+
+  let y = 125;
+  const addMeta = (label: string, value: string) => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(30, 41, 59);
+    doc.text(label, 15, y);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(71, 85, 105);
+    doc.text(value, 60, y);
+    y += 8;
+  };
+  addMeta('Scope:', filters.memberName ? `Member: ${filters.memberName}` : filters.departmentName ? `Department: ${filters.departmentName}` : 'Organization-wide');
+  addMeta('Status Filter:', filters.status || 'All Statuses');
+  addMeta('Period:', filters.dateRange || 'All Time');
+  addMeta('Total Tasks:', tasks.length.toString());
+  addMeta('Generated:', new Date().toLocaleString());
+
+  doc.setFillColor(248, 250, 252);
+  doc.rect(15, 165, 267, 30, 'F');
+  doc.setDrawColor(226, 232, 240);
+  doc.rect(15, 165, 267, 30, 'D');
+  doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(100, 116, 139);
+  doc.text('This document contains private operational data for GFix Digital internal use only.\nUnauthorized distribution is strictly prohibited.', 20, 178);
+
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+  doc.text('GFix Digital Operations Portal © ' + new Date().getFullYear(), 15, 200);
+
+  // Data page
+  doc.addPage();
+  doc.setFillColor(37, 99, 235);
+  doc.rect(0, 0, 297, 15, 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+  doc.text('Task Performance Report', 15, 10);
+  doc.setFont('helvetica', 'normal');
+  doc.text(filters.dateRange || 'All Time', 245, 10);
+
+  doc.setTextColor(30, 41, 59); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
+  doc.text('Task Logs', 15, 30);
+
+  const rows = tasks.map((t) => [
+    t.assignee?.name ?? 'Unassigned',
+    t.assignee?.department?.name ?? 'No Dept',
+    t.title.length > 40 ? t.title.slice(0, 40) + '…' : t.title,
+    t.status.replace(/_/g, ' '),
+    priorityLabel(t.priority),
+    t.points.toString(),
+    t.dueDate ? new Date(t.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date',
+    t.createdBy?.name ?? 'N/A',
+  ]);
+
+  autoTable(doc, {
+    startY: 38,
+    head: [['Assignee', 'Department', 'Task Title', 'Status', 'Priority', 'Pts', 'Due Date', 'Created By']],
+    body: rows,
+    theme: 'grid',
+    headStyles: { fillColor: [37, 99, 235], textColor: [255, 255, 255], fontSize: 9, fontStyle: 'bold', halign: 'left' },
+    bodyStyles: { fontSize: 8, textColor: [51, 65, 85] },
+    columnStyles: {
+      0: { fontStyle: 'bold' },
+      5: { halign: 'center' },
+    },
+    didDrawPage: (data: any) => {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+      doc.text('GFix Digital Operations Portal', 15, 200);
+      doc.text('Page ' + data.pageNumber, 275, 200);
+    },
+  });
+
+  doc.save(`Task_Report_${Date.now()}.pdf`);
+}

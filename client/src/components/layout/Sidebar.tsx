@@ -64,6 +64,7 @@ const omSections: NavSection[] = [
     items: [
       { label: 'Dashboard',      to: '/om/dashboard',      icon: LayoutDashboard },
       { label: 'Inbox',          to: '/om/chat',           icon: MessageSquare },
+      { label: 'Tasks',          to: '/om/tasks',          icon: CheckSquare },
       { label: 'Reports',        to: '/om/reports',        icon: FileBarChart },
       { label: 'Leave Requests', to: '/om/leave',          icon: CalendarCheck },
       { label: 'Meetings',       to: '/om/meetings',       icon: Calendar },
@@ -94,9 +95,25 @@ export default function Sidebar() {
   const { data: chatUnread = 0 } = useChatUnreadTotal();
   const isOnChatPage = location.pathname.includes('/chat');
 
-  // OM specific states
-  const [omView, setOmView] = useState<'overview' | 'operations'>('overview');
+  // OM specific states — persisted in localStorage so navigation doesn't reset the view
+  const [omView, setOmView] = useState<'overview' | 'operations'>(() =>
+    (localStorage.getItem('gfix-om-view') as 'overview' | 'operations') || 'overview'
+  );
   const [omDropdownOpen, setOmDropdownOpen] = useState(false);
+
+  const switchOmView = (v: 'overview' | 'operations') => {
+    setOmView(v);
+    localStorage.setItem('gfix-om-view', v);
+    setOmDropdownOpen(false);
+  };
+
+  // Auto-switch to Operations when navigating to any /om/ path
+  useEffect(() => {
+    if (user?.isOM && location.pathname.startsWith('/om/') && omView !== 'operations') {
+      setOmView('operations');
+      localStorage.setItem('gfix-om-view', 'operations');
+    }
+  }, [location.pathname, user?.isOM, omView]);
 
   // Close mobile menu & dropdown on navigation
   useEffect(() => {
@@ -219,13 +236,13 @@ export default function Sidebar() {
                 <div className="sidebar__view-dropdown">
                   <button
                     className={`sidebar__view-option ${omView === 'overview' ? 'sidebar__view-option--active' : ''}`}
-                    onClick={() => { setOmView('overview'); setOmDropdownOpen(false); }}
+                    onClick={() => switchOmView('overview')}
                   >
                     Overview
                   </button>
                   <button
                     className={`sidebar__view-option ${omView === 'operations' ? 'sidebar__view-option--active' : ''}`}
-                    onClick={() => { setOmView('operations'); setOmDropdownOpen(false); }}
+                    onClick={() => switchOmView('operations')}
                   >
                     Operations
                   </button>
@@ -236,7 +253,7 @@ export default function Sidebar() {
             <MaybeTooltip label={omView === 'overview' ? 'Switch to Operations' : 'Switch to Overview'} collapsed={true}>
               <button
                 className={`sidebar__view-btn-collapsed ${omView === 'operations' ? 'sidebar__view-btn-collapsed--active' : ''}`}
-                onClick={() => setOmView(omView === 'overview' ? 'operations' : 'overview')}
+                onClick={() => switchOmView(omView === 'overview' ? 'operations' : 'overview')}
               >
                 <Layers size={18} />
               </button>
