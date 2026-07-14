@@ -40,6 +40,7 @@ export const teamProjectsApi = {
       dueDate?: string | null;
       status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
       phaseId?: string | null;
+      assigneeId?: string;
     }
   ): Promise<ProjectTask> => {
     const { data } = await apiClient.patch<ProjectTask>(`/api/team/projects/${id}/tasks/${taskId}`, payload);
