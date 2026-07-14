@@ -47,6 +47,7 @@ export const omNotificationApi = {
   sendNotification: async (payload: {
     recipientType: 'ALL' | 'DEPARTMENT' | 'USER';
     targetId?: string;
+    targetIds?: string[];
     title: string;
     body: string;
   }) => {
