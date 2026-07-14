@@ -23,6 +23,16 @@ export interface ProjectMember {
   user: ProjectMemberUser;
 }
 
+export interface ProjectPhase {
+  id: string;
+  projectId: string;
+  title: string;
+  startDate: string | null;
+  endDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ProjectTask {
   id: string;
   projectId: string;
@@ -31,6 +41,7 @@ export interface ProjectTask {
   status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
   priority: 'LOW' | 'MEDIUM' | 'HIGH';
   assigneeId: string;
+  phaseId?: string | null;
   dueDate: string | null;
   createdAt: string;
   updatedAt: string;
@@ -51,6 +62,7 @@ export interface Project {
   updatedAt: string;
   leader: ProjectLeader;
   members: ProjectMember[];
+  phases?: ProjectPhase[];
   tasks: ProjectTask[];
 }
 
@@ -72,6 +84,7 @@ export interface CreateProjectPayload {
   deadline?: string | null;
   leaderId: string;
   memberIds: string[];
+  phases?: { title: string; startDate?: string | null; endDate?: string | null }[];
 }
 
 export const ceoProjectsApi = {
@@ -125,7 +138,7 @@ export const ceoProjectsApi = {
 
   createTask: async (
     id: string,
-    payload: { title: string; description?: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; dueDate?: string | null; assigneeId: string }
+    payload: { title: string; description?: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; dueDate?: string | null; assigneeId: string; phaseId?: string | null }
   ): Promise<ProjectTask> => {
     const { data } = await apiClient.post<ProjectTask>(`/api/ceo/projects/${id}/tasks`, payload);
     return data;
@@ -141,6 +154,7 @@ export const ceoProjectsApi = {
       dueDate?: string | null;
       assigneeId?: string;
       status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
+      phaseId?: string | null;
     }
   ): Promise<ProjectTask> => {
     const { data } = await apiClient.patch<ProjectTask>(`/api/ceo/projects/${id}/tasks/${taskId}`, payload);

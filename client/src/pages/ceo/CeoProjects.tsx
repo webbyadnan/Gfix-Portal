@@ -29,6 +29,7 @@ export default function CeoProjects() {
   const [deadline, setDeadline] = useState('');
   const [leader, setLeader] = useState<ProjectUser | null>(null);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [phases, setPhases] = useState<{ id: string, title: string, startDate: string, endDate: string }[]>([]);
   const [leaderSearch, setLeaderSearch] = useState('');
   const [memberSearch, setMemberSearch] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -72,6 +73,14 @@ export default function CeoProjects() {
     e.preventDefault();
     setValidationError('');
 
+    // Phase validation
+    for (const phase of phases) {
+      if (!phase.title.trim()) {
+        setValidationError('All phases must have a title.');
+        return;
+      }
+    }
+
     if (!title.trim()) {
       setValidationError('Project title is required.');
       return;
@@ -100,6 +109,11 @@ export default function CeoProjects() {
         deadline: deadline || null,
         leaderId: leader.id,
         memberIds: finalMemberIds,
+        phases: phases.length > 0 ? phases.map(p => ({
+          title: p.title.trim(),
+          startDate: p.startDate || null,
+          endDate: p.endDate || null
+        })) : undefined
       });
 
       toast.success('Project created successfully!');
@@ -113,6 +127,7 @@ export default function CeoProjects() {
       setSelectedMemberIds([]);
       setLeaderSearch('');
       setMemberSearch('');
+      setPhases([]);
       setCreateOpen(false);
     } catch (err: any) {
       console.error(err);
@@ -132,6 +147,18 @@ export default function CeoProjects() {
   const filteredMemberUsers = allUsers.filter((u) =>
     (u.name ?? '').toLowerCase().includes(memberSearch.toLowerCase())
   );
+
+  const handleAddPhase = () => {
+    setPhases([...phases, { id: Date.now().toString(), title: '', startDate: '', endDate: '' }]);
+  };
+
+  const handleRemovePhase = (id: string) => {
+    setPhases(phases.filter(p => p.id !== id));
+  };
+
+  const handlePhaseChange = (id: string, field: 'title' | 'startDate' | 'endDate', value: string) => {
+    setPhases(phases.map(p => p.id === id ? { ...p, [field]: value } : p));
+  };
 
   return (
     <div className="app-shell">
@@ -320,6 +347,67 @@ export default function CeoProjects() {
               rows={3}
               className="input bg-[var(--bg-base)] min-h-[70px] py-2 resize-none"
             />
+          </div>
+
+          {/* Project Phases */}
+          <div className="flex flex-col gap-2 border border-[var(--border)] rounded-lg p-3 bg-[var(--bg-surface-2)]">
+            <div className="flex items-center justify-between">
+              <div className="flex flex-col">
+                <label className="text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider">
+                  Project Phases (Optional)
+                </label>
+                <span className="text-[10px] text-[var(--text-secondary)]">Organize project timeline</span>
+              </div>
+              <button 
+                type="button" 
+                onClick={handleAddPhase}
+                className="btn btn--ghost text-xs px-2 h-7"
+              >
+                <Plus size={14} /> Add Phase
+              </button>
+            </div>
+            
+            {phases.length > 0 && (
+              <div className="flex flex-col gap-3 mt-2">
+                {phases.map((phase, idx) => (
+                  <div key={phase.id} className="flex flex-col gap-2 p-2.5 bg-[var(--bg-base)] border border-[var(--border)] rounded shadow-sm relative">
+                    <button 
+                      type="button"
+                      onClick={() => handleRemovePhase(phase.id)}
+                      className="absolute top-2 right-2 text-[var(--text-tertiary)] hover:text-red-400"
+                    >
+                      <X size={14} />
+                    </button>
+                    <div className="flex flex-col gap-1 pr-6">
+                      <input 
+                        type="text" 
+                        placeholder={`Phase ${idx + 1} Title`} 
+                        required
+                        value={phase.title}
+                        onChange={(e) => handlePhaseChange(phase.id, 'title', e.target.value)}
+                        className="input h-8 text-sm bg-[var(--bg-surface-3)]"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1">
+                        <GDatePicker 
+                          label="Start Date" 
+                          value={phase.startDate} 
+                          onChange={(val) => handlePhaseChange(phase.id, 'startDate', val)}
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <GDatePicker 
+                          label="End Date" 
+                          value={phase.endDate} 
+                          onChange={(val) => handlePhaseChange(phase.id, 'endDate', val)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Deadline */}

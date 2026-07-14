@@ -14,7 +14,7 @@ export const leaderProjectsApi = {
 
   createTask: async (
     id: string,
-    payload: { title: string; description?: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; dueDate?: string | null; assigneeId: string }
+    payload: { title: string; description?: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; dueDate?: string | null; assigneeId: string; phaseId?: string | null }
   ): Promise<ProjectTask> => {
     const { data } = await apiClient.post<ProjectTask>(`/api/leader/projects/${id}/tasks`, payload);
     return data;
@@ -30,6 +30,7 @@ export const leaderProjectsApi = {
       dueDate?: string | null;
       assigneeId?: string;
       status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
+      phaseId?: string | null;
     }
   ): Promise<ProjectTask> => {
     const { data } = await apiClient.patch<ProjectTask>(`/api/leader/projects/${id}/tasks/${taskId}`, payload);

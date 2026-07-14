@@ -44,6 +44,7 @@ export async function getLeaderProjects(req: AuthRequest, res: Response): Promis
         ]
       },
       include: {
+        phases: true,
         leader: {
           select: {
             id: true,
@@ -85,6 +86,7 @@ export async function getLeaderProjectDetail(req: AuthRequest, res: Response): P
     const project = await prisma.project.findUnique({
       where: { id },
       include: {
+        phases: true,
         leader: {
           select: {
             id: true,
@@ -153,12 +155,13 @@ export async function createLeaderProjectTask(req: AuthRequest, res: Response): 
   try {
     const id = req.params.id as string;
     const leaderId = req.userId as string;
-    const { title, description, priority, dueDate, assigneeId } = req.body as {
+    const { title, description, priority, dueDate, assigneeId, phaseId } = req.body as {
       title: string;
       description?: string;
       priority: 'LOW' | 'MEDIUM' | 'HIGH';
       dueDate?: string | null;
       assigneeId: string;
+      phaseId?: string;
     };
 
     if (!title || typeof title !== 'string' || !title.trim()) {
@@ -212,6 +215,7 @@ export async function createLeaderProjectTask(req: AuthRequest, res: Response): 
           priority,
           dueDate: dueDate ? new Date(dueDate) : null,
           assigneeId,
+          phaseId: phaseId || null,
           status: 'TODO'
         },
         include: {
@@ -259,13 +263,14 @@ export async function updateLeaderProjectTask(req: AuthRequest, res: Response): 
     const id = req.params.id as string;
     const taskId = req.params.taskId as string;
     const leaderId = req.userId as string;
-    const { title, description, priority, dueDate, assigneeId, status } = req.body as {
+    const { title, description, priority, dueDate, assigneeId, status, phaseId } = req.body as {
       title?: string;
       description?: string | null;
       priority?: 'LOW' | 'MEDIUM' | 'HIGH';
       dueDate?: string | null;
       assigneeId?: string;
       status?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+      phaseId?: string | null;
     };
 
     const project = await prisma.project.findUnique({
@@ -328,6 +333,9 @@ export async function updateLeaderProjectTask(req: AuthRequest, res: Response): 
           return;
         }
         data.assigneeId = assigneeId;
+      }
+      if (phaseId !== undefined) {
+        data.phaseId = phaseId;
       }
     }
 
