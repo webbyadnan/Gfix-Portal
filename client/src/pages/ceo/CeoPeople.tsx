@@ -10,7 +10,7 @@ import { useOpenDm } from '../../hooks/useOpenDm';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { useAuth } from '../../hooks/useAuth';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { PeopleCardSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { apiClient } from '../../api/client';
 import '../phase6.css';
@@ -221,7 +221,7 @@ export default function CeoPeople() {
             </div>
 
             {/* Error or Loading */}
-            {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><GSpinner size="lg" /></div>}
+            {isLoading && <PeopleCardSkeleton count={8} />}
             {error && <div className="p6-error">Error loading people directory.</div>}
 
             {!isLoading && filtered.length === 0 && (

@@ -4,7 +4,7 @@ import { BarChart2, ChevronDown, ChevronUp } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { reviewsApi, type Review } from '../../api/reviews';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { ReviewCardSkeleton } from '../../components/ui/Skeleton';
 import ReviewRatingBars from '../../components/reviews/ReviewRatingBars';
 import '../phase6.css';
 
@@ -74,7 +74,7 @@ export default function Reviews() {
               </div>
             </div>
 
-            {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><GSpinner size="md" /></div>}
+            {isLoading && <ReviewCardSkeleton count={3} />}
             {isError   && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load reviews.</div>}
 
             {data?.data.length === 0 && !isLoading && (

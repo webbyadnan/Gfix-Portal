@@ -9,7 +9,7 @@ import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
 import { GEmptyState } from '../../components/ui/GEmptyState';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { ProjectCardSkeleton } from '../../components/ui/Skeleton';
 
 export default function TeamProjects() {
   const navigate = useNavigate();
@@ -55,9 +55,7 @@ export default function TeamProjects() {
 
             {/* List grid */}
             {projectsLoading ? (
-              <div className="flex justify-center items-center py-20">
-                <GSpinner size="lg" />
-              </div>
+              <ProjectCardSkeleton count={6} />
             ) : projectsError ? (
               <div className="p-4 bg-red-950/20 text-red-400 border border-red-900/50 rounded-lg text-sm flex items-center gap-2">
                 <ShieldAlert size={16} />

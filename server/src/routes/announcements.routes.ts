@@ -1,11 +1,17 @@
 import { Router } from 'express';
 import { verifyToken } from '../middleware/auth';
-import { getMyAnnouncements, getAnnouncementById, createAnnouncement, deleteAnnouncement } from '../controllers/announcements.controller';
+import { getMyAnnouncements, getAnnouncementById, createAnnouncement, deleteAnnouncement, markAllAsRead, clearAll } from '../controllers/announcements.controller';
 
 const router = Router();
 
 // GET /api/announcements/me
 router.get('/me', verifyToken, getMyAnnouncements);
+
+// POST /api/announcements/read-all
+router.post('/read-all', verifyToken, markAllAsRead);
+
+// DELETE /api/announcements (clear all for current user)
+router.delete('/', verifyToken, clearAll);
 
 // GET /api/announcements/:id
 router.get('/:id', verifyToken, getAnnouncementById);

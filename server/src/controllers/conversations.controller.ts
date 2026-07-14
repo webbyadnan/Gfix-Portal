@@ -348,6 +348,71 @@ export async function markRead(req: AuthRequest, res: Response): Promise<void> {
   }
 }
 
+// ─── POST /api/conversations/:id/clear-for-me ────────────────────────────
+export async function clearForMe(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const conversationId = req.params.id as string;
+
+    const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    // Hide all messages in this conversation for the current user only
+    await prisma.message.updateMany({
+      where: { conversationId, deleted: false },
+      data: { deletedFor: { push: userId } },
+    });
+
+    // Reset this user's unread count
+    const unreadCount = (conv.unreadCount as Record<string, number>) ?? {};
+    unreadCount[userId] = 0;
+
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { unreadCount },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[conversations/clearForMe]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── POST /api/conversations/:id/delete-for-me ───────────────────────────
+export async function deleteForMe(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const conversationId = req.params.id as string;
+
+    const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    // Add user to deletedBy so conversation disappears from their sidebar
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { deletedBy: { push: userId } },
+    });
+
+    // Hide all messages for this user
+    await prisma.message.updateMany({
+      where: { conversationId, deleted: false },
+      data: { deletedFor: { push: userId } },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[conversations/deleteForMe]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 // ─── DELETE /api/conversations/:id/clear (CEO only) ───────────────────────
 export async function clearConversation(req: AuthRequest, res: Response): Promise<void> {
   try {

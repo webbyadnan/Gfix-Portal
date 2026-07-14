@@ -19,7 +19,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { CommentThread } from '../../components/tasks/CommentThread';
 import type { Task, TaskStatus } from '../../types';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
@@ -214,6 +214,16 @@ export default function CeoTaskDetail() {
       .catch(() => toast.error('Failed to add link.'));
   };
 
+  const handleDeleteAttachment = (attachmentId: string) => {
+    if (!id) return;
+    taskAttachmentsApi.deleteAttachment(id, attachmentId)
+      .then(() => {
+        qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+        toast.success('Attachment removed.');
+      })
+      .catch(() => toast.error('Failed to remove attachment.'));
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     setSaveError('');
@@ -243,9 +253,7 @@ export default function CeoTaskDetail() {
         <div className="main-content">
           <Topbar title="Task" />
           <main className="page-area">
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-              <GSpinner size="lg" />
-            </div>
+            <TaskDetailSkeleton />
           </main>
         </div>
       </div>
@@ -414,7 +422,6 @@ export default function CeoTaskDetail() {
                     style={{ width: 'auto' }}
                     disabled={!dirty || saveMutation.isPending}
                   >
-                    {saveMutation.isPending ? <GSpinner size="sm" color="var(--bg-base)" /> : null}
                     {saveMutation.isPending ? 'Saving…' : 'Save changes'}
                   </button>
                 </div>
@@ -429,7 +436,7 @@ export default function CeoTaskDetail() {
               <div className="task-panel__head">Attachments</div>
               <div className="task-panel__body">
                 {task.attachments && task.attachments.length > 0
-                  ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{task.attachments.map((att) => <AttachmentItem key={att.id} att={att} />)}</div>
+                  ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}</div>
                   : <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
                 }
                 <input type="file" id="ceo-task-file-upload" style={{ display: 'none' }} onChange={handleFileUpload} />

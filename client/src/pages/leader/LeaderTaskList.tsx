@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2 } from 'lucide-react';
@@ -6,9 +6,9 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leaderTasks';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
-import { GSpinner } from '../../components/ui/GSpinner';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import '../tasks.css';
@@ -24,6 +24,14 @@ const STATUS_TABS = [
 ] as const;
 
 const PAGE_SIZE = 20;
+
+const STATUS_PRIORITY: Record<string, number> = {
+  IN_PROGRESS: 0,
+  TODO: 1,
+  OVERDUE: 2,
+  PENDING_APPROVAL: 3,
+  DONE: 4,
+};
 
 function formatDue(iso: string | null): string {
   if (!iso) return '—';
@@ -86,6 +94,14 @@ export default function LeaderTaskList() {
   const tasks = data?.data  ?? [];
   const total = data?.total ?? 0;
 
+  const sortedTasks = useMemo(() => {
+    return [...tasks].sort((a, b) => {
+      const oa = STATUS_PRIORITY[a.status] ?? 5;
+      const ob = STATUS_PRIORITY[b.status] ?? 5;
+      return oa - ob;
+    });
+  }, [tasks]);
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -136,7 +152,7 @@ export default function LeaderTaskList() {
             {/* List */}
             {view === 'list' && (
               <div className="tasks-table-wrap">
-                {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><GSpinner size="md" /></div>}
+                {isLoading && <TasksTableSkeleton rows={5} cols={6} />}
 
                 {isError && (
                   <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>
@@ -163,7 +179,7 @@ export default function LeaderTaskList() {
                       </tr>
                     </thead>
                     <tbody>
-                      {tasks.map((task) => {
+                      {sortedTasks.map((task) => {
                         const overdue = isOverdue(task);
                         return (
                           <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/leader/tasks/${task.id}`)}>

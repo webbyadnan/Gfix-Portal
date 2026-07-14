@@ -995,6 +995,7 @@ export async function getCeoProjects(req: AuthRequest, res: Response): Promise<v
             department: { select: { name: true, color: true } }
           }
         },
+        phases: true,
         members: {
           include: {
             user: {
@@ -1023,12 +1024,13 @@ export async function getCeoProjects(req: AuthRequest, res: Response): Promise<v
 export async function createProject(req: AuthRequest, res: Response): Promise<void> {
   try {
     const createdById = req.userId!;
-    const { title, description, deadline, leaderId, memberIds } = req.body as {
+    const { title, description, deadline, leaderId, memberIds, phases } = req.body as {
       title: string;
       description?: string;
       deadline?: string | null;
       leaderId: string;
       memberIds: string[];
+      phases?: { title: string; startDate?: string | null; endDate?: string | null }[];
     };
 
     if (!title || typeof title !== 'string' || !title.trim()) {
@@ -1080,8 +1082,16 @@ export async function createProject(req: AuthRequest, res: Response): Promise<vo
               userId,
             })),
           },
+          phases: phases?.length ? {
+            create: phases.map(p => ({
+              title: p.title.trim(),
+              startDate: p.startDate ? new Date(p.startDate) : null,
+              endDate: p.endDate ? new Date(p.endDate) : null
+            }))
+          } : undefined,
         },
         include: {
+          phases: true,
           leader: {
             select: {
               id: true,
@@ -1197,6 +1207,7 @@ export async function getProjectDetail(req: AuthRequest, res: Response): Promise
     const project = await prisma.project.findUnique({
       where: { id },
       include: {
+        phases: true,
         leader: {
           select: {
             id: true,
@@ -1790,12 +1801,13 @@ export async function changeProjectLeader(req: AuthRequest, res: Response): Prom
 export async function createProjectTask(req: AuthRequest, res: Response): Promise<void> {
   try {
     const id = req.params.id as string;
-    const { title, description, priority, dueDate, assigneeId } = req.body as {
+    const { title, description, priority, dueDate, assigneeId, phaseId } = req.body as {
       title: string;
       description?: string;
       priority: 'LOW' | 'MEDIUM' | 'HIGH';
       dueDate?: string | null;
       assigneeId: string;
+      phaseId?: string;
     };
 
     if (!title || typeof title !== 'string' || !title.trim()) {
@@ -1843,6 +1855,7 @@ export async function createProjectTask(req: AuthRequest, res: Response): Promis
           priority,
           dueDate: dueDate ? new Date(dueDate) : null,
           assigneeId,
+          phaseId: phaseId || null,
           status: 'TODO'
         },
         include: {
@@ -1889,13 +1902,14 @@ export async function updateProjectTask(req: AuthRequest, res: Response): Promis
   try {
     const id = req.params.id as string;
     const taskId = req.params.taskId as string;
-    const { title, description, priority, dueDate, assigneeId, status } = req.body as {
+    const { title, description, priority, dueDate, assigneeId, status, phaseId } = req.body as {
       title?: string;
       description?: string | null;
       priority?: 'LOW' | 'MEDIUM' | 'HIGH';
       dueDate?: string | null;
       assigneeId?: string;
       status?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+      phaseId?: string | null;
     };
 
     const project = await prisma.project.findUnique({
@@ -1954,6 +1968,9 @@ export async function updateProjectTask(req: AuthRequest, res: Response): Promis
         return;
       }
       data.status = status;
+    }
+    if (phaseId !== undefined) {
+      data.phaseId = phaseId;
     }
 
     const updatedTask = await prisma.$transaction(async (tx) => {

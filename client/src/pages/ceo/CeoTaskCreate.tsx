@@ -11,7 +11,7 @@ import { ceoTasksApi, type CreateCeoTaskPayload } from '../../api/ceoTasks';
 import { ceoProjectsApi } from '../../api/ceoProjects';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
-import { GSpinner } from '../../components/ui/GSpinner';
+
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import '../tasks.css';
 
@@ -224,7 +224,6 @@ export default function CeoTaskCreate() {
                     style={{ width: 'auto' }}
                     disabled={createMutation.isPending}
                   >
-                    {createMutation.isPending ? <GSpinner size="sm" color="var(--bg-base)" /> : null}
                     {createMutation.isPending ? 'Creating…' : 'Create Task'}
                   </button>
                 </div>

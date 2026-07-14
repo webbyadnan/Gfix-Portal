@@ -66,6 +66,22 @@ interface BubbleProps {
 const Bubble = memo(({ msg, isSelf, showName, onReply, pending, userId }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (
+        pickerRef.current && !pickerRef.current.contains(e.target as Node) &&
+        triggerRef.current && !triggerRef.current.contains(e.target as Node)
+      ) {
+        setPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [pickerOpen]);
 
   const handleReact = (emoji: string) => {
     setPickerOpen(false);
@@ -124,23 +140,26 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, pending, userId }: Bubble
 
         {/* Reaction picker */}
         {pickerOpen && (
-          <div className="wc-picker">
+          <div className="wc-picker" ref={pickerRef}>
             {QUICK_EMOJIS.map(e => (
               <button key={e} onClick={() => handleReact(e)}>{e}</button>
             ))}
           </div>
         )}
-      </div>
 
-      {/* Emoji trigger button (hover) */}
-      {!pending && (
-        <button
-          className="wc-picker-trigger"
-          onClick={() => setPickerOpen(o => !o)}
-          title="React"
-        >😊</button>
-      )}
-      <button className="wc-reply-btn" onClick={() => onReply(msg)} title="Reply">↩</button>
+        {/* Hover toolbar */}
+        {!pending && (
+          <div className="wc-hover-bar">
+          <button
+            ref={triggerRef}
+            className="wc-hover-bar__btn"
+            onClick={() => setPickerOpen(o => !o)}
+            title="React"
+          >😊</button>
+            <button className="wc-hover-bar__btn" onClick={() => onReply(msg)} title="Reply">↩</button>
+          </div>
+        )}
+      </div>
     </div>
   );
 });
@@ -152,8 +171,8 @@ function Confirm({ onOk, onCancel }: { onOk: () => void; onCancel: () => void })
   return (
     <div className="wc-overlay" onClick={onCancel}>
       <div className="wc-dialog" onClick={e => e.stopPropagation()}>
-        <h4>Clear all messages?</h4>
-        <p>This permanently deletes every message in this conversation. Cannot be undone.</p>
+        <h4>Clear chat?</h4>
+        <p>This will hide all messages in this conversation from you only. Other participants will still see them. New messages will appear normally.</p>
         <div className="wc-dialog__btns">
           <button className="wc-btn wc-btn--ghost" onClick={onCancel}>Cancel</button>
           <button className="wc-btn wc-btn--danger" onClick={onOk}>Clear Chat</button>
@@ -181,6 +200,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const [showContacts, setShowContacts] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [optMsgs, setOptMsgs] = useState<OptMsg[]>([]);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; convId: string } | null>(null);
 
   const msgListRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -240,7 +260,6 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const isDept = activeConv?.type === 'department';
   const otherUser = !isDept ? activeConv?.otherUsers?.[0] : undefined;
   const isTyping = convId && otherUser?.id ? typingUsers[`${convId}:${otherUser.id}`] : false;
-  const isCEO = user?.role === 'CEO' || user?.role === 'MD';
 
   const filteredConvs = useMemo(() => {
     const filtered = convArr.filter(c => {
@@ -369,15 +388,48 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     if (!convId) return;
     setConfirmClear(false);
     try {
-      await conversationsApi.clearConversation(convId);
+      await conversationsApi.clearForMe(convId);
       qc.setQueryData(['conversation-messages', convId], (old: any) =>
         old?.data ? { ...old, data: { messages: [], nextCursor: null } } : { data: { messages: [], nextCursor: null } }
       );
       setOptMsgs([]);
       qc.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success('Conversation cleared');
+      toast.success('Chat cleared for you');
     } catch { toast.error('Failed to clear'); }
   }, [convId, qc, toast]);
+
+  // ── Context menu (right-click) ──────────────────────────────
+  const handleCtxMenu = useCallback((e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    setCtxMenu({ x: e.clientX, y: e.clientY, convId: id });
+  }, []);
+
+  const handleDeleteChat = useCallback(async () => {
+    if (!ctxMenu) return;
+    const id = ctxMenu.convId;
+    setCtxMenu(null);
+    try {
+      await conversationsApi.deleteForMe(id);
+      qc.setQueryData(['conversations'], (old: any) => {
+        const list: Conversation[] = old?.data ?? (Array.isArray(old) ? old : []);
+        return old?.data
+          ? { ...old, data: list.filter(c => c.id !== id) }
+          : list.filter(c => c.id !== id);
+      });
+      if (convId === id) {
+        qc.setQueryData(['conversation-messages', id], { data: { messages: [], nextCursor: null } });
+        nav(basePath);
+      }
+      toast.success('Chat deleted');
+    } catch { toast.error('Failed to delete chat'); }
+  }, [ctxMenu, qc, convId, nav, basePath, toast]);
+
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const close = () => setCtxMenu(null);
+    const timer = setTimeout(() => window.addEventListener('click', close), 0);
+    return () => { clearTimeout(timer); window.removeEventListener('click', close); };
+  }, [ctxMenu]);
 
   const isScreenLoading = convListLoading || (!!convId && msgsLoading);
 
@@ -385,7 +437,15 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   return (
     <>
       {confirmClear && <Confirm onOk={doClear} onCancel={() => setConfirmClear(false)} />}
-      <div className="wc">
+      {ctxMenu && (
+        <div className="wc__ctx-menu" style={{ top: ctxMenu.y, left: ctxMenu.x }} onClick={e => e.stopPropagation()}>
+          <button className="wc__ctx-item wc__ctx-item--danger" onClick={handleDeleteChat}>
+            <Trash2 size={13} /> Delete chat
+          </button>
+          <button className="wc__ctx-item" onClick={() => setCtxMenu(null)}>Cancel</button>
+        </div>
+      )}
+      <div className={`wc${convId ? ' wc--open' : ''}`}>
         {isScreenLoading && (
           <div className="wc__onboard">
             <MessageSquare className="wc__onboard-icon" size={48} strokeWidth={1.5} />
@@ -453,6 +513,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                   key={conv.id}
                   className={`wc__conv-row ${active ? 'wc__conv-row--active' : ''}`}
                   onClick={() => nav(`${basePath}/${conv.id}`)}
+                  onContextMenu={(e) => handleCtxMenu(e, conv.id)}
                 >
                   {dept
                     ? <div className="wc__dept-av" style={{ background: conv.department?.color ?? '#2563EB' }}><Users size={16} color="#fff" /></div>
@@ -506,11 +567,9 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                     : isTyping ? 'typing…' : ''}
                 </span>
               </div>
-              {isCEO && (
-                <button className="wc__icon-btn wc__icon-btn--danger" onClick={() => setConfirmClear(true)} title="Clear chat">
-                  <Trash2 size={16} />
-                </button>
-              )}
+              <button className="wc__icon-btn wc__icon-btn--danger" onClick={() => setConfirmClear(true)} title="Clear chat for me">
+                <Trash2 size={16} />
+              </button>
             </div>
 
             {/* Messages area */}
@@ -528,7 +587,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
               ) : (
                 <div className="wc__msgs" ref={msgListRef} onScroll={onScroll}>
                   {allMsgs.length === 0 && !msgsFetching && (
-                    <div className="wc__empty wc__empty--center">No messages yet. Say hello! 👋</div>
+                    <div className="wc__empty wc__empty--center">No messages yet. Say hello!</div>
                   )}
                   {groups.map(g => (
                     <div key={g.label} className="wc__day-group">

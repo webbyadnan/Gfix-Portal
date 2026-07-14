@@ -6,7 +6,7 @@ import Topbar from '../../components/layout/Topbar';
 import { ceoDashboardApi } from '../../api/ceoDashboard';
 import { useAuth } from '../../hooks/useAuth';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { StatCardSkeleton, DeptCardSkeleton, ProjectCardSkeleton } from '../../components/ui/Skeleton';
 import DepartmentIcon from '../../components/ui/GDepartmentIcon';
 import { LiveClock } from '../../components/shared/LiveClock';
 import {
@@ -64,9 +64,10 @@ export default function CeoDashboard() {
 
             {/* Loading */}
             {isLoading && (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-                <GSpinner size="lg" />
-              </div>
+              <>
+                <StatCardSkeleton count={3} />
+                <DeptCardSkeleton count={4} />
+              </>
             )}
 
             {(error || (!isLoading && !data)) && (

@@ -10,7 +10,7 @@ import { useToast } from '../../components/ui/Toast';
 import { leaderTaskDetailApi, type CreateTaskPayload, type Priority } from '../../api/leaderTaskDetail';
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
-import { GSpinner } from '../../components/ui/GSpinner';
+
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import '../tasks.css';
 
@@ -129,7 +129,6 @@ export default function LeaderTaskCreate() {
                 <div className="task-create-form__footer">
                   <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => navigate('/leader/tasks')}>Cancel</button>
                   <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={createMutation.isPending}>
-                    {createMutation.isPending ? <GSpinner size="sm" color="var(--bg-base)" /> : null}
                     {createMutation.isPending ? 'Creating…' : 'Create Task'}
                   </button>
                 </div>

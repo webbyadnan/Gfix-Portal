@@ -6,7 +6,7 @@ import Topbar from '../../components/layout/Topbar';
 import { ceoReviewsApi } from '../../api/ceoReviews';
 import ReviewRatingBars from '../../components/reviews/ReviewRatingBars';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { GSpinner } from '../../components/ui/GSpinner';
+import { ReviewDetailSkeleton } from '../../components/ui/Skeleton';
 import DepartmentIcon from '../../components/ui/GDepartmentIcon';
 import '../phase6.css';
 
@@ -39,7 +39,7 @@ export default function CeoReviewDetail() {
               <ArrowLeft size={13} /> Back to reviews
             </button>
 
-            {isLoading && <div style={{ display: 'flex', justifyContent: 'center', padding: 56 }}><GSpinner size="lg" /></div>}
+            {isLoading && <ReviewDetailSkeleton />}
             {error && (
               <div className="p6-empty">
                 <div className="p6-empty__title" style={{ color: 'var(--danger)' }}>Review not found or failed to load.</div>
