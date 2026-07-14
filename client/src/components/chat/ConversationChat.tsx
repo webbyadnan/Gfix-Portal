@@ -234,7 +234,14 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     queryKey: ['conversation-messages', convId],
     queryFn: () => conversationsApi.getMessages(convId!),
     enabled: !!convId,
-    staleTime: Infinity,
+    // Poll the open conversation as a reliable fallback for new messages AND
+    // edits: Supabase realtime only fires if the `messages` table has
+    // replication enabled, which can't be guaranteed. This keeps the chat box
+    // live within a few seconds even when realtime events never arrive. The
+    // realtime handler below still patches instantly when it does work.
+    // Pauses automatically when the tab is in the background.
+    staleTime: 3000,
+    refetchInterval: 4000,
     gcTime: 5 * 60000,
   });
 

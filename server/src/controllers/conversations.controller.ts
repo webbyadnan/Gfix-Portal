@@ -33,15 +33,20 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
     });
 
     if (user?.departmentId) {
-      const dept = await prisma.department.findUnique({
-        where: { id: user.departmentId },
-        include: { members: { select: { id: true } } },
+      // Check for the department conversation first. Only fetch the department
+      // (with all its members) when we actually need to create it — this runs
+      // on every conversations poll, so avoiding the members fetch on the
+      // common path (conversation already exists) removes a query per request.
+      const existing = await prisma.conversation.findFirst({
+        where: { type: 'department', departmentId: user.departmentId },
+        select: { id: true, participants: true },
       });
-      if (dept) {
-        const existing = await prisma.conversation.findFirst({
-          where: { type: 'department', departmentId: user.departmentId! },
+      if (!existing) {
+        const dept = await prisma.department.findUnique({
+          where: { id: user.departmentId },
+          include: { members: { select: { id: true } } },
         });
-        if (!existing) {
+        if (dept) {
           const memberIds = dept.members.map((m) => m.id);
           await prisma.conversation.create({
             data: {
@@ -52,12 +57,12 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
               unreadCount: Object.fromEntries(memberIds.map((id: string) => [id, 0])),
             },
           });
-        } else if (!existing.participants.includes(userId)) {
-          await prisma.conversation.update({
-            where: { id: existing.id },
-            data: { participants: { push: userId } },
-          });
         }
+      } else if (!existing.participants.includes(userId)) {
+        await prisma.conversation.update({
+          where: { id: existing.id },
+          data: { participants: { push: userId } },
+        });
       }
     }
 
@@ -330,16 +335,26 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
       select: { id: true, name: true, avatarUrl: true },
     });
 
-    // Create notifications for all other participants
+    // Create notifications for all other participants.
+    // The chat link must be role-scoped — there is no bare `/chat/:id` route,
+    // only `/team/chat/:id`, `/leader/chat/:id`, `/ceo/chat/:id`. Linking to
+    // `/chat/...` sent users to the fallback redirect (a broken notification).
     const recipients = conv.participants.filter((p) => p !== userId);
     if (recipients.length > 0) {
+      const recipientUsers = await prisma.user.findMany({
+        where: { id: { in: recipients } },
+        select: { id: true, role: true },
+      });
+      const chatBase = (role: string) =>
+        role === 'CEO' || role === 'MD' ? '/ceo' : role === 'LEADER' ? '/leader' : '/team';
+
       await prisma.notification.createMany({
-        data: recipients.map((recipientId) => ({
-          userId: recipientId,
+        data: recipientUsers.map((u) => ({
+          userId: u.id,
           type: 'CHAT_MESSAGE' as const,
           title: sender?.name ?? 'New Message',
           body: content ? content.slice(0, 80) : '📎 Attachment',
-          linkPath: `/chat/${conversationId}`,
+          linkPath: `${chatBase(u.role)}/chat/${conversationId}`,
           entityId: conversationId,
         })),
         skipDuplicates: true,
