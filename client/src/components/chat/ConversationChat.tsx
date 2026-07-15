@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Lock, Pencil } from 'lucide-react';
+import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Pencil } from 'lucide-react';
 import { conversationsApi, type Conversation, type MessageData } from '../../api/conversations';
 import { chatApi, type MessageableUser } from '../../api/chat';
 import { useChat } from '../../context/SocketContext';
@@ -216,7 +216,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const typingT = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Queries ───────────────────────────────────────────────────
-  const { data: convListRes, isLoading: convListLoading } = useQuery({
+  const { data: convListRes } = useQuery({
     queryKey: ['conversations'],
     queryFn: conversationsApi.getList,
     refetchInterval: 30000,
@@ -504,8 +504,6 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     return () => { clearTimeout(timer); window.removeEventListener('click', close); };
   }, [ctxMenu]);
 
-  const isScreenLoading = convListLoading || (!!convId && msgsLoading);
-
   // ─── Render ──────────────────────────────────────────────────
   return (
     <>
@@ -519,20 +517,6 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
         </div>
       )}
       <div className={`wc${convId ? ' wc--open' : ''}`}>
-        {isScreenLoading && (
-          <div className="wc__onboard">
-            <MessageSquare className="wc__onboard-icon" size={48} strokeWidth={1.5} />
-            <div className="wc__onboard-text">GFix Chat</div>
-            <div className="wc__onboard-progress">
-              <div className="wc__onboard-bar" />
-            </div>
-            <div className="wc__onboard-footer">
-              <Lock size={10} style={{ display: 'inline', marginRight: 4 }} /> End-to-end encrypted. Secure & Fast.
-            </div>
-          </div>
-        )}
-
-
         {/* ── Sidebar ── */}
         <aside className="wc__sidebar">
           <div className="wc__sidebar-head">
