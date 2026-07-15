@@ -203,27 +203,27 @@ export default function OmReports() {
               </p>
             </div>
 
-            {/* Tab Bar */}
-            <div className="flex pb-3 gap-3">
+            {/* Tab Bar — unified segmented control (matches OM Leave approvals) */}
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] self-start">
               <button
-                className={`px-6 py-3 text-sm font-bold rounded-xl transition-all ${
+                className={`px-4 py-2 text-sm rounded-lg transition-all ${
                   activeTab === 'TASK'
-                    ? 'bg-[var(--accent)] text-white shadow-lg shadow-[var(--accent)]/30 scale-[1.02]'
-                    : 'bg-[var(--bg-surface-3)] text-[var(--text-primary)] ring-1 ring-[var(--border)] hover:ring-[var(--accent)] hover:bg-[var(--bg-surface-2)] hover:scale-[1.01]'
+                    ? 'bg-[var(--accent)] text-white font-semibold shadow-sm'
+                    : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
                 }`}
                 onClick={() => setActiveTab('TASK')}
               >
                 Task Reports
               </button>
               <button
-                className={`px-6 py-3 text-sm font-bold rounded-xl transition-all ${
+                className={`px-4 py-2 text-sm rounded-lg transition-all ${
                   activeTab === 'LEAVE'
-                    ? 'bg-[var(--accent)] text-white shadow-lg shadow-[var(--accent)]/30 scale-[1.02]'
-                    : 'bg-[var(--bg-surface-3)] text-[var(--text-primary)] ring-1 ring-[var(--border)] hover:ring-[var(--accent)] hover:bg-[var(--bg-surface-2)] hover:scale-[1.01]'
+                    ? 'bg-[var(--accent)] text-white font-semibold shadow-sm'
+                    : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
                 }`}
                 onClick={() => setActiveTab('LEAVE')}
               >
-                Leave & Absence Reports
+                Leave &amp; Absence Reports
               </button>
             </div>
 
