@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
+import helmet from 'helmet';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -42,17 +44,31 @@ const allowedOrigins = [
   .filter(Boolean)
   .map(url => url.replace(/\/$/, '')); // Strip trailing slashes
 
+// Security headers. contentSecurityPolicy is off — CSP for the API would
+// interfere with the browser client, and it's the client (Vercel) that should
+// set CSP for the app shell anyway. HSTS + noSniff + frameguard are the wins.
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+}));
+
+// gzip responses > 512B. Massive win on JSON API responses — the conversation
+// list, task lists, and dashboards routinely compress 4-7x. Threshold left
+// small because we know from the payload sizes that most responses are
+// worth compressing.
+app.use(compression({ threshold: 512 }));
+
 app.use(cors({
   origin: (origin, cb) => {
     // allow requests with no origin (mobile apps, Postman, server-to-server)
     if (!origin) return cb(null, true);
     if (!isProd) return cb(null, true); // allow all in dev
-    
+
     const normalizedOrigin = origin.replace(/\/$/, '');
     if (allowedOrigins.includes(normalizedOrigin)) {
       return cb(null, true);
     }
-    
+
     console.warn(`[CORS] Request from origin ${origin} was blocked. Allowed origins:`, allowedOrigins);
     cb(null, false); // Block CORS without crashing the Express route
   },
