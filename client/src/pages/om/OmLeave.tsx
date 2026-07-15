@@ -112,22 +112,22 @@ export default function OmLeave() {
 
             {/* Filter / Tabs Row */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-[var(--border)] pb-4">
-              <div className="tab-bar border-none p-0 flex gap-2">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)]">
                 <button
-                  className={`tab-btn px-4 py-2 text-sm font-medium rounded-lg transition-all ${
+                  className={`px-4 py-2 text-sm rounded-lg transition-all ${
                     activeTab === 'PENDING'
-                      ? 'bg-[var(--accent)] text-white font-semibold'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'
+                      ? 'bg-[var(--accent)] text-white font-semibold shadow-sm'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
                   }`}
                   onClick={() => setActiveTab('PENDING')}
                 >
                   Pending Requests
                 </button>
                 <button
-                  className={`tab-btn px-4 py-2 text-sm font-medium rounded-lg transition-all ${
+                  className={`px-4 py-2 text-sm rounded-lg transition-all ${
                     activeTab === 'HISTORY'
-                      ? 'bg-[var(--accent)] text-white font-semibold'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'
+                      ? 'bg-[var(--accent)] text-white font-semibold shadow-sm'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
                   }`}
                   onClick={() => setActiveTab('HISTORY')}
                 >
