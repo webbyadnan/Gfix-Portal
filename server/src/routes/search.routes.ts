@@ -7,9 +7,11 @@ import { Router } from 'express';
 import { verifyToken } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import type { AuthRequest } from '../middleware/auth';
+import { searchLimiter } from '../middleware/rateLimit';
 
 const router = Router();
 router.use(verifyToken);
+router.use(searchLimiter);
 
 const LIMIT_PER_CATEGORY = 6;
 

@@ -2,9 +2,12 @@ import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
 import helmet from 'helmet';
+import pinoHttp from 'pino-http';
 import dotenv from 'dotenv';
 
 dotenv.config();
+
+import { logger } from './lib/logger';
 
 import authRoutes        from './routes/auth.routes';
 import tasksRoutes       from './routes/tasks.routes';
@@ -37,6 +40,10 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 const isProd = process.env.NODE_ENV === 'production';
 
+// Trust one hop of proxy (Railway / Render sit in front of the app). Required
+// so rate-limit keys off the real client IP instead of the load balancer's.
+if (isProd) app.set('trust proxy', 1);
+
 // ── Middleware ──────────────────────────────────────────────
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
@@ -44,6 +51,29 @@ const allowedOrigins = [
 ]
   .filter(Boolean)
   .map(url => url.replace(/\/$/, '')); // Strip trailing slashes
+
+// Structured request logging — must be first so it captures the full
+// request lifetime including everything below. Each request logs one line
+// with method + url + status + response time; slow ones show up as warnings.
+app.use(pinoHttp({
+  logger,
+  customLogLevel: (_req, res, err) => {
+    if (err || res.statusCode >= 500) return 'error';
+    if (res.statusCode >= 400) return 'warn';
+    // Elevate slow requests (>1s) to warn so they're easy to spot in prod.
+    const rt = Number(res.getHeader('x-response-time'));
+    if (rt && rt > 1000) return 'warn';
+    return 'info';
+  },
+  // Health checks would drown out real signal — drop them to trace.
+  autoLogging: {
+    ignore: (req) => req.url === '/health',
+  },
+  serializers: {
+    req: (req) => ({ method: req.method, url: req.url }),
+    res: (res) => ({ statusCode: res.statusCode }),
+  },
+}));
 
 // Security headers. contentSecurityPolicy is off — CSP for the API would
 // interfere with the browser client, and it's the client (Vercel) that should
@@ -70,7 +100,7 @@ app.use(cors({
       return cb(null, true);
     }
 
-    console.warn(`[CORS] Request from origin ${origin} was blocked. Allowed origins:`, allowedOrigins);
+    logger.warn({ origin, allowedOrigins }, 'CORS request blocked');
     cb(null, false); // Block CORS without crashing the Express route
   },
   credentials: true,
@@ -117,7 +147,7 @@ app.get('/health', (_req, res) => {
 
 // ── Start ───────────────────────────────────────────────────
 server.listen(PORT, () => {
-  console.log(`GFix Portal API running on port ${PORT} [${isProd ? 'production' : 'development'}]`);
+  logger.info({ port: PORT, env: isProd ? 'production' : 'development' }, 'GFix Portal API started');
 });
 
 export default app;
