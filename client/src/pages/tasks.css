@@ -661,3 +661,40 @@
   .task-create-form__row { grid-template-columns: 1fr; }
   .tasks-page__header { flex-direction: column; align-items: flex-start; }
 }
+
+/* ── Bulk action bar (appears when tasks are selected) ────────────────────── */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  margin-bottom: 8px;
+  background: var(--accent-muted);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  animation: gfix-fade-in 140ms var(--ease-out);
+}
+.bulk-bar__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.bulk-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.tasks-table tr.is-selected td {
+  background: var(--accent-muted);
+}
+.tasks-table input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}

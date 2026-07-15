@@ -6,6 +6,7 @@ import Topbar from '../../components/layout/Topbar';
 import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { apiClient } from '../../api/client';
+import FeatureFlagsPanel from '../../components/settings/FeatureFlagsPanel';
 import '../phase6.css';
 import '../tasks.css';
 
@@ -385,6 +386,11 @@ export default function CeoSettings() {
                         {isSaving ? 'Saving Changes…' : 'Save Changes'}
                       </button>
                     </form>
+
+                    {/* ── Feature flags — enterprise kill-switch panel ─── */}
+                    <div style={{ marginTop: 32, paddingTop: 24, borderTop: '1px solid var(--border)' }}>
+                      <FeatureFlagsPanel />
+                    </div>
                   </>
                 )}
 

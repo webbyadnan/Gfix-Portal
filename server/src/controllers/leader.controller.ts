@@ -9,6 +9,7 @@ import { TaskStatus } from '@prisma/client';
 import { awardTaskPoints } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { sendTaskAssignmentEmail } from '../lib/mailer';
+import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 
 // GET /api/leader/dashboard
 export async function getLeaderDashboard(req: AuthRequest, res: Response): Promise<void> {
@@ -484,6 +485,15 @@ export async function approveTask(req: AuthRequest, res: Response): Promise<void
       }
     }
 
+    logActivity({
+      actorId: leaderId,
+      action: ACTIVITY_ACTIONS.TASK_APPROVED,
+      targetType: 'TASK',
+      targetId: id,
+      summary: `Approved task "${task.title}"`,
+      metadata: { taskTitle: task.title, assigneeId: task.assigneeId },
+    });
+
     res.json(updated);
   } catch (err) {
     console.error('[leader/approveTask]', err);
@@ -541,6 +551,15 @@ export async function rejectTask(req: AuthRequest, res: Response): Promise<void>
         });
       }
     }
+
+    logActivity({
+      actorId: leaderId,
+      action: ACTIVITY_ACTIONS.TASK_REJECTED,
+      targetType: 'TASK',
+      targetId: id,
+      summary: `Sent back task "${task.title}" for changes`,
+      metadata: { taskTitle: task.title, assigneeId: task.assigneeId, reason: reason ?? null },
+    });
 
     res.json(updated);
   } catch (err) {
@@ -729,6 +748,18 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
       }
     }
 
+    // Audit: log status change if it changed; otherwise a generic update.
+    if (status && status !== task.status) {
+      logActivity({
+        actorId: leaderId,
+        action: ACTIVITY_ACTIONS.TASK_STATUS_CHANGED,
+        targetType: 'TASK',
+        targetId: id,
+        summary: `Changed "${updated.title}" from ${task.status} to ${status}`,
+        metadata: { taskTitle: updated.title, from: task.status, to: status },
+      });
+    }
+
     res.json(updated);
   } catch (err) {
     console.error('[leader/updateLeaderTask]', err);
@@ -829,6 +860,15 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
         }).catch(err => console.error('Failed to send task assignment email:', err));
       }
     }
+
+    logActivity({
+      actorId: leaderId,
+      action: ACTIVITY_ACTIONS.TASK_CREATED,
+      targetType: 'TASK',
+      targetId: task.id,
+      summary: `Created task "${task.title}"`,
+      metadata: { taskTitle: task.title, assigneeId },
+    });
 
     res.status(201).json(task);
   } catch (err) {

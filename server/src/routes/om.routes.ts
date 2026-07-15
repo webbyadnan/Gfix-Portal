@@ -4,6 +4,8 @@ import { requireOM } from '../middleware/requireOM';
 import { prisma } from '../lib/prisma';
 import { z } from 'zod';
 import type { AuthRequest } from '../middleware/auth';
+import { cached } from '../lib/cache';
+import { setPrivateCache } from '../lib/httpCache';
 
 const router = Router();
 
@@ -187,38 +189,33 @@ router.get('/email/sent', async (req: AuthRequest, res, next) => {
   }
 });
 
-// GET /api/om/users
-router.get('/users', async (req: AuthRequest, res, next) => {
+// GET /api/om/users — cached 30s (only changes on invite/deactivate)
+router.get('/users', async (_req: AuthRequest, res, next) => {
   try {
-    const users = await prisma.user.findMany({
-      where: { isActive: true },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        avatarUrl: true,
-        role: true,
-        department: {
-          select: {
-            name: true,
-            color: true,
-          }
-        }
-      },
-      orderBy: { name: 'asc' },
-    });
+    const users = await cached('om:users:active', 30_000, () =>
+      prisma.user.findMany({
+        where: { isActive: true },
+        select: {
+          id: true, name: true, email: true, avatarUrl: true, role: true,
+          department: { select: { name: true, color: true } },
+        },
+        orderBy: { name: 'asc' },
+      }),
+    );
+    setPrivateCache(res, 30);
     res.json(users);
   } catch (err) {
     next(err);
   }
 });
 
-// GET /api/om/departments
-router.get('/departments', async (req: AuthRequest, res, next) => {
+// GET /api/om/departments — cached 5min (essentially never changes)
+router.get('/departments', async (_req: AuthRequest, res, next) => {
   try {
-    const departments = await prisma.department.findMany({
-      orderBy: { name: 'asc' },
-    });
+    const departments = await cached('om:departments', 5 * 60_000, () =>
+      prisma.department.findMany({ orderBy: { name: 'asc' } }),
+    );
+    setPrivateCache(res, 300);
     res.json(departments);
   } catch (err) {
     next(err);

@@ -12,6 +12,7 @@ import { createNotification, roleBasePath } from '../lib/notifications';
 import { sendProjectAssignmentEmail, sendTaskAssignmentEmail } from '../lib/mailer';
 import { awardTaskPoints } from '../lib/taskPoints';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
+import { invalidate as invalidateCache } from '../lib/cache';
 
 
 // GET /api/ceo/dashboard
@@ -173,6 +174,7 @@ export async function createDepartment(req: AuthRequest, res: Response): Promise
       data: { name: name.trim(), color: deptColor }
     });
 
+    invalidateCache('om:departments');
     res.status(201).json(dept);
   } catch (err) {
     console.error('[ceo/createDepartment]', err);
@@ -250,6 +252,7 @@ export async function updateDepartment(req: AuthRequest, res: Response): Promise
       data: dataToUpdate
     });
 
+    invalidateCache('om:departments');
     res.json(dept);
   } catch (err) {
     console.error('[ceo/updateDepartment]', err);
@@ -276,6 +279,9 @@ export async function deleteDepartment(req: AuthRequest, res: Response): Promise
 
     await prisma.department.delete({ where: { id } });
 
+    invalidateCache('om:departments');
+    invalidateCache('chat:users:', true);
+    invalidateCache('om:users:active');
     res.json({ message: 'Department deleted.' });
   } catch (err) {
     console.error('[ceo/deleteDepartment]', err);
@@ -440,6 +446,8 @@ export async function inviteUser(req: AuthRequest, res: Response): Promise<void>
         departmentId,
         creatorId: ceoId,
       });
+      invalidateCache('chat:users:', true);
+      invalidateCache('om:users:active');
       res.status(201).json({ message: `Invite sent to ${email.trim()}` });
     } catch (err: any) {
       if (err.message === 'A user with this email already exists.' || err.message === 'An active invite for this email already exists.') {
@@ -506,6 +514,10 @@ export async function updateUserStatus(req: AuthRequest, res: Response): Promise
       summary: `${status === 'ACTIVE' ? 'Activated' : 'Deactivated'} user ${targetUser.name}`,
       metadata: { targetName: targetUser.name, newStatus: status },
     });
+
+    // Drop caches derived from the users list so filter dropdowns update.
+    invalidateCache('chat:users:', true);
+    invalidateCache('om:users:active');
 
     res.json({ message: `User status updated to ${status}` });
   } catch (err) {
@@ -661,6 +673,9 @@ export async function updateUser(req: AuthRequest, res: Response): Promise<void>
         metadata: { targetName: updatedUser.name, newStatus: dataToUpdate.isActive ? 'ACTIVE' : 'SUSPENDED' },
       });
     }
+
+    invalidateCache('chat:users:', true);
+    invalidateCache('om:users:active');
 
     res.json({
       message: 'User updated successfully.',
