@@ -573,6 +573,79 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ── GET /api/om/dashboard ────────────────────────────────────────────────────
+// Overview for the Operations Manager: pending approvals, meetings today,
+// activity this week — everything the OM needs before drilling in.
+router.get('/dashboard', async (req: AuthRequest, res, next) => {
+  try {
+    const userId = req.userId!;
+
+    const now = new Date();
+    const startOfToday = new Date(now); startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday   = new Date(startOfToday); endOfToday.setDate(startOfToday.getDate() + 1);
+    const weekAgo      = new Date(now); weekAgo.setDate(now.getDate() - 7);
+
+    const [
+      pendingLeaves,
+      approvedThisWeek,
+      rejectedThisWeek,
+      meetingsToday,
+      upcomingMeetings,
+      notificationsSentWeek,
+      emailsSentWeek,
+      totalActiveUsers,
+    ] = await Promise.all([
+      prisma.leaveRequest.count({ where: { status: 'PENDING' } }),
+      prisma.leaveRequest.count({ where: { status: 'APPROVED', reviewedAt: { gte: weekAgo } } }),
+      prisma.leaveRequest.count({ where: { status: 'REJECTED', reviewedAt: { gte: weekAgo } } }),
+      prisma.meeting.count({ where: { scheduledAt: { gte: startOfToday, lt: endOfToday } } }),
+      prisma.meeting.findMany({
+        where: { scheduledAt: { gte: now } },
+        orderBy: { scheduledAt: 'asc' },
+        take: 5,
+        select: {
+          id: true,
+          title: true,
+          scheduledAt: true,
+          meetUrl: true,
+          createdBy: { select: { id: true, name: true, avatarUrl: true } },
+          _count: { select: { invitees: true } },
+        },
+      }),
+      prisma.omNotification.count({ where: { sentById: userId, sentAt: { gte: weekAgo } } }),
+      prisma.omEmail.count({ where: { sentById: userId, sentAt: { gte: weekAgo } } }),
+      prisma.user.count({ where: { isActive: true } }),
+    ]);
+
+    // Recent pending leaves — the OM's main to-do surface.
+    const recentPending = await prisma.leaveRequest.findMany({
+      where: { status: 'PENDING' },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      include: {
+        user: {
+          select: {
+            id: true, name: true, avatarUrl: true, role: true,
+            department: { select: { name: true, color: true } },
+          },
+        },
+      },
+    });
+
+    res.json({
+      pendingLeaves,
+      approvedThisWeek,
+      rejectedThisWeek,
+      meetingsToday,
+      notificationsSentWeek,
+      emailsSentWeek,
+      totalActiveUsers,
+      upcomingMeetings,
+      recentPending,
+    });
+  } catch (err) { next(err); }
+});
+
 // ── Placeholder routes — will be wired in future sprints ──────────────────────
 router.get('/reports',       (_req, res) => res.json({ message: 'OM Reports — coming soon' }));
 

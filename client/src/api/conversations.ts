@@ -28,6 +28,7 @@ export interface MessageData {
   deletedFor: string[];
   createdAt: string;
   editedAt?: string | null;
+  mentions?: string[];
   sender: { id: string; name: string; avatarUrl: string | null } | null;
 }
 

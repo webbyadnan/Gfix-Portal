@@ -70,6 +70,7 @@ const MyMeetings = lazy(() => import('./pages/meetings/MyMeetings'));
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
 
 // OM Pages
+const OmDashboard = lazy(() => import('./pages/om/OmDashboard'));
 const OmReports = lazy(() => import('./pages/om/OmReports'));
 const OmLeave = lazy(() => import('./pages/om/OmLeave'));
 const OmNotifications = lazy(() => import('./pages/om/OmNotifications'));
@@ -381,7 +382,7 @@ export default function App() {
 
               {/* ── Operations Manager panel ── */}
               <Route path="/om/dashboard" element={
-                <RequireOM><OmDashboardRedirect /></RequireOM>
+                <RequireOM><OmDashboard /></RequireOM>
               } />
               <Route path="/om/chat" element={
                 <RequireOM><OmChatRedirect /></RequireOM>

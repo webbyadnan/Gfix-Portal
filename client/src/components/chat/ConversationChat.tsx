@@ -36,6 +36,22 @@ function dayLabel(iso: string) {
   return d.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+// Render message text with @mentions highlighted. Mentions are found by
+// matching against the passed-in `names` set (case-insensitive, first-name or
+// full-name). Kept in one place so bubbles + drafts render mentions identically.
+function renderContentWithMentions(text: string, names: Set<string>): React.ReactNode {
+  if (!text) return null;
+  const parts = text.split(/(@[A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*)?)/g);
+  return parts.map((p, i) => {
+    if (!p.startsWith('@')) return p;
+    const raw = p.slice(1).toLowerCase();
+    // Accept a match on first-name OR full-name
+    const isMention = names.has(raw) || Array.from(names).some((n) => n.split(/\s+/)[0] === raw);
+    if (!isMention) return p;
+    return <span key={i} className="wc-mention">{p}</span>;
+  });
+}
+
 function sortAndGroupByDay(msgs: MessageData[]) {
   // Sort chronologically first — critical to avoid duplicate date separators
   const sorted = [...msgs].sort(
@@ -63,8 +79,9 @@ interface BubbleProps {
   onEdit: (m: MessageData) => void;
   pending?: boolean;
   userId: string;
+  mentionNames: Set<string>;
 }
-const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId }: BubbleProps) => {
+const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -112,7 +129,7 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId }
             <span className="wc-quote__text">{msg.replyTo.content}</span>
           </div>
         )}
-        {msg.content && <p className="wc-text">{msg.content}</p>}
+        {msg.content && <p className="wc-text">{renderContentWithMentions(msg.content, mentionNames)}</p>}
         {msg.attachments?.map((a, i) => (
           <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="wc-file">
             <Paperclip size={12} />{a.name}
@@ -210,6 +227,10 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const [optMsgs, setOptMsgs] = useState<OptMsg[]>([]);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; convId: string } | null>(null);
 
+  // Mention autocomplete state
+  const [mentionState, setMentionState] = useState<{ query: string; caret: number } | null>(null);
+  const [mentionIdx, setMentionIdx] = useState(0);
+
   const msgListRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const atBottom = useRef(true);
@@ -274,6 +295,22 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
 
   const isDept = activeConv?.type === 'department';
   const otherUser = !isDept ? activeConv?.otherUsers?.[0] : undefined;
+
+  // Participants of the active conversation (for @mention suggestions + rendering).
+  // Excludes me — I can't mention myself.
+  const participants = useMemo(
+    () => (activeConv?.otherUsers ?? []).filter((u) => u.id !== user?.id),
+    [activeConv, user?.id],
+  );
+  const mentionNames = useMemo(() => new Set(participants.map((p) => p.name.toLowerCase())), [participants]);
+  const mentionMatches = useMemo(() => {
+    if (!mentionState) return [];
+    const q = mentionState.query.toLowerCase();
+    const list = q
+      ? participants.filter((p) => p.name.toLowerCase().includes(q))
+      : participants;
+    return list.slice(0, 6);
+  }, [mentionState, participants]);
   const isTyping = convId && otherUser?.id ? typingUsers[`${convId}:${otherUser.id}`] : false;
 
   const filteredConvs = useMemo(() => {
@@ -345,16 +382,60 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   }, [qc]);
 
   // ── Input ─────────────────────────────────────────────────────
+
+  // Detects the @-mention token the caret is currently sitting inside.
+  // Returns { query, caret: position-of-@ } or null when the caret isn't
+  // inside a mention token. Considered "inside" if we find an unbroken
+  // sequence of allowed chars right before the caret preceded by "@" at
+  // either start-of-string or a whitespace char.
+  const detectMention = (value: string, caret: number): { query: string; caret: number } | null => {
+    const upToCaret = value.slice(0, caret);
+    const m = upToCaret.match(/(?:^|\s)@([A-Za-z][A-Za-z'.-]*)?$/);
+    if (!m) return null;
+    return { query: m[1] ?? '', caret: caret - (m[1]?.length ?? 0) - 1 };
+  };
+
   const onTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setText(e.target.value);
+    const value = e.target.value;
+    setText(value);
     const el = e.target;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+
+    // Mention detection
+    const detected = detectMention(value, el.selectionStart ?? value.length);
+    setMentionState(detected);
+    setMentionIdx(0);
+
     if (!convId) return;
     chatTyping(convId, true);
     if (typingT.current) clearTimeout(typingT.current);
     typingT.current = setTimeout(() => chatTyping(convId, false), 1500);
   };
+
+  const insertMention = useCallback((name: string) => {
+    if (!mentionState) return;
+    const before = text.slice(0, mentionState.caret);
+    // Skip past the @word that's currently being typed
+    const after = text.slice(mentionState.caret).replace(/^@[A-Za-z][A-Za-z'.-]*/, '');
+    // Only the first name — natural in chat and keeps parser simple.
+    const firstName = name.split(/\s+/)[0];
+    const token = `@${firstName} `;
+    const next = before + token + after;
+    setText(next);
+    setMentionState(null);
+    // Restore caret + textarea height on next tick.
+    requestAnimationFrame(() => {
+      const el = taRef.current;
+      if (el) {
+        const pos = (before + token).length;
+        el.focus();
+        el.setSelectionRange(pos, pos);
+        el.style.height = 'auto';
+        el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+      }
+    });
+  }, [mentionState, text]);
 
   // ── Edit an already-sent message ──────────────────────────────
   const startEdit = useCallback((m: MessageData) => {
@@ -436,6 +517,17 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   }, [convId, text, replyTo, user, chatSend, scrollBot, editing, saveEdit]);
 
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Mention picker keyboard handling takes precedence.
+    if (mentionState && mentionMatches.length > 0) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx((i) => (i + 1) % mentionMatches.length); return; }
+      if (e.key === 'ArrowUp')   { e.preventDefault(); setMentionIdx((i) => (i - 1 + mentionMatches.length) % mentionMatches.length); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        insertMention(mentionMatches[mentionIdx].name);
+        return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); setMentionState(null); return; }
+    }
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
     else if (e.key === 'Escape' && editing) { e.preventDefault(); cancelEdit(); }
   };
@@ -659,6 +751,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           onEdit={startEdit}
                           pending={!!(msg as OptMsg)._tmp}
                           userId={user?.id ?? ''}
+                          mentionNames={mentionNames}
                         />
                       ))}
                     </div>
@@ -691,12 +784,32 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
               </div>
             )}
 
+            {/* Mention picker — floats above the input while an @token is being typed */}
+            {mentionState && mentionMatches.length > 0 && (
+              <div className="wc__mention-picker">
+                <div className="wc__mention-picker__header">Suggest teammate</div>
+                {mentionMatches.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`wc__mention-picker__item${i === mentionIdx ? ' wc__mention-picker__item--active' : ''}`}
+                    onMouseEnter={() => setMentionIdx(i)}
+                    onMouseDown={(e) => { e.preventDefault(); insertMention(p.name); }}
+                  >
+                    <GAvatar size="xs" name={p.name} src={p.avatarUrl} />
+                    <span className="wc__mention-picker__name">{p.name}</span>
+                    <span className="wc__mention-picker__hint">{p.role}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Input */}
             <div className="wc__input-bar">
               <textarea
                 ref={taRef}
                 className="wc__input"
-                placeholder={editing ? 'Edit your message…' : 'Type a message…'}
+                placeholder={editing ? 'Edit your message…' : 'Type a message… (use @ to mention)'}
                 rows={1}
                 value={text}
                 onChange={onTextChange}

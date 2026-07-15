@@ -12,6 +12,14 @@ export interface LeaderDashboardData {
   departmentName: string;
   totalMembers: number;
   activeTasks: number;
+  overdueTasks: number;
+  pendingApprovalTasks: number;
+  tasksByStatus: {
+    todo: number;
+    inProgress: number;
+    pendingApproval: number;
+    done: number;
+  };
   topPerformers: TopPerformer[];
 }
 
