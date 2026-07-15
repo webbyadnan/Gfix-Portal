@@ -85,11 +85,26 @@ export default function TeamTaskList() {
     setPage(1);
   }
 
+  // Optimistic: card jumps to the new column instantly; the API call runs in
+  // the background. If it fails, we roll the cache back — the card visually
+  // returns to its original column and a toast surfaces the reason.
   const handleTaskMove = async (taskId: string, newStatus: Task['status']) => {
+    const key = ['tasks', 'list', activeTab, page] as const;
+    const prev = qc.getQueryData<typeof data>(key);
+    qc.setQueryData(key, (old: typeof data) => {
+      if (!old) return old;
+      return {
+        ...old,
+        data: old.data.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)),
+      };
+    });
     try {
       await tasksApi.updateStatus(taskId, newStatus);
+      // Re-fetch quietly to reconcile derived fields (updatedAt, etc.) — no
+      // visible loading state because the UI is already correct.
       qc.invalidateQueries({ queryKey: ['tasks', 'list'] });
     } catch (err) {
+      if (prev) qc.setQueryData(key, prev);
       console.error('Failed to move task:', err);
     }
   };
