@@ -8,10 +8,22 @@ import { verifyToken } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import type { AuthRequest } from '../middleware/auth';
 import { searchLimiter } from '../middleware/rateLimit';
+import { getFlag } from '../lib/featureFlags';
 
 const router = Router();
 router.use(verifyToken);
 router.use(searchLimiter);
+
+// Kill switch — an admin can disable search from the settings page instantly
+// (useful during a DB incident to shed load without a redeploy). Returns
+// empty results so the client just shows "no results" instead of crashing.
+router.use(async (_req, res, next) => {
+  if (!(await getFlag('GLOBAL_SEARCH'))) {
+    res.json({ tasks: [], projects: [], people: [], disabled: true });
+    return;
+  }
+  next();
+});
 
 const LIMIT_PER_CATEGORY = 6;
 

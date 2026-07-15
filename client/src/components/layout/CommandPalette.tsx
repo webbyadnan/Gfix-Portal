@@ -7,6 +7,7 @@ import {
   Building2, FolderKanban, Sun, Calendar,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { searchApi, type SearchResults } from '../../api/search';
 import { GAvatar } from '../ui/GAvatar';
 import './CommandPalette.css';
@@ -40,6 +41,8 @@ export default function CommandPalette() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const roleBase = useRoleBase();
+  const { enabled: flagEnabled } = useFeatureFlags();
+  const searchEnabled = flagEnabled('feature.globalSearch');
 
   // Ctrl/Cmd + K to toggle.
   useEffect(() => {
@@ -66,7 +69,9 @@ export default function CommandPalette() {
   const { data: results, isFetching } = useQuery<SearchResults>({
     queryKey: ['search', debouncedQuery],
     queryFn: () => searchApi.query(debouncedQuery),
-    enabled: open && debouncedQuery.trim().length >= 2,
+    // Only run when the palette is open, the query is long enough, AND the
+    // admin hasn't turned the search feature off.
+    enabled: open && debouncedQuery.trim().length >= 2 && searchEnabled,
     staleTime: 30_000,
   });
 

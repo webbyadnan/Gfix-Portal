@@ -6,6 +6,7 @@ import { createNotifications, roleBasePath } from '../lib/notifications';
 import { computeUnreadCount, ensureChannelMembership } from '../lib/chatHelpers';
 import { getIO } from '../socket';
 import { cached } from '../lib/cache';
+import { setPrivateCache } from '../lib/httpCache';
 
 // GET /api/chat/channels/me
 export async function getMyChannels(req: AuthRequest, res: Response): Promise<void> {
@@ -430,6 +431,8 @@ export async function getMessageableUsers(req: AuthRequest, res: Response): Prom
       res.status(404).json({ message: 'User not found' });
       return;
     }
+    // Aligned with the 30s in-memory TTL — browser reuses for that window.
+    setPrivateCache(res, 30);
     res.json(users);
   } catch (err) {
     console.error('[chat/getMessageableUsers]', err);

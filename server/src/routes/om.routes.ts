@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { z } from 'zod';
 import type { AuthRequest } from '../middleware/auth';
 import { cached } from '../lib/cache';
+import { setPrivateCache } from '../lib/httpCache';
 
 const router = Router();
 
@@ -201,6 +202,7 @@ router.get('/users', async (_req: AuthRequest, res, next) => {
         orderBy: { name: 'asc' },
       }),
     );
+    setPrivateCache(res, 30);
     res.json(users);
   } catch (err) {
     next(err);
@@ -213,6 +215,7 @@ router.get('/departments', async (_req: AuthRequest, res, next) => {
     const departments = await cached('om:departments', 5 * 60_000, () =>
       prisma.department.findMany({ orderBy: { name: 'asc' } }),
     );
+    setPrivateCache(res, 300);
     res.json(departments);
   } catch (err) {
     next(err);

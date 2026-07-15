@@ -35,4 +35,18 @@ export const tasksApi = {
     const { data } = await apiClient.patch(`/api/tasks/${id}/status`, { status });
     return data;
   },
+
+  // Bulk status change — PATCH /api/tasks/bulk/status
+  // Server returns a per-task result so we can show partial-success cases.
+  bulkUpdateStatus: async (
+    taskIds: string[],
+    status: Task['status'],
+  ): Promise<{
+    results: { id: string; ok: boolean; reason?: string; from?: string; to?: string }[];
+    updated: number;
+    skipped: number;
+  }> => {
+    const { data } = await apiClient.patch(`/api/tasks/bulk/status`, { taskIds, status });
+    return data;
+  },
 };
