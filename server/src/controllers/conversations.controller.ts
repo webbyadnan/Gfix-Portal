@@ -373,39 +373,44 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
       select: { id: true, name: true, avatarUrl: true },
     });
 
-    // Create notifications for all other participants.
-    // The chat link must be role-scoped — there is no bare `/chat/:id` route,
-    // only `/team/chat/:id`, `/leader/chat/:id`, `/ceo/chat/:id`. Linking to
-    // `/chat/...` sent users to the fallback redirect (a broken notification).
+    // Return to the client immediately. Notification writes for recipients run
+    // in the background — the sender doesn't need them to complete to see their
+    // own message land, and recipients get realtime + polling anyway.
+    res.status(201).json({ ...message, sender });
+
     const recipients = conv.participants.filter((p) => p !== userId);
     if (recipients.length > 0) {
-      const recipientUsers = await prisma.user.findMany({
-        where: { id: { in: recipients } },
-        select: { id: true, role: true },
-      });
-      const chatBase = (role: string) =>
-        role === 'CEO' || role === 'MD' ? '/ceo' : role === 'LEADER' ? '/leader' : '/team';
-
-      const mentionSet = new Set(mentionedUserIds);
-      await prisma.notification.createMany({
-        data: recipientUsers.map((u) => {
-          const isMention = mentionSet.has(u.id);
-          return {
-            userId: u.id,
-            type: (isMention ? 'CHAT_MENTION' : 'CHAT_MESSAGE') as any,
-            title: isMention
-              ? `${sender?.name ?? 'Someone'} mentioned you`
-              : (sender?.name ?? 'New Message'),
-            body: content ? content.slice(0, 80) : '📎 Attachment',
-            linkPath: `${chatBase(u.role)}/chat/${conversationId}`,
-            entityId: conversationId,
-          };
-        }),
-        skipDuplicates: true,
-      });
+      // Fire-and-forget: don't hold the request open.
+      (async () => {
+        try {
+          const recipientUsers = await prisma.user.findMany({
+            where: { id: { in: recipients } },
+            select: { id: true, role: true },
+          });
+          const chatBase = (role: string) =>
+            role === 'CEO' || role === 'MD' ? '/ceo' : role === 'LEADER' ? '/leader' : '/team';
+          const mentionSet = new Set(mentionedUserIds);
+          await prisma.notification.createMany({
+            data: recipientUsers.map((u) => {
+              const isMention = mentionSet.has(u.id);
+              return {
+                userId: u.id,
+                type: (isMention ? 'CHAT_MENTION' : 'CHAT_MESSAGE') as any,
+                title: isMention
+                  ? `${sender?.name ?? 'Someone'} mentioned you`
+                  : (sender?.name ?? 'New Message'),
+                body: content ? content.slice(0, 80) : '📎 Attachment',
+                linkPath: `${chatBase(u.role)}/chat/${conversationId}`,
+                entityId: conversationId,
+              };
+            }),
+            skipDuplicates: true,
+          });
+        } catch (err) {
+          console.error('[conversations/sendMessage] background notify failed:', err);
+        }
+      })();
     }
-
-    res.status(201).json({ ...message, sender });
   } catch (err) {
     console.error('[conversations/sendMessage]', err);
     res.status(500).json({ message: 'Internal server error' });

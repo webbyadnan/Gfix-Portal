@@ -197,11 +197,17 @@ export function ProjectTaskDrawer({
     }
   };
 
-  const handleAddDriveLink = () => {
+  const handleAddDriveLink = async () => {
     if (!driveLinkName.trim() || !driveLinkUrl.trim()) return;
-    projectTasksApi.addDriveLink(taskId, driveLinkName.trim(), driveLinkUrl.trim())
-      .then(() => { setDriveLinkName(''); setDriveLinkUrl(''); invalidate(); })
-      .catch(() => toast.error('Failed to add link.'));
+    try {
+      await projectTasksApi.addDriveLink(taskId, driveLinkName.trim(), driveLinkUrl.trim());
+      setDriveLinkName('');
+      setDriveLinkUrl('');
+      invalidate();
+      toast.success('Link attached successfully!');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to attach link.'));
+    }
   };
 
   // Determine role-based rendering
