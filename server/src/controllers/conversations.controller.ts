@@ -306,6 +306,40 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
       return;
     }
 
+    // ── Extract @mentions from the content ────────────────────────────────────
+    // Match every "@" followed by a run of allowed name characters — but we
+    // greedily capture up to 2 words, then try BOTH interpretations (whole
+    // capture and just the first word) when resolving against participants.
+    // This handles "hey @Samreen testing" — the greedy grab is "Samreen
+    // testing", but "Samreen" alone matches the participant. Only mentions
+    // that resolve to an actual conversation participant count.
+    const mentionedUserIds: string[] = [];
+    if (content) {
+      const raw = Array.from(
+        content.matchAll(/@([A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*)?)/g)
+      ).map((m) => m[1].trim().toLowerCase());
+      // Also queue up the first-word-only variant of every 2-word match.
+      const candidates = new Set<string>();
+      for (const r of raw) {
+        candidates.add(r);
+        const firstWord = r.split(/\s+/)[0];
+        if (firstWord && firstWord !== r) candidates.add(firstWord);
+      }
+      if (candidates.size > 0) {
+        const participants = await prisma.user.findMany({
+          where: { id: { in: conv.participants.filter((p) => p !== userId) } },
+          select: { id: true, name: true },
+        });
+        for (const p of participants) {
+          const lname = p.name.toLowerCase();
+          const first = lname.split(/\s+/)[0];
+          if (candidates.has(lname) || candidates.has(first)) {
+            mentionedUserIds.push(p.id);
+          }
+        }
+      }
+    }
+
     const message = await prisma.message.create({
       data: {
         conversationId,
@@ -313,6 +347,7 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
         content: content || null,
         replyTo: replyTo ?? undefined,
         attachments: attachments ?? undefined,
+        mentions: mentionedUserIds,
       },
     });
 
@@ -351,15 +386,21 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
       const chatBase = (role: string) =>
         role === 'CEO' || role === 'MD' ? '/ceo' : role === 'LEADER' ? '/leader' : '/team';
 
+      const mentionSet = new Set(mentionedUserIds);
       await prisma.notification.createMany({
-        data: recipientUsers.map((u) => ({
-          userId: u.id,
-          type: 'CHAT_MESSAGE' as const,
-          title: sender?.name ?? 'New Message',
-          body: content ? content.slice(0, 80) : '📎 Attachment',
-          linkPath: `${chatBase(u.role)}/chat/${conversationId}`,
-          entityId: conversationId,
-        })),
+        data: recipientUsers.map((u) => {
+          const isMention = mentionSet.has(u.id);
+          return {
+            userId: u.id,
+            type: (isMention ? 'CHAT_MENTION' : 'CHAT_MESSAGE') as any,
+            title: isMention
+              ? `${sender?.name ?? 'Someone'} mentioned you`
+              : (sender?.name ?? 'New Message'),
+            body: content ? content.slice(0, 80) : '📎 Attachment',
+            linkPath: `${chatBase(u.role)}/chat/${conversationId}`,
+            entityId: conversationId,
+          };
+        }),
         skipDuplicates: true,
       });
     }

@@ -460,6 +460,73 @@
 }
 .wc-time { font-size: 10px; color: var(--text-tertiary); user-select: none; }
 .wc-bubble--self .wc-time { color: #000; }
+
+/* @mention token inside a message bubble */
+.wc-mention {
+  color: var(--accent);
+  background: var(--accent-muted);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.wc-bubble--self .wc-mention {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+/* Mention autocomplete picker (floats above the composer) */
+.wc__mention-picker {
+  position: absolute;
+  bottom: 66px;
+  left: 14px;
+  right: 14px;
+  max-width: 320px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+  z-index: 20;
+  animation: gfix-fade-in 120ms var(--ease-out);
+}
+.wc__mention-picker__header {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  padding: 6px 8px 4px;
+}
+.wc__mention-picker__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.wc__mention-picker__item:hover,
+.wc__mention-picker__item--active {
+  background: var(--bg-surface-2);
+}
+.wc__mention-picker__name {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.wc__mention-picker__hint {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 .wc-tick { font-size: 11px; color: #53bdeb; }
 
 /* ── Hover toolbar (emoji + reply) ─────────────────────── */

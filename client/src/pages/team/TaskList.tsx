@@ -139,22 +139,34 @@ export default function TeamTaskList() {
                   </button>
                 ))}
               </div>
-              {/* <div className="view-toggle">
-                <button className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('list')} title="List view">
+              <div className="view-toggle" role="group" aria-label="View mode">
+                <button
+                  type="button"
+                  className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`}
+                  onClick={() => setView('list')}
+                  aria-pressed={view === 'list'}
+                  title="List view"
+                >
                   <List size={15} />
                 </button>
-                <button className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('kanban')} title="Kanban view">
+                <button
+                  type="button"
+                  className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`}
+                  onClick={() => setView('kanban')}
+                  aria-pressed={view === 'kanban'}
+                  title="Kanban view"
+                >
                   <LayoutGrid size={15} />
                 </button>
-              </div> */}
+              </div>
             </div>
 
             {/* Kanban */}
-            {/* {view === 'kanban' && (
+            {view === 'kanban' && (
               <div style={{ height: 'calc(100vh - 280px)', minHeight: 500 }}>
-                <KanbanBoard tasks={tasks} onTaskMove={handleTaskMove} isLoading={isLoading} />
+                <KanbanBoard tasks={tasks} onTaskMove={handleTaskMove} isLoading={isLoading} basePath="/team/tasks" />
               </div>
-            )} */}
+            )}
 
             {/* List */}
             {view === 'list' && (
