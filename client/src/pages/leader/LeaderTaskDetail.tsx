@@ -186,15 +186,21 @@ export default function LeaderTaskDetail() {
     }
   };
 
-  const handleAddDriveLink = () => {
+  const handleAddDriveLink = async () => {
     const el    = document.getElementById('drive-link-name') as HTMLInputElement;
     const urlEl = document.getElementById('drive-link-url') as HTMLInputElement;
     const name  = el?.value?.trim();
     const url   = urlEl?.value?.trim();
     if (!name || !url || !id) return;
-    taskAttachmentsApi.addDriveLink(id, name, url)
-      .then(() => { el.value = ''; urlEl.value = ''; qc.invalidateQueries({ queryKey: ['leader', 'task', 'attachments', id] }); })
-      .catch(() => toast.error('Failed to add link.'));
+    try {
+      await taskAttachmentsApi.addDriveLink(id, name, url);
+      el.value = '';
+      urlEl.value = '';
+      qc.invalidateQueries({ queryKey: ['leader', 'task', 'attachments', id] });
+      toast.success('Link attached successfully!');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to attach link.'));
+    }
   };
 
   const handleDeleteAttachment = (attachmentId: string) => {

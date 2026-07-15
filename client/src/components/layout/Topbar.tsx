@@ -75,12 +75,21 @@ export default function Topbar({ title, parent }: TopbarProps) {
 
   const ThemeIcon = themeIcons[themes[themeIndex]];
 
+  // Optimistic: wipe the list instantly, fire the API in the background,
+  // roll back if it fails. Previously waited on API + refetch before UI updated.
   const clearAllMutation = useMutation({
     mutationFn: notificationsApi.clearAll,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const prev = queryClient.getQueryData(['notifications']);
+      queryClient.setQueryData(['notifications'], { data: [], unreadCount: 0, meta: { totalPages: 0 } });
       setNotifOpen(false);
       toast.success('All notifications cleared.');
+      return { prev };
+    },
+    onError: (_err, _v, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['notifications'], ctx.prev);
+      toast.error('Failed to clear notifications — restored.');
     },
   });
 

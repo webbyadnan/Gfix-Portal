@@ -2262,35 +2262,41 @@ export async function createCeoTask(req: AuthRequest, res: Response): Promise<vo
       },
     });
 
-    if (assigneeId) {
-      const assignee = await prisma.user.findUnique({
-        where: { id: assigneeId },
-        select: { role: true, email: true, name: true },
-      });
-      if (assignee) {
-        await createNotification({
-          userId: assigneeId,
-          type: 'TASK_ASSIGNED',
-          title: 'New task assigned to you',
-          body: title.trim(),
-          linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
-          entityId: task.id,
-        });
-
-        sendTaskAssignmentEmail({
-          toEmail: assignee.email,
-          toName: assignee.name,
-          taskTitle: task.title,
-          taskDescription: task.description,
-          taskDeadline: task.dueDate,
-          taskPriority: priority || 'MEDIUM',
-          taskId: task.id,
-          taskRole: assignee.role,
-        }).catch(err => console.error('Failed to send task assignment email:', err));
-      }
-    }
-
+    // Respond first — the client only needs the task. Notification + email are
+    // background so a slow email API can never delay the create.
     res.status(201).json(task);
+
+    if (assigneeId) {
+      (async () => {
+        try {
+          const assignee = await prisma.user.findUnique({
+            where: { id: assigneeId },
+            select: { role: true, email: true, name: true },
+          });
+          if (!assignee) return;
+          await createNotification({
+            userId: assigneeId,
+            type: 'TASK_ASSIGNED',
+            title: 'New task assigned to you',
+            body: title.trim(),
+            linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
+            entityId: task.id,
+          });
+          await sendTaskAssignmentEmail({
+            toEmail: assignee.email,
+            toName: assignee.name,
+            taskTitle: task.title,
+            taskDescription: task.description,
+            taskDeadline: task.dueDate,
+            taskPriority: priority || 'MEDIUM',
+            taskId: task.id,
+            taskRole: assignee.role,
+          });
+        } catch (err) {
+          console.error('[ceo/createCeoTask] background notify failed:', err);
+        }
+      })();
+    }
   } catch (err) {
     console.error('[ceo/createCeoTask]', err);
     res.status(500).json({ message: 'Internal server error' });
@@ -2398,35 +2404,40 @@ export async function updateCeoTask(req: AuthRequest, res: Response): Promise<vo
       return saved;
     });
 
-    if (assigneeId && assigneeId !== task.assigneeId) {
-      const assignee = await prisma.user.findUnique({
-        where: { id: assigneeId },
-        select: { role: true, email: true, name: true },
-      });
-      if (assignee) {
-        await createNotification({
-          userId: assigneeId,
-          type: 'TASK_ASSIGNED',
-          title: 'Task assigned to you',
-          body: updated.title,
-          linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
-          entityId: id,
-        });
-
-        sendTaskAssignmentEmail({
-          toEmail: assignee.email,
-          toName: assignee.name,
-          taskTitle: updated.title,
-          taskDescription: updated.description,
-          taskDeadline: updated.dueDate,
-          taskPriority: priority || (updated.priority === 3 ? 'HIGH' : updated.priority === 2 ? 'MEDIUM' : 'LOW'),
-          taskId: id,
-          taskRole: assignee.role,
-        }).catch(err => console.error('Failed to send task assignment email:', err));
-      }
-    }
-
+    // Respond first, then notify in the background.
     res.json(updated);
+
+    if (assigneeId && assigneeId !== task.assigneeId) {
+      (async () => {
+        try {
+          const assignee = await prisma.user.findUnique({
+            where: { id: assigneeId },
+            select: { role: true, email: true, name: true },
+          });
+          if (!assignee) return;
+          await createNotification({
+            userId: assigneeId,
+            type: 'TASK_ASSIGNED',
+            title: 'Task assigned to you',
+            body: updated.title,
+            linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
+            entityId: id,
+          });
+          await sendTaskAssignmentEmail({
+            toEmail: assignee.email,
+            toName: assignee.name,
+            taskTitle: updated.title,
+            taskDescription: updated.description,
+            taskDeadline: updated.dueDate,
+            taskPriority: priority || (updated.priority === 3 ? 'HIGH' : updated.priority === 2 ? 'MEDIUM' : 'LOW'),
+            taskId: id,
+            taskRole: assignee.role,
+          });
+        } catch (err) {
+          console.error('[ceo/updateCeoTask] background notify failed:', err);
+        }
+      })();
+    }
   } catch (err) {
     console.error('[ceo/updateCeoTask]', err);
     res.status(500).json({ message: 'Internal server error' });
@@ -2520,33 +2531,39 @@ export async function approveCeoTask(req: AuthRequest, res: Response): Promise<v
       return saved;
     });
 
-    if (task.assigneeId) {
-      const assignee = await prisma.user.findUnique({
-        where: { id: task.assigneeId },
-        select: { role: true },
-      });
-      if (assignee) {
-        await createNotification({
-          userId: task.assigneeId,
-          type: 'TASK_ASSIGNED',
-          title: 'Task approved',
-          body: `Your task "${task.title}" has been approved by the CEO.`,
-          linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
-          entityId: id,
-        });
-      }
-    }
-
-    await logActivity({
-      actorId: req.userId!,
-      action: ACTIVITY_ACTIONS.TASK_APPROVED,
-      targetType: 'TASK',
-      targetId: id,
-      summary: `Approved task "${task.title}"`,
-      metadata: { taskTitle: task.title, assigneeId: task.assigneeId },
-    });
-
+    // Respond first; notification + audit log run in the background.
     res.json(updated);
+
+    (async () => {
+      try {
+        if (task.assigneeId) {
+          const assignee = await prisma.user.findUnique({
+            where: { id: task.assigneeId },
+            select: { role: true },
+          });
+          if (assignee) {
+            await createNotification({
+              userId: task.assigneeId,
+              type: 'TASK_ASSIGNED',
+              title: 'Task approved',
+              body: `Your task "${task.title}" has been approved by the CEO.`,
+              linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
+              entityId: id,
+            });
+          }
+        }
+        await logActivity({
+          actorId: req.userId!,
+          action: ACTIVITY_ACTIONS.TASK_APPROVED,
+          targetType: 'TASK',
+          targetId: id,
+          summary: `Approved task "${task.title}"`,
+          metadata: { taskTitle: task.title, assigneeId: task.assigneeId },
+        });
+      } catch (err) {
+        console.error('[ceo/approveCeoTask] background failed:', err);
+      }
+    })();
   } catch (err) {
     console.error('[ceo/approveCeoTask]', err);
     res.status(500).json({ message: 'Internal server error' });
@@ -2584,36 +2601,42 @@ export async function rejectCeoTask(req: AuthRequest, res: Response): Promise<vo
       select: { id: true, status: true, updatedAt: true, title: true, assigneeId: true },
     });
 
-    if (task.assigneeId) {
-      const assignee = await prisma.user.findUnique({
-        where: { id: task.assigneeId },
-        select: { role: true },
-      });
-      if (assignee) {
-        const body = reason
-          ? `"${task.title}" was sent back by the CEO: ${reason}`
-          : `"${task.title}" was sent back by the CEO for changes.`;
-        await createNotification({
-          userId: task.assigneeId,
-          type: 'TASK_ASSIGNED',
-          title: 'Task needs changes',
-          body,
-          linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
-          entityId: id,
-        });
-      }
-    }
-
-    await logActivity({
-      actorId: req.userId!,
-      action: ACTIVITY_ACTIONS.TASK_REJECTED,
-      targetType: 'TASK',
-      targetId: id,
-      summary: `Sent back task "${task.title}" for changes`,
-      metadata: { taskTitle: task.title, assigneeId: task.assigneeId, reason: reason ?? null },
-    });
-
+    // Respond first; notification + audit log run in the background.
     res.json(updated);
+
+    (async () => {
+      try {
+        if (task.assigneeId) {
+          const assignee = await prisma.user.findUnique({
+            where: { id: task.assigneeId },
+            select: { role: true },
+          });
+          if (assignee) {
+            const body = reason
+              ? `"${task.title}" was sent back by the CEO: ${reason}`
+              : `"${task.title}" was sent back by the CEO for changes.`;
+            await createNotification({
+              userId: task.assigneeId,
+              type: 'TASK_ASSIGNED',
+              title: 'Task needs changes',
+              body,
+              linkPath: `${roleBasePath(assignee.role)}/tasks/${id}`,
+              entityId: id,
+            });
+          }
+        }
+        await logActivity({
+          actorId: req.userId!,
+          action: ACTIVITY_ACTIONS.TASK_REJECTED,
+          targetType: 'TASK',
+          targetId: id,
+          summary: `Sent back task "${task.title}" for changes`,
+          metadata: { taskTitle: task.title, assigneeId: task.assigneeId, reason: reason ?? null },
+        });
+      } catch (err) {
+        console.error('[ceo/rejectCeoTask] background failed:', err);
+      }
+    })();
   } catch (err) {
     console.error('[ceo/rejectCeoTask]', err);
     res.status(500).json({ message: 'Internal server error' });

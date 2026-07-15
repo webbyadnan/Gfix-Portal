@@ -49,29 +49,72 @@ export default function NotificationsPage() {
     staleTime: 15_000,
   });
 
+  // All three mutations patch the cache optimistically for instant feedback and
+  // roll back if the server rejects. This is the "why does clear/read-all feel
+  // slow" fix — previously each action waited on an API round-trip plus a full
+  // refetch before anything visually happened.
+  type Page = { data: AppNotification[]; unreadCount: number; meta?: unknown };
+  const patchBoth = (patcher: (p: Page) => Page) => {
+    for (const key of [['notifications'], ['notifications', 'all', page]] as const) {
+      queryClient.setQueryData<Page>(key as any, (old) => (old ? patcher(old) : old));
+    }
+  };
+
   const markAsReadMutation = useMutation({
     mutationFn: notificationsApi.markAsRead,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'all'] });
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const snapshots = [
+        [['notifications'], queryClient.getQueryData(['notifications'])],
+        [['notifications', 'all', page], queryClient.getQueryData(['notifications', 'all', page])],
+      ] as const;
+      const nowIso = new Date().toISOString();
+      patchBoth((p) => ({
+        ...p,
+        unreadCount: Math.max(0, (p.unreadCount ?? 0) - (p.data.some((n) => n.id === id && !n.readAt) ? 1 : 0)),
+        data: p.data.map((n) => (n.id === id ? { ...n, readAt: n.readAt ?? nowIso } : n)),
+      }));
+      return { snapshots };
+    },
+    onError: (_e, _v, ctx) => {
+      ctx?.snapshots.forEach(([k, v]) => queryClient.setQueryData(k as any, v));
     },
   });
 
   const markAllAsReadMutation = useMutation({
     mutationFn: notificationsApi.markAllAsRead,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'all'] });
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const snapshots = [
+        [['notifications'], queryClient.getQueryData(['notifications'])],
+        [['notifications', 'all', page], queryClient.getQueryData(['notifications', 'all', page])],
+      ] as const;
+      const nowIso = new Date().toISOString();
+      patchBoth((p) => ({ ...p, unreadCount: 0, data: p.data.map((n) => (n.readAt ? n : { ...n, readAt: nowIso })) }));
       toast.success('All notifications marked as read.');
+      return { snapshots };
+    },
+    onError: (_e, _v, ctx) => {
+      ctx?.snapshots.forEach(([k, v]) => queryClient.setQueryData(k as any, v));
+      toast.error('Failed to mark all as read — restored.');
     },
   });
 
   const clearAllMutation = useMutation({
     mutationFn: notificationsApi.clearAll,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'all'] });
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const snapshots = [
+        [['notifications'], queryClient.getQueryData(['notifications'])],
+        [['notifications', 'all', page], queryClient.getQueryData(['notifications', 'all', page])],
+      ] as const;
+      patchBoth(() => ({ data: [], unreadCount: 0, meta: { totalPages: 0 } }));
       toast.success('All notifications cleared.');
+      return { snapshots };
+    },
+    onError: (_e, _v, ctx) => {
+      ctx?.snapshots.forEach(([k, v]) => queryClient.setQueryData(k as any, v));
+      toast.error('Failed to clear — restored.');
     },
   });
 
