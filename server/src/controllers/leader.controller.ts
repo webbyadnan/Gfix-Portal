@@ -34,13 +34,18 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
       where: { departmentId, isActive: true },
     });
 
-    // ── 2. Active tasks in department ─────────────────────────────────────────
-    const activeTasks = await prisma.task.count({
-      where: {
-        departmentId,
-        status: { not: 'DONE' },
-      },
-    });
+    // ── 2. Task breakdown for department ──────────────────────────────────────
+    const now = new Date();
+    const [activeTasks, todoTasks, inProgressTasks, pendingApprovalTasks, doneTasks, overdueTasks] = await Promise.all([
+      prisma.task.count({ where: { departmentId, status: { not: 'DONE' } } }),
+      prisma.task.count({ where: { departmentId, status: 'TODO' } }),
+      prisma.task.count({ where: { departmentId, status: 'IN_PROGRESS' } }),
+      prisma.task.count({ where: { departmentId, status: 'PENDING_APPROVAL' } }),
+      prisma.task.count({ where: { departmentId, status: 'DONE' } }),
+      prisma.task.count({
+        where: { departmentId, status: { not: 'DONE' }, dueDate: { lt: now, not: null } },
+      }),
+    ]);
 
     // ── 3. Top 5 performers in department ─────────────────────────────────────
     const ranked = await aggregateRanks(departmentId);
@@ -68,6 +73,14 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
       departmentName,
       totalMembers,
       activeTasks,
+      overdueTasks,
+      pendingApprovalTasks,
+      tasksByStatus: {
+        todo: todoTasks,
+        inProgress: inProgressTasks,
+        pendingApproval: pendingApprovalTasks,
+        done: doneTasks,
+      },
       topPerformers,
     });
   } catch (err) {

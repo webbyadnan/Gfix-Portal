@@ -37,6 +37,15 @@ const loaders: Record<string, Loader> = {
   // Shared
   '/meetings':          () => import('../pages/meetings/MyMeetings'),
   '/notifications':     () => import('../pages/notifications/NotificationsPage'),
+
+  // OM
+  '/om/dashboard':      () => import('../pages/om/OmDashboard'),
+  '/om/reports':        () => import('../pages/om/OmReports'),
+  '/om/leave':          () => import('../pages/om/OmLeave'),
+  '/om/tasks':          () => import('../pages/om/OmTasks'),
+  '/om/notifications':  () => import('../pages/om/OmNotifications'),
+  '/om/email':          () => import('../pages/om/OmEmail'),
+  '/om/meetings':       () => import('../pages/om/OmMeetings'),
 };
 
 // Announcements shares one component across roles.
