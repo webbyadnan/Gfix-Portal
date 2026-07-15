@@ -29,6 +29,7 @@ import meetingsRoutes        from './routes/meetings.routes';
 import projectTasksRoutes    from './routes/projectTasks.routes';
 import conversationRoutes    from './routes/conversations.routes';
 import activityRoutes        from './routes/activity.routes';
+import searchRoutes          from './routes/search.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 
 
@@ -101,6 +102,7 @@ app.use('/api/meetings',     meetingsRoutes);
 app.use('/api/project-tasks', projectTasksRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use('/api/activity',      activityRoutes);
+app.use('/api/search',        searchRoutes);
 
 import http from 'http';
 // import { initSocket } from './socket';
