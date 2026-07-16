@@ -7,6 +7,17 @@ export const prisma =
   globalForPrisma.prisma ||
   new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
+    // Prisma's default interactive-transaction timeout is 5s, which turned out
+    // to be too tight on our cross-region DB link (Singapore server → Tokyo
+    // DB, ~2s per round-trip). Any transaction with 3+ queries would overshoot
+    // and fail with "Transaction already closed" — this is what was breaking
+    // project-task creation. Bumping to 15s gives real headroom without
+    // hiding pathological cases; maxWait keeps queue latency bounded so slow
+    // transactions can't starve the client pool.
+    transactionOptions: {
+      timeout: 15_000,
+      maxWait:  5_000,
+    },
   });
 
 if (process.env.NODE_ENV !== 'production') {
