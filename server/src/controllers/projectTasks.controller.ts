@@ -5,6 +5,23 @@ import { imagekit } from '../lib/imagekit';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { awardTaskPoints } from '../lib/taskPoints';
 
+// Who can access a project task:
+//   - Anyone in the project's `members` list (leader + members)
+//   - CEO / MD (they can view every project's tasks — they're not usually
+//     project members themselves, which was the cause of the drawer 403ing
+//     for executives)
+// Task is any row that includes { assigneeId, project: { members: [...] } }.
+function canAccessProjectTask(
+  req: AuthRequest,
+  task: { assigneeId?: string | null; project: { members: { userId: string }[] } },
+): boolean {
+  const uid = req.userId;
+  if (!uid) return false;
+  if (req.userRole === 'CEO' || req.userRole === 'MD') return true;
+  if (task.assigneeId === uid) return true;
+  return task.project.members.some((m) => m.userId === uid);
+}
+
 // ── Shared include for full project task detail ──────────────────────────────
 const projectTaskFullInclude = {
   assignee: { select: { id: true, name: true, avatarUrl: true, role: true, email: true } },
@@ -34,8 +51,7 @@ export async function getProjectTaskDetail(req: AuthRequest, res: Response): Pro
       return;
     }
 
-    const isMember = task.project.members.some((m) => m.userId === userId);
-    if (!isMember) {
+    if (!canAccessProjectTask(req, task)) {
       res.status(403).json({ message: 'Access denied' });
       return;
     }
@@ -70,8 +86,7 @@ export async function updateProjectTaskStatus(req: AuthRequest, res: Response): 
       return;
     }
 
-    const isMember = task.project.members.some((m) => m.userId === userId);
-    if (!isMember) {
+    if (!canAccessProjectTask(req, task)) {
       res.status(403).json({ message: 'Access denied' });
       return;
     }
@@ -254,8 +269,7 @@ export async function getProjectTaskComments(req: AuthRequest, res: Response): P
     });
     if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
 
-    const isMember = task.project.members.some((m) => m.userId === userId);
-    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+    if (!canAccessProjectTask(req, task)) { res.status(403).json({ message: 'Access denied' }); return; }
 
     const comments = await prisma.projectTaskComment.findMany({
       where: { taskId },
@@ -288,8 +302,7 @@ export async function createProjectTaskComment(req: AuthRequest, res: Response):
     });
     if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
 
-    const isMember = task.project.members.some((m) => m.userId === userId);
-    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+    if (!canAccessProjectTask(req, task)) { res.status(403).json({ message: 'Access denied' }); return; }
 
     const comment = await prisma.projectTaskComment.create({
       data: { 
@@ -371,8 +384,7 @@ export async function getProjectTaskAttachments(req: AuthRequest, res: Response)
     });
     if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
 
-    const isMember = task.project.members.some((m) => m.userId === userId);
-    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+    if (!canAccessProjectTask(req, task)) { res.status(403).json({ message: 'Access denied' }); return; }
 
     const attachments = await prisma.projectTaskAttachment.findMany({
       where: { taskId },
@@ -403,8 +415,7 @@ export async function uploadProjectTaskAttachment(req: AuthRequest, res: Respons
     });
     if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
 
-    const isMember = task.project.members.some((m) => m.userId === userId);
-    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+    if (!canAccessProjectTask(req, task)) { res.status(403).json({ message: 'Access denied' }); return; }
 
     const result = await imagekit.upload({
       file: req.file.buffer,
@@ -446,8 +457,7 @@ export async function addProjectTaskDriveLink(req: AuthRequest, res: Response): 
     });
     if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
 
-    const isMember = task.project.members.some((m) => m.userId === userId);
-    if (!isMember) { res.status(403).json({ message: 'Access denied' }); return; }
+    if (!canAccessProjectTask(req, task)) { res.status(403).json({ message: 'Access denied' }); return; }
 
     const attachment = await prisma.projectTaskAttachment.create({
       data: { taskId, fileName: fileName.trim(), driveLink: driveLink.trim() },
