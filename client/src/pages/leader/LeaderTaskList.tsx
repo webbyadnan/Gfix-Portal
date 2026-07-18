@@ -82,11 +82,22 @@ export default function LeaderTaskList() {
 
   function handleTabChange(val: string) { setActiveStatus(val); setPage(1); }
 
+  // Optimistic — card moves instantly; API in background; rollback on error.
   const handleTaskMove = async (taskId: string, newStatus: TaskStatus) => {
+    const key = ['leader', 'tasks', activeStatus, page] as const;
+    const prev = qc.getQueryData<typeof data>(key);
+    qc.setQueryData(key, (old: typeof data) => {
+      if (!old) return old;
+      return {
+        ...old,
+        data: old.data.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)),
+      };
+    });
     try {
       await leaderTasksApi.updateTask(taskId, { status: newStatus });
       qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
     } catch (err) {
+      if (prev) qc.setQueryData(key, prev);
       console.error('Failed to move task:', err);
     }
   };

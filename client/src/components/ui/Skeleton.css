@@ -1,19 +1,22 @@
 /* Skeleton.css */
 
+/* Shimmer sweep instead of an opacity pulse — reads as premium, not "blinking". */
 .skeleton {
-  background: var(--surface-2);
-  border-radius: var(--radius);
-  animation: pulse 1.5s ease-in-out infinite;
+  background:
+    linear-gradient(
+      90deg,
+      var(--bg-surface-2) 0%,
+      var(--bg-surface-3) 50%,
+      var(--bg-surface-2) 100%
+    );
+  background-size: 200% 100%;
+  border-radius: var(--radius-md);
+  animation: gfix-shimmer 1.6s var(--ease-out) infinite;
+  will-change: background-position;
 }
 
 .skeleton--circle { border-radius: 50%; }
 .skeleton--rounded { border-radius: var(--radius-md); }
-
-@keyframes pulse {
-  0%   { opacity: 1; }
-  50%  { opacity: 0.35; }
-  100% { opacity: 1; }
-}
 
 /* ── Generic card wrapper ─────────────────────────────────────────────── */
 .skeleton-card {

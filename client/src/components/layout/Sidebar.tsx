@@ -10,9 +10,10 @@ import {
   LayoutDashboard, Building2, Users, CheckSquare,
   Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
   Settings, LogOut, User as UserIcon, Sun, Menu, X, FolderKanban,
-  FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers
+  FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers, History
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
+import { prefetchPath, prefetchRoleRoutes } from '../../lib/routePrefetch';
 import './Sidebar.css';
 
 interface NavItem {
@@ -33,7 +34,7 @@ const ceoSections: NavSection[] = [
       { label: 'Projects', to: '/ceo/projects', icon: FolderKanban },
       { label: 'Departments',  to: '/ceo/departments',   icon: Building2 }
   ] },
-  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }] },
+  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }, { label: 'Activity Log', to: '/ceo/activity', icon: History }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/ceo/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
@@ -147,6 +148,14 @@ export default function Sidebar() {
       }).catch(err => console.error('Failed to check projects', err));
     }
   }, [user]);
+
+  // Warm this role's main page chunks during idle time so the first navigation
+  // to each is instant (hovering a link warms it too, via prefetchPath).
+  useEffect(() => {
+    if (!user) return;
+    const sections = sectionsMap[user.role] ?? [];
+    prefetchRoleRoutes(sections.flatMap(s => s.items.map(i => i.to)));
+  }, [user?.role]);
 
   if (!user) return null;
 
@@ -286,6 +295,8 @@ export default function Sidebar() {
                     <MaybeTooltip key={item.to} label={item.label} collapsed={isCollapsed}>
                       <NavLink
                         to={item.to}
+                        onMouseEnter={() => prefetchPath(item.to)}
+                        onFocus={() => prefetchPath(item.to)}
                         className={({ isActive }) =>
                           `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
                         }

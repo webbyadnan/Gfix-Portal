@@ -55,14 +55,48 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       })
     );
 
-    // Update conversations list cache for last message preview
-    queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    // Patch the conversations-list cache in place (last message preview + reorder
+    // + unread bump) instead of invalidating, which would refetch the whole list
+    // — an expensive query — on every single incoming message.
+    let patched = false;
+    queryClient.setQueryData(['conversations'], (old: any) => {
+      const list: any[] = old?.data ?? (Array.isArray(old) ? old : []);
+      const idx = list.findIndex((c) => c.id === conversationId);
+      if (idx === -1) return old; // unknown conversation → fall through to invalidate
+      patched = true;
 
-    // Bump tab unread if page is not visible and message is not ours
-    if (!isMine && document.visibilityState !== 'visible') {
-      bumpTabUnread();
+      const conv = list[idx];
+      const unread = { ...(conv.unreadCount ?? {}) };
+      if (!isMine && user) unread[user.id] = (unread[user.id] ?? 0) + 1;
+
+      const updatedConv = {
+        ...conv,
+        lastMessage: {
+          content: message.content ?? '',
+          senderId: message.senderId,
+          createdAt: message.createdAt,
+        },
+        unreadCount: unread,
+        updatedAt: message.createdAt ?? new Date().toISOString(),
+      };
+
+      // Move the touched conversation to the top of the list.
+      const next = [updatedConv, ...list.slice(0, idx), ...list.slice(idx + 1)];
+      return old?.data ? { ...old, data: next } : next;
+    });
+
+    // Only hit the network if the conversation wasn't already in cache (e.g. a
+    // brand-new DM); the periodic poll reconciles everything else.
+    if (!patched) {
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
     }
-  }, [queryClient, bumpTabUnread]);
+
+    // Keep the sidebar unread badge in sync for incoming messages.
+    if (!isMine) {
+      queryClient.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
+      if (document.visibilityState !== 'visible') bumpTabUnread();
+    }
+  }, [queryClient, bumpTabUnread, user]);
 
   useEffect(() => {
     if (!token || !user) {
@@ -144,25 +178,31 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           dispatchMessage(newMsg.conversationId, messageWithSender, newMsg.senderId === user.id);
         }
       )
+      .on(
+        // Edits (and any other message updates) — patch the message in place for
+        // everyone with that conversation open, without bumping unread counts.
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'messages' },
+        (payload) => {
+          const m = payload.new;
+          if (!m) return;
+          const sender = resolveSender(m.senderId);
+          window.dispatchEvent(
+            new CustomEvent('chat:message', {
+              detail: { conversationId: m.conversationId, message: { ...m, sender } },
+            })
+          );
+        }
+      )
       .subscribe((status) => {
         console.log('[Supabase] messages channel status:', status);
       });
 
-    // 3. Supabase Realtime — listen for conversation updates
-    //    Table name must match @@map → "Conversation" has no @@map so default is "Conversation"
-    //    Check actual DB table name — Prisma capitalised models map to lowercase by default in postgres
-    const convChannel = supabase
-      .channel('gfix-conversations-rt')
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'Conversation' },
-        () => {
-          queryClient.invalidateQueries({ queryKey: ['conversations'] });
-        }
-      )
-      .subscribe();
-
-    // 4. Notifications channel — table mapped to 'notifications' via @@map in schema.prisma
+    // 3. Notifications channel — table mapped to 'notifications' via @@map in schema.prisma
+    //    (A dedicated Conversation-UPDATE listener was removed: it fired a full
+    //    conversation-list refetch on every message on top of the message channel
+    //    below. The message channel already patches the list cache directly, and
+    //    the periodic poll reconciles anything else.)
     const notifChannel = supabase
       .channel('gfix-notifications-rt')
       .on(
@@ -172,7 +212,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           const n = payload.new;
           if (n && n.userId === user.id) {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
-            queryClient.invalidateQueries({ queryKey: ['conversations-unread-total'] });
+            // Correct key — the sidebar badge query is ['chat', 'unread-total'].
+            queryClient.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
             window.dispatchEvent(new CustomEvent('new_notification', { detail: n }));
             // Bump tab title
             bumpTabUnread();
@@ -184,7 +225,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => {
       typingChannel.unsubscribe();
       messagesChannel.unsubscribe();
-      convChannel.unsubscribe();
       notifChannel.unsubscribe();
       typingChannelRef.current = null;
       setConnected(false);
@@ -225,6 +265,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     try {
       await conversationsApi.markRead(conversationId);
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      // Refresh the sidebar unread badge — reading a chat must clear it.
+      queryClient.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
     } catch (err) {
       console.error('[Chat] markRead failed:', err);
     }

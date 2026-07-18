@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ClipboardList } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List } from 'lucide-react';
 import { format } from 'date-fns';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
@@ -11,6 +11,8 @@ import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
 import DepartmentIcon from '../../components/ui/GDepartmentIcon';
+import { KanbanBoard } from '../../components/kanban/KanbanBoard';
+import { useToast } from '../../components/ui/Toast';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -32,9 +34,11 @@ const STATUS_PRIORITY: Record<string, number> = {
 
 export default function CeoTasks() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('ALL');
   const [filterDept, setFilterDept]     = useState('all');
   const [page, setPage]                 = useState(1);
+  const [view, setView]                 = useState<'list' | 'kanban'>('list');
 
   const { data: departments } = useQuery({
     queryKey: ['ceo', 'departments'],
@@ -110,10 +114,43 @@ export default function CeoTasks() {
                   </button>
                 ))}
               </div>
+              <div className="view-toggle" role="group" aria-label="View mode">
+                <button
+                  type="button"
+                  className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`}
+                  onClick={() => setView('list')}
+                  aria-pressed={view === 'list'}
+                  title="List view"
+                >
+                  <List size={15} />
+                </button>
+                <button
+                  type="button"
+                  className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`}
+                  onClick={() => setView('kanban')}
+                  aria-pressed={view === 'kanban'}
+                  title="Kanban view"
+                >
+                  <LayoutGrid size={15} />
+                </button>
+              </div>
             </div>
 
+            {/* Kanban — CEO view is observational: dragging shows a toast rather
+                than mutating other people's tasks. */}
+            {view === 'kanban' && (
+              <div style={{ height: 'calc(100vh - 300px)', minHeight: 500 }}>
+                <KanbanBoard
+                  tasks={sortedTasks as any}
+                  isLoading={isLoading}
+                  basePath="/ceo/tasks"
+                  onTaskMove={() => toast.info('CEO view is read-only — task owners can move their own tasks.')}
+                />
+              </div>
+            )}
+
             {/* Table */}
-            <div className="tasks-table-wrap">
+            {view === 'list' && <div className="tasks-table-wrap">
               {isLoading && <TasksTableSkeleton rows={5} cols={6} />}
               {error    && <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>}
 
@@ -177,7 +214,7 @@ export default function CeoTasks() {
                   </div>
                 </div>
               )}
-            </div>
+            </div>}
 
           </div>
         </main>

@@ -82,6 +82,7 @@ export default function CeoTaskDetail() {
   const [driveLinkName, setDriveLinkName] = useState('');
   const [driveLinkUrl,  setDriveLinkUrl]  = useState('');
   const [uploading,     setUploading]     = useState(false);
+  const [addingLink,    setAddingLink]    = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [rejectReason,     setRejectReason]     = useState('');
 
@@ -203,15 +204,20 @@ export default function CeoTaskDetail() {
     }
   };
 
-  const handleAddDriveLink = () => {
-    if (!driveLinkName.trim() || !driveLinkUrl.trim() || !id) return;
-    taskAttachmentsApi.addDriveLink(id, driveLinkName.trim(), driveLinkUrl.trim())
-      .then(() => {
-        setDriveLinkName('');
-        setDriveLinkUrl('');
-        qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
-      })
-      .catch(() => toast.error('Failed to add link.'));
+  const handleAddDriveLink = async () => {
+    if (!driveLinkName.trim() || !driveLinkUrl.trim() || !id || addingLink) return;
+    setAddingLink(true);
+    try {
+      await taskAttachmentsApi.addDriveLink(id, driveLinkName.trim(), driveLinkUrl.trim());
+      setDriveLinkName('');
+      setDriveLinkUrl('');
+      qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+      toast.success('Link attached successfully!');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to attach link.'));
+    } finally {
+      setAddingLink(false);
+    }
   };
 
   const handleDeleteAttachment = (attachmentId: string) => {
@@ -446,7 +452,15 @@ export default function CeoTaskDetail() {
                 <div className="attach-input-row">
                   <input type="text" placeholder="File name" value={driveLinkName} onChange={(e) => setDriveLinkName(e.target.value)} className="attach-text-input attach-text-input--name" />
                   <input type="url"  placeholder="Google Drive link" value={driveLinkUrl}  onChange={(e) => setDriveLinkUrl(e.target.value)}  className="attach-text-input attach-text-input--url" />
-                  <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={handleAddDriveLink} disabled={!driveLinkName.trim() || !driveLinkUrl.trim()}>Add link</button>
+                  <button
+                    className="tasks-btn tasks-btn--ghost"
+                    style={{ width: 'auto' }}
+                    onClick={handleAddDriveLink}
+                    disabled={!driveLinkName.trim() || !driveLinkUrl.trim() || addingLink}
+                  >
+                    {addingLink ? <Loader2 size={14} className="animate-spin" /> : null}
+                    {addingLink ? 'Attaching…' : 'Add link'}
+                  </button>
                 </div>
               </div>
             </div>

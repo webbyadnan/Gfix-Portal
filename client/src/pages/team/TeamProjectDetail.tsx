@@ -65,7 +65,7 @@ export default function TeamProjectDetail() {
   });
 
   const isArchived = project?.status === 'ARCHIVED';
-  const isProjectManager = project?.leader.id === currentUserId;
+  const isProjectManager = project?.leader?.id === currentUserId;
 
   const handleOpenDetails = (taskId: string) => {
     setSelectedTaskId(taskId);

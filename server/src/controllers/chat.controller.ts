@@ -5,6 +5,8 @@ import { verifyChannelAccess } from '../lib/chatAccess';
 import { createNotifications, roleBasePath } from '../lib/notifications';
 import { computeUnreadCount, ensureChannelMembership } from '../lib/chatHelpers';
 import { getIO } from '../socket';
+import { cached } from '../lib/cache';
+import { setPrivateCache } from '../lib/httpCache';
 
 // GET /api/chat/channels/me
 export async function getMyChannels(req: AuthRequest, res: Response): Promise<void> {
@@ -386,45 +388,51 @@ export async function getUnreadTotal(req: AuthRequest, res: Response): Promise<v
   }
 }
 
-// GET /api/chat/users — users available for DM
+// GET /api/chat/users — users available for DM.
+// Cached per (userId, role) for 30s: this list changes only when a user is
+// invited/deactivated/moved between departments, which is rare relative to
+// how often it's fetched (loaded on every chat page open).
 export async function getMessageableUsers(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
     const userRole = req.userRole!;
 
-    const me = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { departmentId: true },
-    });
+    const users = await cached(
+      `chat:users:${userId}:${userRole}`,
+      30_000,
+      async () => {
+        const me = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { departmentId: true },
+        });
+        if (!me) return null;
 
-    if (!me) {
+        let where: Record<string, unknown> = {
+          isActive: true,
+          id: { not: userId },
+        };
+        if (userRole === 'TEAM' || userRole === 'LEADER') {
+          if (!me.departmentId) return [];
+          where = { ...where, departmentId: me.departmentId };
+        }
+        return prisma.user.findMany({
+          where,
+          select: {
+            id: true, name: true, avatarUrl: true, role: true,
+            department: { select: { id: true, name: true, color: true } },
+          },
+          orderBy: { name: 'asc' },
+          take: 100,
+        });
+      },
+    );
+
+    if (users === null) {
       res.status(404).json({ message: 'User not found' });
       return;
     }
-
-    let where: Record<string, unknown> = {
-      isActive: true,
-      id: { not: userId },
-    };
-
-    if (userRole === 'TEAM' || userRole === 'LEADER') {
-      if (!me.departmentId) {
-        res.json([]);
-        return;
-      }
-      where = { ...where, departmentId: me.departmentId };
-    }
-
-    const users = await prisma.user.findMany({
-      where,
-      select: {
-        id: true, name: true, avatarUrl: true, role: true,
-        department: { select: { id: true, name: true, color: true } },
-      },
-      orderBy: { name: 'asc' },
-      take: 100,
-    });
-
+    // Aligned with the 30s in-memory TTL — browser reuses for that window.
+    setPrivateCache(res, 30);
     res.json(users);
   } catch (err) {
     console.error('[chat/getMessageableUsers]', err);

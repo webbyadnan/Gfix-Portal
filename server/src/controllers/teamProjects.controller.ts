@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 import { sendTaskAssignmentEmail } from '../lib/mailer';
+import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 
 // Helper to compute and update project progress
 async function recomputeProjectProgress(tx: any, projectId: string): Promise<number> {
@@ -233,6 +234,17 @@ export async function updateTeamProjectTaskStatus(req: AuthRequest, res: Respons
       await recomputeProjectProgress(tx, id);
       return updated;
     });
+
+    if (task.status !== newStatus) {
+      await logActivity({
+        actorId: userId,
+        action: ACTIVITY_ACTIONS.TASK_STATUS_CHANGED,
+        targetType: 'PROJECT_TASK',
+        targetId: taskId,
+        summary: `Changed task "${updatedTask.title}" from ${task.status} to ${newStatus}`,
+        metadata: { taskTitle: updatedTask.title, projectId: id, from: task.status, to: newStatus },
+      });
+    }
 
     res.json(updatedTask);
   } catch (err) {

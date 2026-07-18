@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckSquare, Trophy, Clock, ArrowRight } from 'lucide-react';
+import { CheckSquare, Trophy, Clock, ArrowRight, Sparkles } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAuth } from '../../hooks/useAuth';
 import { tasksApi } from '../../api/tasks';
 import { teamProjectsApi } from '../../api/teamProjects';
+import { pointsApi } from '../../api/points';
 import type { Task } from '../../types';
 import ActivityFeed from '../../components/shared/ActivityFeed';
 import { GEmptyState } from '../../components/ui/GEmptyState';
@@ -106,6 +107,12 @@ export default function TeamDashboard() {
     queryFn: () => teamProjectsApi.getProjects('ACTIVE'),
   });
 
+  const { data: pointsSummary } = useQuery({
+    queryKey: ['points', 'me', 'summary'],
+    queryFn: pointsApi.getMySummary,
+    staleTime: 5 * 60_000,
+  });
+
   const top3Projects = projects.slice(0, 3);
 
   const overdueCount = tasks.filter(isOverdue).length;
@@ -137,6 +144,28 @@ export default function TeamDashboard() {
                 icon={CheckSquare}
                 color={overdueCount > 0 ? 'var(--danger)' : 'var(--success)'}
                 glowColor={overdueCount > 0 ? 'var(--danger-muted)' : 'var(--success-muted)'}
+              />
+              <StatCard
+                label="Points This Week"
+                value={pointsSummary?.weeklyPoints ?? '—'}
+                meta={
+                  pointsSummary
+                    ? pointsSummary.tasksCompleted > 0
+                      ? `from ${pointsSummary.tasksCompleted} completed task${pointsSummary.tasksCompleted === 1 ? '' : 's'}`
+                      : 'no tasks completed yet'
+                    : 'loading…'
+                }
+                icon={Sparkles}
+                color="var(--accent)"
+                glowColor="var(--accent-muted)"
+              />
+              <StatCard
+                label="Active Projects"
+                value={projectsLoading ? '—' : projects.length}
+                meta={projects.length === 0 ? 'none assigned' : 'you are a member of'}
+                icon={Trophy}
+                color="var(--warning)"
+                glowColor="var(--warning-muted)"
               />
             </div>
 

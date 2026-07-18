@@ -133,14 +133,17 @@ export default function TeamTaskDetail() {
     } finally { setUploading(false); }
   };
 
-  const handleAddDriveLink = () => {
+  const handleAddDriveLink = async () => {
     if (!driveLinkName.trim() || !driveLinkUrl.trim() || !id) return;
-    taskAttachmentsApi.addDriveLink(id, driveLinkName.trim(), driveLinkUrl.trim())
-      .then(() => {
-        setDriveLinkName(''); setDriveLinkUrl('');
-        qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
-      })
-      .catch(() => toast.error('Failed to add link.'));
+    try {
+      await taskAttachmentsApi.addDriveLink(id, driveLinkName.trim(), driveLinkUrl.trim());
+      setDriveLinkName('');
+      setDriveLinkUrl('');
+      qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
+      toast.success('Link attached successfully!');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to attach link.'));
+    }
   };
 
   const handleDeleteAttachment = (attachmentId: string) => {

@@ -1,11 +1,15 @@
 import { Router } from 'express';
 import { verifyToken } from '../middleware/auth';
-import { getMyTasks, getTaskById, updateTaskStatus } from '../controllers/tasks.controller';
+import { getMyTasks, getTaskById, updateTaskStatus, bulkUpdateTaskStatus } from '../controllers/tasks.controller';
 
 const router = Router();
 
 // GET  /api/tasks                  — list (dashboard + task list page)
 router.get('/',              verifyToken, getMyTasks);
+
+// PATCH /api/tasks/bulk/status     — bulk move for many tasks in one call
+// (Must be declared before '/:id/status' so it isn't shadowed by the :id param.)
+router.patch('/bulk/status', verifyToken, bulkUpdateTaskStatus);
 
 // GET  /api/tasks/:id              — single task detail (ownership checked inside)
 router.get('/:id',           verifyToken, getTaskById);

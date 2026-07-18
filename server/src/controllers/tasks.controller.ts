@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { TaskStatus } from '@prisma/client';
 import { awardTaskPoints } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
+import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 
 // Legal status transitions — forward only, no skipping
 // TEAM users: TODO -> IN_PROGRESS -> PENDING_APPROVAL
@@ -176,9 +177,116 @@ export async function updateTaskStatus(req: AuthRequest, res: Response): Promise
       });
     }
 
+    // Audit — this is the single most common tracked action across the org.
+    // Best-effort: logActivity swallows its own errors so it can never break
+    // the status change itself.
+    logActivity({
+      actorId: userId,
+      action: ACTIVITY_ACTIONS.TASK_STATUS_CHANGED,
+      targetType: 'TASK',
+      targetId: id,
+      summary: `Moved "${task.title}" from ${task.status} to ${effectiveNext}`,
+      metadata: { from: task.status, to: effectiveNext, taskTitle: task.title },
+    });
+
     res.json(updated);
   } catch (err) {
     console.error('[tasks/updateTaskStatus]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── PATCH /api/tasks/bulk/status ────────────────────────────────────────────
+// Bulk-update the status of many tasks the caller owns. Skips (doesn't error)
+// tasks that aren't yours or whose transition isn't legal, and returns a
+// per-task result so the client can show which ones moved and which didn't.
+export async function bulkUpdateTaskStatus(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const { taskIds, status } = req.body as { taskIds: string[]; status: TaskStatus };
+
+    if (!Array.isArray(taskIds) || taskIds.length === 0) {
+      res.status(400).json({ message: 'taskIds is required (non-empty array).' });
+      return;
+    }
+    if (taskIds.length > 100) {
+      res.status(400).json({ message: 'Cannot update more than 100 tasks at once.' });
+      return;
+    }
+    if (!status || !['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'].includes(status)) {
+      res.status(400).json({ message: 'Valid status is required.' });
+      return;
+    }
+
+    const tasks = await prisma.task.findMany({
+      where: { id: { in: taskIds } },
+      select: { id: true, status: true, title: true, assigneeId: true, points: true, createdById: true },
+    });
+
+    const results: { id: string; ok: boolean; reason?: string; from?: TaskStatus; to?: TaskStatus }[] = [];
+    const auditPayloads: Array<{ id: string; title: string; from: TaskStatus; to: TaskStatus }> = [];
+
+    for (const t of tasks) {
+      if (t.assigneeId !== userId) {
+        results.push({ id: t.id, ok: false, reason: 'not-yours' });
+        continue;
+      }
+      // Guard TEAM users the same way single-update does.
+      if (userRole === 'TEAM' && status === 'DONE') {
+        results.push({ id: t.id, ok: false, reason: 'team-cannot-mark-done' });
+        continue;
+      }
+
+      const isSelfAssignedLeader = userRole === 'LEADER' && t.createdById === userId;
+      let nextStatus: TaskStatus;
+      if (isSelfAssignedLeader && t.status === TaskStatus.IN_PROGRESS && status === 'DONE') {
+        nextStatus = TaskStatus.DONE;
+      } else {
+        const legal = LEGAL_NEXT[t.status];
+        if (!legal || legal !== (status as TaskStatus)) {
+          results.push({ id: t.id, ok: false, reason: `cannot-move-from-${t.status.toLowerCase()}` });
+          continue;
+        }
+        nextStatus = status;
+      }
+
+      try {
+        await prisma.$transaction(async (tx) => {
+          await tx.task.update({ where: { id: t.id }, data: { status: nextStatus } });
+          if (nextStatus === TaskStatus.DONE && t.points > 0) {
+            await awardTaskPoints(tx, { userId, taskId: t.id, points: t.points });
+          }
+        });
+        results.push({ id: t.id, ok: true, from: t.status, to: nextStatus });
+        auditPayloads.push({ id: t.id, title: t.title, from: t.status, to: nextStatus });
+      } catch (err) {
+        console.error('[tasks/bulkUpdateTaskStatus] failed for', t.id, err);
+        results.push({ id: t.id, ok: false, reason: 'server-error' });
+      }
+    }
+
+    // Fire audit rows for successful updates in the background — they're
+    // best-effort and shouldn't block the bulk response.
+    if (auditPayloads.length > 0) {
+      (async () => {
+        for (const p of auditPayloads) {
+          logActivity({
+            actorId: userId,
+            action: ACTIVITY_ACTIONS.TASK_STATUS_CHANGED,
+            targetType: 'TASK',
+            targetId: p.id,
+            summary: `Moved "${p.title}" from ${p.from} to ${p.to} (bulk)`,
+            metadata: { from: p.from, to: p.to, taskTitle: p.title, bulk: true },
+          });
+        }
+      })();
+    }
+
+    const okCount = results.filter((r) => r.ok).length;
+    res.json({ results, updated: okCount, skipped: results.length - okCount });
+  } catch (err) {
+    console.error('[tasks/bulkUpdateTaskStatus]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

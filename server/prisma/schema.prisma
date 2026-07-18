@@ -73,6 +73,7 @@ enum NotificationType {
   ANNOUNCEMENT
   REVIEW
   CHAT_MESSAGE
+  CHAT_MENTION
   MEETING_SCHEDULED
 }
 
@@ -104,6 +105,7 @@ model User {
   messages        ChatMessage[]
   invites         InviteToken[]
   pointsLog       PointsLog[]
+  activityLogs    ActivityLog[]  @relation("ActivityActor")
   announcements   Announcement[] @relation("AnnouncementAuthor")
   chatMemberships ChatMember[]
   notifications   Notification[]
@@ -178,6 +180,8 @@ model Task {
   comments     TaskComment[]
   attachments  TaskAttachment[]
 
+  @@index([assigneeId])
+  @@index([departmentId])
   @@map("tasks")
 }
 
@@ -195,6 +199,7 @@ model TaskComment {
   replyTo   TaskComment?  @relation("TaskCommentReply", fields: [replyToId], references: [id], onDelete: Cascade)
   replies   TaskComment[] @relation("TaskCommentReply")
 
+  @@index([taskId])
   @@map("task_comments")
 }
 
@@ -356,9 +361,13 @@ model Message {
   deleted        Boolean      @default(false)
   deletedFor     String[]
   createdAt      DateTime     @default(now())
+  editedAt       DateTime?
+  mentions       String[]     // userIds mentioned via @name in the content
 
   conversation   Conversation @relation(fields: [conversationId], references: [id])
 
+  // Hottest query in the app: fetch a conversation's messages newest-first.
+  @@index([conversationId, createdAt])
   @@map("messages")
 }
 
@@ -390,6 +399,27 @@ model PointsLog {
   user       User             @relation(fields: [userId], references: [id])
 
   @@map("points_log")
+}
+
+// Audit trail — records who did what and when. `action` is a plain string
+// (see ACTIVITY_ACTIONS in lib/activityLog.ts) so new tracked actions can be
+// added without a migration.
+model ActivityLog {
+  id         String   @id @default(cuid())
+  actorId    String   // the user who performed the action
+  action     String   // e.g. "TASK_STATUS_CHANGED", "USER_ROLE_CHANGED"
+  targetType String?  // e.g. "TASK", "PROJECT", "USER"
+  targetId   String?  // id of the affected entity
+  summary    String   // human-readable description shown in the log
+  metadata   Json?    // extra structured detail (old/new values, etc.)
+  createdAt  DateTime @default(now())
+
+  actor      User     @relation("ActivityActor", fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("activity_log")
 }
 
 model LeaveRequest {
@@ -489,6 +519,8 @@ model ProjectTask {
   comments    ProjectTaskComment[]
   attachments ProjectTaskAttachment[]
 
+  @@index([projectId])
+  @@index([assigneeId])
   @@map("project_tasks")
 }
 
@@ -506,6 +538,7 @@ model ProjectTaskComment {
   replyTo    ProjectTaskComment?  @relation("ProjectTaskCommentReply", fields: [replyToId], references: [id], onDelete: Cascade)
   replies    ProjectTaskComment[] @relation("ProjectTaskCommentReply")
 
+  @@index([taskId])
   @@map("project_task_comments")
 }
 

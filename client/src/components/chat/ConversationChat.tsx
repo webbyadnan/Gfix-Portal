@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Lock } from 'lucide-react';
+import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Pencil } from 'lucide-react';
 import { conversationsApi, type Conversation, type MessageData } from '../../api/conversations';
 import { chatApi, type MessageableUser } from '../../api/chat';
 import { useChat } from '../../context/SocketContext';
@@ -36,6 +36,22 @@ function dayLabel(iso: string) {
   return d.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+// Render message text with @mentions highlighted. Mentions are found by
+// matching against the passed-in `names` set (case-insensitive, first-name or
+// full-name). Kept in one place so bubbles + drafts render mentions identically.
+function renderContentWithMentions(text: string, names: Set<string>): React.ReactNode {
+  if (!text) return null;
+  const parts = text.split(/(@[A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*)?)/g);
+  return parts.map((p, i) => {
+    if (!p.startsWith('@')) return p;
+    const raw = p.slice(1).toLowerCase();
+    // Accept a match on first-name OR full-name
+    const isMention = names.has(raw) || Array.from(names).some((n) => n.split(/\s+/)[0] === raw);
+    if (!isMention) return p;
+    return <span key={i} className="wc-mention">{p}</span>;
+  });
+}
+
 function sortAndGroupByDay(msgs: MessageData[]) {
   // Sort chronologically first — critical to avoid duplicate date separators
   const sorted = [...msgs].sort(
@@ -60,10 +76,12 @@ interface BubbleProps {
   isSelf: boolean;
   showName: boolean;
   onReply: (m: MessageData) => void;
+  onEdit: (m: MessageData) => void;
   pending?: boolean;
   userId: string;
+  mentionNames: Set<string>;
 }
-const Bubble = memo(({ msg, isSelf, showName, onReply, pending, userId }: BubbleProps) => {
+const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -111,13 +129,14 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, pending, userId }: Bubble
             <span className="wc-quote__text">{msg.replyTo.content}</span>
           </div>
         )}
-        {msg.content && <p className="wc-text">{msg.content}</p>}
+        {msg.content && <p className="wc-text">{renderContentWithMentions(msg.content, mentionNames)}</p>}
         {msg.attachments?.map((a, i) => (
           <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="wc-file">
             <Paperclip size={12} />{a.name}
           </a>
         ))}
         <div className="wc-meta">
+          {msg.editedAt && <span className="wc-edited">edited</span>}
           <span className="wc-time">{fmtTime(msg.createdAt)}</span>
           {isSelf && <span className="wc-tick">{pending ? '🕐' : '✓✓'}</span>}
         </div>
@@ -157,6 +176,11 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, pending, userId }: Bubble
             title="React"
           >😊</button>
             <button className="wc-hover-bar__btn" onClick={() => onReply(msg)} title="Reply">↩</button>
+            {isSelf && msg.content && (
+              <button className="wc-hover-bar__btn" onClick={() => onEdit(msg)} title="Edit">
+                <Pencil size={12} />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -196,11 +220,16 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
 
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<MessageData | null>(null);
+  const [editing, setEditing] = useState<MessageData | null>(null);
   const [q, setQ] = useState('');
   const [showContacts, setShowContacts] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [optMsgs, setOptMsgs] = useState<OptMsg[]>([]);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; convId: string } | null>(null);
+
+  // Mention autocomplete state
+  const [mentionState, setMentionState] = useState<{ query: string; caret: number } | null>(null);
+  const [mentionIdx, setMentionIdx] = useState(0);
 
   const msgListRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -208,10 +237,10 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const typingT = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Queries ───────────────────────────────────────────────────
-  const { data: convListRes, isLoading: convListLoading } = useQuery({
+  const { data: convListRes } = useQuery({
     queryKey: ['conversations'],
     queryFn: conversationsApi.getList,
-    refetchInterval: 15000,
+    refetchInterval: 30000,
     staleTime: 8000,
   });
 
@@ -226,7 +255,14 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     queryKey: ['conversation-messages', convId],
     queryFn: () => conversationsApi.getMessages(convId!),
     enabled: !!convId,
-    staleTime: Infinity,
+    // Poll the open conversation as a reliable fallback for new messages AND
+    // edits: Supabase realtime only fires if the `messages` table has
+    // replication enabled, which can't be guaranteed. This keeps the chat box
+    // live within a few seconds even when realtime events never arrive. The
+    // realtime handler below still patches instantly when it does work.
+    // Pauses automatically when the tab is in the background.
+    staleTime: 3000,
+    refetchInterval: 4000,
     gcTime: 5 * 60000,
   });
 
@@ -259,6 +295,22 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
 
   const isDept = activeConv?.type === 'department';
   const otherUser = !isDept ? activeConv?.otherUsers?.[0] : undefined;
+
+  // Participants of the active conversation (for @mention suggestions + rendering).
+  // Excludes me — I can't mention myself.
+  const participants = useMemo(
+    () => (activeConv?.otherUsers ?? []).filter((u) => u.id !== user?.id),
+    [activeConv, user?.id],
+  );
+  const mentionNames = useMemo(() => new Set(participants.map((p) => p.name.toLowerCase())), [participants]);
+  const mentionMatches = useMemo(() => {
+    if (!mentionState) return [];
+    const q = mentionState.query.toLowerCase();
+    const list = q
+      ? participants.filter((p) => p.name.toLowerCase().includes(q))
+      : participants;
+    return list.slice(0, 6);
+  }, [mentionState, participants]);
   const isTyping = convId && otherUser?.id ? typingUsers[`${convId}:${otherUser.id}`] : false;
 
   const filteredConvs = useMemo(() => {
@@ -284,7 +336,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     msgListRef.current?.scrollTo({ top: msgListRef.current.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
   }, []);
 
-  useEffect(() => { scrollBot(false); setOptMsgs([]); setReplyTo(null); setText(''); }, [convId, scrollBot]);
+  useEffect(() => { scrollBot(false); setOptMsgs([]); setReplyTo(null); setEditing(null); setText(''); }, [convId, scrollBot]);
   useEffect(() => { if (atBottom.current) scrollBot(true); }, [allMsgs.length, scrollBot]);
 
   const onScroll = useCallback(() => {
@@ -302,13 +354,17 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       const { conversationId: cid, message } = (e as CustomEvent).detail;
 
       qc.setQueryData(['conversation-messages', cid], (old: any) => {
-        const prev: MessageData[] = old?.data?.messages ?? [];
+        // Only patch a conversation that's already been loaded. Seeding a cache
+        // for an unopened conversation is harmful: the messages query uses
+        // staleTime Infinity, so opening it later would show just this one
+        // message and never refetch the real history.
+        if (!old?.data) return old;
+        const prev: MessageData[] = old.data.messages ?? [];
         const exists = prev.some(m => m.id === message.id);
         const updated = exists
           ? prev.map(m => m.id === message.id ? message : m)
           : [...prev, message];
-        if (old?.data) return { ...old, data: { ...old.data, messages: updated } };
-        return { data: { messages: updated, nextCursor: null } };
+        return { ...old, data: { ...old.data, messages: updated } };
       });
 
       // Clear matching optimistic messages (matched by content+sender, not tempId)
@@ -326,20 +382,117 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   }, [qc]);
 
   // ── Input ─────────────────────────────────────────────────────
+
+  // Detects the @-mention token the caret is currently sitting inside.
+  // Returns { query, caret: position-of-@ } or null when the caret isn't
+  // inside a mention token. Considered "inside" if we find an unbroken
+  // sequence of allowed chars right before the caret preceded by "@" at
+  // either start-of-string or a whitespace char.
+  const detectMention = (value: string, caret: number): { query: string; caret: number } | null => {
+    const upToCaret = value.slice(0, caret);
+    const m = upToCaret.match(/(?:^|\s)@([A-Za-z][A-Za-z'.-]*)?$/);
+    if (!m) return null;
+    return { query: m[1] ?? '', caret: caret - (m[1]?.length ?? 0) - 1 };
+  };
+
   const onTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setText(e.target.value);
+    const value = e.target.value;
+    setText(value);
     const el = e.target;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+
+    // Mention detection
+    const detected = detectMention(value, el.selectionStart ?? value.length);
+    setMentionState(detected);
+    setMentionIdx(0);
+
     if (!convId) return;
     chatTyping(convId, true);
     if (typingT.current) clearTimeout(typingT.current);
     typingT.current = setTimeout(() => chatTyping(convId, false), 1500);
   };
 
+  const insertMention = useCallback((name: string) => {
+    if (!mentionState) return;
+    const before = text.slice(0, mentionState.caret);
+    // Skip past the @word that's currently being typed
+    const after = text.slice(mentionState.caret).replace(/^@[A-Za-z][A-Za-z'.-]*/, '');
+    // Only the first name — natural in chat and keeps parser simple.
+    const firstName = name.split(/\s+/)[0];
+    const token = `@${firstName} `;
+    const next = before + token + after;
+    setText(next);
+    setMentionState(null);
+    // Restore caret + textarea height on next tick.
+    requestAnimationFrame(() => {
+      const el = taRef.current;
+      if (el) {
+        const pos = (before + token).length;
+        el.focus();
+        el.setSelectionRange(pos, pos);
+        el.style.height = 'auto';
+        el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+      }
+    });
+  }, [mentionState, text]);
+
+  // ── Edit an already-sent message ──────────────────────────────
+  const startEdit = useCallback((m: MessageData) => {
+    setReplyTo(null);
+    setEditing(m);
+    setText(m.content ?? '');
+    setTimeout(() => {
+      const ta = taRef.current;
+      if (ta) {
+        ta.focus();
+        ta.style.height = 'auto';
+        ta.style.height = `${Math.min(ta.scrollHeight, 130)}px`;
+      }
+    }, 0);
+  }, []);
+
+  const cancelEdit = useCallback(() => {
+    setEditing(null);
+    setText('');
+    if (taRef.current) taRef.current.style.height = 'auto';
+  }, []);
+
+  const startReply = useCallback((m: MessageData) => {
+    setEditing(null);
+    setReplyTo(m);
+  }, []);
+
+  const saveEdit = useCallback(async (msgId: string, newContent: string) => {
+    if (!convId) return;
+    try {
+      const res = await conversationsApi.editMessage(convId, msgId, newContent);
+      const updated = res.data;
+      qc.setQueryData(['conversation-messages', convId], (old: any) => {
+        const prev: MessageData[] = old?.data?.messages ?? [];
+        const messages = prev.map(m => (m.id === msgId ? { ...m, ...updated } : m));
+        return old?.data
+          ? { ...old, data: { ...old.data, messages } }
+          : { data: { messages, nextCursor: null } };
+      });
+    } catch { toast.error('Failed to edit message'); }
+  }, [convId, qc, toast]);
+
   const onSend = useCallback(() => {
     if (!convId || !user) return;
     const trimmed = text.trim();
+
+    // Editing mode: save the edit instead of sending a new message
+    if (editing) {
+      if (!trimmed) return;
+      const id = editing.id;
+      setEditing(null);
+      setText('');
+      if (taRef.current) taRef.current.style.height = 'auto';
+      saveEdit(id, trimmed);
+      return;
+    }
+
     if (!trimmed && !replyTo) return;
 
     // Optimistic bubble
@@ -361,10 +514,22 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       convId, trimmed || undefined,
       replyTo ? { id: replyTo.id, senderId: replyTo.senderId, content: replyTo.content ?? '' } : null
     );
-  }, [convId, text, replyTo, user, chatSend, scrollBot]);
+  }, [convId, text, replyTo, user, chatSend, scrollBot, editing, saveEdit]);
 
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Mention picker keyboard handling takes precedence.
+    if (mentionState && mentionMatches.length > 0) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx((i) => (i + 1) % mentionMatches.length); return; }
+      if (e.key === 'ArrowUp')   { e.preventDefault(); setMentionIdx((i) => (i - 1 + mentionMatches.length) % mentionMatches.length); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        insertMention(mentionMatches[mentionIdx].name);
+        return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); setMentionState(null); return; }
+    }
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
+    else if (e.key === 'Escape' && editing) { e.preventDefault(); cancelEdit(); }
   };
 
   // ── Create DM ─────────────────────────────────────────────────
@@ -431,8 +596,6 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     return () => { clearTimeout(timer); window.removeEventListener('click', close); };
   }, [ctxMenu]);
 
-  const isScreenLoading = convListLoading || (!!convId && msgsLoading);
-
   // ─── Render ──────────────────────────────────────────────────
   return (
     <>
@@ -446,20 +609,6 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
         </div>
       )}
       <div className={`wc${convId ? ' wc--open' : ''}`}>
-        {isScreenLoading && (
-          <div className="wc__onboard">
-            <MessageSquare className="wc__onboard-icon" size={48} strokeWidth={1.5} />
-            <div className="wc__onboard-text">GFix Chat</div>
-            <div className="wc__onboard-progress">
-              <div className="wc__onboard-bar" />
-            </div>
-            <div className="wc__onboard-footer">
-              <Lock size={10} style={{ display: 'inline', marginRight: 4 }} /> End-to-end encrypted. Secure & Fast.
-            </div>
-          </div>
-        )}
-
-
         {/* ── Sidebar ── */}
         <aside className="wc__sidebar">
           <div className="wc__sidebar-head">
@@ -598,9 +747,11 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           msg={msg}
                           isSelf={msg.senderId === user?.id}
                           showName={isDept}
-                          onReply={setReplyTo}
+                          onReply={startReply}
+                          onEdit={startEdit}
                           pending={!!(msg as OptMsg)._tmp}
                           userId={user?.id ?? ''}
+                          mentionNames={mentionNames}
                         />
                       ))}
                     </div>
@@ -610,7 +761,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
             </div>
 
             {/* Reply bar */}
-            {replyTo && (
+            {replyTo && !editing && (
               <div className="wc__reply-bar">
                 <div className="wc__reply-bar__body">
                   <span className="wc__reply-bar__label">
@@ -622,12 +773,43 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
               </div>
             )}
 
+            {/* Edit bar */}
+            {editing && (
+              <div className="wc__reply-bar wc__reply-bar--edit">
+                <div className="wc__reply-bar__body">
+                  <span className="wc__reply-bar__label"><Pencil size={11} /> Editing message</span>
+                  <span className="wc__reply-bar__text">{editing.content}</span>
+                </div>
+                <button className="wc__icon-btn" onClick={cancelEdit}><X size={14} /></button>
+              </div>
+            )}
+
+            {/* Mention picker — floats above the input while an @token is being typed */}
+            {mentionState && mentionMatches.length > 0 && (
+              <div className="wc__mention-picker">
+                <div className="wc__mention-picker__header">Suggest teammate</div>
+                {mentionMatches.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`wc__mention-picker__item${i === mentionIdx ? ' wc__mention-picker__item--active' : ''}`}
+                    onMouseEnter={() => setMentionIdx(i)}
+                    onMouseDown={(e) => { e.preventDefault(); insertMention(p.name); }}
+                  >
+                    <GAvatar size="xs" name={p.name} src={p.avatarUrl} />
+                    <span className="wc__mention-picker__name">{p.name}</span>
+                    <span className="wc__mention-picker__hint">{p.role}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Input */}
             <div className="wc__input-bar">
               <textarea
                 ref={taRef}
                 className="wc__input"
-                placeholder="Type a message…"
+                placeholder={editing ? 'Edit your message…' : 'Type a message… (use @ to mention)'}
                 rows={1}
                 value={text}
                 onChange={onTextChange}

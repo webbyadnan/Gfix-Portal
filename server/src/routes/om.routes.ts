@@ -4,6 +4,8 @@ import { requireOM } from '../middleware/requireOM';
 import { prisma } from '../lib/prisma';
 import { z } from 'zod';
 import type { AuthRequest } from '../middleware/auth';
+import { cached } from '../lib/cache';
+import { setPrivateCache } from '../lib/httpCache';
 
 const router = Router();
 
@@ -187,38 +189,33 @@ router.get('/email/sent', async (req: AuthRequest, res, next) => {
   }
 });
 
-// GET /api/om/users
-router.get('/users', async (req: AuthRequest, res, next) => {
+// GET /api/om/users — cached 30s (only changes on invite/deactivate)
+router.get('/users', async (_req: AuthRequest, res, next) => {
   try {
-    const users = await prisma.user.findMany({
-      where: { isActive: true },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        avatarUrl: true,
-        role: true,
-        department: {
-          select: {
-            name: true,
-            color: true,
-          }
-        }
-      },
-      orderBy: { name: 'asc' },
-    });
+    const users = await cached('om:users:active', 30_000, () =>
+      prisma.user.findMany({
+        where: { isActive: true },
+        select: {
+          id: true, name: true, email: true, avatarUrl: true, role: true,
+          department: { select: { name: true, color: true } },
+        },
+        orderBy: { name: 'asc' },
+      }),
+    );
+    setPrivateCache(res, 30);
     res.json(users);
   } catch (err) {
     next(err);
   }
 });
 
-// GET /api/om/departments
-router.get('/departments', async (req: AuthRequest, res, next) => {
+// GET /api/om/departments — cached 5min (essentially never changes)
+router.get('/departments', async (_req: AuthRequest, res, next) => {
   try {
-    const departments = await prisma.department.findMany({
-      orderBy: { name: 'asc' },
-    });
+    const departments = await cached('om:departments', 5 * 60_000, () =>
+      prisma.department.findMany({ orderBy: { name: 'asc' } }),
+    );
+    setPrivateCache(res, 300);
     res.json(departments);
   } catch (err) {
     next(err);
@@ -570,6 +567,79 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
     ]);
 
     res.json({ data: tasks, total, page, pageSize });
+  } catch (err) { next(err); }
+});
+
+// ── GET /api/om/dashboard ────────────────────────────────────────────────────
+// Overview for the Operations Manager: pending approvals, meetings today,
+// activity this week — everything the OM needs before drilling in.
+router.get('/dashboard', async (req: AuthRequest, res, next) => {
+  try {
+    const userId = req.userId!;
+
+    const now = new Date();
+    const startOfToday = new Date(now); startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday   = new Date(startOfToday); endOfToday.setDate(startOfToday.getDate() + 1);
+    const weekAgo      = new Date(now); weekAgo.setDate(now.getDate() - 7);
+
+    const [
+      pendingLeaves,
+      approvedThisWeek,
+      rejectedThisWeek,
+      meetingsToday,
+      upcomingMeetings,
+      notificationsSentWeek,
+      emailsSentWeek,
+      totalActiveUsers,
+    ] = await Promise.all([
+      prisma.leaveRequest.count({ where: { status: 'PENDING' } }),
+      prisma.leaveRequest.count({ where: { status: 'APPROVED', reviewedAt: { gte: weekAgo } } }),
+      prisma.leaveRequest.count({ where: { status: 'REJECTED', reviewedAt: { gte: weekAgo } } }),
+      prisma.meeting.count({ where: { scheduledAt: { gte: startOfToday, lt: endOfToday } } }),
+      prisma.meeting.findMany({
+        where: { scheduledAt: { gte: now } },
+        orderBy: { scheduledAt: 'asc' },
+        take: 5,
+        select: {
+          id: true,
+          title: true,
+          scheduledAt: true,
+          meetUrl: true,
+          createdBy: { select: { id: true, name: true, avatarUrl: true } },
+          _count: { select: { invitees: true } },
+        },
+      }),
+      prisma.omNotification.count({ where: { sentById: userId, sentAt: { gte: weekAgo } } }),
+      prisma.omEmail.count({ where: { sentById: userId, sentAt: { gte: weekAgo } } }),
+      prisma.user.count({ where: { isActive: true } }),
+    ]);
+
+    // Recent pending leaves — the OM's main to-do surface.
+    const recentPending = await prisma.leaveRequest.findMany({
+      where: { status: 'PENDING' },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      include: {
+        user: {
+          select: {
+            id: true, name: true, avatarUrl: true, role: true,
+            department: { select: { name: true, color: true } },
+          },
+        },
+      },
+    });
+
+    res.json({
+      pendingLeaves,
+      approvedThisWeek,
+      rejectedThisWeek,
+      meetingsToday,
+      notificationsSentWeek,
+      emailsSentWeek,
+      totalActiveUsers,
+      upcomingMeetings,
+      recentPending,
+    });
   } catch (err) { next(err); }
 });
 
