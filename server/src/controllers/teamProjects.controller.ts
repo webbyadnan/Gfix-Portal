@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
+import { sendTaskAssignmentEmail } from '../lib/mailer';
 
 // Helper to compute and update project progress
 async function recomputeProjectProgress(tx: any, projectId: string): Promise<number> {
@@ -326,6 +327,20 @@ export async function createTeamProjectTask(req: AuthRequest, res: Response): Pr
       return task;
     });
 
+    if (newTask.assignee) {
+      sendTaskAssignmentEmail({
+        toEmail: newTask.assignee.email,
+        toName: newTask.assignee.name,
+        taskTitle: newTask.title,
+        taskDescription: newTask.description,
+        taskDeadline: newTask.dueDate,
+        taskPriority: newTask.priority,
+        taskId: newTask.id,
+        taskRole: newTask.assignee.role,
+        projectId: id,
+      }).catch(err => console.error('Failed to send project task assignment email:', err));
+    }
+
     res.status(201).json(newTask);
   } catch (err) {
     console.error('[team/createTeamProjectTask]', err);
@@ -445,6 +460,20 @@ export async function updateTeamProjectTask(req: AuthRequest, res: Response): Pr
       await recomputeProjectProgress(tx, id);
       return updated;
     });
+
+    if (assigneeId && assigneeId !== task.assigneeId && updatedTask.assignee) {
+      sendTaskAssignmentEmail({
+        toEmail: updatedTask.assignee.email,
+        toName: updatedTask.assignee.name,
+        taskTitle: updatedTask.title,
+        taskDescription: updatedTask.description,
+        taskDeadline: updatedTask.dueDate,
+        taskPriority: updatedTask.priority,
+        taskId: updatedTask.id,
+        taskRole: updatedTask.assignee.role,
+        projectId: id,
+      }).catch(err => console.error('Failed to send project task assignment email:', err));
+    }
 
     res.json(updatedTask);
   } catch (err) {
