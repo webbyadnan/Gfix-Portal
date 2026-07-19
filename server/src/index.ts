@@ -58,7 +58,7 @@ const allowedOrigins = [
 // with method + url + status + response time; slow ones show up as warnings.
 app.use(pinoHttp({
   logger,
-  customLogLevel: (_req, res, err) => {
+  customLogLevel: (_req: any, res: any, err: any) => {
     if (err || res.statusCode >= 500) return 'error';
     if (res.statusCode >= 400) return 'warn';
     // Elevate slow requests (>1s) to warn so they're easy to spot in prod.
@@ -68,11 +68,11 @@ app.use(pinoHttp({
   },
   // Health checks would drown out real signal — drop them to trace.
   autoLogging: {
-    ignore: (req) => req.url === '/health',
+    ignore: (req: any) => req.url === '/health',
   },
   serializers: {
-    req: (req) => ({ method: req.method, url: req.url }),
-    res: (res) => ({ statusCode: res.statusCode }),
+    req: (req: any) => ({ method: req.method, url: req.url }),
+    res: (res: any) => ({ statusCode: res.statusCode }),
   },
 }));
 
