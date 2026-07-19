@@ -662,6 +662,14 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                   key={conv.id}
                   className={`wc__conv-row ${active ? 'wc__conv-row--active' : ''}`}
                   onClick={() => nav(`${basePath}/${conv.id}`)}
+                  onMouseEnter={() => {
+                    // Prefetch messages so opening the conversation feels instant
+                    qc.prefetchQuery({
+                      queryKey: ['conversation-messages', conv.id],
+                      queryFn: () => conversationsApi.getMessages(conv.id),
+                      staleTime: 3000,
+                    });
+                  }}
                   onContextMenu={(e) => handleCtxMenu(e, conv.id)}
                 >
                   {dept
