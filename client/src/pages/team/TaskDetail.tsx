@@ -105,8 +105,25 @@ export default function TeamTaskDetail() {
   const statusMutation = useAppMutation({
     mutationFn: (next: Task['status']) => tasksApi.updateStatus(id!, next),
     successMessage: (_data, next) => `Task moved to ${STATUS_LABEL[next]}!`,
-    onSuccess: () => { setStatusError(''); invalidate(); },
-    onError: (err: unknown) => {
+    onMutate: async (next: Task['status']) => {
+      // Optimistic update — reflect the new status immediately in the UI
+      await qc.cancelQueries({ queryKey: ['tasks', 'detail', id] });
+      const prev = qc.getQueryData<Task>(['tasks', 'detail', id]);
+      if (prev) {
+        qc.setQueryData<Task>(['tasks', 'detail', id], { ...prev, status: next });
+      }
+      return { prev };
+    },
+    onSuccess: (_data, _vars, ctx: any) => {
+      setStatusError('');
+      // Replace optimistic value with server response
+      if (_data) qc.setQueryData<Task>(['tasks', 'detail', id], _data as unknown as Task);
+      qc.invalidateQueries({ queryKey: ['tasks', 'list'] });
+      qc.invalidateQueries({ queryKey: ['tasks', 'my-today'] });
+    },
+    onError: (err: unknown, _vars, ctx: any) => {
+      // Roll back on error
+      if (ctx?.prev) qc.setQueryData(['tasks', 'detail', id], ctx.prev);
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Could not update status.';
       setStatusError(msg);
     },
@@ -225,6 +242,25 @@ export default function TeamTaskDetail() {
                     <div className="task-meta-item__label"><Calendar size={11} /> Created</div>
                     <div className="task-meta-item__value">{formatDate(task.createdAt)}</div>
                   </div>
+                  <div>
+                    <div className="task-meta-item__label">Assignee</div>
+                    <div className="task-meta-item__value">
+                      {task.assignee ? (
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <GAvatar src={task.assignee.avatarUrl} name={task.assignee.name} size="xs" />
+                          {task.assignee.name}
+                        </span>
+                      ) : (
+                        <span style={{ color: 'var(--text-tertiary)', fontStyle: 'italic' }}>Unassigned</span>
+                      )}
+                    </div>
+                  </div>
+                  {(task as any).submittedAt && (
+                    <div>
+                      <div className="task-meta-item__label"><Send size={11} /> Submitted</div>
+                      <div className="task-meta-item__value">{formatDate((task as any).submittedAt)}</div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="task-card__divider" />

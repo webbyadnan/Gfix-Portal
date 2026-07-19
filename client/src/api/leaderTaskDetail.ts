@@ -1,7 +1,7 @@
 import { apiClient } from './client';
 import type { TaskStatus } from './leaderTasks';
 
-export type Priority = 'LOW' | 'MEDIUM' | 'HIGH';
+export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
 export interface LeaderTaskDetail {
   id: string;

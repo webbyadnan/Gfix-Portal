@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useChatUnreadTotal } from '../../hooks/useChatUnread';
+import { useAnnouncementsUnread } from '../../hooks/useAnnouncementsUnread';
 import { useToast } from '../../components/ui/Toast';
 import type { Role } from '../../types';
 import { GAvatar } from '../ui/GAvatar';
@@ -20,7 +21,7 @@ interface NavItem {
   label: string;
   to: string;
   icon: React.ElementType;
-  badgeKey?: 'chat';
+  badgeKey?: 'chat' | 'announcements';
 }
 interface NavSection {
   title: string;
@@ -35,7 +36,7 @@ const ceoSections: NavSection[] = [
       { label: 'Departments',  to: '/ceo/departments',   icon: Building2 }
   ] },
   { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }, { label: 'Activity Log', to: '/ceo/activity', icon: History }] },
-  { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
+  { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone, badgeKey: 'announcements' as const }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/ceo/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
@@ -48,14 +49,14 @@ const leaderSections: NavSection[] = [
       { label: 'Tasks', to: '/leader/tasks', icon: CheckSquare },
       { label: 'Leave/PTO', to: '/leader/leave', icon: Sun }
   ] },
-  { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
+  { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone, badgeKey: 'announcements' as const }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/leader/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
 const teamSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/team/dashboard',     icon: LayoutDashboard }] },
   { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Projects', to: '/team/projects', icon: FolderKanban }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }] },
-  { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
+  { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone, badgeKey: 'announcements' as const }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/team/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
@@ -93,8 +94,22 @@ export default function Sidebar() {
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Auto-close the drawer whenever the user navigates
+  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
+
+  // Lock body scroll while the drawer is open (native-app feel)
+  useEffect(() => {
+    if (mobileOpen) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => { document.body.style.overflow = prev; };
+    }
+  }, [mobileOpen]);
   const { data: chatUnread = 0 } = useChatUnreadTotal();
+  const announcementsUnread = useAnnouncementsUnread();
   const isOnChatPage = location.pathname.includes('/chat');
+  const isOnAnnouncementsPage = location.pathname.includes('/announcements');
 
   // OM specific states — persisted in localStorage so navigation doesn't reset the view
   const [omView, setOmView] = useState<'overview' | 'operations'>(() =>
@@ -280,7 +295,11 @@ export default function Sidebar() {
       {/* ── Section 3: Nav groups ── */}
       <nav className="sidebar__nav">
         {activeSections.map((section, sIdx) => {
-          const badgeCount = (item: NavItem) => item.badgeKey === 'chat' ? (isOnChatPage ? 0 : chatUnread) : 0;
+          const badgeCount = (item: NavItem) => {
+            if (item.badgeKey === 'chat') return isOnChatPage ? 0 : chatUnread;
+            if (item.badgeKey === 'announcements') return isOnAnnouncementsPage ? 0 : announcementsUnread;
+            return 0;
+          };
           return (
             <div key={section.title} className="sidebar__section">
               {!isCollapsed

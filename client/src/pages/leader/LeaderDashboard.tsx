@@ -89,29 +89,29 @@ function BreakdownBar({ tasksByStatus }: { tasksByStatus: { todo: number; inProg
 // ── Top Performers list ────────────────────────────────────────────────────
 function TopPerformers({ items }: { items: { rank: number; userId: string; name: string; avatarUrl: string | null; points: number }[] }) {
   if (items.length === 0) {
-    return <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic' }}>No performance data yet.</div>;
+    return <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic', padding: '16px 8px' }}>No performance data yet.</div>;
   }
   const medal = (rank: number) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`);
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
-      {items.map((p) => (
+      {items.map((p, i) => (
         <div
           key={p.userId}
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 12,
+            gap: 10,
             padding: '10px 4px',
-            borderBottom: '1px solid var(--border-subtle)',
+            borderBottom: i === items.length - 1 ? 'none' : '1px solid var(--border-subtle)',
           }}
         >
-          <span style={{ fontSize: 14, minWidth: 28, textAlign: 'center', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+          <span style={{ fontSize: 15, minWidth: 26, textAlign: 'center' }}>
             {medal(p.rank)}
           </span>
           <GAvatar size="sm" name={p.name} src={p.avatarUrl} />
-          <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>{p.name}</span>
-          <span style={{ fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--accent)', fontWeight: 600 }}>
-            {p.points} pts
+          <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 500, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--accent)', fontWeight: 700, background: 'var(--accent-muted)', padding: '3px 8px', borderRadius: 999, flexShrink: 0 }}>
+            {p.points} <span style={{ opacity: 0.8, fontSize: 10 }}>pts</span>
           </span>
         </div>
       ))}
@@ -139,9 +139,12 @@ export default function LeaderDashboard() {
           <div className="dash">
             {/* Greeting */}
             <div className="dash-greeting">
-              <div>
-                <h1 className="dash-greeting__title">{data?.departmentName ?? '—'}</h1>
-                <p className="dash-greeting__sub">Department overview at a glance</p>
+              <div style={{ position: 'relative', zIndex: 1 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent)', background: 'var(--accent-muted)', padding: '4px 10px', borderRadius: 999, marginBottom: 10 }}>
+                  <Trophy size={11} /> Leader Overview
+                </div>
+                <h1 className="dash-greeting__title">{data?.departmentName ?? 'Dashboard'}</h1>
+                <p className="dash-greeting__sub" style={{ marginTop: 2 }}>A quick snapshot of your department's activity.</p>
               </div>
             </div>
 
@@ -209,7 +212,7 @@ export default function LeaderDashboard() {
                 </div>
 
                 {/* Two-column: Top Performers + Activity */}
-                <div className="dash-body" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 16, marginTop: 8 }}>
+                <div className="dash-body">
                   <div className="dash-section" style={{ margin: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                       <h2 className="dash-section__title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -228,7 +231,7 @@ export default function LeaderDashboard() {
                     </div>
                   </div>
 
-                  <div className="dash-section" style={{ margin: 0 }}>
+                  <div className="dash-section" style={{ margin: 0, minWidth: 0 }}>
                     <ActivityFeed limit={6} />
                   </div>
                 </div>

@@ -26,12 +26,13 @@ import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
 import '../tasks.css';
 
-type Priority = 'LOW' | 'MEDIUM' | 'HIGH';
+type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
 const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
-  { value: 'LOW', label: 'Low' },
+  { value: 'LOW',    label: 'Low'    },
   { value: 'MEDIUM', label: 'Medium' },
-  { value: 'HIGH', label: 'High' },
+  { value: 'HIGH',   label: 'High'   },
+  { value: 'URGENT', label: '🔴 Urgent' },
 ];
 
 const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
@@ -110,7 +111,7 @@ export default function CeoTaskDetail() {
     setTitle(task.title);
     setDescription(task.description ?? '');
     setDueDate(task.dueDate ? task.dueDate.split('T')[0] : '');
-    const mappedPriority = task.priority === 3 ? 'HIGH' : task.priority === 2 ? 'MEDIUM' : 'LOW';
+    const mappedPriority: Priority = task.priority === 4 ? 'URGENT' : task.priority === 3 ? 'HIGH' : task.priority === 2 ? 'MEDIUM' : 'LOW';
     setPriority(mappedPriority);
     setStatus(task.status);
     setAssigneeId(task.assigneeId ?? 'none');
@@ -145,11 +146,18 @@ export default function CeoTaskDetail() {
   const approveMutation = useAppMutation({
     mutationFn: () => ceoTasksApi.approveTask(id!),
     successMessage: 'Task approved and marked as Done!',
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+      const prev = qc.getQueryData(['ceo', 'task', 'detail', id]);
+      qc.setQueryData(['ceo', 'task', 'detail', id], (old: any) => old ? { ...old, status: 'DONE' } : old);
+      return { prev };
+    },
+    onSuccess: (data) => {
+      if (data) qc.setQueryData(['ceo', 'task', 'detail', id], data);
       qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
     },
-    onError: (err: unknown) => {
+    onError: (err: unknown, _vars, ctx: any) => {
+      if (ctx?.prev) qc.setQueryData(['ceo', 'task', 'detail', id], ctx.prev);
       toast.error(getApiErrorMessage(err, 'Failed to approve task.'));
     },
   });

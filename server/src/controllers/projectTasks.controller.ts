@@ -298,16 +298,19 @@ export async function createProjectTaskComment(req: AuthRequest, res: Response):
 
     const task = await prisma.projectTask.findUnique({
       where: { id: taskId },
-      include: { project: { include: { members: true } } },
+      include: {
+        project: { include: { members: true, leader: { select: { id: true, role: true } } } },
+        assignee: { select: { id: true, role: true } },
+      },
     });
     if (!task) { res.status(404).json({ message: 'Task not found' }); return; }
 
     if (!canAccessProjectTask(req, task)) { res.status(403).json({ message: 'Access denied' }); return; }
 
     const comment = await prisma.projectTaskComment.create({
-      data: { 
-        taskId, 
-        authorId: userId, 
+      data: {
+        taskId,
+        authorId: userId,
         body: body.trim(),
         replyToId: replyToId || null
       },
@@ -315,6 +318,51 @@ export async function createProjectTaskComment(req: AuthRequest, res: Response):
     });
 
     res.status(201).json(comment);
+
+    // Background: notify assignee, project leader, and (for replies) parent comment author
+    (async () => {
+      try {
+        const commenterName = comment.author?.name || 'Someone';
+        const preview = body.trim().slice(0, 120);
+        const recipients = new Map<string, { role: string }>();
+
+        if (task.assignee && task.assignee.id !== userId) {
+          recipients.set(task.assignee.id, { role: task.assignee.role });
+        }
+        if (task.project?.leader && task.project.leader.id !== userId && !recipients.has(task.project.leader.id)) {
+          recipients.set(task.project.leader.id, { role: task.project.leader.role });
+        }
+
+        if (replyToId) {
+          const parent = await prisma.projectTaskComment.findUnique({
+            where: { id: replyToId },
+            select: { authorId: true, author: { select: { role: true } } },
+          });
+          if (parent && parent.authorId !== userId && !recipients.has(parent.authorId)) {
+            recipients.set(parent.authorId, { role: parent.author.role });
+          }
+        }
+
+        if (recipients.size === 0) return;
+
+        await Promise.all(
+          Array.from(recipients.entries()).map(([recipientId, { role }]) =>
+            createNotification({
+              userId: recipientId,
+              type: 'CHAT_MESSAGE',
+              title: replyToId
+                ? `${commenterName} replied on "${task.title}"`
+                : `${commenterName} commented on "${task.title}"`,
+              body: preview,
+              linkPath: `${roleBasePath(role)}/projects/${task.projectId}`,
+              entityId: task.id,
+            })
+          )
+        );
+      } catch (err) {
+        console.error('[projectTasks/createProjectTaskComment] notify failed:', err);
+      }
+    })();
   } catch (err) {
     console.error('[projectTasks/createProjectTaskComment]', err);
     res.status(500).json({ message: 'Internal server error' });

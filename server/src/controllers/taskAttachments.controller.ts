@@ -11,6 +11,9 @@ export async function getTaskAttachments(req: AuthRequest, res: Response): Promi
     const attachments = await prisma.taskAttachment.findMany({
       where: { taskId },
       orderBy: { uploadedAt: 'desc' },
+      include: {
+        uploadedBy: { select: { id: true, name: true, avatarUrl: true } },
+      },
     });
 
     res.json(attachments);
@@ -52,6 +55,10 @@ export async function uploadTaskAttachment(req: AuthRequest, res: Response): Pro
         fileName: result.name,
         fileUrl: result.url,
         fileSize: result.size,
+        uploadedById: req.userId ?? null,
+      },
+      include: {
+        uploadedBy: { select: { id: true, name: true, avatarUrl: true } },
       },
     });
 
@@ -88,6 +95,10 @@ export async function addDriveLink(req: AuthRequest, res: Response): Promise<voi
         taskId,
         fileName: fileName.trim(),
         driveLink: driveLink.trim(),
+        uploadedById: req.userId ?? null,
+      },
+      include: {
+        uploadedBy: { select: { id: true, name: true, avatarUrl: true } },
       },
     });
 

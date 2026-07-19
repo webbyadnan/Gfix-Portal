@@ -4,7 +4,7 @@ import type { Task } from '../types';
 export interface CeoTaskItem {
   id: string;
   title: string;
-  status: 'TODO' | 'IN_PROGRESS' | 'DONE' | 'OVERDUE';
+  status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE';
   dueDate: string | null;
   points: number;
   assignee: {
@@ -25,12 +25,14 @@ export interface CeoTasksResponse {
   pageSize: number;
 }
 
+export type CeoTaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+
 export interface CreateCeoTaskPayload {
   title:        string;
   description?: string;
   dueDate:      string;
   points:       number;
-  priority:     'LOW' | 'MEDIUM' | 'HIGH';
+  priority:     CeoTaskPriority;
   assigneeId?:  string;
   departmentId?: string;
 }
@@ -40,7 +42,7 @@ export interface UpdateCeoTaskPayload {
   description?: string;
   dueDate?:     string | null;
   points?:      number;
-  priority?:    'LOW' | 'MEDIUM' | 'HIGH';
+  priority?:    CeoTaskPriority;
   status?:      string;
   assigneeId?:  string | null;
   departmentId?: string | null;

@@ -110,6 +110,7 @@ model User {
   chatMemberships ChatMember[]
   notifications   Notification[]
   taskComments    TaskComment[]
+  taskAttachments TaskAttachment[]
   projectTaskComments ProjectTaskComment[]
   chatReactions   ChatReaction[]
   leaveRequests   LeaveRequest[] @relation("LeaveRequester")
@@ -165,9 +166,10 @@ model Task {
   title        String
   description  String?
   status       TaskStatus @default(TODO)
-  priority     Int        @default(1) // 1=Low 2=Medium 3=High
+  priority     Int        @default(1) // 1=Low 2=Medium 3=High 4=Urgent
   points       Int        @default(0)
   dueDate      DateTime?
+  submittedAt  DateTime?  // set when status moves to PENDING_APPROVAL
   departmentId String?
   createdById  String
   assigneeId   String?
@@ -204,15 +206,17 @@ model TaskComment {
 }
 
 model TaskAttachment {
-  id         String   @id @default(cuid())
-  taskId     String
-  fileName   String
-  fileUrl    String?
-  driveLink  String?
-  fileSize   Int?     // in bytes, null for drive links
-  uploadedAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  taskId       String
+  fileName     String
+  fileUrl      String?
+  driveLink    String?
+  fileSize     Int?     // in bytes, null for drive links
+  uploadedAt   DateTime @default(now())
+  uploadedById String?  // user who attached this file
 
-  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
 
   @@map("task_attachments")
 }

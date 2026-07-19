@@ -16,12 +16,13 @@ import { useToast } from '../../components/ui/Toast';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-const STATUS_FILTERS = ['ALL', 'TODO', 'IN_PROGRESS', 'DONE', 'OVERDUE'] as const;
+const STATUS_FILTERS = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE'] as const;
 type StatusFilter = typeof STATUS_FILTERS[number];
 const PAGE_SIZE = 20;
 
 const LABEL: Record<StatusFilter, string> = {
-  ALL: 'All', TODO: 'To Do', IN_PROGRESS: 'In Progress', DONE: 'Done', OVERDUE: 'Overdue',
+  ALL: 'All', TODO: 'To Do', IN_PROGRESS: 'In Progress',
+  PENDING_APPROVAL: 'Pending Approval', DONE: 'Done', OVERDUE: 'Overdue',
 };
 
 const STATUS_PRIORITY: Record<string, number> = {

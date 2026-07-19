@@ -28,9 +28,10 @@ export interface Task {
   title: string;
   description?: string;
   status: TaskStatus;
-  priority: 1 | 2 | 3;
+  priority: 1 | 2 | 3 | 4;
   points: number;
   dueDate?: string;
+  submittedAt?: string | null;
   departmentId?: string;
   createdById: string;
   assigneeId?: string;
@@ -50,6 +51,8 @@ export interface TaskAttachment {
   driveLink?: string;
   fileSize?: number;
   uploadedAt: string;
+  uploadedById?: string | null;
+  uploadedBy?: Pick<User, 'id' | 'name' | 'avatarUrl'> | null;
 }
 
 export interface TaskComment {

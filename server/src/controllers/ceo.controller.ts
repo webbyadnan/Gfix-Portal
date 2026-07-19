@@ -729,7 +729,14 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
       where: { id },
       include: {
         assignee: { select: { id: true, name: true, avatarUrl: true, role: true } },
+        createdBy: { select: { id: true, name: true, avatarUrl: true, role: true } },
         department: { select: { name: true, color: true } },
+        attachments: {
+          orderBy: { uploadedAt: 'desc' },
+          include: {
+            uploadedBy: { select: { id: true, name: true, avatarUrl: true } },
+          },
+        },
       },
     });
 
@@ -2281,7 +2288,7 @@ export async function createCeoTask(req: AuthRequest, res: Response): Promise<vo
       }
     }
 
-    const mappedPriority = priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : 1;
+    const mappedPriority = priority === 'URGENT' ? 4 : priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : 1;
 
     const task = await prisma.task.create({
       data: {
@@ -2379,7 +2386,7 @@ export async function updateCeoTask(req: AuthRequest, res: Response): Promise<vo
     const nextStatus   = status ?? prevStatus;
     const nextAssignee = assigneeId ?? task.assigneeId;
     const pointsValue  = points !== undefined ? points : task.points;
-    const mappedPriority = priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : priority === 'LOW' ? 1 : undefined;
+    const mappedPriority = priority === 'URGENT' ? 4 : priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : priority === 'LOW' ? 1 : undefined;
 
     if (prevStatus === TaskStatus.DONE && status !== undefined && status !== TaskStatus.DONE) {
       res.status(400).json({ message: 'Completed tasks cannot be moved out of DONE status.' });
@@ -2464,7 +2471,7 @@ export async function updateCeoTask(req: AuthRequest, res: Response): Promise<vo
             taskTitle: updated.title,
             taskDescription: updated.description,
             taskDeadline: updated.dueDate,
-            taskPriority: priority || (updated.priority === 3 ? 'HIGH' : updated.priority === 2 ? 'MEDIUM' : 'LOW'),
+            taskPriority: priority || (updated.priority === 4 ? 'URGENT' : updated.priority === 3 ? 'HIGH' : updated.priority === 2 ? 'MEDIUM' : 'LOW'),
             taskId: id,
             taskRole: assignee.role,
           });

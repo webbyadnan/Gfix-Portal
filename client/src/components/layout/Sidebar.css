@@ -481,14 +481,23 @@
     top: 0;
     left: 0;
     bottom: 0;
-    height: 101vh;
-    width: 280px !important;
-    min-width: 280px !important;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    width: 84% !important;
+    max-width: 320px !important;
+    min-width: 260px !important;
     z-index: 100;
     transform: translateX(-100%);
     transition: transform 250ms ease;
     border-right: 1px solid var(--border);
     border-top: none;
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.35);
   }
   .sidebar--mobile-open {
     transform: translateX(0);
@@ -498,19 +507,39 @@
   .sidebar__logo,
   .sidebar__user-strip,
   .sidebar__footer {
-    display: flex;
+    display: flex !important;
   }
   .sidebar__section-title,
   .sidebar__label,
   .sidebar__user-info {
-    display: block;
+    display: block !important;
   }
 
+  /* Force expanded state (unset --collapsed rules) on mobile */
+  .sidebar .sidebar__link {
+    justify-content: flex-start !important;
+    margin: 0 8px !important;
+    padding: 10px 12px !important;
+    flex-direction: row;
+    gap: 10px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+  .sidebar .sidebar__logo {
+    justify-content: flex-start !important;
+    padding: 0 14px !important;
+  }
+  .sidebar .sidebar__logo-wordmark { display: flex !important; }
+
+  /* Nav takes remaining vertical space so footer sticks to bottom */
   .sidebar__nav {
+    flex: 1 1 auto;
+    min-height: 0;
     flex-direction: column;
     align-items: stretch;
-    padding: 8px 0;
+    padding: 8px 0 12px;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .sidebar__section-items {
@@ -518,14 +547,26 @@
     gap: 1px;
   }
 
-  .sidebar__link {
-    flex-direction: row;
-    gap: 10px;
-    padding: 8px 14px;
-    font-size: 13px;
-    border-radius: 0;
-    justify-content: flex-start;
+  /* Footer (Settings + Sign out) — pinned, always visible, safe from notch */
+  .sidebar__footer {
+    flex-shrink: 0;
+    flex-direction: column;
+    padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--bg-surface);
+    gap: 4px;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
   }
+  .sidebar__footer-link {
+    justify-content: flex-start !important;
+    padding: 12px 12px !important;
+    font-size: 14px !important;
+    border-radius: 8px;
+    min-height: 44px; /* iOS tap target */
+  }
+
   .sidebar__link--active::before { display: block; }
   .sidebar__divider { display: block; }
 }

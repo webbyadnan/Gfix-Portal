@@ -614,7 +614,7 @@ export async function getLeaderTask(req: AuthRequest, res: Response): Promise<vo
     }
 
     const t = result.task;
-    const mappedPriority = t.priority === 3 ? 'HIGH' : t.priority === 2 ? 'MEDIUM' : 'LOW';
+    const mappedPriority = t.priority === 4 ? 'URGENT' : t.priority === 3 ? 'HIGH' : t.priority === 2 ? 'MEDIUM' : 'LOW';
 
     res.json({ ...t, priority: mappedPriority });
   } catch (err) {
@@ -661,7 +661,7 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
     const nextStatus   = status ?? prevStatus;
     const nextAssignee = assigneeId ?? task.assigneeId;
     const pointsValue  = points !== undefined ? points : task.points;
-    const mappedPriority = priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : priority === 'LOW' ? 1 : undefined;
+    const mappedPriority = priority === 'URGENT' ? 4 : priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : priority === 'LOW' ? 1 : undefined;
 
     if (prevStatus === TaskStatus.DONE && status !== undefined && status !== TaskStatus.DONE) {
       res.status(400).json({ message: 'Completed tasks cannot be moved out of DONE status.' });
@@ -816,7 +816,7 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
       }
     }
 
-    const mappedPriority = priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : 1;
+    const mappedPriority = priority === 'URGENT' ? 4 : priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : 1;
 
     const task = await prisma.task.create({
       data: {

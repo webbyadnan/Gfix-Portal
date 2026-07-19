@@ -73,6 +73,7 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
     const task = await prisma.task.findUnique({
       where: { id },
       include: {
+        assignee: { select: { id: true, name: true, avatarUrl: true } },
         comments: {
           orderBy: { createdAt: 'asc' },
           include: {
@@ -81,6 +82,9 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
         },
         attachments: {
           orderBy: { uploadedAt: 'desc' },
+          include: {
+            uploadedBy: { select: { id: true, name: true, avatarUrl: true } },
+          },
         },
       },
     });
@@ -154,8 +158,11 @@ export async function updateTaskStatus(req: AuthRequest, res: Response): Promise
     const updated = await prisma.$transaction(async (tx) => {
       const result = await tx.task.update({
         where: { id },
-        data:  { status: effectiveNext },
-        select: { id: true, status: true, updatedAt: true },
+        data: {
+          status: effectiveNext,
+          ...(effectiveNext === TaskStatus.PENDING_APPROVAL ? { submittedAt: new Date() } : {}),
+        },
+        select: { id: true, status: true, updatedAt: true, submittedAt: true },
       });
 
       if (effectiveNext === TaskStatus.DONE && task.points > 0) {
