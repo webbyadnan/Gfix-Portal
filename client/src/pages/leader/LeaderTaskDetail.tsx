@@ -48,9 +48,10 @@ const SELF_NEXT_ACTION: Partial<Record<TaskStatus, { label: string; next: TaskSt
 };
 const STEPS: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
 const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
-  { value: 'LOW', label: 'Low' },
+  { value: 'LOW',    label: 'Low'    },
   { value: 'MEDIUM', label: 'Medium' },
-  { value: 'HIGH', label: 'High' },
+  { value: 'HIGH',   label: 'High'   },
+  { value: 'URGENT', label: '🔴 Urgent' },
 ];
 
 function formatDate(iso: string | null | undefined): string {
@@ -132,11 +133,18 @@ export default function LeaderTaskDetail() {
   const approveMutation = useAppMutation({
     mutationFn: () => leaderApproveApi.approve(id!),
     successMessage: 'Task approved and marked as Done!',
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['leader', 'task', id] });
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: ['leader', 'task', id] });
+      const prev = qc.getQueryData(['leader', 'task', id]);
+      qc.setQueryData(['leader', 'task', id], (old: any) => old ? { ...old, status: 'DONE' } : old);
+      return { prev };
+    },
+    onSuccess: (data) => {
+      if (data) qc.setQueryData(['leader', 'task', id], data);
       qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
     },
-    onError: (err: unknown) => {
+    onError: (err: unknown, _vars, ctx: any) => {
+      if (ctx?.prev) qc.setQueryData(['leader', 'task', id], ctx.prev);
       toast.error(getApiErrorMessage(err, 'Failed to approve task.'));
     },
   });

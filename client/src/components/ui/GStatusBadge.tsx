@@ -27,10 +27,12 @@ export function GStatusBadge({ status }: { status: string }) {
 
 // ── Priority ─────────────────────────────────────────────────
 const PRIORITY_MAP: Record<string, { variant: 'success' | 'warning' | 'danger'; label: string }> = {
+  URGENT: { variant: 'danger',  label: '🔴 URGENT' },
   HIGH:   { variant: 'danger',  label: 'HIGH' },
   MEDIUM: { variant: 'warning', label: 'MED'  },
   LOW:    { variant: 'success', label: 'LOW'  },
-  // numeric aliases
+  // numeric aliases  (4=URGENT, 3=HIGH, 2=MED, 1=LOW)
+  '4':    { variant: 'danger',  label: '🔴 URGENT' },
   '3':    { variant: 'danger',  label: 'HIGH' },
   '2':    { variant: 'warning', label: 'MED'  },
   '1':    { variant: 'success', label: 'LOW'  },

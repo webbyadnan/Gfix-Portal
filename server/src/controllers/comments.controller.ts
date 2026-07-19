@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
+import { createNotifications, roleBasePath } from '../lib/notifications';
 
 // GET /api/tasks/:taskId/comments
 export async function getTaskComments(req: AuthRequest, res: Response): Promise<void> {
@@ -36,7 +37,14 @@ export async function createTaskComment(req: AuthRequest, res: Response): Promis
 
     const task = await prisma.task.findUnique({
       where: { id: taskId },
-      select: { id: true },
+      select: {
+        id: true,
+        title: true,
+        assigneeId: true,
+        createdById: true,
+        assignee:  { select: { id: true, role: true } },
+        createdBy: { select: { id: true, role: true } },
+      },
     });
 
     if (!task) {
@@ -56,7 +64,53 @@ export async function createTaskComment(req: AuthRequest, res: Response): Promis
       },
     });
 
+    // Respond first — never make the client wait on notifications
     res.status(201).json(comment);
+
+    // Background fan-out: notify everyone involved in the task (except the commenter)
+    (async () => {
+      try {
+        const commenterName = comment.author?.name || 'Someone';
+        const preview = body.trim().slice(0, 120);
+
+        // Build recipient set: assignee + creator + (if reply) parent-comment author
+        const recipients = new Map<string, { role: string }>();
+
+        if (task.assignee && task.assignee.id !== userId) {
+          recipients.set(task.assignee.id, { role: task.assignee.role });
+        }
+        if (task.createdBy && task.createdBy.id !== userId && !recipients.has(task.createdBy.id)) {
+          recipients.set(task.createdBy.id, { role: task.createdBy.role });
+        }
+
+        if (replyToId) {
+          const parent = await prisma.taskComment.findUnique({
+            where: { id: replyToId },
+            select: { authorId: true, author: { select: { role: true } } },
+          });
+          if (parent && parent.authorId !== userId && !recipients.has(parent.authorId)) {
+            recipients.set(parent.authorId, { role: parent.author.role });
+          }
+        }
+
+        if (recipients.size === 0) return;
+
+        await createNotifications(
+          Array.from(recipients.entries()).map(([recipientId, { role }]) => ({
+            userId: recipientId,
+            type: 'CHAT_MESSAGE' as const,
+            title: replyToId
+              ? `${commenterName} replied on "${task.title}"`
+              : `${commenterName} commented on "${task.title}"`,
+            body: preview,
+            linkPath: `${roleBasePath(role)}/tasks/${task.id}`,
+            entityId: task.id,
+          }))
+        );
+      } catch (err) {
+        console.error('[comments/createTaskComment] notify failed:', err);
+      }
+    })();
   } catch (err) {
     console.error('[comments/createTaskComment]', err);
     res.status(500).json({ message: 'Internal server error' });

@@ -325,6 +325,23 @@
 
 /* mobile padding compensation for bottom bar */
 @media (max-width: 768px) {
-  .topbar { padding: 0 16px; }
+  .topbar {
+    padding: 0 12px 0 56px !important; /* leave room for hamburger */
+    min-height: 56px;
+    gap: 8px;
+  }
   .topbar__search { display: none; }
+  .topbar__title { font-size: 17px; font-weight: 600; }
+  .topbar__breadcrumb-parent { display: none; }
+  .topbar__breadcrumb-sep { display: none; }
+  .topbar__icon-btn { width: 38px; height: 38px; }
+  .topbar__dropdown {
+    width: calc(100vw - 24px);
+    right: -8px;
+    max-width: 380px;
+  }
+  .topbar__avatar-menu {
+    right: -4px;
+    width: 180px;
+  }
 }

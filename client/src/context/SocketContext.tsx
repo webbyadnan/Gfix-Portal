@@ -125,7 +125,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         if (found) return { id: found.id, name: found.name, avatarUrl: found.avatarUrl };
       }
 
-      return { id: senderId, name: 'Unknown', avatarUrl: null };
+      // Trigger a background refresh of chat-members so the next message resolves correctly
+      queryClient.invalidateQueries({ queryKey: ['chat-members'] });
+
+      return { id: senderId, name: '', avatarUrl: null };
     };
 
     // 1. Typing indicators via Supabase broadcast

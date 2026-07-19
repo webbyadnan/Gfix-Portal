@@ -7,6 +7,7 @@
 .wc {
   display: flex;
   width: 100%;
+  max-width: 100vw;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -58,12 +59,16 @@
 .wc__search-icon { color: var(--text-tertiary); flex-shrink: 0; }
 .wc__search-input {
   flex: 1;
+  min-width: 0;
   border: none;
   outline: none;
   background: none;
-  font-size: 13px;
+  font-size: 16px; /* iOS focus-zoom guard */
   color: var(--text-primary);
   font-family: inherit;
+}
+@media (min-width: 769px) {
+  .wc__search-input { font-size: 13px; }
 }
 .wc__search-input::placeholder { color: var(--text-tertiary); }
 
@@ -598,12 +603,13 @@
 }
 .wc__input {
   flex: 1;
+  min-width: 0; /* prevent flexbox overflow */
   padding: 10px 14px;
   border: 1.5px solid var(--border);
   border-radius: 22px;
   background: var(--bg-surface-2);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 16px; /* 16px prevents iOS focus-zoom */
   font-family: inherit;
   outline: none;
   resize: none;
@@ -611,6 +617,11 @@
   overflow-y: auto;
   line-height: 1.45;
   transition: border-color 0.18s, background 0.18s;
+  -webkit-appearance: none;
+  appearance: none;
+}
+@media (min-width: 769px) {
+  .wc__input { font-size: 14px; }
 }
 .wc__input:focus { border-color: var(--accent); background: var(--bg-surface); }
 .wc__input::placeholder { color: var(--text-tertiary); }
@@ -672,12 +683,36 @@
 
 /* ── Responsive ─────────────────────────────────────────────── */
 @media (max-width: 700px) {
-  .wc__sidebar { width: 100%; position: absolute; inset: 0; z-index: 10; transition: transform 0.2s; }
-  .wc--open .wc__sidebar { transform: translateX(-100%); pointer-events: none; }
-  .wc__window { width: 100% !important; }
+  .wc {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100%;
+    height: 100dvh;
+  }
+  .wc__sidebar {
+    width: 100vw;
+    max-width: 100vw;
+    min-width: 0;
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    transition: transform 0.2s;
+  }
+  .wc--open .wc__sidebar {
+    transform: translateX(-100%);
+    pointer-events: none;
+  }
+  .wc__window {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 0;
+  }
   .wc__back { display: flex; }
   .wc__msgs { padding: 14px 12px 8px; }
   .wc-row { max-width: 88%; }
+  .wc__input-bar {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
 }
 
 /* ── Reactions ──────────────────────────────────────────────── */

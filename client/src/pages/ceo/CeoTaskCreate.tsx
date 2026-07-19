@@ -15,13 +15,16 @@ import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import '../tasks.css';
 
-type Priority = 'LOW' | 'MEDIUM' | 'HIGH';
+type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
 const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
-  { value: 'LOW', label: 'Low' },
+  { value: 'LOW',    label: 'Low'    },
   { value: 'MEDIUM', label: 'Medium' },
-  { value: 'HIGH', label: 'High' },
+  { value: 'HIGH',   label: 'High'   },
+  { value: 'URGENT', label: '🔴 Urgent' },
 ];
+
+const DESCRIPTION_TEMPLATE = `<h3>Overview</h3><p>Briefly describe what this task is about.</p><h3>Objectives</h3><ul><li>Objective 1</li><li>Objective 2</li></ul><h3>Deliverables</h3><ul><li>Expected output or file</li></ul><h3>Notes</h3><p>Any additional context, deadlines, or references.</p>`;
 
 export default function CeoTaskCreate() {
   const navigate = useNavigate();
@@ -140,11 +143,25 @@ export default function CeoTaskCreate() {
                 </div>
 
                 <div>
-                  <label className="task-create-form__label">Description</label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <label className="task-create-form__label" style={{ marginBottom: 0 }}>Description</label>
+                    <button
+                      type="button"
+                      onClick={() => setDescription(DESCRIPTION_TEMPLATE)}
+                      style={{
+                        fontSize: 11, fontWeight: 600, letterSpacing: '0.04em',
+                        color: 'var(--accent)', background: 'transparent',
+                        border: '1px solid var(--accent)', borderRadius: 'var(--radius-sm)',
+                        padding: '3px 8px', cursor: 'pointer',
+                      }}
+                    >
+                      Use template
+                    </button>
+                  </div>
                   <RichTextEditor
                     content={description}
                     onChange={setDescription}
-                    placeholder="Optional details about this task"
+                    placeholder="Optional details about this task — or click 'Use template'"
                     disabled={createMutation.isPending}
                   />
                 </div>
@@ -154,6 +171,8 @@ export default function CeoTaskCreate() {
                     <label className="task-create-form__label" htmlFor="task-priority">Priority</label>
                     <select
                       id="task-priority"
+                      name="task-priority"
+                      autoComplete="off"
                       value={priority}
                       onChange={(e) => setPriority(e.target.value as Priority)}
                     >
@@ -194,16 +213,20 @@ export default function CeoTaskCreate() {
                   <label className="task-create-form__label" htmlFor="task-assignee">Assignee</label>
                   <select
                     id="task-assignee"
+                    name="task-assignee"
+                    autoComplete="off"
                     value={assigneeId}
                     onChange={(e) => setAssigneeId(e.target.value)}
                     disabled={loadingUsers}
                   >
-                    <option value="">— Unassigned —</option>
-                    {activeUsers.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.role}{u.department ? ` - ${u.department.name}` : ''})
-                      </option>
-                    ))}
+                    <option value="">Unassigned</option>
+                    {activeUsers
+                      .filter(u => u.name && u.name.trim())
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.role}{u.department ? ` – ${u.department.name}` : ''})
+                        </option>
+                      ))}
                   </select>
                 </div>
 
