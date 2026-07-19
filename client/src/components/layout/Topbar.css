@@ -325,6 +325,6 @@
 
 /* mobile padding compensation for bottom bar */
 @media (max-width: 768px) {
-  .topbar { padding: 0 16px; }
+  .topbar { padding: 0 16px 0 56px; }
   .topbar__search { display: none; }
 }

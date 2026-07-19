@@ -64,6 +64,7 @@ const TeamProfile = lazy(() => import('./pages/team/TeamProfile'));
 const TeamLeavePage = lazy(() => import('./pages/team/TeamLeavePage'));
 const TeamProjects = lazy(() => import('./pages/team/TeamProjects'));
 const TeamProjectDetail = lazy(() => import('./pages/team/TeamProjectDetail'));
+const ProjectTaskDetailPage = lazy(() => import('./pages/team/ProjectTaskDetailPage'));
 
 // Shared Pages
 const MyMeetings = lazy(() => import('./pages/meetings/MyMeetings'));
@@ -237,6 +238,9 @@ export default function App() {
               <Route path="/ceo/projects/:id" element={
                 <RequireAuth roles={['CEO', 'MD']}><CeoProjectDetail /></RequireAuth>
               } />
+              <Route path="/ceo/projects/:projectId/tasks/:taskId" element={
+                <RequireAuth roles={['CEO', 'MD']}><ProjectTaskDetailPage /></RequireAuth>
+              } />
               <Route path="/ceo/tasks" element={
                 <RequireAuth roles={['CEO', 'MD']}><CeoTasks /></RequireAuth>
               } />
@@ -330,6 +334,9 @@ export default function App() {
               <Route path="/leader/projects/:id" element={
                 <RequireAuth roles={['LEADER']}><LeaderProjectDetail /></RequireAuth>
               } />
+              <Route path="/leader/projects/:projectId/tasks/:taskId" element={
+                <RequireAuth roles={['LEADER']}><ProjectTaskDetailPage /></RequireAuth>
+              } />
               {/* More Leader routes added per page sprint */}
 
               {/* ── Team panel ── */}
@@ -369,6 +376,9 @@ export default function App() {
               } />
               <Route path="/team/projects/:id" element={
                 <RequireAuth roles={['TEAM', 'LEADER']}><TeamProjectDetail /></RequireAuth>
+              } />
+              <Route path="/team/projects/:projectId/tasks/:taskId" element={
+                <RequireAuth roles={['TEAM', 'LEADER']}><ProjectTaskDetailPage /></RequireAuth>
               } />
               {/* More Team routes added per page sprint */}
 

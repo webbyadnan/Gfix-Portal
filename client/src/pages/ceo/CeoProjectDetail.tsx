@@ -207,8 +207,7 @@ export default function CeoProjectDetail() {
 
   // Open detail drawer
   const handleOpenTaskDetail = (task: ProjectTask) => {
-    setDetailTaskId(task.id);
-    setDetailDrawerOpen(true);
+    navigate(`/ceo/projects/${projectId}/tasks/${task.id}`);
   };
 
   // Submit Task (Create or Edit)
