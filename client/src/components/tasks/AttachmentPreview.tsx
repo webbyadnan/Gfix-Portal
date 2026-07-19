@@ -11,7 +11,7 @@ export function isImage(fileName: string) {
 interface UploadedBy {
   id: string;
   name: string;
-  avatarUrl: string | null;
+  avatarUrl?: string | null;
 }
 
 interface Attachment {
@@ -19,6 +19,7 @@ interface Attachment {
   fileName: string;
   fileUrl?: string | null;
   driveLink?: string | null;
+  uploadedById?: string | null;
   uploadedBy?: UploadedBy | null;
   uploadedAt?: string;
 }
