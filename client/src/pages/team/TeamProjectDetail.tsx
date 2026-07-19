@@ -68,8 +68,7 @@ export default function TeamProjectDetail() {
   const isProjectManager = project?.leader?.id === currentUserId;
 
   const handleOpenDetails = (taskId: string) => {
-    setSelectedTaskId(taskId);
-    setDetailDrawerOpen(true);
+    navigate(`/team/projects/${projectId}/tasks/${taskId}`);
   };
 
   const handleOpenCreateTask = () => {
@@ -159,7 +158,7 @@ export default function TeamProjectDetail() {
     <div className="app-shell">
       <Sidebar />
       <div className="main-content">
-        <Topbar title={project?.title || 'Project Detail'} />
+        <Topbar title="Project Detail" />
         <main className="page-area">
           <div className="flex flex-col gap-6">
             

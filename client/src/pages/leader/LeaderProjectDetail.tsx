@@ -97,8 +97,7 @@ export default function LeaderProjectDetail() {
 
   // Open detail drawer (for assignees or all members clicking a task)
   const handleOpenTaskDetail = (task: ProjectTask) => {
-    setDetailTaskId(task.id);
-    setDetailDrawerOpen(true);
+    navigate(`/leader/projects/${projectId}/tasks/${task.id}`);
   };
 
   // Submit Task (Create or Edit)
