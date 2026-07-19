@@ -68,8 +68,7 @@ export default function TeamProjectDetail() {
   const isProjectManager = project?.leader?.id === currentUserId;
 
   const handleOpenDetails = (taskId: string) => {
-    setSelectedTaskId(taskId);
-    setDetailDrawerOpen(true);
+    navigate(`/team/projects/${projectId}/tasks/${taskId}`);
   };
 
   const handleOpenCreateTask = () => {

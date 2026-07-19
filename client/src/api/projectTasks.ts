@@ -35,6 +35,7 @@ export interface ProjectTaskFull {
   assignee: { id: string; name: string; avatarUrl: string | null; role: string; email: string };
   comments: ProjectTaskComment[];
   attachments: ProjectTaskAttachment[];
+  project?: { leaderId: string; members?: { userId: string }[] };
 }
 
 export const projectTasksApi = {

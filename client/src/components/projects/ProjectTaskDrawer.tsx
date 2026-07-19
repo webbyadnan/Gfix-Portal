@@ -8,18 +8,18 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  X, CheckCircle2, Clock, Calendar, Paperclip, Send, Loader2, Link2, Trash2,
-  ChevronRight,
+  X, CheckCircle2, Clock, Calendar, Paperclip, Send, Loader2,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../ui/Toast';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { projectTasksApi, type ProjectTaskFull } from '../../api/projectTasks';
 import { GAvatar } from '../ui/GAvatar';
-import { GBadge } from '../ui/GBadge';
-import { GSpinner } from '../ui/GSpinner';
+import { GStatusBadge, GPriorityBadge } from '../ui/GStatusBadge';
 import { getApiErrorMessage } from '../../lib/apiError';
 import { CommentThread } from '../tasks/CommentThread';
+import { AttachmentItem } from '../tasks/AttachmentPreview';
+import { TaskDetailSkeleton } from '../ui/Skeleton';
+import '../../pages/tasks.css';
 
 // ─── Status helpers ──────────────────────────────────────────────────────────
 const STATUS_LABEL: Record<string, string> = {
@@ -38,37 +38,7 @@ const NEXT_ACTION: Partial<Record<string, { label: string; next: ProjectTaskFull
 
 function formatDate(iso: string | null | undefined) {
   if (!iso) return '—';
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-// ─── Attachment Item ─────────────────────────────────────────────────────────
-function AttachItem({ att }: { att: ProjectTaskFull['attachments'][0] }) {
-  if (att.driveLink) {
-    return (
-      <a
-        href={att.driveLink}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center gap-2 p-2 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] group"
-      >
-        <Link2 size={13} className="shrink-0 text-blue-400" />
-        <span className="truncate flex-1 font-medium">{att.fileName}</span>
-        <ChevronRight size={12} className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-      </a>
-    );
-  }
-  return (
-    <a
-      href={att.fileUrl ?? '#'}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex items-center gap-2 p-2 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] group"
-    >
-      <Paperclip size={13} className="shrink-0 text-orange-400" />
-      <span className="truncate flex-1 font-medium">{att.fileName}</span>
-      <ChevronRight size={12} className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-    </a>
-  );
+  return new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 // ─── Reject Dialog ───────────────────────────────────────────────────────────
@@ -98,11 +68,11 @@ function RejectDialog({
           onChange={(e) => setReason(e.target.value)}
         />
         <div className="flex justify-end gap-2">
-          <button onClick={onCancel} className="btn btn--ghost h-9 px-4 text-xs">Cancel</button>
+          <button onClick={onCancel} className="tasks-btn tasks-btn--ghost">Cancel</button>
           <button
             onClick={() => onConfirm(reason)}
             disabled={isPending}
-            className="btn h-9 px-4 text-xs bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold disabled:opacity-60"
+            className="tasks-btn tasks-btn--danger"
           >
             {isPending ? <Loader2 size={13} className="animate-spin" /> : 'Send Back'}
           </button>
@@ -116,13 +86,9 @@ function RejectDialog({
 interface ProjectTaskDrawerProps {
   taskId: string;
   projectId: string;
-  /** The logged-in user's id */
   currentUserId: string;
-  /** The logged-in user's role */
   currentUserRole: string;
-  /** Who leads this project */
   projectLeaderId: string;
-  /** Query keys to invalidate on mutation success */
   invalidateKeys?: string[][];
   onClose: () => void;
 }
@@ -175,7 +141,7 @@ export function ProjectTaskDrawer({
   });
 
   const commentMutation = useAppMutation({
-    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) => 
+    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) =>
       projectTasksApi.createComment(taskId, body, replyToId),
     successMessage: 'Comment added!',
     onSuccess: () => { invalidate(); },
@@ -210,7 +176,12 @@ export function ProjectTaskDrawer({
     }
   };
 
-  // Determine role-based rendering
+  const handleDeleteAttachment = (attachmentId: string) => {
+    projectTasksApi.deleteAttachment(taskId, attachmentId)
+      .then(() => { invalidate(); toast.success('Attachment removed.'); })
+      .catch(() => toast.error('Failed to remove attachment.'));
+  };
+
   const isAssignee = task?.assigneeId === currentUserId;
   const isLeader = projectLeaderId === currentUserId || currentUserRole === 'CEO';
   const nextAction = task ? NEXT_ACTION[task.status] : null;
@@ -229,8 +200,8 @@ export function ProjectTaskDrawer({
 
       <div className="flex flex-col h-full overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[var(--border)] shrink-0">
-          <h3 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">Task Details</h3>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)] shrink-0">
+          <h3 className="text-[13px] font-bold text-[var(--text-primary)] uppercase tracking-wider font-[var(--font-sans)]">Task Details</h3>
           <button
             type="button"
             onClick={onClose}
@@ -243,167 +214,163 @@ export function ProjectTaskDrawer({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-5">
           {isLoading && (
-            <div className="flex justify-center py-12"><GSpinner size="md" /></div>
+            <TaskDetailSkeleton />
           )}
           {isError && (
-            <p className="text-xs text-red-400 text-center py-8">Failed to load task details.</p>
+            <p style={{ fontSize: 13, color: 'var(--danger)', textAlign: 'center', padding: '32px 0' }}>
+              Failed to load task details.
+            </p>
           )}
 
           {task && (
             <>
-              {/* Title + badges */}
-              <div className="flex flex-col gap-2">
-                <h2 className="text-base font-bold text-[var(--text-primary)] leading-snug">{task.title}</h2>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <GBadge
-                    variant={
-                      task.status === 'DONE' ? 'success' :
-                      task.status === 'PENDING_APPROVAL' ? 'warning' :
-                      task.status === 'IN_PROGRESS' ? 'accent' : 'muted'
-                    }
-                  >
-                    {STATUS_LABEL[task.status]}
-                  </GBadge>
-                  <GBadge
-                    variant={
-                      task.priority === 'HIGH' ? 'danger' :
-                      task.priority === 'MEDIUM' ? 'warning' : 'muted'
-                    }
-                  >
-                    {task.priority}
-                  </GBadge>
-                </div>
-              </div>
-
-              {/* Description */}
-              {task.description && (
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">
-                  {task.description}
-                </p>
-              )}
-
-              {/* Meta */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider flex items-center gap-1">
-                    <Calendar size={10} /> Due Date
-                  </span>
-                  <span className="text-xs font-mono text-[var(--text-secondary)]">{formatDate(task.dueDate)}</span>
-                </div>
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">Assignee</span>
-                  <div className="flex items-center gap-1.5">
-                    <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
-                    <span className="text-xs font-semibold text-[var(--text-primary)]">{task.assignee.name}</span>
+              {/* ── Main task card ── */}
+              <div className="task-card">
+                <div className="task-card__head">
+                  <h2 className="task-card__title">{task.title}</h2>
+                  <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                    <GStatusBadge status={task.status} />
+                    <GPriorityBadge priority={task.priority} />
                   </div>
                 </div>
-              </div>
 
-              {/* Progress stepper */}
-              {isDone ? (
-                <div className="flex items-center gap-3 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
-                  <CheckCircle2 size={20} className="text-emerald-500 shrink-0" />
-                  <div>
-                    <p className="text-xs font-bold text-emerald-400">Task Completed</p>
-                    <p className="text-[11px] text-emerald-600">Finished on {formatDate(task.updatedAt)}</p>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {/* Stepper track */}
-                  <div className="relative flex items-center justify-between px-1">
-                    <div className="absolute left-4 right-4 top-[13px] h-[2px] bg-[var(--border)]" />
-                    {STEPS.map((s, i) => {
-                      const curIdx = STEPS.indexOf(task.status as typeof STEPS[number]);
-                      const isAct = i === curIdx;
-                      const isPast = i < curIdx;
-                      return (
-                        <div key={s} className="flex flex-col items-center gap-1 z-10">
-                          <div
-                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border-2 transition-colors
-                              ${isPast ? 'bg-emerald-500 border-emerald-500 text-white' :
-                                isAct ? 'bg-[var(--accent)] border-[var(--accent)] text-white' :
-                                'bg-[var(--bg-surface-2)] border-[var(--border)] text-[var(--text-tertiary)]'}`}
-                          >
-                            {isPast ? <CheckCircle2 size={12} /> : i + 1}
-                          </div>
-                          <span className={`text-[9px] font-semibold text-center leading-tight max-w-[52px]
-                            ${isAct ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)]'}`}>
-                            {STATUS_LABEL[s]}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Assignee action */}
-                  {isAssignee && nextAction && (
-                    <button
-                      className="w-full py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
-                      onClick={() => statusMutation.mutate(nextAction.next)}
-                      disabled={statusMutation.isPending}
-                    >
-                      {statusMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : null}
-                      {statusMutation.isPending ? 'Updating…' : nextAction.label}
-                    </button>
+                <div className="task-card__body">
+                  {/* Description */}
+                  {task.description ? (
+                    <p className="task-card__desc">{task.description}</p>
+                  ) : (
+                    <p className="task-card__desc task-card__desc--empty">No description provided.</p>
                   )}
 
-                  {/* Pending approval banner */}
-                  {isPendingApproval && !isLeader && (
-                    <div className="flex items-center gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl">
-                      <Clock size={18} className="text-amber-400 shrink-0" />
+                  <div className="task-card__divider" />
+
+                  {/* Meta grid */}
+                  <div className="task-card__meta-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                    <div>
+                      <div className="task-meta-item__label"><Clock size={11} /> Due date</div>
+                      <div className="task-meta-item__value">{formatDate(task.dueDate)}</div>
+                    </div>
+                    <div>
+                      <div className="task-meta-item__label"><Calendar size={11} /> Created</div>
+                      <div className="task-meta-item__value">{formatDate(task.createdAt)}</div>
+                    </div>
+                    <div>
+                      <div className="task-meta-item__label">Priority</div>
+                      <div><GPriorityBadge priority={task.priority} /></div>
+                    </div>
+                    <div>
+                      <div className="task-meta-item__label">Assignee</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
+                        <span className="task-meta-item__value">{task.assignee.name}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="task-card__divider" />
+
+                  {/* Status flow */}
+                  {isDone ? (
+                    <div className="task-banner task-banner--success">
+                      <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
                       <div>
-                        <p className="text-xs font-bold text-amber-400">Awaiting Leader Approval</p>
-                        <p className="text-[11px] text-amber-600">Submitted for review. Please wait.</p>
+                        <div className="task-banner__title">Task Completed</div>
+                        <div className="task-banner__sub">Finished on {formatDate(task.updatedAt)}</div>
                       </div>
                     </div>
-                  )}
+                  ) : (
+                    <div className="task-stepper">
+                      {/* Pending approval banner (before stepper) */}
+                      {isPendingApproval && (
+                        <div className="task-banner task-banner--warning">
+                          <div className="task-banner__icon"><Clock size={22} /></div>
+                          <div>
+                            <div className="task-banner__title">Pending Approval</div>
+                            <div className="task-banner__sub">
+                              {isLeader
+                                ? 'This task requires your approval.'
+                                : 'Submitted for review. Please wait.'}
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
-                  {/* Leader approval actions */}
-                  {isPendingApproval && isLeader && (
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl">
-                        <Clock size={18} className="text-amber-400 shrink-0" />
-                        <p className="text-xs font-bold text-amber-400">This task requires your approval</p>
+                      {/* Stepper track */}
+                      <div className="task-stepper__track">
+                        <div className="task-stepper__line" />
+                        {STEPS.map((s, i) => {
+                          const curIdx = STEPS.indexOf(task.status as typeof STEPS[number]);
+                          const isAct = i === curIdx;
+                          const isPast = i < curIdx;
+                          return (
+                            <div key={s} className="task-stepper__step">
+                              <div className={`task-stepper__dot${isPast ? ' task-stepper__dot--past' : isAct ? ' task-stepper__dot--active' : ''}`}>
+                                {isPast ? <CheckCircle2 size={14} /> : i + 1}
+                              </div>
+                              <span className={`task-stepper__label${isAct ? ' task-stepper__label--active' : ''}`}>
+                                {STATUS_LABEL[s]}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => approveMutation.mutate()}
-                          disabled={approveMutation.isPending}
-                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5"
-                        >
-                          {approveMutation.isPending ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={13} />}
-                          Approve
-                        </button>
-                        <button
-                          onClick={() => setShowRejectDialog(true)}
-                          disabled={rejectMutation.isPending}
-                          className="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors disabled:opacity-60"
-                        >
-                          Request Changes
-                        </button>
-                      </div>
+
+                      {/* Assignee action */}
+                      {isAssignee && nextAction && (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                          <button
+                            className="tasks-btn tasks-btn--primary"
+                            style={{ minWidth: 200, justifyContent: 'center' }}
+                            onClick={() => statusMutation.mutate(nextAction.next)}
+                            disabled={statusMutation.isPending}
+                          >
+                            {statusMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : null}
+                            {statusMutation.isPending ? 'Updating…' : nextAction.label}
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Leader approval actions */}
+                      {isPendingApproval && isLeader && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <button
+                              onClick={() => approveMutation.mutate()}
+                              disabled={approveMutation.isPending}
+                              className="tasks-btn tasks-btn--primary"
+                              style={{ flex: 1, justifyContent: 'center' }}
+                            >
+                              {approveMutation.isPending ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                              Approve
+                            </button>
+                            <button
+                              onClick={() => setShowRejectDialog(true)}
+                              disabled={rejectMutation.isPending}
+                              className="tasks-btn tasks-btn--danger"
+                              style={{ flex: 1, justifyContent: 'center' }}
+                            >
+                              Request Changes
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
-              )}
+              </div>
 
               {/* ── Attachments ── */}
-              <div className="border-t border-[var(--border)] pt-4 flex flex-col gap-2">
-                <h4 className="text-[11px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider flex items-center gap-1.5">
-                  <Paperclip size={11} /> Attachments
-                </h4>
+              <div className="task-panel">
+                <div className="task-panel__head">Attachments</div>
+                <div className="task-panel__body">
+                  {task.attachments.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
+                  )}
 
-                {task.attachments.length > 0 ? (
-                  <div className="flex flex-col gap-1.5">
-                    {task.attachments.map((att) => <AttachItem key={att.id} att={att} />)}
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-[var(--text-tertiary)] italic">No attachments yet.</p>
-                )}
-
-                {/* Upload button */}
-                <div className="flex flex-col gap-2 mt-1">
                   <input
                     type="file"
                     id={`pt-file-upload-${taskId}`}
@@ -411,34 +378,36 @@ export function ProjectTaskDrawer({
                     onChange={handleFileUpload}
                   />
                   <button
-                    className="flex items-center gap-1.5 text-xs text-[var(--accent)] hover:text-[var(--accent-hover)] font-semibold transition-colors disabled:opacity-60"
+                    className="tasks-btn tasks-btn--ghost"
+                    style={{ width: 'auto' }}
                     disabled={uploading}
                     onClick={() => document.getElementById(`pt-file-upload-${taskId}`)?.click()}
                   >
-                    {uploading ? <Loader2 size={12} className="animate-spin" /> : <Paperclip size={12} />}
-                    {uploading ? 'Uploading…' : 'Upload file'}
+                    {uploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
+                    Upload file
                   </button>
 
                   {/* Drive link row */}
-                  <div className="flex gap-1.5">
+                  <div className="attach-input-row">
                     <input
                       type="text"
-                      placeholder="Link name"
+                      placeholder="File name"
                       value={driveLinkName}
                       onChange={(e) => setDriveLinkName(e.target.value)}
-                      className="flex-1 min-w-0 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent)]"
+                      className="attach-text-input attach-text-input--name"
                     />
                     <input
                       type="url"
                       placeholder="Drive URL"
                       value={driveLinkUrl}
                       onChange={(e) => setDriveLinkUrl(e.target.value)}
-                      className="flex-1 min-w-0 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent)]"
+                      className="attach-text-input attach-text-input--url"
                     />
                     <button
+                      className="tasks-btn tasks-btn--ghost"
+                      style={{ width: 'auto' }}
                       onClick={handleAddDriveLink}
                       disabled={!driveLinkName.trim() || !driveLinkUrl.trim()}
-                      className="px-3 py-1.5 bg-[var(--bg-surface-3)] hover:bg-[var(--border)] text-[var(--text-secondary)] text-[11px] font-semibold rounded-lg transition-colors disabled:opacity-40"
                     >
                       Add
                     </button>
@@ -447,21 +416,20 @@ export function ProjectTaskDrawer({
               </div>
 
               {/* ── Comments ── */}
-              <div className="border-t border-[var(--border)] pt-4 flex flex-col gap-3">
-                <h4 className="text-[11px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider flex items-center gap-1.5">
-                  <Send size={11} /> Comments
-                </h4>
-
-                <CommentThread
-                  comments={task.comments ?? []}
-                  currentUserId={currentUserId}
-                  isSubmitting={commentMutation.isPending}
-                  onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
-                  onToggleReaction={async (commentId, emoji) => {
-                    await projectTasksApi.toggleReaction(taskId, commentId, emoji);
-                    invalidate();
-                  }}
-                />
+              <div className="task-panel">
+                <div className="task-panel__head">Comments</div>
+                <div className="task-panel__body">
+                  <CommentThread
+                    comments={task.comments ?? []}
+                    currentUserId={currentUserId}
+                    isSubmitting={commentMutation.isPending}
+                    onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
+                    onToggleReaction={async (commentId, emoji) => {
+                      await projectTasksApi.toggleReaction(taskId, commentId, emoji);
+                      invalidate();
+                    }}
+                  />
+                </div>
               </div>
             </>
           )}
