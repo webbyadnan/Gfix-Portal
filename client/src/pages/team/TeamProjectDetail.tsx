@@ -159,7 +159,7 @@ export default function TeamProjectDetail() {
     <div className="app-shell">
       <Sidebar />
       <div className="main-content">
-        <Topbar title={project?.title || 'Project Detail'} />
+        <Topbar title="Project Detail" />
         <main className="page-area">
           <div className="flex flex-col gap-6">
             
