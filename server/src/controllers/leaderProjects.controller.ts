@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 import { sendTaskAssignmentEmail } from '../lib/mailer';
+import { createNotification, roleBasePath } from '../lib/notifications';
 
 // Helper to compute and update project progress
 async function recomputeProjectProgress(tx: any, projectId: string): Promise<number> {
@@ -237,6 +238,16 @@ export async function createLeaderProjectTask(req: AuthRequest, res: Response): 
     });
 
     if (newTask.assignee) {
+      // In-app notification — was missing.
+      createNotification({
+        userId: newTask.assignee.id,
+        type: 'TASK_ASSIGNED',
+        title: 'New project task assigned to you',
+        body: newTask.title,
+        linkPath: `${roleBasePath(newTask.assignee.role)}/projects/${id}`,
+        entityId: newTask.id,
+      }).catch(err => console.error('Failed to create project task notification:', err));
+
       sendTaskAssignmentEmail({
         toEmail: newTask.assignee.email,
         toName: newTask.assignee.name,
@@ -371,6 +382,16 @@ export async function updateLeaderProjectTask(req: AuthRequest, res: Response): 
     });
 
     if (assigneeId && assigneeId !== task.assigneeId && updatedTask.assignee) {
+      // In-app notification on reassignment.
+      createNotification({
+        userId: updatedTask.assignee.id,
+        type: 'TASK_ASSIGNED',
+        title: 'Project task assigned to you',
+        body: updatedTask.title,
+        linkPath: `${roleBasePath(updatedTask.assignee.role)}/projects/${id}`,
+        entityId: updatedTask.id,
+      }).catch(err => console.error('Failed to create project task notification:', err));
+
       sendTaskAssignmentEmail({
         toEmail: updatedTask.assignee.email,
         toName: updatedTask.assignee.name,
