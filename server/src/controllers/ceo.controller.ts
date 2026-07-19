@@ -1975,6 +1975,16 @@ export async function createProjectTask(req: AuthRequest, res: Response): Promis
     });
 
     if (newTask.assignee) {
+      // In-app notification — was missing, so users only got email.
+      createNotification({
+        userId: newTask.assignee.id,
+        type: 'TASK_ASSIGNED',
+        title: 'New project task assigned to you',
+        body: newTask.title,
+        linkPath: `${roleBasePath(newTask.assignee.role)}/projects/${id}`,
+        entityId: newTask.id,
+      }).catch(err => console.error('Failed to create project task notification:', err));
+
       sendTaskAssignmentEmail({
         toEmail: newTask.assignee.email,
         toName: newTask.assignee.name,
@@ -2104,6 +2114,16 @@ export async function updateProjectTask(req: AuthRequest, res: Response): Promis
     });
 
     if (assigneeId && assigneeId !== task.assigneeId && updatedTask.assignee) {
+      // In-app notification on reassignment.
+      createNotification({
+        userId: updatedTask.assignee.id,
+        type: 'TASK_ASSIGNED',
+        title: 'Project task assigned to you',
+        body: updatedTask.title,
+        linkPath: `${roleBasePath(updatedTask.assignee.role)}/projects/${id}`,
+        entityId: updatedTask.id,
+      }).catch(err => console.error('Failed to create project task notification:', err));
+
       sendTaskAssignmentEmail({
         toEmail: updatedTask.assignee.email,
         toName: updatedTask.assignee.name,

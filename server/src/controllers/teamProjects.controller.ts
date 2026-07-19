@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 import { sendTaskAssignmentEmail } from '../lib/mailer';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
+import { createNotification, roleBasePath } from '../lib/notifications';
 
 // Helper to compute and update project progress
 async function recomputeProjectProgress(tx: any, projectId: string): Promise<number> {
@@ -340,6 +341,18 @@ export async function createTeamProjectTask(req: AuthRequest, res: Response): Pr
     });
 
     if (newTask.assignee) {
+      // Both in-app + email notify — email was recently added on this branch,
+      // but the in-app notification was still missing so users got the email
+      // but no bell notification.
+      createNotification({
+        userId: newTask.assignee.id,
+        type: 'TASK_ASSIGNED',
+        title: 'New project task assigned to you',
+        body: newTask.title,
+        linkPath: `${roleBasePath(newTask.assignee.role)}/projects/${id}`,
+        entityId: newTask.id,
+      }).catch(err => console.error('Failed to create project task notification:', err));
+
       sendTaskAssignmentEmail({
         toEmail: newTask.assignee.email,
         toName: newTask.assignee.name,
