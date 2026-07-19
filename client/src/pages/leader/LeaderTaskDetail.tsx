@@ -118,15 +118,46 @@ export default function LeaderTaskDetail() {
   const statusFlowMutation = useAppMutation({
     mutationFn: (next: TaskStatus) => tasksApi.updateStatus(id!, next),
     successMessage: (_data: any, next: TaskStatus) => `Task moved to ${STATUS_LABEL[next]}!`,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leader', 'task', id] }); qc.invalidateQueries({ queryKey: ['leader', 'tasks'] }); },
-    onError: (err: unknown) => { toast.error(getApiErrorMessage(err, 'Could not update status.')); },
+    onMutate: async (next: TaskStatus) => {
+      await qc.cancelQueries({ queryKey: ['leader', 'task', id] });
+      const prev = qc.getQueryData<any>(['leader', 'task', id]);
+      if (prev) qc.setQueryData(['leader', 'task', id], { ...prev, status: next });
+      return { prev };
+    },
+    onError: (err: unknown, _vars, ctx: any) => {
+      if (ctx?.prev) qc.setQueryData(['leader', 'task', id], ctx.prev);
+      toast.error(getApiErrorMessage(err, 'Could not update status.'));
+    },
+    onSuccess: (data: any) => {
+      if (data) qc.setQueryData(['leader', 'task', id], (old: any) => old ? { ...old, ...data } : old);
+      qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
+    },
     showErrorToast: false,
   });
 
   const commentMutation = useAppMutation({
-    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) => 
+    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) =>
       taskCommentsApi.createComment(id!, body, replyToId),
-    successMessage: 'Comment added!',
+    showSuccessToast: false,
+    onMutate: async ({ body, replyToId }) => {
+      await qc.cancelQueries({ queryKey: ['leader', 'task', 'comments', id] });
+      const prev = qc.getQueryData<any[]>(['leader', 'task', 'comments', id]);
+      const optimistic = {
+        id: `optimistic-${Date.now()}`,
+        taskId: id!,
+        authorId: authUser?.id ?? '',
+        author: authUser ? { id: authUser.id, name: authUser.name, avatarUrl: authUser.avatarUrl } : undefined,
+        body,
+        createdAt: new Date().toISOString(),
+        replyToId: replyToId ?? null,
+        reactions: null,
+      };
+      qc.setQueryData<any[]>(['leader', 'task', 'comments', id], [...(prev ?? []), optimistic]);
+      return { prev };
+    },
+    onError: (_err, _vars, ctx: any) => {
+      if (ctx?.prev !== undefined) qc.setQueryData(['leader', 'task', 'comments', id], ctx.prev);
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] }); },
   });
 

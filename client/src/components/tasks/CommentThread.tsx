@@ -64,15 +64,17 @@ export function CommentThread({
     }
   };
 
-  const handleSubmit = async () => {
-    if (!commentBody.trim()) return;
-    try {
-      await onSubmitComment(commentBody.trim(), replyTo?.id);
-      setCommentBody('');
-      setReplyTo(null);
-    } catch (err) {
+  const handleSubmit = () => {
+    const body = commentBody.trim();
+    if (!body) return;
+    // Fire-and-forget: clear the input immediately so the user feels instant
+    // feedback; the mutation's own onError handles failures via toast.
+    const replyId = replyTo?.id;
+    setCommentBody('');
+    setReplyTo(null);
+    Promise.resolve(onSubmitComment(body, replyId)).catch((err) => {
       console.error(err);
-    }
+    });
   };
 
   // Group comments into map for fast lookup

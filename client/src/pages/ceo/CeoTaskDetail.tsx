@@ -189,9 +189,33 @@ export default function CeoTaskDetail() {
   });
 
   const commentMutation = useAppMutation({
-    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) => 
+    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) =>
       taskCommentsApi.createComment(id!, body, replyToId),
-    successMessage: 'Comment added!',
+    showSuccessToast: false,
+    onMutate: async ({ body, replyToId }) => {
+      await qc.cancelQueries({ queryKey: ['ceo', 'task', 'detail', id] });
+      const prev = qc.getQueryData<any>(['ceo', 'task', 'detail', id]);
+      const optimistic = {
+        id: `optimistic-${Date.now()}`,
+        taskId: id!,
+        authorId: authUser?.id ?? '',
+        author: authUser ? { id: authUser.id, name: authUser.name, avatarUrl: authUser.avatarUrl } : undefined,
+        body,
+        createdAt: new Date().toISOString(),
+        replyToId: replyToId ?? null,
+        reactions: null,
+      };
+      if (prev) {
+        qc.setQueryData(['ceo', 'task', 'detail', id], {
+          ...prev,
+          comments: [...(prev.comments ?? []), optimistic],
+        });
+      }
+      return { prev };
+    },
+    onError: (_err, _vars, ctx: any) => {
+      if (ctx?.prev) qc.setQueryData(['ceo', 'task', 'detail', id], ctx.prev);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
     },

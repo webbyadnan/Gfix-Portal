@@ -51,9 +51,9 @@ export default function LeaderTaskCreate() {
       const name = newTask.assignee?.name ?? assignableMembers.find((m) => m.id === newTask.assigneeId)?.name;
       return name ? `Task assigned to ${name} successfully!` : 'Task created successfully!';
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leader', 'tasks'] }); resetForm(); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leader', 'tasks'] }); },
     showErrorToast: false,
-    onError: (err: unknown) => { const msg = getApiErrorMessage(err, 'Failed to create task.'); setSaveError(msg); toast.error(msg); },
+    onError: (err: unknown) => { const msg = getApiErrorMessage(err, 'Failed to create task.'); toast.error(msg); },
   });
 
   const handleCreate = (e: React.FormEvent) => {
@@ -61,11 +61,15 @@ export default function LeaderTaskCreate() {
     setSaveError('');
     if (!title.trim()) { setSaveError('Title is required.'); toast.error('Title is required.'); return; }
     if (!dueDate) { setSaveError('Due date is required.'); toast.error('Due date is required.'); return; }
+    // Fire the mutation and navigate immediately — the toast and the list
+    // will catch up in the background.
     createMutation.mutate({
       title: title.trim(), description: description.trim() || undefined,
       dueDate, points: 10, priority,
       assigneeId: assigneeId || undefined,
     });
+    resetForm();
+    navigate('/leader/tasks');
   };
 
   return (

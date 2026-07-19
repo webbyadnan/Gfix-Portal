@@ -71,13 +71,10 @@ export default function CeoTaskCreate() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
-      resetForm();
-      navigate('/ceo/tasks');
     },
     showErrorToast: false,
     onError: (err: unknown) => {
       const msg = getApiErrorMessage(err, 'Failed to create task.');
-      setSaveError(msg);
       toast.error(msg);
     },
   });
@@ -96,6 +93,7 @@ export default function CeoTaskCreate() {
       return;
     }
 
+    // Fire and navigate immediately — no waiting on the API.
     createMutation.mutate({
       title: title.trim(),
       description: description.trim() || undefined,
@@ -105,6 +103,8 @@ export default function CeoTaskCreate() {
       assigneeId: assigneeId || undefined,
       departmentId: departmentId || undefined,
     });
+    resetForm();
+    navigate('/ceo/tasks');
   };
 
   return (

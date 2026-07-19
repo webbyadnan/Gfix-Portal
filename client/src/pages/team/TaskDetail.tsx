@@ -131,9 +131,34 @@ export default function TeamTaskDetail() {
   });
 
   const commentMutation = useAppMutation({
-    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) => 
+    mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) =>
       taskCommentsApi.createComment(id!, body, replyToId),
-    successMessage: 'Comment added!',
+    // Suppress success toast — the comment appearing instantly is the feedback.
+    showSuccessToast: false,
+    onMutate: async ({ body, replyToId }) => {
+      await qc.cancelQueries({ queryKey: ['tasks', 'detail', id] });
+      const prev = qc.getQueryData<Task>(['tasks', 'detail', id]);
+      const optimistic = {
+        id: `optimistic-${Date.now()}`,
+        taskId: id!,
+        authorId: authUser?.id ?? '',
+        author: authUser ? { id: authUser.id, name: authUser.name, avatarUrl: authUser.avatarUrl } : undefined,
+        body,
+        createdAt: new Date().toISOString(),
+        replyToId: replyToId ?? null,
+        reactions: null,
+      };
+      if (prev) {
+        qc.setQueryData<Task>(['tasks', 'detail', id], {
+          ...prev,
+          comments: [...(prev.comments ?? []), optimistic as any],
+        });
+      }
+      return { prev };
+    },
+    onError: (_err, _vars, ctx: any) => {
+      if (ctx?.prev) qc.setQueryData(['tasks', 'detail', id], ctx.prev);
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] }); },
   });
 

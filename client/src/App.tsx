@@ -83,10 +83,20 @@ const OmTasks = lazy(() => import('./pages/om/OmTasks'));
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
-      staleTime: 5 * 60_000,       // 5 minutes stale time
-      gcTime: 30 * 60_000,          // 30 minutes garbage collection time
-      refetchOnWindowFocus: false,  // Disable automatic refetching on window focus
+      // Don't retry failed queries — the second attempt just doubles the
+      // perceived latency on real errors.
+      retry: 0,
+      // Serve cached data instantly; refresh in the background.
+      staleTime: 5 * 60_000,
+      gcTime: 30 * 60_000,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      // Show the last-known data while the new query runs so paginated /
+      // filtered lists never flash a skeleton on refetch.
+      placeholderData: (prev: unknown) => prev,
+    },
+    mutations: {
+      retry: 0,
     },
   },
 });
