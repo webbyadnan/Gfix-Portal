@@ -696,6 +696,15 @@
 .att-action-btn:hover { background: var(--bg-surface-3); color: var(--text-primary); }
 .att-action-btn--danger:hover { background: var(--danger-muted); color: var(--danger); border-color: var(--danger); }
 
+.att-preview-actions {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.group:hover .att-preview-actions { opacity: 1; }
+@media (max-width: 480px) {
+  .att-preview-actions { opacity: 1; }
+}
+
 /* Attachments / drive link */
 .attach-input-row {
   display: flex;

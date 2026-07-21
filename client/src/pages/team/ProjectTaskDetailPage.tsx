@@ -320,7 +320,13 @@ export default function ProjectTaskDetailPage() {
                         <button
                           className="tasks-btn tasks-btn--primary"
                           style={{ minWidth: 240, justifyContent: 'center' }}
-                          onClick={() => statusMutation.mutate(nextAction.next)}
+                          onClick={() => {
+                            if (nextAction.next === 'PENDING_APPROVAL' && (!task.attachments || task.attachments.length === 0)) {
+                              toast.info('Please attach a file before submitting for approval.');
+                              return;
+                            }
+                            statusMutation.mutate(nextAction.next);
+                          }}
                           disabled={statusMutation.isPending}
                         >
                           {statusMutation.isPending ? 'Updating…' : nextAction.label}

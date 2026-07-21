@@ -321,7 +321,13 @@ export function ProjectTaskDrawer({
                           <button
                             className="tasks-btn tasks-btn--primary"
                             style={{ minWidth: 200, justifyContent: 'center' }}
-                            onClick={() => statusMutation.mutate(nextAction.next)}
+                            onClick={() => {
+                              if (nextAction.next === 'PENDING_APPROVAL' && (!task.attachments || task.attachments.length === 0)) {
+                                toast.info('Please attach a file before submitting for approval.');
+                                return;
+                              }
+                              statusMutation.mutate(nextAction.next);
+                            }}
                             disabled={statusMutation.isPending}
                           >
                             {statusMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : null}

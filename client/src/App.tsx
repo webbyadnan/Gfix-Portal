@@ -205,6 +205,7 @@ export default function App() {
               <BrowserRouter>
                 <Toaster
                   position="bottom-right"
+                  containerClassName="gfix-toast-container"
                   toastOptions={{
                     className: 'gfix-toast',
                     duration: 3500,

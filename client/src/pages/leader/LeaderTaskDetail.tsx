@@ -381,7 +381,13 @@ export default function LeaderTaskDetail() {
                               type="button"
                               className="tasks-btn tasks-btn--primary"
                               style={{ minWidth: 240, justifyContent: 'center' }}
-                              onClick={() => statusFlowMutation.mutate(action.next)}
+                              onClick={() => {
+                                if (action.next === 'PENDING_APPROVAL' && (!attachments || attachments.length === 0)) {
+                                  toast.info('Please attach a file before submitting for approval.');
+                                  return;
+                                }
+                                statusFlowMutation.mutate(action.next);
+                              }}
                               disabled={statusFlowMutation.isPending}
                             >
                               {statusFlowMutation.isPending ? 'Updating…' : action.label}

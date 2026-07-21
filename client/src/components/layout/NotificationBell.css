@@ -59,6 +59,17 @@
   overflow: hidden;
 }
 
+@media (max-width: 480px) {
+  .notif-bell__dropdown {
+    position: fixed;
+    top: 60px;
+    right: 18px;
+    left: 18px;
+    width: auto;
+    max-height: calc(100vh - 80px);
+  }
+}
+
 .notif-bell__header {
   display: flex;
   align-items: center;

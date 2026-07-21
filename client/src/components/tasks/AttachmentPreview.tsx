@@ -155,9 +155,8 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
                 style={{
                   position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)',
                   display: 'flex', gap: 8,
-                  opacity: 0, transition: 'opacity 0.2s',
                 }}
-                className="group-hover:opacity-100"
+                className="att-preview-actions"
               >
                 <Button
                   variant="secondary"

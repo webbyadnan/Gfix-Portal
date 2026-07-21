@@ -482,6 +482,18 @@ tr:hover td { background: var(--bg-surface-2); }
 }
 
 /* -- react-hot-toast custom styling --------------------------------------- */
+.gfix-toast-container {
+  z-index: 99999 !important;
+}
+@media (max-width: 480px) {
+  .gfix-toast-container {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(calc(-50% + 5px));
+    bottom: 16px !important;
+    width: calc(100% - 32px);
+  }
+}
 .gfix-toast {
   background: var(--bg-surface) !important;
   color: var(--text-primary) !important;
