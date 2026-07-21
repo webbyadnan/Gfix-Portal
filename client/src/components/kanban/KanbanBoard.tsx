@@ -3,6 +3,7 @@ import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import type { DropResult } from '@hello-pangea/dnd';
 import { useNavigate } from 'react-router-dom';
 import type { Task } from '../../types';
+import { isTaskOverdue } from '../../lib/overdue';
 import { Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -165,7 +166,7 @@ export function KanbanBoard({ tasks, onTaskMove, isLoading, basePath = '/team/ta
                                   
                                   <div className="flex items-center gap-2 shrink-0">
                                     {task.dueDate && (
-                                      <div className={`flex items-center gap-1 text-[12px] ${task.status !== 'DONE' && new Date(task.dueDate) < new Date() ? 'text-[var(--danger)] font-medium' : 'text-muted-foreground'}`}>
+                                      <div className={`flex items-center gap-1 text-[12px] ${isTaskOverdue(task.dueDate, task.status) ? 'text-[var(--danger)] font-medium' : 'text-muted-foreground'}`}>
                                         <Clock className="w-3 h-3" />
                                         <span>{new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
                                       </div>

@@ -70,3 +70,54 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// ── Web Push ──────────────────────────────────────────────────────────────
+// The server sends a JSON payload: { title, body, url, tag }. We show an OS
+// notification even when the app/tab is fully closed.
+const NOTIF_ICON = 'https://ik.imagekit.io/vveiuli91/Pictures/GFix%20digital%20Logo%20wth%20rectangle%20shape.png?updatedAt=1778654369159';
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: 'GFix Portal', body: event.data ? event.data.text() : '' };
+  }
+
+  const title = data.title || 'GFix Portal';
+  const options = {
+    body: data.body || '',
+    icon: NOTIF_ICON,
+    badge: NOTIF_ICON,
+    tag: data.tag || undefined,
+    // Re-alert even if a notification with the same tag exists.
+    renotify: !!data.tag,
+    data: { url: data.url || '/' },
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Focus an existing window (navigating it to the target) or open a new one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+
+  event.waitUntil(
+    (async () => {
+      const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of allClients) {
+        if ('focus' in client) {
+          await client.focus();
+          if ('navigate' in client) {
+            try { await client.navigate(targetUrl); } catch { /* cross-scope navigate can fail — ignore */ }
+          }
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        await self.clients.openWindow(targetUrl);
+      }
+    })()
+  );
+});

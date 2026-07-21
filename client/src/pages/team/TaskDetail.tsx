@@ -423,8 +423,32 @@ export default function TeamTaskDetail() {
                   isSubmitting={commentMutation.isPending}
                   onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
                   onToggleReaction={async (commentId, emoji) => {
-                    await taskCommentsApi.toggleReaction(task.id, commentId, emoji);
-                    qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
+                    const key = ['tasks', 'detail', id];
+                    const myId = authUser?.id ?? '';
+                    // Optimistic: flip the reaction in the cache instantly so it
+                    // shows the moment you click — the API runs in the background.
+                    qc.setQueryData(key, (old: typeof task) => {
+                      if (!old) return old;
+                      return {
+                        ...old,
+                        comments: (old.comments ?? []).map((c) => {
+                          if (c.id !== commentId) return c;
+                          const reactions: Record<string, string[]> = { ...(c.reactions ?? {}) };
+                          const users = new Set(reactions[emoji] ?? []);
+                          if (users.has(myId)) users.delete(myId);
+                          else users.add(myId);
+                          if (users.size === 0) delete reactions[emoji];
+                          else reactions[emoji] = [...users];
+                          return { ...c, reactions };
+                        }),
+                      };
+                    });
+                    try {
+                      await taskCommentsApi.toggleReaction(task.id, commentId, emoji);
+                    } catch {
+                      // Reconcile with the server if the write failed.
+                      qc.invalidateQueries({ queryKey: key });
+                    }
                   }}
                 />
               </div>

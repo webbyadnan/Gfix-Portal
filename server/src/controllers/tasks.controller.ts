@@ -36,12 +36,20 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
     const now      = new Date();
     const todayLocal = new Date(now.getTime() - offsetMinutes * 60000);
     const todayStr = todayLocal.toISOString().split('T')[0];
+    const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
     const todayEnd = new Date(`${todayStr}T23:59:59.999Z`);
 
     const where: Record<string, unknown> = { assigneeId: userId };
 
     if (dueToday === 'true') {
       where.dueDate = { lte: todayEnd };
+      where.status  = { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] };
+    } else if (status === 'OVERDUE') {
+      // Overdue = the due day has already passed (flips at local midnight), and
+      // the task isn't finished or awaiting approval. Overdue-by-date tasks keep
+      // their real status (TODO / IN_PROGRESS), so we filter by dueDate — NOT by
+      // a literal OVERDUE status, which is why this tab was returning nothing.
+      where.dueDate = { lt: todayStart };
       where.status  = { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] };
     } else if (status && status !== 'ALL') {
       where.status = status as TaskStatus;

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useChatUnreadTotal } from '../../hooks/useChatUnread';
@@ -143,26 +144,30 @@ export default function Sidebar() {
     setOmDropdownOpen(false);
   }, [location.pathname]);
 
-  const [showLeaderProjects, setShowLeaderProjects] = useState(false);
-  const [showTeamProjects, setShowTeamProjects] = useState(false);
-
-  useEffect(() => {
-    if (user?.role === 'LEADER') {
-      Promise.all([
+  // Whether to show the Leader "Projects" / "Team Projects" links depends on
+  // whether the user actually has any. Cached via react-query (5-min staleTime)
+  // so the links render instantly from cache on every navigation — previously
+  // this ran 4 requests on every page mount and the links vanished then popped
+  // back in while they resolved.
+  const { data: projectVis } = useQuery({
+    queryKey: ['sidebar-project-visibility', user?.id],
+    enabled: user?.role === 'LEADER',
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const [activeRes, archivedRes, teamActiveRes, teamArchivedRes] = await Promise.all([
         apiClient.get('/api/leader/projects?status=ACTIVE'),
         apiClient.get('/api/leader/projects?status=ARCHIVED'),
         apiClient.get('/api/team/projects?status=ACTIVE'),
-        apiClient.get('/api/team/projects?status=ARCHIVED')
-      ]).then(([activeRes, archivedRes, teamActiveRes, teamArchivedRes]) => {
-        const hasLeaderProjects = (activeRes.data?.length || 0) + (archivedRes.data?.length || 0) > 0;
-        setShowLeaderProjects(hasLeaderProjects);
-
-        const allTeamProjects = [...(teamActiveRes.data || []), ...(teamArchivedRes.data || [])];
-        const memberOnlyProjects = allTeamProjects.filter(p => p.leaderId !== user.id);
-        setShowTeamProjects(memberOnlyProjects.length > 0);
-      }).catch(err => console.error('Failed to check projects', err));
-    }
-  }, [user]);
+        apiClient.get('/api/team/projects?status=ARCHIVED'),
+      ]);
+      const hasLeaderProjects = (activeRes.data?.length || 0) + (archivedRes.data?.length || 0) > 0;
+      const allTeamProjects = [...(teamActiveRes.data || []), ...(teamArchivedRes.data || [])];
+      const memberOnlyProjects = allTeamProjects.filter((p: { leaderId: string }) => p.leaderId !== user!.id);
+      return { showLeaderProjects: hasLeaderProjects, showTeamProjects: memberOnlyProjects.length > 0 };
+    },
+  });
+  const showLeaderProjects = projectVis?.showLeaderProjects ?? false;
+  const showTeamProjects = projectVis?.showTeamProjects ?? false;
 
   // Warm this role's main page chunks during idle time so the first navigation
   // to each is instant (hovering a link warms it too, via prefetchPath).

@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
+import { sendPushToUser } from '../lib/webpush';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
@@ -9,7 +10,7 @@ async function enrichConversation(conv: any, userId: string) {
   const [users, department] = await Promise.all([
     prisma.user.findMany({
       where: { id: { in: otherIds } },
-      select: { id: true, name: true, avatarUrl: true, role: true },
+      select: { id: true, name: true, avatarUrl: true, role: true, lastSeenAt: true },
     }),
     conv.departmentId
       ? prisma.department.findUnique({
@@ -88,7 +89,7 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
     const [allUsers, allDepts] = await Promise.all([
       prisma.user.findMany({
         where: { id: { in: [...otherIdSet] } },
-        select: { id: true, name: true, avatarUrl: true, role: true },
+        select: { id: true, name: true, avatarUrl: true, role: true, lastSeenAt: true },
       }),
       prisma.department.findMany({
         where: { id: { in: [...deptIdSet] } },
@@ -390,22 +391,31 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
           const chatBase = (role: string) =>
             role === 'CEO' || role === 'MD' ? '/ceo' : role === 'LEADER' ? '/leader' : '/team';
           const mentionSet = new Set(mentionedUserIds);
-          await prisma.notification.createMany({
-            data: recipientUsers.map((u) => {
-              const isMention = mentionSet.has(u.id);
-              return {
-                userId: u.id,
-                type: (isMention ? 'CHAT_MENTION' : 'CHAT_MESSAGE') as any,
-                title: isMention
-                  ? `${sender?.name ?? 'Someone'} mentioned you`
-                  : (sender?.name ?? 'New Message'),
-                body: content ? content.slice(0, 80) : '📎 Attachment',
-                linkPath: `${chatBase(u.role)}/chat/${conversationId}`,
-                entityId: conversationId,
-              };
-            }),
-            skipDuplicates: true,
+          const notifRows = recipientUsers.map((u) => {
+            const isMention = mentionSet.has(u.id);
+            return {
+              userId: u.id,
+              type: (isMention ? 'CHAT_MENTION' : 'CHAT_MESSAGE') as any,
+              title: isMention
+                ? `${sender?.name ?? 'Someone'} mentioned you`
+                : (sender?.name ?? 'New Message'),
+              body: content ? content.slice(0, 80) : '📎 Attachment',
+              linkPath: `${chatBase(u.role)}/chat/${conversationId}`,
+              entityId: conversationId,
+            };
           });
+
+          await prisma.notification.createMany({ data: notifRows, skipDuplicates: true });
+
+          // Web push so recipients get chat messages even with the app closed.
+          for (const n of notifRows) {
+            sendPushToUser(n.userId, {
+              title: n.title,
+              body: n.body,
+              url: n.linkPath,
+              tag: `chat-${conversationId}`,
+            }).catch(() => {});
+          }
         } catch (err) {
           console.error('[conversations/sendMessage] background notify failed:', err);
         }
@@ -469,6 +479,55 @@ export async function editMessage(req: AuthRequest, res: Response): Promise<void
   }
 }
 
+// ─── POST /api/conversations/:id/messages/:messageId/react ────────────────
+// Toggle the caller's reaction (emoji) on a message. reactions is stored as
+// { [emoji]: userId[] }. Returns the updated reactions map.
+export async function reactToMessage(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const conversationId = req.params.id as string;
+    const messageId = req.params.messageId as string;
+    const { emoji } = req.body as { emoji?: string };
+
+    if (!emoji) {
+      res.status(400).json({ message: 'emoji is required' });
+      return;
+    }
+
+    const conv = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { participants: true },
+    });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    const message = await prisma.message.findUnique({ where: { id: messageId } });
+    if (!message || message.conversationId !== conversationId) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+
+    const reactions = (message.reactions as Record<string, string[]>) ?? {};
+    const users = new Set(reactions[emoji] ?? []);
+    if (users.has(userId)) users.delete(userId);
+    else users.add(userId);
+    if (users.size === 0) delete reactions[emoji];
+    else reactions[emoji] = [...users];
+
+    const updated = await prisma.message.update({
+      where: { id: messageId },
+      data: { reactions },
+    });
+
+    res.json({ id: updated.id, reactions: updated.reactions });
+  } catch (err) {
+    console.error('[conversations/reactToMessage]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 // ─── PATCH /api/conversations/:id/read ────────────────────────────────────
 export async function markRead(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -484,9 +543,13 @@ export async function markRead(req: AuthRequest, res: Response): Promise<void> {
     const unreadCount = (conv.unreadCount as Record<string, number>) ?? {};
     unreadCount[userId] = 0;
 
+    // Record this user's read time so the sender can see a "seen" receipt.
+    const readReceipts = (conv.readReceipts as Record<string, string>) ?? {};
+    readReceipts[userId] = new Date().toISOString();
+
     await prisma.conversation.update({
       where: { id: conversationId },
-      data: { unreadCount },
+      data: { unreadCount, readReceipts },
     });
 
     res.json({ success: true });

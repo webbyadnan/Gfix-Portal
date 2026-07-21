@@ -20,11 +20,6 @@ import '../tasks.css';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function formatDate(iso: string | null): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
 function Avatar({ url, name, isPending }: { url: string | null; name: string, isPending?: boolean }) {
   const initials = name.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('');
   if (url) {
@@ -155,7 +150,6 @@ export default function LeaderTeam() {
                     <TableRow className="hover:bg-transparent border-border/60">
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Member</TableHead>
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Status</TableHead>
-                      <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Last Attendance</TableHead>
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground text-center w-[160px]">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -181,9 +175,6 @@ export default function LeaderTeam() {
                         </TableCell>
                         <TableCell className="py-4 px-6">
                           <StatusBadge status={m.status} />
-                        </TableCell>
-                        <TableCell className="py-4 px-6 text-sm text-muted-foreground dark:text-muted-foreground">
-                          {formatDate(m.lastAttendance)}
                         </TableCell>
                         <TableCell className="py-4 px-6 text-center">
                           <div className="flex items-center justify-center gap-1">

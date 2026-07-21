@@ -1,11 +1,13 @@
 import { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
-import { ceoTasksApi } from '../../api/ceoTasks';
+import { GModal } from '../../components/ui/GModal';
+import { ceoTasksApi, type CeoTaskItem } from '../../api/ceoTasks';
+import { isTaskOverdue } from '../../lib/overdue';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
@@ -36,10 +38,25 @@ const STATUS_PRIORITY: Record<string, number> = {
 export default function CeoTasks() {
   const navigate = useNavigate();
   const toast = useToast();
+  const qc = useQueryClient();
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('ALL');
   const [filterDept, setFilterDept]     = useState('all');
   const [page, setPage]                 = useState(1);
   const [view, setView]                 = useState<'list' | 'kanban'>('list');
+  // Task pending deletion — drives the confirmation dialog.
+  const [deleteTarget, setDeleteTarget] = useState<CeoTaskItem | null>(null);
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => ceoTasksApi.deleteTask(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
+      toast.success('Task deleted.');
+      setDeleteTarget(null);
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || 'Failed to delete task.');
+    },
+  });
 
   const { data: departments } = useQuery({
     queryKey: ['ceo', 'departments'],
@@ -152,7 +169,7 @@ export default function CeoTasks() {
 
             {/* Table */}
             {view === 'list' && <div className="tasks-table-wrap">
-              {isLoading && <TasksTableSkeleton rows={5} cols={6} />}
+              {isLoading && <TasksTableSkeleton rows={5} cols={7} />}
               {error    && <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>}
 
               {!isLoading && !error && tasks.length === 0 && (
@@ -173,11 +190,12 @@ export default function CeoTasks() {
                       <th>Assignee</th>
                       <th>Status</th>
                       <th>Due Date</th>
+                      <th style={{ width: 44, textAlign: 'center' }}></th>
                     </tr>
                   </thead>
                   <tbody>
                     {sortedTasks.map((task) => {
-                      const overdue = task.dueDate && task.status !== 'DONE' && new Date(task.dueDate) < new Date();
+                      const overdue = isTaskOverdue(task.dueDate, task.status);
                       return (
                         <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/ceo/tasks/${task.id}`)}>
                           <td style={{ maxWidth: 260 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.title}</span></td>
@@ -198,6 +216,16 @@ export default function CeoTasks() {
                           </td>
                           <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
                           <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{task.dueDate ? format(new Date(task.dueDate), 'MMM d, yyyy') : '—'}</td>
+                          <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                            <button
+                              className="td-delete-btn"
+                              title="Delete task"
+                              aria-label={`Delete task ${task.title}`}
+                              onClick={() => setDeleteTarget(task)}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -220,6 +248,39 @@ export default function CeoTasks() {
           </div>
         </main>
       </div>
+
+      <GModal
+        open={!!deleteTarget}
+        onClose={() => { if (!deleteMutation.isPending) setDeleteTarget(null); }}
+        title="Delete task?"
+        maxWidth={440}
+        footer={
+          <>
+            <button
+              className="tasks-btn tasks-btn--ghost"
+              style={{ width: 'auto' }}
+              disabled={deleteMutation.isPending}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </button>
+            <button
+              className="tasks-btn"
+              style={{ width: 'auto', background: 'var(--danger)', color: '#fff', border: '1px solid var(--danger)' }}
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+            >
+              {deleteMutation.isPending ? 'Deleting…' : 'Delete task'}
+            </button>
+          </>
+        }
+      >
+        <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+          This will permanently delete{' '}
+          <strong style={{ color: 'var(--text-primary)' }}>{deleteTarget?.title}</strong>{' '}
+          along with its comments and attachments. This action cannot be undone.
+        </p>
+      </GModal>
     </div>
   );
 }

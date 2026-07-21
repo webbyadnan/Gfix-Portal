@@ -6,6 +6,7 @@ import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { tasksApi } from '../../api/tasks';
 import type { Task, TaskStatus } from '../../types';
+import { isTaskOverdue } from '../../lib/overdue';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -36,10 +37,6 @@ const STATUS_PRIORITY: Record<TaskStatus, number> = {
 function formatDue(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-function isOverdue(iso: string | null | undefined, status: Task['status']): boolean {
-  if (!iso || status === 'DONE') return false;
-  return new Date(iso) < new Date();
 }
 
 // ── Pagination ────────────────────────────────────────────────────────────────
@@ -277,7 +274,7 @@ export default function TeamTaskList() {
                       </thead>
                       <tbody>
                         {sortedTasks.map((task) => {
-                          const overdue = isOverdue(task.dueDate, task.status);
+                          const overdue = isTaskOverdue(task.dueDate, task.status);
                           const isSelected = selected.has(task.id);
                           return (
                             <tr

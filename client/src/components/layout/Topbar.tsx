@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation, NavLink } from 'react-router-dom';
-import { Search, Bell, User, LogOut, ClipboardList, Megaphone, Star, MessageCircle, CheckCircle2, Sun, Moon, Monitor } from 'lucide-react';
+import { Search, Bell, BellRing, User, LogOut, ClipboardList, Megaphone, Star, MessageCircle, CheckCircle2, Sun, Moon, Monitor } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNotifications } from '../../hooks/useNotifications';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -8,6 +8,7 @@ import { useToast } from '../../components/ui/Toast';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 
 import { notificationsApi, type AppNotification, type NotificationType } from '../../api/notifications';
+import { isPushSupported, ensurePushSubscribed } from '../../lib/push';
 import './Topbar.css';
 
 interface TopbarProps {
@@ -55,6 +56,16 @@ export default function Topbar({ title, parent }: TopbarProps) {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [pushPerm, setPushPerm] = useState<NotificationPermission>(
+    typeof Notification !== 'undefined' ? Notification.permission : 'denied'
+  );
+
+  const enablePush = async () => {
+    const perm = await ensurePushSubscribed();
+    setPushPerm(perm);
+    if (perm === 'granted') toast.success('Push notifications enabled on this device.');
+    else if (perm === 'denied') toast.error('Notifications are blocked — enable them in your browser settings.');
+  };
 
   const themes = ['light', 'dark', 'system'] as const;
   const themeIcons: Record<string, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
@@ -189,6 +200,20 @@ export default function Topbar({ title, parent }: TopbarProps) {
                   )}
                 </div>
               </div>
+              {isPushSupported() && pushPerm !== 'granted' && (
+                <button
+                  onClick={enablePush}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+                    padding: '10px 16px', border: 'none', borderBottom: '1px solid var(--border)',
+                    background: 'var(--accent-muted)', color: 'var(--accent)', cursor: 'pointer',
+                    fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--font-sans)', textAlign: 'left',
+                  }}
+                >
+                  <BellRing size={14} />
+                  Enable push notifications on this device
+                </button>
+              )}
               <div className="topbar__notif-list">
                 {isLoading && <div className="topbar__notif-empty">Loading…</div>}
                 {!isLoading && notifications.length === 0 && (

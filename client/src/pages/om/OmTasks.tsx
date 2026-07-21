@@ -7,6 +7,7 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { OmTasksSkeleton } from '../../components/ui/Skeleton';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { apiClient } from '../../api/client';
+import { isTaskOverdue } from '../../lib/overdue';
 import { CheckSquare, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 
 const STATUSES = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE'] as const;
@@ -228,7 +229,7 @@ export default function OmTasks() {
                       </thead>
                       <tbody>
                         {sortedTasks.map((task) => {
-                          const isOverdue = task.status !== 'DONE' && task.dueDate && new Date(task.dueDate) < new Date();
+                          const isOverdue = isTaskOverdue(task.dueDate, task.status);
                           return (
                             <tr key={task.id} className="border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--bg-surface-2)]/50 transition">
                               <td className="px-4 py-3">

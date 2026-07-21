@@ -1,6 +1,7 @@
 import { NotificationType } from '@prisma/client';
 import { prisma } from './prisma';
 import { getIO } from '../socket';
+import { sendPushToUser } from './webpush';
 
 export interface CreateNotificationInput {
   userId: string;
@@ -28,6 +29,15 @@ export async function createNotification(input: CreateNotificationInput) {
   } catch {
     // Socket may not be initialized in tests
   }
+
+  // Web push — reaches the user even when the app is fully closed. Fire-and-forget
+  // so a slow/failed push never blocks or breaks notification creation.
+  sendPushToUser(input.userId, {
+    title: input.title,
+    body: input.body,
+    url: input.linkPath ?? '/',
+    tag: notification.id,
+  }).catch(() => {});
 
   return notification;
 }
