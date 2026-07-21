@@ -706,11 +706,14 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
     const status   = req.query.status as string | undefined;
     const departmentId = req.query.departmentId as string | undefined;
 
+    const tzOffsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
+
     const result = await fetchTaskList({
       departmentId,
       status,
       page,
       pageSize,
+      tzOffsetMinutes,
     });
 
     res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize });

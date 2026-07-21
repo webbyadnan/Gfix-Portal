@@ -231,12 +231,15 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
+    const tzOffsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
+
     const result = await fetchTaskList({
       departmentId: leader.departmentId,
       status: statusQS,
       assigneeId,
       page,
       pageSize,
+      tzOffsetMinutes,
     });
 
     res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize });

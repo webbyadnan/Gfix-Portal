@@ -1,4 +1,5 @@
 import { useBrowserNotifications } from './useBrowserNotifications';
+import { usePresenceHeartbeat } from './usePresenceHeartbeat';
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './useAuth';
@@ -6,6 +7,7 @@ import { useAuth } from './useAuth';
 /** Mount once inside AuthProvider to wire global realtime side-effects. */
 export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   useBrowserNotifications();
+  usePresenceHeartbeat();
 
   const { token } = useAuth();
   const queryClient = useQueryClient();

@@ -1,5 +1,5 @@
 import { prisma } from './prisma';
-import { TaskStatus } from '@prisma/client';
+import { TaskStatus, Prisma } from '@prisma/client';
 
 export async function fetchTaskList({
   departmentId,
@@ -7,24 +7,36 @@ export async function fetchTaskList({
   assigneeId,
   page = 1,
   pageSize = 20,
+  tzOffsetMinutes = 0,
 }: {
   departmentId?: string;
   status?: string;
   assigneeId?: string;
   page?: number;
   pageSize?: number;
+  tzOffsetMinutes?: number;
 }) {
-  const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE'];
-  const statusFilter: TaskStatus | undefined =
-    status && VALID_STATUSES.includes(status as TaskStatus)
-      ? (status as TaskStatus)
-      : undefined;
+  const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
 
-  const where = {
+  const where: Prisma.TaskWhereInput = {
     ...(departmentId && departmentId !== 'all' ? { departmentId } : {}),
-    ...(statusFilter ? { status: statusFilter } : {}),
     ...(assigneeId ? { assigneeId } : {}),
   };
+
+  if (status === 'OVERDUE') {
+    // Overdue = the due day has already passed (flips at the viewer's local
+    // midnight), and the task isn't finished or awaiting approval. These tasks
+    // still carry their real status (TODO / IN_PROGRESS), so we must filter by
+    // dueDate — filtering by a literal OVERDUE status returned nothing.
+    const now = new Date();
+    const todayLocal = new Date(now.getTime() - tzOffsetMinutes * 60000);
+    const todayStr = todayLocal.toISOString().split('T')[0];
+    const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
+    where.dueDate = { lt: todayStart };
+    where.status = { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] };
+  } else if (status && VALID_STATUSES.includes(status as TaskStatus)) {
+    where.status = status as TaskStatus;
+  }
 
   const select = {
     id:          true,

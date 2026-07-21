@@ -34,6 +34,8 @@ import conversationRoutes    from './routes/conversations.routes';
 import activityRoutes        from './routes/activity.routes';
 import searchRoutes          from './routes/search.routes';
 import flagsRoutes           from './routes/featureFlags.routes';
+import pushRoutes            from './routes/push.routes';
+import presenceRoutes        from './routes/presence.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 
 
@@ -135,6 +137,8 @@ app.use('/api/conversations', conversationRoutes);
 app.use('/api/activity',      activityRoutes);
 app.use('/api/search',        searchRoutes);
 app.use('/api/flags',         flagsRoutes);
+app.use('/api/push',          pushRoutes);
+app.use('/api/presence',      presenceRoutes);
 
 import http from 'http';
 // import { initSocket } from './socket';

@@ -340,6 +340,19 @@
    ANNOUNCEMENTS
 ───────────────────────────────────────────────────────────────────────────── */
 
+/* Responsive multi-column grid for announcement cards — 2 across on desktop,
+   collapsing to a single column on narrow screens. Replaces the old single
+   stacked column so the page uses the horizontal space. */
+.ann-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .ann-grid { grid-template-columns: 1fr; }
+}
+
 .ann-card {
   background: var(--bg-surface);
   border: 1px solid var(--accent);

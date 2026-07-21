@@ -93,6 +93,7 @@ model User {
   isActive     Boolean  @default(true)
   agreedToTerms Boolean @default(false)
   deletedAt    DateTime?
+  lastSeenAt   DateTime? // updated by a periodic client heartbeat — powers online / last-seen
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -124,6 +125,7 @@ model User {
   omEmailsSent            OmEmail[]        @relation("OmSentEmails")
   meetingsCreated         Meeting[]        @relation("MeetingCreator")
   meetingsInvited         MeetingInvitee[]
+  pushSubscriptions       PushSubscription[]
 
   @@map("users")
 }
@@ -347,6 +349,7 @@ model Conversation {
   participants String[] // userIds
   lastMessage Json?     // { content, senderId, createdAt }
   unreadCount Json?     // { [userId]: number }
+  readReceipts Json?    // { [userId]: ISO } — each participant's last-read time (read receipts)
   mutedBy     String[]
   deletedBy   String[]
   clearedBy   String[]
@@ -362,6 +365,7 @@ model Message {
   content        String?
   attachments    Json?        // [{ url, type, name }]
   replyTo        Json?        // { id, senderId, content }
+  reactions      Json?        // { [emoji]: userId[] } — persisted message reactions
   deleted        Boolean      @default(false)
   deletedFor     String[]
   createdAt      DateTime     @default(now())
@@ -635,5 +639,23 @@ model SystemSetting {
   value String
 
   @@map("system_settings")
+}
+
+// Web Push subscriptions — one row per browser/device a user has enabled push
+// on. `endpoint` is globally unique (it IS the push channel). Dead endpoints
+// are pruned automatically when the push service returns 404/410.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 

@@ -25,8 +25,10 @@
   min-width: 0;
 }
 .topbar__breadcrumb-parent {
-  font-size: 15px;
-  font-weight: 400;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--text-tertiary);
   white-space: nowrap;
   font-family: var(--font-sans);
@@ -35,16 +37,32 @@
   font-size: 14px;
   color: var(--text-tertiary);
   flex-shrink: 0;
+  opacity: 0.6;
 }
 .topbar__title {
-  font-size: 25px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.021em;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--font-sans);
   margin: 0;
+}
+/* Gradient accent bar before every page title — gives the header a designed,
+   branded feel consistently across all 50+ pages. Kept as an inline-block
+   pseudo-element (not flex) so long titles still truncate with an ellipsis. */
+.topbar__title::before {
+  content: '';
+  display: inline-block;
+  vertical-align: -0.12em;
+  width: 3px;
+  height: 0.92em;
+  margin-right: 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--accent), var(--accent-hover));
+  box-shadow: 0 0 0 3px var(--accent-muted);
 }
 
 /* ── Center: search ────────────────────────────────────── */

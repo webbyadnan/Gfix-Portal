@@ -8,6 +8,8 @@ import { useChat } from '../../context/SocketContext';
 import { useAuth } from '../../hooks/useAuth';
 import { GAvatar } from '../ui/GAvatar';
 import { useToast } from '../ui/Toast';
+import { presenceApi } from '../../api/presence';
+import { isOnlineFrom, lastSeenLabel } from '../../lib/presence';
 import './ConversationChat.css';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -80,10 +82,13 @@ interface BubbleProps {
   pending?: boolean;
   userId: string;
   mentionNames: Set<string>;
+  seen?: boolean;
+  onReact: (messageId: string, emoji: string) => void;
 }
-const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames }: BubbleProps) => {
+const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [reactions, setReactions] = useState<Record<string, string[]>>({});
+  // Reactions are persisted on the message itself (server-backed).
+  const reactions = (msg.reactions ?? {}) as Record<string, string[]>;
   const pickerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -103,14 +108,7 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
 
   const handleReact = (emoji: string) => {
     setPickerOpen(false);
-    setReactions(prev => {
-      const users = prev[emoji] ?? [];
-      const already = users.includes(userId);
-      return {
-        ...prev,
-        [emoji]: already ? users.filter(u => u !== userId) : [...users, userId],
-      };
-    });
+    onReact(msg.id, emoji);
   };
 
   const reactionEntries = Object.entries(reactions).filter(([, users]) => users.length > 0);
@@ -138,7 +136,11 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
         <div className="wc-meta">
           {msg.editedAt && <span className="wc-edited">edited</span>}
           <span className="wc-time">{fmtTime(msg.createdAt)}</span>
-          {isSelf && <span className="wc-tick">{pending ? '🕐' : '✓✓'}</span>}
+          {isSelf && (
+            <span className={`wc-tick${seen ? ' wc-tick--seen' : ''}`} title={pending ? 'Sending' : seen ? 'Seen' : 'Sent'}>
+              {pending ? '🕐' : seen ? '✓✓' : '✓'}
+            </span>
+          )}
         </div>
 
         {/* Reaction chips */}
@@ -295,6 +297,52 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
 
   const isDept = activeConv?.type === 'department';
   const otherUser = !isDept ? activeConv?.otherUsers?.[0] : undefined;
+
+  // Live presence for the open 1:1 chat — polled so the header's online /
+  // last-seen stays current without a socket connection.
+  const { data: livePresence } = useQuery({
+    queryKey: ['presence', otherUser?.id],
+    queryFn: () => presenceApi.get([otherUser!.id]).then((r) => r.data),
+    enabled: !!otherUser?.id && !isDept,
+    refetchInterval: 30_000,
+  });
+  const partnerLastSeen =
+    (otherUser?.id ? livePresence?.[otherUser.id] : null) ?? otherUser?.lastSeenAt ?? null;
+
+  // The DM partner's last-read time — a message I sent is "seen" once this is
+  // at or after that message's timestamp.
+  const partnerReadAt =
+    !isDept && otherUser?.id ? activeConv?.readReceipts?.[otherUser.id] ?? null : null;
+
+  // Toggle a reaction on a message — optimistic cache update + persisted API call.
+  const handleMsgReact = useCallback(async (messageId: string, emoji: string) => {
+    if (!convId) return;
+    const myId = user?.id ?? '';
+    qc.setQueryData(['conversation-messages', convId], (old: any) => {
+      if (!old?.data?.messages) return old;
+      return {
+        ...old,
+        data: {
+          ...old.data,
+          messages: old.data.messages.map((m: MessageData) => {
+            if (m.id !== messageId) return m;
+            const reactions: Record<string, string[]> = { ...(m.reactions ?? {}) };
+            const users = new Set(reactions[emoji] ?? []);
+            if (users.has(myId)) users.delete(myId);
+            else users.add(myId);
+            if (users.size === 0) delete reactions[emoji];
+            else reactions[emoji] = [...users];
+            return { ...m, reactions };
+          }),
+        },
+      };
+    });
+    try {
+      await conversationsApi.reactToMessage(convId, messageId, emoji);
+    } catch {
+      qc.invalidateQueries({ queryKey: ['conversation-messages', convId] });
+    }
+  }, [convId, user?.id, qc]);
 
   // Participants of the active conversation (for @mention suggestions + rendering).
   // Excludes me — I can't mention myself.
@@ -674,7 +722,10 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                 >
                   {dept
                     ? <div className="wc__dept-av" style={{ background: conv.department?.color ?? '#2563EB' }}><Users size={16} color="#fff" /></div>
-                    : <GAvatar size="sm" name={ou?.name ?? '?'} src={ou?.avatarUrl} />
+                    : <div className="wc__av-wrap">
+                        <GAvatar size="sm" name={ou?.name ?? '?'} src={ou?.avatarUrl} />
+                        {isOnlineFrom(ou?.lastSeenAt) && <span className="wc__online-dot" />}
+                      </div>
                   }
                   <div className="wc__conv-info">
                     <span className="wc__conv-name">
@@ -712,16 +763,19 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
               <button className="wc__back" onClick={() => nav(basePath)}><ArrowLeft size={18} /></button>
               {isDept
                 ? <div className="wc__dept-av wc__dept-av--sm" style={{ background: activeConv?.department?.color ?? '#2563EB' }}><Users size={14} color="#fff" /></div>
-                : <GAvatar size="sm" name={otherUser?.name ?? '?'} src={otherUser?.avatarUrl} />
+                : <div className="wc__av-wrap">
+                    <GAvatar size="sm" name={otherUser?.name ?? '?'} src={otherUser?.avatarUrl} />
+                    {isOnlineFrom(partnerLastSeen) && <span className="wc__online-dot" />}
+                  </div>
               }
               <div className="wc__header-info">
                 <span className="wc__header-name">
                   {isDept ? (activeConv?.department?.name ?? activeConv?.name ?? 'Group') : (otherUser?.name ?? 'Unknown')}
                 </span>
-                <span className="wc__header-sub">
+                <span className={`wc__header-sub${!isDept && isOnlineFrom(partnerLastSeen) ? ' wc__header-sub--online' : ''}`}>
                   {isDept
                     ? `${activeConv?.participants?.length ?? 0} members`
-                    : isTyping ? 'typing…' : ''}
+                    : isTyping ? 'typing…' : lastSeenLabel(partnerLastSeen)}
                 </span>
               </div>
               <button className="wc__icon-btn wc__icon-btn--danger" onClick={() => setConfirmClear(true)} title="Clear chat for me">
@@ -760,6 +814,11 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           pending={!!(msg as OptMsg)._tmp}
                           userId={user?.id ?? ''}
                           mentionNames={mentionNames}
+                          onReact={handleMsgReact}
+                          seen={
+                            !isDept && !!partnerReadAt &&
+                            new Date(partnerReadAt).getTime() >= new Date(msg.createdAt).getTime()
+                          }
                         />
                       ))}
                     </div>

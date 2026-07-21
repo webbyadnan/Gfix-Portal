@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useAuth } from './useAuth';
 import { useToast } from '../components/ui/Toast';
 import type { AppNotification } from '../api/notifications';
+import { isPushSupported, subscribeToPush } from '../lib/push';
 
 export function useBrowserNotifications() {
   const { token, user } = useAuth();
@@ -9,10 +10,14 @@ export function useBrowserNotifications() {
 
   useEffect(() => {
     if (!token || !user) return;
-    if (!('Notification' in window)) return;
+    if (!isPushSupported()) return;
 
-    if (Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => {});
+    // If the user has already granted permission, (re)register this device for
+    // web push silently — covers new logins / new devices. First-time opt-in is
+    // driven by the explicit "Enable notifications" button in the Topbar so the
+    // permission prompt fires from a real user gesture (required by Safari/iOS).
+    if (Notification.permission === 'granted') {
+      subscribeToPush().catch(() => {});
     }
   }, [token, user]);
 

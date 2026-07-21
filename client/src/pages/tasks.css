@@ -186,6 +186,26 @@
 .td-due { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
 .td-due--overdue { color: var(--danger); font-weight: 600; }
 
+/* Row delete button — muted by default, turns danger-red on hover. */
+.td-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: color 120ms, background 120ms, border-color 120ms;
+}
+.td-delete-btn:hover {
+  color: var(--danger);
+  background: var(--danger-muted);
+  border-color: var(--danger);
+}
+
 /* Points pill */
 .td-pts {
   display: inline-flex;

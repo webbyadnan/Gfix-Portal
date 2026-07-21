@@ -8,12 +8,13 @@ export interface Conversation {
   participants: string[];
   lastMessage: { content: string; senderId: string; createdAt: string } | null;
   unreadCount: Record<string, number>;
+  readReceipts?: Record<string, string> | null;
   mutedBy: string[];
   deletedBy: string[];
   clearedBy: string[];
   createdAt: string;
   updatedAt: string;
-  otherUsers: { id: string; name: string; avatarUrl: string | null; role: string }[];
+  otherUsers: { id: string; name: string; avatarUrl: string | null; role: string; lastSeenAt?: string | null }[];
   department: { id: string; name: string; color: string } | null;
 }
 
@@ -29,6 +30,7 @@ export interface MessageData {
   createdAt: string;
   editedAt?: string | null;
   mentions?: string[];
+  reactions?: Record<string, string[]> | null;
   sender: { id: string; name: string; avatarUrl: string | null } | null;
 }
 
@@ -68,6 +70,12 @@ export const conversationsApi = {
 
   editMessage: (id: string, messageId: string, content: string) =>
     apiClient.patch<MessageData>(`/api/conversations/${id}/messages/${messageId}`, { content }),
+
+  reactToMessage: (id: string, messageId: string, emoji: string) =>
+    apiClient.post<{ id: string; reactions: Record<string, string[]> | null }>(
+      `/api/conversations/${id}/messages/${messageId}/react`,
+      { emoji }
+    ),
 
   markRead: (id: string) =>
     apiClient.patch<{ success: boolean }>(`/api/conversations/${id}/read`),

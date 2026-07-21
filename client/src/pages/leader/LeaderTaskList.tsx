@@ -5,6 +5,7 @@ import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Penci
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leaderTasks';
+import { isTaskOverdue } from '../../lib/overdue';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -38,7 +39,7 @@ function formatDue(iso: string | null): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 function isOverdue(task: DeptTask): boolean {
-  return !!task.dueDate && task.status !== 'DONE' && new Date(task.dueDate) < new Date();
+  return isTaskOverdue(task.dueDate, task.status);
 }
 
 // ── Pagination ────────────────────────────────────────────────────────────────
@@ -163,7 +164,7 @@ export default function LeaderTaskList() {
             {/* List */}
             {view === 'list' && (
               <div className="tasks-table-wrap">
-                {isLoading && <TasksTableSkeleton rows={5} cols={6} />}
+                {isLoading && <TasksTableSkeleton rows={5} cols={7} />}
 
                 {isError && (
                   <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>
@@ -187,6 +188,7 @@ export default function LeaderTaskList() {
                         <th>Status</th>
                         <th>Due Date</th>
                         <th>Points</th>
+                        <th style={{ width: 44, textAlign: 'center' }}></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -205,6 +207,16 @@ export default function LeaderTaskList() {
                             <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
                             <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
                             <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
+                            <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                              <button
+                                className="td-delete-btn"
+                                title="Delete task"
+                                aria-label={`Delete task ${task.title}`}
+                                onClick={() => setDeletingTask(task)}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </td>
                           </tr>
                         );
                       })}

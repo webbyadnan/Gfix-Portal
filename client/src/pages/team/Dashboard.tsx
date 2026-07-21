@@ -8,6 +8,7 @@ import { tasksApi } from '../../api/tasks';
 import { teamProjectsApi } from '../../api/teamProjects';
 import { pointsApi } from '../../api/points';
 import type { Task } from '../../types';
+import { isTaskOverdue } from '../../lib/overdue';
 import ActivityFeed from '../../components/shared/ActivityFeed';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { TaskRowSkeleton, Skeleton } from '../../components/ui/Skeleton';
@@ -36,9 +37,7 @@ function formatDueDate(iso: string | null | undefined): string {
 }
 
 function isOverdue(task: Task): boolean {
-  if (task.status === 'DONE') return false;
-  if (!task.dueDate) return false;
-  return new Date(task.dueDate) < new Date();
+  return isTaskOverdue(task.dueDate, task.status);
 }
 
 // ── Task row ─────────────────────────────────────────────────────────────────

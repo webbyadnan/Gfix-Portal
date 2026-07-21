@@ -101,7 +101,7 @@ export default function AnnouncementsList() {
             {pinned.length > 0 && (
               <div>
                 <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', marginBottom: 10 }}>Pinned</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="ann-grid">
                   {pinned.map(ann => <AnnCard key={ann.id} ann={ann} userId={user?.id ?? ''} onClick={() => navigate(`${pathname.replace(/\/$/, '')}/${ann.id}`)} />)}
                 </div>
               </div>
@@ -109,7 +109,7 @@ export default function AnnouncementsList() {
 
             {/* Regular */}
             {regular.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="ann-grid" style={{ marginTop: pinned.length > 0 ? 16 : 0 }}>
                 {regular.map(ann => <AnnCard key={ann.id} ann={ann} userId={user?.id ?? ''} onClick={() => navigate(`${pathname.replace(/\/$/, '')}/${ann.id}`)} />)}
               </div>
             )}
