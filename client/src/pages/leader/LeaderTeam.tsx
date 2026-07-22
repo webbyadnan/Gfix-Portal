@@ -5,10 +5,11 @@ import { useNavigate } from 'react-router-dom';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { leaderTeamApi, type TeamMember } from '../../api/leaderTeam';
+import { departmentsApi } from '../../api/departments';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { useOpenDm } from '../../hooks/useOpenDm';
 import { useToast } from '../../components/ui/Toast';
-import { MessageSquare, UserPlus, Pencil, Trash2 } from 'lucide-react';
+import { MessageSquare, UserPlus, Pencil, Trash2, Users } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Badge } from '../../components/ui/badge';
@@ -63,6 +64,11 @@ export default function LeaderTeam() {
     queryKey: ['leader', 'team', 'members'],
     queryFn: leaderTeamApi.getMembers,
     staleTime: 30_000,
+  });
+
+  const { data: deptInfo } = useQuery({
+    queryKey: ['departments', 'my'],
+    queryFn: departmentsApi.getMyDepartment,
   });
 
   const inviteMutation = useAppMutation({
@@ -131,6 +137,18 @@ export default function LeaderTeam() {
               <UserPlus size={15} /> Invite Team Member
             </button>
           </div>
+
+          {deptInfo && deptInfo.departmentId && (
+            <div className="flex items-center gap-3 p-4 mb-6 rounded-lg border border-border bg-card">
+              <div className="flex items-center justify-center w-10 h-10 rounded-lg" style={{ background: 'var(--accent-muted)' }}>
+                <Users size={18} style={{ color: 'var(--accent)' }} />
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-foreground">{deptInfo.memberCount}</div>
+                <div className="text-xs text-muted-foreground">Total members in {deptInfo.departmentName ?? 'your department'}</div>
+              </div>
+            </div>
+          )}
 
           <Card className="border-border shadow-sm overflow-hidden bg-card text-card-foreground">
             {isLoading && <div className="p-6"><TableSkeleton /></div>}
