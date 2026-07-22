@@ -7,7 +7,7 @@ import { useAppMutation } from '../../hooks/useAppMutation';
 import { profileApi } from '../../api/profile';
 import { apiClient } from '../../api/client';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { InstallAppButton } from '../../components/pwa/InstallApp';
+import { InstallAppButton, EnableNotificationsButton } from '../../components/pwa/InstallApp';
 import '../tasks.css';
 import '../phase6.css';
 
@@ -139,8 +139,12 @@ export default function TeamProfile() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
                     Install GFix Portal for a full-screen app and push notifications that arrive even when it's closed.
+                    On iPhone you must install to the Home Screen first, then open it from the icon to enable notifications.
                   </p>
-                  <div><InstallAppButton /></div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <InstallAppButton />
+                    <EnableNotificationsButton />
+                  </div>
                 </div>
               </div>
             </div>
