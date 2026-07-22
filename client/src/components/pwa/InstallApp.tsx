@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Download, Share, Plus, X, Check, Smartphone } from 'lucide-react';
-import { useInstallPrompt } from '../../hooks/useInstallPrompt';
+import { Download, Share, Plus, X, Check, Smartphone, BellRing } from 'lucide-react';
+import { useInstallPrompt, isIOSDevice, isStandalonePWA } from '../../hooks/useInstallPrompt';
+import { isPushSupported, ensurePushSubscribed } from '../../lib/push';
 import { GModal } from '../ui/GModal';
 import { useToast } from '../ui/Toast';
 
@@ -64,6 +65,53 @@ export function InstallAppButton() {
       </button>
       <IOSInstructions open={iosOpen} onClose={() => setIosOpen(false)} />
     </>
+  );
+}
+
+// Prominent, always-findable "Enable Notifications" button for the Profile page.
+export function EnableNotificationsButton() {
+  const [perm, setPerm] = useState<NotificationPermission>(
+    typeof Notification !== 'undefined' ? Notification.permission : 'default'
+  );
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const iosNeedsInstall = isIOSDevice() && !isStandalonePWA();
+
+  if (perm === 'granted') {
+    return (
+      <button className="btn btn--ghost" disabled style={{ width: 'auto', gap: 8, opacity: 0.75 }}>
+        <BellRing size={15} /> Notifications on
+      </button>
+    );
+  }
+
+  const handleClick = async () => {
+    if (iosNeedsInstall) {
+      toast.info('On iPhone: add GFix to your Home Screen first (Share → Add to Home Screen), open it from the icon, then tap this again.');
+      return;
+    }
+    if (!isPushSupported()) {
+      toast.error("This browser can't receive push notifications.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { permission, subscribed } = await ensurePushSubscribed();
+      setPerm(permission);
+      if (permission === 'denied') toast.error('Notifications are blocked — enable them in your device settings.');
+      else if (subscribed) toast.success('Push notifications enabled on this device.');
+      else toast.error('Could not register for push. On iPhone, open the app from the Home-Screen icon.');
+    } catch (err: any) {
+      toast.error('Push setup failed: ' + (err?.message || 'unknown error'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button className="btn btn--primary" onClick={handleClick} disabled={busy} style={{ width: 'auto', gap: 8 }}>
+      <BellRing size={15} /> {busy ? 'Enabling…' : 'Enable Notifications'}
+    </button>
   );
 }
 
