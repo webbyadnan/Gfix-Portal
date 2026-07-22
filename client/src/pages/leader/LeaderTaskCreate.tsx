@@ -33,12 +33,13 @@ export default function LeaderTaskCreate() {
   const [title,       setTitle]       = useState('');
   const [description, setDescription] = useState('');
   const [dueDate,     setDueDate]     = useState('');
+  const [dueTime,     setDueTime]     = useState('');
   const [priority,    setPriority]    = useState<Priority>('MEDIUM');
   const [assigneeId,  setAssigneeId]  = useState('');
   const [saveError,   setSaveError]   = useState('');
   const [generating,  setGenerating]  = useState(false);
 
-  const resetForm = () => { setTitle(''); setDescription(''); setDueDate(''); setPriority('MEDIUM'); setAssigneeId(''); setSaveError(''); };
+  const resetForm = () => { setTitle(''); setDescription(''); setDueDate(''); setDueTime(''); setPriority('MEDIUM'); setAssigneeId(''); setSaveError(''); };
 
   // Apply AI-generated fields onto the form (never auto-saves).
   const handleAiApply = (fields: AppliedTaskFields) => {
@@ -47,7 +48,7 @@ export default function LeaderTaskCreate() {
     setDueDate(fields.dueDate);
   };
   // "Clear & manual" — wipe the AI-filled fields, keep the typed title.
-  const handleAiClear = () => { setDescription(''); setPriority('MEDIUM'); setDueDate(''); };
+  const handleAiClear = () => { setDescription(''); setPriority('MEDIUM'); setDueDate(''); setDueTime(''); };
 
   const { data: members } = useQuery({
     queryKey: ['leader', 'team', 'members'],
@@ -73,11 +74,19 @@ export default function LeaderTaskCreate() {
     setSaveError('');
     if (!title.trim()) { setSaveError('Title is required.'); toast.error('Title is required.'); return; }
     if (!dueDate) { setSaveError('Due date is required.'); toast.error('Due date is required.'); return; }
+    if (priority === 'URGENT' && !dueTime) { setSaveError('Time is required for urgent tasks.'); toast.error('Time is required for urgent tasks.'); return; }
+
+    // Urgent tasks carry an exact due time; convert the local date+time to an
+    // absolute timestamp so it's stored/displayed correctly across timezones.
+    const finalDueDate = (priority === 'URGENT' && dueTime)
+      ? new Date(`${dueDate}T${dueTime}`).toISOString()
+      : dueDate;
+
     // Fire the mutation and navigate immediately — the toast and the list
     // will catch up in the background.
     createMutation.mutate({
       title: title.trim(), description: description.trim() || undefined,
-      dueDate, points: 10, priority,
+      dueDate: finalDueDate, points: 10, priority,
       assigneeId: assigneeId || undefined,
     });
     resetForm();
@@ -158,8 +167,8 @@ export default function LeaderTaskCreate() {
                   </select>
                 </div>
 
-                <div className="task-create-form__row">
-                  <div className="w-full">
+                <div className="task-create-form__row" style={{ display: 'flex', gap: 12, alignItems: 'flex-end' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <GDatePicker
                       id="task-due"
                       label="Due Date"
@@ -168,6 +177,20 @@ export default function LeaderTaskCreate() {
                       required={true}
                     />
                   </div>
+                  {priority === 'URGENT' && (
+                    <div style={{ width: 150, flexShrink: 0 }}>
+                      <label htmlFor="task-due-time" className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1 block">
+                        Time <span className="text-red-400">*</span>
+                      </label>
+                      <input
+                        id="task-due-time"
+                        type="time"
+                        value={dueTime}
+                        onChange={(e) => setDueTime(e.target.value)}
+                        style={{ height: 40, width: '100%', padding: '0 10px', background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: '0.5rem', color: 'var(--text-primary)', fontSize: 13, fontFamily: 'var(--font-sans)', outline: 'none' }}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div>

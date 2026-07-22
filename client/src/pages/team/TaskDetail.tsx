@@ -12,6 +12,7 @@ import { useToast } from '../../components/ui/Toast';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { getApiErrorMessage } from '../../lib/apiError';
 import { tasksApi } from '../../api/tasks';
+import { formatTaskDue } from '../../lib/taskDates';
 import { taskCommentsApi } from '../../api/taskComments';
 import { taskAttachmentsApi } from '../../api/taskAttachments';
 import { useAuth } from '../../hooks/useAuth';
@@ -257,7 +258,7 @@ export default function TeamTaskDetail() {
                 <div className="task-card__meta-grid">
                   <div>
                     <div className="task-meta-item__label"><Clock size={11} /> Due date</div>
-                    <div className="task-meta-item__value">{formatDate(task.dueDate)}</div>
+                    <div className="task-meta-item__value">{formatTaskDue(task.dueDate)}</div>
                   </div>
                   <div>
                     <div className="task-meta-item__label">Priority</div>
