@@ -1,6 +1,8 @@
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AuthRequest } from '../middleware/auth';
+import { callGroq } from '../lib/groq';
+import { buildSystemPrompt } from '../lib/taskGeneratorPrompts';
 
 // ── Access control ──────────────────────────────────────────────────────────
 // Only Leaders, Operations Managers, and executives (CEO/MD) may generate tasks.
@@ -31,8 +33,28 @@ export type GenerateTaskResult = {
   deadline_days: number;
 };
 
+// The AI's JSON must match this shape exactly.
+const aiResponseSchema = z.object({
+  priority: z.enum(['Low', 'Medium', 'High']),
+  description: z.string().trim().min(1),
+  requirements: z.array(z.string().trim().min(1)).min(1),
+  deadline_days: z.number().int().positive().max(60),
+});
+
+// Call Groq once and parse+validate its JSON output.
+async function generateOnce(systemPrompt: string, title: string): Promise<GenerateTaskResult> {
+  const content = await callGroq(
+    [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: title },
+    ],
+    { temperature: 0.4, jsonMode: true },
+  );
+  const json = JSON.parse(content);
+  return aiResponseSchema.parse(json);
+}
+
 // ── POST /api/ai/tasks/generate ──────────────────────────────────────────────
-// Step 1: validate input + role, return a MOCK result. Groq wiring comes later.
 export async function generateTask(req: AuthRequest, res: Response): Promise<void> {
   try {
     const parsed = generateTaskSchema.safeParse(req.body);
@@ -41,24 +63,24 @@ export async function generateTask(req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    const { title } = parsed.data;
+    const { title, language } = parsed.data;
 
-    // TEMPORARY mock — replaced by the real Groq call in a later step.
-    const mock: GenerateTaskResult = {
-      priority: 'Medium',
-      description: `Mock generated description for "${title}". This will be replaced by AI output.`,
-      requirements: [
-        'Define the acceptance criteria',
-        'Implement the change',
-        'Test before submitting',
-      ],
-      deadline_days: 3,
-    };
+    // Context injection (assignee role + workload) is added in a later step.
+    const systemPrompt = buildSystemPrompt(language, { role: 'unknown', openTaskCount: 0 });
 
-    res.json(mock);
+    // Call the AI, retrying once on malformed JSON / validation failure.
+    let result: GenerateTaskResult;
+    try {
+      result = await generateOnce(systemPrompt, title);
+    } catch (firstErr) {
+      console.warn('[ai/generateTask] first attempt failed, retrying:', (firstErr as Error).message);
+      result = await generateOnce(systemPrompt, title);
+    }
+
+    res.json(result);
   } catch (err) {
     console.error('[ai/generateTask]', err);
-    // Never crash the form — surface a graceful, catchable error.
+    // Never crash the form — surface a graceful, catchable error (200 by design).
     res.status(200).json({ error: 'generation_failed' });
   }
 }
