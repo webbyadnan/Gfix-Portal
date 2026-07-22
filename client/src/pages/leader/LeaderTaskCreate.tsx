@@ -46,6 +46,8 @@ export default function LeaderTaskCreate() {
     setDescription(fields.descriptionHtml);
     setDueDate(fields.dueDate);
   };
+  // "Clear & manual" — wipe the AI-filled fields, keep the typed title.
+  const handleAiClear = () => { setDescription(''); setPriority('MEDIUM'); setDueDate(''); };
 
   const { data: members } = useQuery({
     queryKey: ['leader', 'team', 'members'],
@@ -108,8 +110,10 @@ export default function LeaderTaskCreate() {
                   title={title}
                   onTitleChange={setTitle}
                   assigneeId={assigneeId}
+                  currentDescription={description}
                   onGeneratingChange={setGenerating}
                   onApply={handleAiApply}
+                  onClear={handleAiClear}
                   disabled={createMutation.isPending}
                 />
 
