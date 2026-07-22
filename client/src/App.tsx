@@ -8,6 +8,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { RealtimeProvider } from './hooks/RealtimeProvider';
 import { ChatProvider } from './context/SocketContext';
 import CommandPalette from './components/layout/CommandPalette';
+import { InstallPromptPopup } from './components/pwa/InstallApp';
 import type { Role } from './types';
 import VersionChecker from './components/layout/VersionChecker';
 
@@ -223,6 +224,7 @@ export default function App() {
                 />
                 <Suspense fallback={<PageLoader />}>
                   <CommandPalette />
+                  <InstallPromptPopup />
                   <Routes>
               {/* Public */}
               <Route path="/login" element={<LoginPage />} />

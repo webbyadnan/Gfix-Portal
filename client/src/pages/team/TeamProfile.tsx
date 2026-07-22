@@ -7,6 +7,7 @@ import { useAppMutation } from '../../hooks/useAppMutation';
 import { profileApi } from '../../api/profile';
 import { apiClient } from '../../api/client';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { InstallAppButton } from '../../components/pwa/InstallApp';
 import '../tasks.css';
 import '../phase6.css';
 
@@ -129,6 +130,17 @@ export default function TeamProfile() {
                       </p>
                     </>
                   )}
+                </div>
+              </div>
+
+              {/* App / install */}
+              <div className="profile-card__section">
+                <div className="profile-card__section-title">App</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
+                    Install GFix Portal for a full-screen app and push notifications that arrive even when it's closed.
+                  </p>
+                  <div><InstallAppButton /></div>
                 </div>
               </div>
             </div>

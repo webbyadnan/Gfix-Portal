@@ -276,6 +276,11 @@ input, textarea, select { font-family: inherit; }
 .app-shell {
   display: flex;
   height: 100vh;
+  /* In an installed PWA the body is padded by the safe-area insets (notch /
+     home indicator), so the shell must subtract them or it overflows the
+     screen and the bottom of every page gets cut off. dvh handles mobile
+     browser chrome; on desktop the insets are 0 so this is just 100dvh. */
+  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow: hidden;
 }
 
@@ -654,7 +659,7 @@ body {
   .app-shell {
     flex-direction: row; /* sidebar becomes overlay drawer; not stacked */
     height: 100vh;
-    height: 100dvh;
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   .main-content {
     width: 100%;
@@ -680,4 +685,57 @@ body {
 /* Tiny phones */
 @media (max-width: 420px) {
   .page-area { padding: 12px 10px 80px; }
+}
+
+/* ── PWA install banner (one-time) ─────────────────────────── */
+.install-banner {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 9990;
+  width: min(440px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  animation: install-banner-in 260ms ease-out;
+}
+@keyframes install-banner-in {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+.install-banner__icon {
+  flex-shrink: 0;
+  width: 38px; height: 38px;
+  border-radius: 10px;
+  background: var(--accent-muted);
+  color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+}
+.install-banner__text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.install-banner__text strong { font-size: 13.5px; color: var(--text-primary); }
+.install-banner__text span { font-size: 11.5px; color: var(--text-tertiary); line-height: 1.4; }
+.install-banner__cta {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.install-banner__close {
+  flex-shrink: 0;
+  background: none; border: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
 }
