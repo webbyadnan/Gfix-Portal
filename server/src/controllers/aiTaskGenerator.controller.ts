@@ -1,6 +1,8 @@
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AuthRequest } from '../middleware/auth';
+import { prisma } from '../lib/prisma';
+import { TaskStatus } from '@prisma/client';
 import { callGroq } from '../lib/groq';
 import { buildSystemPrompt } from '../lib/taskGeneratorPrompts';
 
@@ -63,10 +65,26 @@ export async function generateTask(req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    const { title, language } = parsed.data;
+    const { title, language, assignee_id } = parsed.data;
 
-    // Context injection (assignee role + workload) is added in a later step.
-    const systemPrompt = buildSystemPrompt(language, { role: 'unknown', openTaskCount: 0 });
+    // Context injection — if an assignee is chosen, feed their role + current
+    // open-task load so the AI can size the deadline (overloaded => longer).
+    let role = 'unknown';
+    let openTaskCount = 0;
+    if (assignee_id) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: assignee_id },
+        select: { role: true },
+      });
+      if (assignee) {
+        role = assignee.role;
+        openTaskCount = await prisma.task.count({
+          where: { assigneeId: assignee_id, status: { notIn: [TaskStatus.DONE] } },
+        });
+      }
+    }
+
+    const systemPrompt = buildSystemPrompt(language, { role, openTaskCount });
 
     // Call the AI, retrying once on malformed JSON / validation failure.
     let result: GenerateTaskResult;
