@@ -29,12 +29,19 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 // Subscribe this device and send the subscription to the server. Assumes
-// permission is already granted. Returns false if unsupported / no SW yet.
+// permission is already granted. Throws on real errors so callers can surface
+// them (silent failure is what left iOS with zero subscriptions).
 export async function subscribeToPush(): Promise<boolean> {
   if (!isPushSupported() || !VAPID_PUBLIC_KEY) return false;
 
-  const reg = await navigator.serviceWorker.getRegistration();
-  if (!reg) return false; // SW not registered (e.g. dev) — nothing to subscribe to.
+  // Ensure a service worker is active before subscribing. On a freshly-installed
+  // iOS PWA the initial registration may not have happened yet, so register it
+  // here if needed, then wait until it's actually ready.
+  let reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) {
+    reg = await navigator.serviceWorker.register('/sw.js');
+  }
+  await navigator.serviceWorker.ready;
 
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
@@ -51,22 +58,20 @@ export async function subscribeToPush(): Promise<boolean> {
 }
 
 // Ask for permission (if not decided) and subscribe when granted.
-// Returns the resulting permission so callers can update UI.
-export async function ensurePushSubscribed(): Promise<NotificationPermission> {
-  if (!isPushSupported()) return 'denied';
+// Returns both the permission and whether a subscription was actually created,
+// so the UI can tell the truth instead of always saying "enabled".
+export async function ensurePushSubscribed(): Promise<{ permission: NotificationPermission; subscribed: boolean }> {
+  if (!isPushSupported()) return { permission: 'denied', subscribed: false };
 
   let permission = Notification.permission;
   if (permission === 'default') {
     permission = await Notification.requestPermission();
   }
+  let subscribed = false;
   if (permission === 'granted') {
-    try {
-      await subscribeToPush();
-    } catch (err) {
-      console.error('[push] subscribe failed:', err);
-    }
+    subscribed = await subscribeToPush(); // may throw — caller catches
   }
-  return permission;
+  return { permission, subscribed };
 }
 
 export async function unsubscribeFromPush(): Promise<void> {
