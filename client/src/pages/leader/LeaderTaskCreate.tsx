@@ -10,6 +10,8 @@ import { useToast } from '../../components/ui/Toast';
 import { leaderTaskDetailApi, type CreateTaskPayload, type Priority } from '../../api/leaderTaskDetail';
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
+import { AITaskGenerator } from '../../components/tasks/AITaskGenerator';
+import type { AppliedTaskFields } from '../../lib/ai/taskGenerator';
 
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import '../tasks.css';
@@ -34,8 +36,16 @@ export default function LeaderTaskCreate() {
   const [priority,    setPriority]    = useState<Priority>('MEDIUM');
   const [assigneeId,  setAssigneeId]  = useState('');
   const [saveError,   setSaveError]   = useState('');
+  const [generating,  setGenerating]  = useState(false);
 
   const resetForm = () => { setTitle(''); setDescription(''); setDueDate(''); setPriority('MEDIUM'); setAssigneeId(''); setSaveError(''); };
+
+  // Apply AI-generated fields onto the form (never auto-saves).
+  const handleAiApply = (fields: AppliedTaskFields) => {
+    setPriority(fields.priority as Priority);
+    setDescription(fields.descriptionHtml);
+    setDueDate(fields.dueDate);
+  };
 
   const { data: members } = useQuery({
     queryKey: ['leader', 'team', 'members'],
@@ -94,10 +104,14 @@ export default function LeaderTaskCreate() {
             <form onSubmit={handleCreate}>
               <div className="task-create-form">
 
-                <div>
-                  <label className="task-create-form__label" htmlFor="task-title">Title</label>
-                  <input id="task-title" type="text" placeholder="Task title" value={title} onChange={(e) => setTitle(e.target.value)} required />
-                </div>
+                <AITaskGenerator
+                  title={title}
+                  onTitleChange={setTitle}
+                  assigneeId={assigneeId}
+                  onGeneratingChange={setGenerating}
+                  onApply={handleAiApply}
+                  disabled={createMutation.isPending}
+                />
 
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -115,7 +129,16 @@ export default function LeaderTaskCreate() {
                       Use template
                     </button>
                   </div>
-                  <RichTextEditor content={description} onChange={setDescription} placeholder="Optional details about this task — or click 'Use template'" disabled={createMutation.isPending} />
+                  {generating ? (
+                    <div className="ai-field-skeleton">
+                      <div className="ai-field-skeleton__bar" style={{ width: '90%' }} />
+                      <div className="ai-field-skeleton__bar" style={{ width: '78%' }} />
+                      <div className="ai-field-skeleton__bar" style={{ width: '85%' }} />
+                      <div className="ai-field-skeleton__bar" style={{ width: '55%' }} />
+                    </div>
+                  ) : (
+                    <RichTextEditor content={description} onChange={setDescription} placeholder="Optional details about this task — or click 'Use template'" disabled={createMutation.isPending} />
+                  )}
                 </div>
 
                 <div>

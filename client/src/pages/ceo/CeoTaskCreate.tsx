@@ -11,6 +11,8 @@ import { ceoTasksApi, type CreateCeoTaskPayload } from '../../api/ceoTasks';
 import { ceoProjectsApi } from '../../api/ceoProjects';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
+import { AITaskGenerator } from '../../components/tasks/AITaskGenerator';
+import type { AppliedTaskFields } from '../../lib/ai/taskGenerator';
 
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import '../tasks.css';
@@ -38,6 +40,14 @@ export default function CeoTaskCreate() {
   const [assigneeId,   setAssigneeId]   = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [saveError,    setSaveError]    = useState('');
+  const [generating,   setGenerating]   = useState(false);
+
+  // Apply AI-generated fields onto the form (never auto-saves).
+  const handleAiApply = (fields: AppliedTaskFields) => {
+    setPriority(fields.priority as Priority);
+    setDescription(fields.descriptionHtml);
+    setDueDate(fields.dueDate);
+  };
 
   const resetForm = () => {
     setTitle('');
@@ -130,17 +140,14 @@ export default function CeoTaskCreate() {
             {/* Form */}
             <form onSubmit={handleCreate}>
               <div className="task-create-form">
-                <div>
-                  <label className="task-create-form__label" htmlFor="task-title">Title</label>
-                  <input
-                    id="task-title"
-                    type="text"
-                    placeholder="Task title"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    required
-                  />
-                </div>
+                <AITaskGenerator
+                  title={title}
+                  onTitleChange={setTitle}
+                  assigneeId={assigneeId}
+                  onGeneratingChange={setGenerating}
+                  onApply={handleAiApply}
+                  disabled={createMutation.isPending}
+                />
 
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -158,12 +165,21 @@ export default function CeoTaskCreate() {
                       Use template
                     </button>
                   </div>
-                  <RichTextEditor
-                    content={description}
-                    onChange={setDescription}
-                    placeholder="Optional details about this task — or click 'Use template'"
-                    disabled={createMutation.isPending}
-                  />
+                  {generating ? (
+                    <div className="ai-field-skeleton">
+                      <div className="ai-field-skeleton__bar" style={{ width: '90%' }} />
+                      <div className="ai-field-skeleton__bar" style={{ width: '78%' }} />
+                      <div className="ai-field-skeleton__bar" style={{ width: '85%' }} />
+                      <div className="ai-field-skeleton__bar" style={{ width: '55%' }} />
+                    </div>
+                  ) : (
+                    <RichTextEditor
+                      content={description}
+                      onChange={setDescription}
+                      placeholder="Optional details about this task — or click 'Use template'"
+                      disabled={createMutation.isPending}
+                    />
+                  )}
                 </div>
 
                 <div className="task-create-form__row">
