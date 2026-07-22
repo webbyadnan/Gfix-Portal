@@ -153,6 +153,7 @@ export function AiAssistant({ taskId }: AiAssistantProps) {
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [asking, setAsking] = useState(false);
+  const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
 
   // Auto-fetch summary when opened
   const { data: summaryData, isLoading: loadingSummary, error: summaryError, refetch: refetchSummary } = useQuery({
@@ -215,8 +216,16 @@ export function AiAssistant({ taskId }: AiAssistantProps) {
                   Failed to generate summary. Please try again.
                 </div>
               ) : summaryData?.summary ? (
-                <div className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                  {renderMarkdown(summaryData.summary)}
+                <div className="flex flex-col items-center">
+                  <div className={`text-sm leading-relaxed text-slate-700 dark:text-slate-300 w-full ${!isSummaryExpanded ? 'ai-summary-content--collapsed' : ''}`}>
+                    {renderMarkdown(summaryData.summary)}
+                  </div>
+                  <button 
+                    onClick={() => setIsSummaryExpanded(!isSummaryExpanded)}
+                    className="mt-3 text-xs font-medium text-[#ff8a3d] hover:text-[#ea580c] dark:hover:text-[#ff8a3d] transition-colors focus:outline-none flex flex-col items-center gap-0.5"
+                  >
+                    <span>{isSummaryExpanded ? 'Show Less' : 'Show More'}</span>
+                  </button>
                 </div>
               ) : (
                 <div className="text-slate-500 italic text-sm">No summary available.</div>

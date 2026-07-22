@@ -235,3 +235,27 @@
     transform: translateY(0);
   }
 }
+
+.ai-summary-content--collapsed {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Optional: Fading effect at the bottom for collapsed text */
+.ai-summary-content--collapsed::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 24px;
+  background: linear-gradient(to top, rgba(20, 20, 30, 0.9), transparent);
+  pointer-events: none;
+}
+
+:root:not(.dark) .ai-summary-content--collapsed::after {
+  background: linear-gradient(to top, rgba(255, 255, 255, 0.95), transparent);
+}

@@ -398,7 +398,7 @@ export default function App() {
 
               {/* Shared */}
               <Route path="/leaderboard" element={
-                <RequireAuth><Leaderboard /></RequireAuth>
+                <RequireAuth roles={['CEO', 'MD']}><Leaderboard /></RequireAuth>
               } />
               <Route path="/notifications" element={
                 <RequireAuth><NotificationsPage /></RequireAuth>

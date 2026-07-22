@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import Sidebar from '../../components/layout/Sidebar';
@@ -38,13 +38,14 @@ const STATUS_PRIORITY: Record<string, number> = {
 
 export default function CeoTasks() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const qc = useQueryClient();
-  const [filterStatus, setFilterStatus] = useState<StatusFilter>('ALL');
-  const [filterDept, setFilterDept]     = useState('all');
-  const [filterAssignee, setFilterAssignee] = useState('all');
-  const [page, setPage]                 = useState(1);
-  const [view, setView]                 = useState<'list' | 'kanban'>('list');
+  const filterStatus = (searchParams.get('status') as StatusFilter) || 'ALL';
+  const filterDept = searchParams.get('dept') || 'all';
+  const filterAssignee = searchParams.get('assignee') || 'all';
+  const page = parseInt(searchParams.get('page') || '1', 10);
+  const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
   // Task pending deletion — drives the confirmation dialog.
   const [deleteTarget, setDeleteTarget] = useState<CeoTaskItem | null>(null);
 
@@ -76,9 +77,28 @@ export default function CeoTasks() {
     placeholderData: (prev) => prev,
   });
 
-  function handleStatusClick(s: StatusFilter) { setFilterStatus(s); setPage(1); }
-  function handleDeptChange(d: string) { setFilterDept(d); setFilterAssignee('all'); setPage(1); }
-  function handleAssigneeChange(a: string) { setFilterAssignee(a); setPage(1); }
+  function handleStatusClick(s: StatusFilter) { 
+    setSearchParams(prev => { prev.set('status', s); prev.set('page', '1'); return prev; }); 
+  }
+  function handleDeptChange(d: string) { 
+    setSearchParams(prev => { prev.set('dept', d); prev.set('assignee', 'all'); prev.set('page', '1'); return prev; }); 
+  }
+  function handleAssigneeChange(a: string) { 
+    setSearchParams(prev => { prev.set('assignee', a); prev.set('page', '1'); return prev; }); 
+  }
+  const setPage = (newPage: number | ((p: number) => number)) => {
+    setSearchParams(prev => {
+      const p = typeof newPage === 'function' ? newPage(page) : newPage;
+      prev.set('page', p.toString());
+      return prev;
+    });
+  };
+  const setView = (newView: 'list' | 'kanban') => {
+    setSearchParams(prev => {
+      prev.set('view', newView);
+      return prev;
+    });
+  };
 
   const tasks = tasksResp?.data ?? [];
   const total = tasksResp?.total ?? 0;

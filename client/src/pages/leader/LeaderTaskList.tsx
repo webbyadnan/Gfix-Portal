@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
@@ -61,11 +61,12 @@ function Pagination({ page, total, onPrev, onNext }: { page: number; total: numb
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function LeaderTaskList() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
-  const [activeStatus, setActiveStatus] = useState('');
-  const [assignee, setAssignee] = useState('all');
-  const [page, setPage]   = useState(1);
-  const [view, setView]   = useState<'list' | 'kanban'>('list');
+  const activeStatus = searchParams.get('status') || '';
+  const assignee = searchParams.get('assignee') || 'all';
+  const page = parseInt(searchParams.get('page') || '1', 10);
+  const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
   const [deletingTask, setDeletingTask] = useState<DeptTask | null>(null);
 
   const deleteMutation = useAppMutation({
@@ -91,8 +92,33 @@ export default function LeaderTaskList() {
 
   const completedCount = data?.completedCount;
 
-  function handleTabChange(val: string) { setActiveStatus(val); setPage(1); }
-  function handleAssigneeChange(val: string) { setAssignee(val); setPage(1); }
+  function handleTabChange(val: string) { 
+    setSearchParams(prev => {
+      prev.set('status', val);
+      prev.set('page', '1');
+      return prev;
+    });
+  }
+  function handleAssigneeChange(val: string) { 
+    setSearchParams(prev => {
+      prev.set('assignee', val);
+      prev.set('page', '1');
+      return prev;
+    });
+  }
+  const setPage = (newPage: number | ((p: number) => number)) => {
+    setSearchParams(prev => {
+      const p = typeof newPage === 'function' ? newPage(page) : newPage;
+      prev.set('page', p.toString());
+      return prev;
+    });
+  };
+  const setView = (newView: 'list' | 'kanban') => {
+    setSearchParams(prev => {
+      prev.set('view', newView);
+      return prev;
+    });
+  };
 
   // Optimistic — card moves instantly; API in background; rollback on error.
   const handleTaskMove = async (taskId: string, newStatus: TaskStatus) => {
