@@ -4,6 +4,7 @@ import { CalendarClock, CalendarCheck2, Users, MailPlus, BellPlus, ArrowRight, V
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { omApi } from '../../api/om';
+import { departmentsApi } from '../../api/departments';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
 import { GEmptyState } from '../../components/ui/GEmptyState';
@@ -60,6 +61,11 @@ export default function OmDashboard() {
     queryFn: omApi.getDashboard,
     staleTime: 60_000,
     refetchInterval: 120_000,
+  });
+
+  const { data: deptInfo } = useQuery({
+    queryKey: ['departments', 'my'],
+    queryFn: departmentsApi.getMyDepartment,
   });
 
   return (
@@ -126,6 +132,16 @@ export default function OmDashboard() {
                     color="var(--success)"
                     glow="var(--success-muted)"
                   />
+                  {deptInfo && deptInfo.departmentId && (
+                    <StatCard
+                      label="Department Members"
+                      value={deptInfo.memberCount}
+                      meta={deptInfo.departmentName ?? 'your department'}
+                      icon={Users}
+                      color="var(--accent)"
+                      glow="var(--accent-muted)"
+                    />
+                  )}
                 </div>
 
                 {/* Two-column: pending leaves + upcoming meetings */}

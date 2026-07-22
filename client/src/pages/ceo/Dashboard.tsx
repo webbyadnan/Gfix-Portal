@@ -65,7 +65,7 @@ export default function CeoDashboard() {
             {/* Loading */}
             {isLoading && (
               <>
-                <StatCardSkeleton count={3} />
+                <StatCardSkeleton count={4} />
                 <DeptCardSkeleton count={4} />
               </>
             )}
@@ -100,6 +100,13 @@ export default function CeoDashboard() {
                     icon={Users}
                     color="var(--warning)"
                     glowColor="var(--warning-muted)"
+                  />
+                  <StatCard
+                    label="Total Members"
+                    value={data.departments.reduce((sum, d) => sum + d.memberCount, 0)}
+                    icon={Users}
+                    color="var(--accent)"
+                    glowColor="var(--accent-muted)"
                   />
                 </div>
 

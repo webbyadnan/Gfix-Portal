@@ -1,12 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckSquare, Trophy, Clock, ArrowRight, Sparkles } from 'lucide-react';
+import { CheckSquare, Trophy, Clock, ArrowRight, Sparkles, Users } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAuth } from '../../hooks/useAuth';
 import { tasksApi } from '../../api/tasks';
 import { teamProjectsApi } from '../../api/teamProjects';
 import { pointsApi } from '../../api/points';
+import { departmentsApi } from '../../api/departments';
 import type { Task } from '../../types';
 import { isTaskOverdue } from '../../lib/overdue';
 import ActivityFeed from '../../components/shared/ActivityFeed';
@@ -112,6 +113,11 @@ export default function TeamDashboard() {
     staleTime: 5 * 60_000,
   });
 
+  const { data: deptInfo } = useQuery({
+    queryKey: ['departments', 'my'],
+    queryFn: departmentsApi.getMyDepartment,
+  });
+
   const top3Projects = projects.slice(0, 3);
 
   const overdueCount = tasks.filter(isOverdue).length;
@@ -166,6 +172,16 @@ export default function TeamDashboard() {
                 color="var(--warning)"
                 glowColor="var(--warning-muted)"
               />
+              {deptInfo && deptInfo.departmentId && (
+                <StatCard
+                  label="Department Members"
+                  value={deptInfo.memberCount}
+                  meta={deptInfo.departmentName ?? 'your department'}
+                  icon={Users}
+                  color="var(--accent)"
+                  glowColor="var(--accent-muted)"
+                />
+              )}
             </div>
 
             {/* My Projects widget */}

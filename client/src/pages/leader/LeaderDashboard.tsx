@@ -168,7 +168,7 @@ export default function LeaderDashboard() {
                   <StatCard
                     label="Team Members"
                     value={data.totalMembers}
-                    meta="active in your department"
+                    meta={`${data.totalMembers} in ${data.departmentName}`}
                     icon={Users}
                     color="var(--accent)"
                     glow="var(--accent-muted)"
