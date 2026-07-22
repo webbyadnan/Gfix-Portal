@@ -5,6 +5,7 @@ import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Penci
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leaderTasks';
+import { leaderTeamApi } from '../../api/leaderTeam';
 import { isTaskOverdue } from '../../lib/overdue';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
@@ -62,6 +63,7 @@ export default function LeaderTaskList() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [activeStatus, setActiveStatus] = useState('');
+  const [assignee, setAssignee] = useState('all');
   const [page, setPage]   = useState(1);
   const [view, setView]   = useState<'list' | 'kanban'>('list');
   const [deletingTask, setDeletingTask] = useState<DeptTask | null>(null);
@@ -75,13 +77,22 @@ export default function LeaderTaskList() {
     },
   });
 
+  const { data: members } = useQuery({
+    queryKey: ['leader', 'team', 'members'],
+    queryFn: leaderTeamApi.getMembers,
+    staleTime: 60_000,
+  });
+
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['leader', 'tasks', activeStatus, page],
-    queryFn: () => leaderTasksApi.getDeptTasks({ status: activeStatus || undefined, page, pageSize: PAGE_SIZE }),
+    queryKey: ['leader', 'tasks', activeStatus, assignee, page],
+    queryFn: () => leaderTasksApi.getDeptTasks({ status: activeStatus || undefined, assigneeId: assignee, page, pageSize: PAGE_SIZE }),
     staleTime: 30_000,
   });
 
+  const completedCount = data?.completedCount;
+
   function handleTabChange(val: string) { setActiveStatus(val); setPage(1); }
+  function handleAssigneeChange(val: string) { setAssignee(val); setPage(1); }
 
   // Optimistic — card moves instantly; API in background; rollback on error.
   const handleTaskMove = async (taskId: string, newStatus: TaskStatus) => {
@@ -126,9 +137,21 @@ export default function LeaderTaskList() {
             <div className="tasks-page__header">
               <div className="tasks-page__title-block">
                 <h1 className="tasks-page__title">Department Tasks</h1>
-                <p className="tasks-page__count">All tasks across your team</p>
+                <p className="tasks-page__count">
+                  {assignee !== 'all'
+                    ? <>{members?.find(m => m.id === assignee)?.name ?? 'Member'}'s tasks{completedCount !== undefined && <> · <strong style={{ color: '#22c55e' }}>{completedCount} completed</strong></>}</>
+                    : 'All tasks across your team'}
+                </p>
               </div>
-              <div className="tasks-page__actions">
+              <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <select
+                  style={{ height: 32, padding: '0 28px 0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer', appearance: 'none' }}
+                  value={assignee}
+                  onChange={(e) => handleAssigneeChange(e.target.value)}
+                >
+                  <option value="all">All Members</option>
+                  {members?.filter(m => !m.isPending).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
                 <button className="tasks-btn tasks-btn--primary" onClick={() => navigate('/leader/tasks/new')}>
                   <Plus size={15} /> Create Task
                 </button>

@@ -9,6 +9,7 @@ import { GModal } from '../../components/ui/GModal';
 import { ceoTasksApi, type CeoTaskItem } from '../../api/ceoTasks';
 import { isTaskOverdue } from '../../lib/overdue';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
+import { ceoPeopleApi } from '../../api/ceoPeople';
 import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -41,6 +42,7 @@ export default function CeoTasks() {
   const qc = useQueryClient();
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('ALL');
   const [filterDept, setFilterDept]     = useState('all');
+  const [filterAssignee, setFilterAssignee] = useState('all');
   const [page, setPage]                 = useState(1);
   const [view, setView]                 = useState<'list' | 'kanban'>('list');
   // Task pending deletion — drives the confirmation dialog.
@@ -63,17 +65,24 @@ export default function CeoTasks() {
     queryFn: ceoDepartmentsApi.getDepartments,
   });
 
+  const { data: people } = useQuery({
+    queryKey: ['ceo', 'people', filterDept],
+    queryFn: () => ceoPeopleApi.getPeople(filterDept),
+  });
+
   const { data: tasksResp, isLoading, error } = useQuery({
-    queryKey: ['ceo', 'tasks', filterStatus, filterDept, page],
-    queryFn: () => ceoTasksApi.getTasks({ status: filterStatus, departmentId: filterDept, page, pageSize: PAGE_SIZE }),
+    queryKey: ['ceo', 'tasks', filterStatus, filterDept, filterAssignee, page],
+    queryFn: () => ceoTasksApi.getTasks({ status: filterStatus, departmentId: filterDept, assigneeId: filterAssignee, page, pageSize: PAGE_SIZE }),
     placeholderData: (prev) => prev,
   });
 
   function handleStatusClick(s: StatusFilter) { setFilterStatus(s); setPage(1); }
-  function handleDeptChange(d: string) { setFilterDept(d); setPage(1); }
+  function handleDeptChange(d: string) { setFilterDept(d); setFilterAssignee('all'); setPage(1); }
+  function handleAssigneeChange(a: string) { setFilterAssignee(a); setPage(1); }
 
   const tasks = tasksResp?.data ?? [];
   const total = tasksResp?.total ?? 0;
+  const completedCount = tasksResp?.completedCount;
 
   const sortedTasks = useMemo(() => {
     return [...tasks].sort((a, b) => {
@@ -95,7 +104,11 @@ export default function CeoTasks() {
             <div className="tasks-page__header">
               <div className="tasks-page__title-block">
                 <h1 className="tasks-page__title">All Tasks</h1>
-                <p className="tasks-page__count">Org-wide task overview across all departments</p>
+                <p className="tasks-page__count">
+                  {filterAssignee !== 'all'
+                    ? <>{people?.find(u => u.id === filterAssignee)?.name ?? 'User'}'s tasks{completedCount !== undefined && <> · <strong style={{ color: '#22c55e' }}>{completedCount} completed</strong></>}</>
+                    : 'Org-wide task overview across all departments'}
+                </p>
               </div>
               <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 {/* Dept filter */}
@@ -106,6 +119,16 @@ export default function CeoTasks() {
                 >
                   <option value="all">All Departments</option>
                   {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+
+                {/* Assignee (user) filter */}
+                <select
+                  style={{ height: 32, padding: '0 28px 0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer', appearance: 'none' }}
+                  value={filterAssignee}
+                  onChange={(e) => handleAssigneeChange(e.target.value)}
+                >
+                  <option value="all">All Users</option>
+                  {people?.filter(u => u.status === 'ACTIVE').map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
                 </select>
 
                 <button

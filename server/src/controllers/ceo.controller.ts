@@ -705,18 +705,29 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
     const pageSize = Math.max(1, parseInt(req.query.pageSize as string) || 20);
     const status   = req.query.status as string | undefined;
     const departmentId = req.query.departmentId as string | undefined;
+    const assigneeId = req.query.assigneeId as string | undefined;
 
     const tzOffsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
 
     const result = await fetchTaskList({
       departmentId,
       status,
+      assigneeId,
       page,
       pageSize,
       tzOffsetMinutes,
     });
 
-    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize });
+    // When filtering by a specific user, also report how many tasks they've
+    // completed (all-time) so the UI can show "X completed".
+    let completedCount: number | undefined;
+    if (assigneeId) {
+      completedCount = await prisma.task.count({
+        where: { assigneeId, status: TaskStatus.DONE },
+      });
+    }
+
+    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize, completedCount });
   } catch (err) {
     console.error('[ceo/getTasks]', err);
     res.status(500).json({ message: 'Internal server error' });

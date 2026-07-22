@@ -21,17 +21,20 @@ export interface DeptTasksResponse {
   total: number;
   page: number;
   pageSize: number;
+  completedCount?: number;
 }
 
 export const leaderTasksApi = {
   getDeptTasks: async (params: {
     status?: string;
+    assigneeId?: string;
     page?: number;
     pageSize?: number;
   }): Promise<DeptTasksResponse> => {
     const { data } = await apiClient.get<DeptTasksResponse>('/api/leader/tasks', {
       params: {
         ...(params.status   ? { status:   params.status   } : {}),
+        ...(params.assigneeId && params.assigneeId !== 'all' ? { assigneeId: params.assigneeId } : {}),
         ...(params.page     ? { page:     params.page     } : {}),
         ...(params.pageSize ? { pageSize: params.pageSize } : {}),
       },

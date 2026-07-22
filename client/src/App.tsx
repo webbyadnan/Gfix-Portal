@@ -69,6 +69,7 @@ const ProjectTaskDetailPage = lazy(() => import('./pages/team/ProjectTaskDetailP
 // Shared Pages
 const MyMeetings = lazy(() => import('./pages/meetings/MyMeetings'));
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 
 // OM Pages
 const OmDashboard = lazy(() => import('./pages/om/OmDashboard'));
@@ -394,6 +395,9 @@ export default function App() {
               {/* More Team routes added per page sprint */}
 
               {/* Shared */}
+              <Route path="/leaderboard" element={
+                <RequireAuth><Leaderboard /></RequireAuth>
+              } />
               <Route path="/notifications" element={
                 <RequireAuth><NotificationsPage /></RequireAuth>
               } />

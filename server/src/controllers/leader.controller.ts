@@ -242,7 +242,15 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
       tzOffsetMinutes,
     });
 
-    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize });
+    // "X completed" for the selected member (scoped to this leader's department).
+    let completedCount: number | undefined;
+    if (assigneeId) {
+      completedCount = await prisma.task.count({
+        where: { assigneeId, departmentId: leader.departmentId, status: 'DONE' },
+      });
+    }
+
+    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize, completedCount });
   } catch (err) {
     console.error('[leader/getDeptTasks]', err);
     res.status(500).json({ message: 'Internal server error' });
