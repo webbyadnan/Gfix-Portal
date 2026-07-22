@@ -39,7 +39,37 @@ no explanation:
   "deadline_days": number
 }`;
 
+// Urdu variant. priority enum values (Low/Medium/High) stay English — they map
+// to existing DB values. Only description + requirements are generated in Urdu.
+const SYSTEM_PROMPT_UR = (ctx: PromptContext) => `آپ GFix Digital کے لیے ٹاسک جنریٹر ہیں، جو ایک پاکستانی ڈیجیٹل ایجنسی ہے۔
+ٹاسک کے عنوان کی بنیاد پر، JSON فارمیٹ میں تفصیلات تیار کریں۔
+
+قواعد:
+- priority: عنوان سے اندازہ لگائیں۔
+  * "bug"، "fix"، "urgent"، "فوری" => "High"
+  * "feature"، "نیا"، "بنائیں"، "redesign" => "Medium"
+  * "polish"، "چھوٹا"، "معمولی" => "Low"
+  * غیر واضح ہو تو "Medium"
+- description: 2-3 واضح جملے اردو میں لکھیں۔ مخصوص، عملی، بلا وجہ الفاظ کے۔
+- requirements: 3-5 عملی نکات اردو میں۔ ہر ایک فعل سے شروع ہو۔
+- deadline_days: کام کے دنوں کی تعداد (integer)۔
+  * چھوٹا کام: 1-2
+  * درمیانہ کام: 3-5
+  * بڑا کام: 7-10
+
+Context:
+- Assignee کا کردار: ${ctx.role}
+- کھلے ٹاسکس کی تعداد: ${ctx.openTaskCount}
+- 5 سے زیادہ کھلے ٹاسکس ہوں تو deadline میں 1-2 دن اضافہ کریں۔
+
+صرف اس schema کے مطابق valid JSON دیں۔ کوئی markdown یا وضاحت نہیں:
+{
+  "priority": "Low" | "Medium" | "High",
+  "description": "...",
+  "requirements": ["...", "...", "..."],
+  "deadline_days": number
+}`;
+
 export function buildSystemPrompt(language: 'en' | 'ur', ctx: PromptContext): string {
-  // Urdu variant is added in a later step; default to English for now.
-  return SYSTEM_PROMPT_EN(ctx);
+  return language === 'ur' ? SYSTEM_PROMPT_UR(ctx) : SYSTEM_PROMPT_EN(ctx);
 }
