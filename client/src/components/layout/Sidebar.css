@@ -421,14 +421,18 @@
     align-items: center;
     justify-content: center;
     position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 15;
-    width: 48px;
-    height: 56px;
+    /* Offset by the safe-area inset so it clears the Dynamic Island / notch —
+       otherwise it sits under the status bar and can't be tapped. */
+    top: env(safe-area-inset-top);
+    left: env(safe-area-inset-left);
+    z-index: 60;
+    width: 52px;
+    height: 52px;
     background: var(--bg-base);
     border: none;
     border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-bottom-right-radius: var(--radius-md);
     color: var(--text-secondary);
     cursor: pointer;
   }
