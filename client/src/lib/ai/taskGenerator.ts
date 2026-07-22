@@ -41,9 +41,11 @@ export function buildTaskFromAI(r: GeneratedTask): AppliedTaskFields {
   const priority = PRIORITY_MAP[r.priority] ?? 'MEDIUM';
   const dueDate = new Date(Date.now() + r.deadline_days * 86400000).toISOString().slice(0, 10);
 
-  const requirements = r.requirements.map((x) => `<li>${escapeHtml(x)}</li>`).join('');
+  // dir="auto" so Urdu content renders right-to-left when the task is later
+  // viewed (outside the editor), while English stays left-to-right.
+  const requirements = r.requirements.map((x) => `<li dir="auto">${escapeHtml(x)}</li>`).join('');
   const descriptionHtml =
-    `<p>${escapeHtml(r.description)}</p>` +
+    `<p dir="auto">${escapeHtml(r.description)}</p>` +
     `<h3>Requirements</h3><ul>${requirements}</ul>` +
     SUBMISSION_HTML;
 

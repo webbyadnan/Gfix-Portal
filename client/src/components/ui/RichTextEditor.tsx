@@ -226,7 +226,9 @@ export function RichTextEditor({ content, onChange, placeholder = 'Write somethi
       onChange(html);
     },
     editorProps: {
-      attributes: { class: 'tiptap-editor-content' },
+      // dir="auto" makes each paragraph's direction follow its content, so
+      // Urdu/Arabic text renders right-to-left while English stays left-to-right.
+      attributes: { class: 'tiptap-editor-content', dir: 'auto' },
     },
   });
 

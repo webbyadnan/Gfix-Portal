@@ -42,7 +42,7 @@
   --warning-muted:    rgba(217,119,6,0.10);
 
   /* Typography */
-  --font-sans:        'Inter', system-ui, sans-serif;
+  --font-sans:        'Inter', system-ui, 'Noto Nastaliq Urdu', sans-serif;
   --font-mono:        'JetBrains Mono', 'Fira Code', monospace;
 
   /* Border radius */
