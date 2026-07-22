@@ -68,10 +68,19 @@ export default function Topbar({ title, parent }: TopbarProps) {
       toast.info('On iPhone: tap Share → "Add to Home Screen", open GFix from the icon, then enable notifications here.');
       return;
     }
-    const perm = await ensurePushSubscribed();
-    setPushPerm(perm);
-    if (perm === 'granted') toast.success('Push notifications enabled on this device.');
-    else if (perm === 'denied') toast.error('Notifications are blocked — enable them in your browser settings.');
+    try {
+      const { permission, subscribed } = await ensurePushSubscribed();
+      setPushPerm(permission);
+      if (permission === 'denied') {
+        toast.error('Notifications are blocked — enable them in your device/browser settings.');
+      } else if (subscribed) {
+        toast.success('Push notifications enabled on this device.');
+      } else {
+        toast.error('Could not register for push. On iPhone, make sure you opened the app from the Home-Screen icon.');
+      }
+    } catch (err: any) {
+      toast.error('Push setup failed: ' + (err?.message || 'unknown error'));
+    }
   };
 
   const themes = ['light', 'dark', 'system'] as const;
