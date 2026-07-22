@@ -1,9 +1,16 @@
 import { useRef, useState } from 'react';
 import { Sparkles, Loader2, RefreshCw, Eraser } from 'lucide-react';
 import { useToast } from '../ui/Toast';
+import { useAuth } from '../../hooks/useAuth';
 import { generateTaskDetails, buildTaskFromAI, type AppliedTaskFields } from '../../lib/ai/taskGenerator';
 import type { TaskGenLanguage } from '../../api/ai';
 import './AITaskGenerator.css';
+
+// Only Leaders, Operations Managers, and executives may use AI generation.
+function canUseTaskGen(user: { role?: string; isOM?: boolean } | null | undefined): boolean {
+  if (!user) return false;
+  return ['CEO', 'MD', 'LEADER'].includes(user.role ?? '') || user.isOM === true;
+}
 
 interface AITaskGeneratorProps {
   title: string;
@@ -41,6 +48,7 @@ export function AITaskGenerator({
   // The description we last applied — lets us detect manual edits before regenerating.
   const lastGeneratedRef = useRef<string | null>(null);
   const toast = useToast();
+  const { user } = useAuth();
 
   const runGenerate = async () => {
     if (title.trim().length < 3) {
@@ -77,6 +85,9 @@ export function AITaskGenerator({
     setHasGenerated(false);
     onClear?.();
   };
+
+  // Hide entirely for non-allowlisted roles (backend also enforces 403).
+  if (!canUseTaskGen(user)) return null;
 
   return (
     <div className="ai-taskgen">
