@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronLeft, ChevronRight, LayoutGrid, List, Trophy, X } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
@@ -66,11 +66,14 @@ function Pagination({ page, pageSize, total, onPrev, onNext }: {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function TeamTaskList() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
   const toast = useToast();
-  const [activeTab, setActiveTab] = useState<StatusFilter>('ALL');
-  const [page, setPage]           = useState(1);
-  const [view, setView]           = useState<'list' | 'kanban'>('list');
+  
+  const activeTab = (searchParams.get('tab') as StatusFilter) || 'ALL';
+  const page = parseInt(searchParams.get('page') || '1', 10);
+  const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
+
   // Selection is a Set for O(1) has/delete and stable ordering by insertion.
   const [selected, setSelected]   = useState<Set<string>>(() => new Set());
   const [bulkPending, setBulkPending] = useState(false);
@@ -83,9 +86,27 @@ export default function TeamTaskList() {
 
   function handleTabChange(tab: StatusFilter) {
     if (tab === activeTab) return;
-    setActiveTab(tab);
-    setPage(1);
+    setSearchParams(prev => {
+      prev.set('tab', tab);
+      prev.set('page', '1');
+      return prev;
+    });
   }
+
+  const handlePageChange = (newPage: number | ((p: number) => number)) => {
+    setSearchParams(prev => {
+      const p = typeof newPage === 'function' ? newPage(page) : newPage;
+      prev.set('page', p.toString());
+      return prev;
+    });
+  };
+
+  const handleViewChange = (newView: 'list' | 'kanban') => {
+    setSearchParams(prev => {
+      prev.set('view', newView);
+      return prev;
+    });
+  };
 
   // Optimistic: card jumps to the new column instantly; the API call runs in
   // the background. If it fails, we roll the cache back — the card visually
@@ -200,7 +221,7 @@ export default function TeamTaskList() {
                 <button
                   type="button"
                   className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`}
-                  onClick={() => setView('list')}
+                  onClick={() => handleViewChange('list')}
                   aria-pressed={view === 'list'}
                   title="List view"
                 >
@@ -209,7 +230,7 @@ export default function TeamTaskList() {
                 <button
                   type="button"
                   className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`}
-                  onClick={() => setView('kanban')}
+                  onClick={() => handleViewChange('kanban')}
                   aria-pressed={view === 'kanban'}
                   title="Kanban view"
                 >
@@ -306,7 +327,7 @@ export default function TeamTaskList() {
                 )}
 
                 {!isLoading && (
-                  <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPrev={() => setPage(p => p - 1)} onNext={() => setPage(p => p + 1)} />
+                  <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPrev={() => handlePageChange(p => p - 1)} onNext={() => handlePageChange(p => p + 1)} />
                 )}
               </div>
             )}

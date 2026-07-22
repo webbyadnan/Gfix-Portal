@@ -51,14 +51,14 @@ const leaderSections: NavSection[] = [
       { label: 'Leave/PTO', to: '/leader/leave', icon: Sun }
   ] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone, badgeKey: 'announcements' as const }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
-  { title: 'Performance',   items: [{ label: 'Reviews',      to: '/leader/reviews',       icon: Star }, { label: 'Leaderboard', to: '/leaderboard', icon: Trophy }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
+  { title: 'Performance',   items: [{ label: 'Reviews',      to: '/leader/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
 const teamSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/team/dashboard',     icon: LayoutDashboard }] },
   { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Projects', to: '/team/projects', icon: FolderKanban }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone, badgeKey: 'announcements' as const }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
-  { title: 'Performance',   items: [{ label: 'Reviews',      to: '/team/reviews',       icon: Star }, { label: 'Leaderboard', to: '/leaderboard', icon: Trophy }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
+  { title: 'Performance',   items: [{ label: 'Reviews',      to: '/team/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
 
 const omSections: NavSection[] = [

@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
@@ -47,10 +48,11 @@ interface OmTask {
 }
 
 export default function OmTasks() {
-  const [selectedDept, setSelectedDept] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState('ALL');
-  const [selectedAssignee, setSelectedAssignee] = useState('');
-  const [page, setPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedDept = searchParams.get('dept') || '';
+  const selectedStatus = searchParams.get('status') || 'ALL';
+  const selectedAssignee = searchParams.get('assignee') || '';
+  const page = parseInt(searchParams.get('page') || '1', 10);
   const [sortBy, setSortBy] = useState<'dueDate' | 'status' | 'priority'>('dueDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const PAGE_SIZE = 20;
@@ -124,10 +126,24 @@ export default function OmTasks() {
   };
 
   const handleReset = () => {
-    setSelectedDept('');
-    setSelectedStatus('ALL');
-    setSelectedAssignee('');
-    setPage(1);
+    setSearchParams(new URLSearchParams());
+  };
+
+  const setSelectedDept = (d: string) => {
+    setSearchParams(prev => { prev.set('dept', d); prev.delete('assignee'); prev.set('page', '1'); return prev; });
+  };
+  const setSelectedAssignee = (a: string) => {
+    setSearchParams(prev => { prev.set('assignee', a); prev.set('page', '1'); return prev; });
+  };
+  const setSelectedStatus = (s: string) => {
+    setSearchParams(prev => { prev.set('status', s); prev.set('page', '1'); return prev; });
+  };
+  const setPage = (newPage: number | ((p: number) => number)) => {
+    setSearchParams(prev => {
+      const p = typeof newPage === 'function' ? newPage(page) : newPage;
+      prev.set('page', p.toString());
+      return prev;
+    });
   };
 
   const doneCount = tasks.filter((t) => t.status === 'DONE').length;
@@ -183,21 +199,21 @@ export default function OmTasks() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="flex flex-col gap-1">
                   <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Department</label>
-                  <select value={selectedDept} onChange={(e) => { setSelectedDept(e.target.value); setSelectedAssignee(''); setPage(1); }} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                  <select value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
                     <option value="">All Departments</option>
                     {departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Member</label>
-                  <select value={selectedAssignee} onChange={(e) => { setSelectedAssignee(e.target.value); setPage(1); }} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                  <select value={selectedAssignee} onChange={(e) => setSelectedAssignee(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
                     <option value="">All Members</option>
                     {filteredUsers.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Status</label>
-                  <select value={selectedStatus} onChange={(e) => { setSelectedStatus(e.target.value); setPage(1); }} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                  <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
                     {STATUSES.map((s) => <option key={s} value={s}>{s === 'ALL' ? 'All Statuses' : s.replace(/_/g, ' ')}</option>)}
                   </select>
                 </div>
