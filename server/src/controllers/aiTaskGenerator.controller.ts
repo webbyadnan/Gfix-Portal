@@ -43,6 +43,47 @@ const aiResponseSchema = z.object({
   deadline_days: z.number().int().positive().max(60),
 });
 
+// ── Rate limit: 20 generations per user per hour (in-memory) ─────────────────
+const RATE_LIMIT = 20;
+const RATE_WINDOW_MS = 60 * 60 * 1000;
+const genHistory = new Map<string, number[]>();
+
+function withinRateLimit(userId: string): boolean {
+  const now = Date.now();
+  const recent = (genHistory.get(userId) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= RATE_LIMIT) {
+    genHistory.set(userId, recent);
+    return false;
+  }
+  recent.push(now);
+  genHistory.set(userId, recent);
+  return true;
+}
+
+// Fire-and-forget audit log — never blocks or fails the request.
+function logGeneration(
+  userId: string,
+  language: string,
+  input: object,
+  output: object | null,
+  latencyMs: number,
+  success: boolean,
+): void {
+  prisma.aiGenerationLog
+    .create({
+      data: {
+        userId,
+        feature: 'task_generator',
+        language,
+        input: input as any,
+        output: (output ?? undefined) as any,
+        latencyMs,
+        success,
+      },
+    })
+    .catch((e) => console.error('[ai/generateTask] log failed:', e));
+}
+
 // Call Groq once and parse+validate its JSON output.
 async function generateOnce(systemPrompt: string, title: string): Promise<GenerateTaskResult> {
   const content = await callGroq(
@@ -62,6 +103,12 @@ export async function generateTask(req: AuthRequest, res: Response): Promise<voi
     const parsed = generateTaskSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ message: 'Invalid input', errors: parsed.error.flatten() });
+      return;
+    }
+
+    const userId = req.userId!;
+    if (!withinRateLimit(userId)) {
+      res.status(429).json({ message: 'Too many generations — please wait a while and try again.' });
       return;
     }
 
@@ -85,16 +132,26 @@ export async function generateTask(req: AuthRequest, res: Response): Promise<voi
     }
 
     const systemPrompt = buildSystemPrompt(language, { role, openTaskCount });
+    const logInput = { title, assignee_id: assignee_id ?? null };
+    const startedAt = Date.now();
 
     // Call the AI, retrying once on malformed JSON / validation failure.
     let result: GenerateTaskResult;
     try {
-      result = await generateOnce(systemPrompt, title);
-    } catch (firstErr) {
-      console.warn('[ai/generateTask] first attempt failed, retrying:', (firstErr as Error).message);
-      result = await generateOnce(systemPrompt, title);
+      try {
+        result = await generateOnce(systemPrompt, title);
+      } catch (firstErr) {
+        console.warn('[ai/generateTask] first attempt failed, retrying:', (firstErr as Error).message);
+        result = await generateOnce(systemPrompt, title);
+      }
+    } catch (genErr) {
+      logGeneration(userId, language, logInput, null, Date.now() - startedAt, false);
+      console.error('[ai/generateTask] generation failed:', (genErr as Error).message);
+      res.status(200).json({ error: 'generation_failed' });
+      return;
     }
 
+    logGeneration(userId, language, logInput, result, Date.now() - startedAt, true);
     res.json(result);
   } catch (err) {
     console.error('[ai/generateTask]', err);

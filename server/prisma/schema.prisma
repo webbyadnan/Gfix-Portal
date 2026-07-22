@@ -641,6 +641,23 @@ model SystemSetting {
   @@map("system_settings")
 }
 
+// Audit log for AI generations (task generator, etc.) so we can review quality.
+model AiGenerationLog {
+  id        String   @id @default(cuid())
+  userId    String
+  feature   String   // e.g. 'task_generator'
+  language  String   // 'en' | 'ur'
+  input     Json     // { title, assignee_id }
+  output    Json?    // the AI response (null on failure)
+  latencyMs Int?
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("ai_generation_logs")
+}
+
 // Web Push subscriptions — one row per browser/device a user has enabled push
 // on. `endpoint` is globally unique (it IS the push channel). Dead endpoints
 // are pruned automatically when the push service returns 404/410.
