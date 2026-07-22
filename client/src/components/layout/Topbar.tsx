@@ -9,6 +9,7 @@ import { useQueryClient, useMutation } from '@tanstack/react-query';
 
 import { notificationsApi, type AppNotification, type NotificationType } from '../../api/notifications';
 import { isPushSupported, ensurePushSubscribed } from '../../lib/push';
+import { isIOSDevice, isStandalonePWA } from '../../hooks/useInstallPrompt';
 import './Topbar.css';
 
 interface TopbarProps {
@@ -61,6 +62,12 @@ export default function Topbar({ title, parent }: TopbarProps) {
   );
 
   const enablePush = async () => {
+    // On iPhone/iPad, web push ONLY works from an installed Home-Screen app.
+    // Trying to subscribe in a Safari tab fails silently, so guide them instead.
+    if (isIOSDevice() && !isStandalonePWA()) {
+      toast.info('On iPhone: tap Share → "Add to Home Screen", open GFix from the icon, then enable notifications here.');
+      return;
+    }
     const perm = await ensurePushSubscribed();
     setPushPerm(perm);
     if (perm === 'granted') toast.success('Push notifications enabled on this device.');
