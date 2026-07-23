@@ -181,7 +181,7 @@ export default function LeaderDashboard() {
                     icon={CheckSquare}
                     color="var(--text-primary)"
                     glow="rgba(136,146,170,0.14)"
-                    onClick={() => navigate('/leader/tasks')}
+                    onClick={() => navigate('/leader/tasks?status=IN_PROGRESS')}
                   />
                   <StatCard
                     label="Overdue"
@@ -190,7 +190,7 @@ export default function LeaderDashboard() {
                     icon={AlertTriangle}
                     color={data.overdueTasks > 0 ? 'var(--danger)' : 'var(--success)'}
                     glow={data.overdueTasks > 0 ? 'var(--danger-muted)' : 'var(--success-muted)'}
-                    onClick={() => navigate('/leader/tasks')}
+                    onClick={() => navigate('/leader/tasks?status=OVERDUE')}
                   />
                   <StatCard
                     label="Pending Approval"
@@ -199,7 +199,7 @@ export default function LeaderDashboard() {
                     icon={ClipboardCheck}
                     color={data.pendingApprovalTasks > 0 ? 'var(--warning)' : 'var(--text-secondary)'}
                     glow={data.pendingApprovalTasks > 0 ? 'var(--warning-muted)' : 'rgba(136,146,170,0.10)'}
-                    onClick={() => navigate('/leader/tasks')}
+                    onClick={() => navigate('/leader/tasks?status=PENDING_APPROVAL')}
                   />
                 </div>
 
