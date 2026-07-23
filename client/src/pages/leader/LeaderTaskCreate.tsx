@@ -127,7 +127,7 @@ export default function LeaderTaskCreate() {
 
                 <div>
                   <label className="task-create-form__label" htmlFor="task-title">Title</label>
-                  <input id="task-title" type="text" placeholder="Task title (or generate it above)" value={title} onChange={(e) => setTitle(e.target.value)} required />
+                  <input id="task-title" type="text" dir="auto" placeholder="Task title (or generate it above)" value={title} onChange={(e) => setTitle(e.target.value)} required />
                 </div>
 
                 <div>

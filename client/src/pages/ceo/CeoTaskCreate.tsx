@@ -170,6 +170,7 @@ export default function CeoTaskCreate() {
                   <input
                     id="task-title"
                     type="text"
+                    dir="auto"
                     placeholder="Task title (or generate it above)"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
