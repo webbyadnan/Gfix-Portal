@@ -143,11 +143,18 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
       return;
     }
 
+    // Generate unhashed token for the email link
     const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    // Hash token for database storage
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
 
-    await prisma.passwordResetToken.create({
-      data: { token, email: user.email, expiresAt },
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        resetPasswordToken: hashedToken,
+        resetPasswordExpires: expiresAt,
+      },
     });
 
     const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
@@ -162,7 +169,7 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
       const html = buildOmEmailHtml({
         omName: 'GFix Digital',
         subject: 'Password Reset Request',
-        body: `We received a request to reset your password. Click the link below to set a new password. This link expires in 1 hour.\n\n${resetUrl}\n\nIf you did not request a password reset, you can safely ignore this email. Your password will not be changed.`,
+        body: `We received a request to reset your password. Click the link below to set a new password. This link expires in 30 minutes.\n\n${resetUrl}\n\nIf you did not request a password reset, you can safely ignore this email. Your password will not be changed.`,
       });
 
       await resend.emails.send({
@@ -182,6 +189,38 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
   }
 }
 
+export async function verifyResetToken(req: Request, res: Response): Promise<void> {
+  try {
+    const { token } = req.body as { token: string };
+
+    if (!token) {
+      res.status(400).json({ message: 'Token is required' });
+      return;
+    }
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    const user = await prisma.user.findFirst({
+      where: {
+        resetPasswordToken: hashedToken,
+        resetPasswordExpires: {
+          gt: new Date(),
+        },
+      },
+    });
+
+    if (!user) {
+      res.status(400).json({ message: 'This password reset link is invalid or has expired.' });
+      return;
+    }
+
+    res.json({ message: 'Token is valid' });
+  } catch (err) {
+    console.error('[auth/verify-reset-token]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 export async function resetPassword(req: Request, res: Response): Promise<void> {
   try {
     const { token, password } = req.body as { token: string; password: string };
@@ -191,14 +230,29 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
       return;
     }
 
-    if (password.length < 6) {
-      res.status(400).json({ message: 'Password must be at least 6 characters' });
+    // Password strength validation
+    const hasUpperCase = /[A-Z]/.test(password);
+    const hasLowerCase = /[a-z]/.test(password);
+    const hasNumbers = /[0-9]/.test(password);
+    const hasNonalphas = /[^A-Za-z0-9]/.test(password);
+
+    if (password.length < 8 || !hasUpperCase || !hasLowerCase || !hasNumbers || !hasNonalphas) {
+      res.status(400).json({ message: 'Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one number, and one special character.' });
       return;
     }
 
-    const record = await prisma.passwordResetToken.findUnique({ where: { token } });
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 
-    if (!record || record.usedAt || record.expiresAt < new Date()) {
+    const user = await prisma.user.findFirst({
+      where: {
+        resetPasswordToken: hashedToken,
+        resetPasswordExpires: {
+          gt: new Date(),
+        },
+      },
+    });
+
+    if (!user) {
       res.status(400).json({ message: 'This password reset link is invalid or has expired.' });
       return;
     }
@@ -206,13 +260,13 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
     const passwordHash = await bcrypt.hash(password, 12);
 
     await prisma.user.update({
-      where: { email: record.email },
-      data: { passwordHash },
-    });
-
-    await prisma.passwordResetToken.update({
-      where: { token },
-      data: { usedAt: new Date() },
+      where: { id: user.id },
+      data: { 
+        passwordHash,
+        passwordChangedAt: new Date(),
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+      },
     });
 
     res.json({ message: 'Password has been reset successfully. You can now sign in.' });
