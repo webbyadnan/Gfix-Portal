@@ -48,7 +48,7 @@ export default function LeaderReviewCreate() {
   const [periodErr, setPeriodErr] = useState<string | null>(null);
 
   const avg = useMemo(() => (Object.values(ratings).reduce((a, b) => a + b, 0) / 5).toFixed(1), [ratings]);
-  const quarters = getLastFourQuarters();
+  const quarters = getLastFourQuarters().reverse();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
