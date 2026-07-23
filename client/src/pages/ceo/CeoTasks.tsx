@@ -29,8 +29,8 @@ const LABEL: Record<StatusFilter, string> = {
 };
 
 const STATUS_PRIORITY: Record<string, number> = {
-  IN_PROGRESS: 0,
-  TODO: 1,
+  TODO: 0,
+  IN_PROGRESS: 1,
   OVERDUE: 2,
   PENDING_APPROVAL: 3,
   DONE: 4,
