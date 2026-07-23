@@ -89,7 +89,7 @@ function logGeneration(
         success,
       },
     })
-    .catch((e) => console.error('[ai/generateTask] log failed:', e));
+    .catch((e: unknown) => console.error('[ai/generateTask] log failed:', e));
 }
 
 // Call Groq once and parse+validate its JSON output.

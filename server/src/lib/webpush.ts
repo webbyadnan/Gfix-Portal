@@ -32,6 +32,10 @@ export interface PushPayload {
 // caller's perspective; dead subscriptions (404/410) are pruned automatically.
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
   if (!configured) return;
+
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { notificationsEnabled: true } });
+  if (!user || !user.notificationsEnabled) return;
+
   const subs = await prisma.pushSubscription.findMany({ where: { userId } });
   if (subs.length === 0) return;
 

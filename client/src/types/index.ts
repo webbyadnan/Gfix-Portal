@@ -124,7 +124,8 @@ export interface AuthUser {
   role: Role;
   departmentId?: string;
   avatarUrl?: string;
-  isOM?: boolean; // Operations Manager flag
+  isOM?: boolean;
+  notificationsEnabled?: boolean;
 }
 
 export interface LoginResponse {

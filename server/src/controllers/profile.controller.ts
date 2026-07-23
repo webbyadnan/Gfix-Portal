@@ -16,6 +16,7 @@ export async function getMyProfile(req: AuthRequest, res: Response): Promise<voi
         departmentId: true,
         createdAt: true,
         isOM: true,
+        notificationsEnabled: true,
       },
     });
 
@@ -35,11 +36,12 @@ export async function getMyProfile(req: AuthRequest, res: Response): Promise<voi
 export async function updateMyProfile(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
-    const { name, avatarUrl } = req.body as { name?: string; avatarUrl?: string };
+    const { name, avatarUrl, notificationsEnabled } = req.body as { name?: string; avatarUrl?: string; notificationsEnabled?: boolean };
 
     const data: Record<string, unknown> = {};
     if (name !== undefined) data.name = name.trim();
     if (avatarUrl !== undefined) data.avatarUrl = avatarUrl;
+    if (notificationsEnabled !== undefined) data.notificationsEnabled = notificationsEnabled;
 
     const updated = await prisma.user.update({
       where: { id: userId },
@@ -51,6 +53,7 @@ export async function updateMyProfile(req: AuthRequest, res: Response): Promise<
         role: true,
         avatarUrl: true,
         departmentId: true,
+        notificationsEnabled: true,
       },
     });
 

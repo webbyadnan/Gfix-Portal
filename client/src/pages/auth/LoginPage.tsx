@@ -245,7 +245,7 @@ export default function LoginPage() {
                 {loading ? 'Signing in…' : 'Sign in'}
               </button>
 
-              <p className="auth-forgot">Forgot password?</p>
+              <p className="auth-forgot" onClick={() => navigate('/forgot-password')}>Forgot password?</p>
             </form>
           </motion.div>
         </div>

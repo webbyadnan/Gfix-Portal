@@ -15,6 +15,8 @@ import VersionChecker from './components/layout/VersionChecker';
 // Auth pages stay static — they're the entry point, needed on first paint.
 import LoginPage from './pages/auth/LoginPage';
 import AcceptInvitePage from './pages/auth/AcceptInvitePage';
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
 
 // Every role's pages are lazy-loaded so a user only downloads the code for
 // the routes they actually visit, instead of the whole app on first load.
@@ -229,6 +231,8 @@ export default function App() {
               {/* Public */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/accept-invite/:token" element={<AcceptInvitePage />} />
+              <Route path="/forgot-password" element={<Suspense fallback={<PageLoader />}><ForgotPasswordPage /></Suspense>} />
+              <Route path="/reset-password" element={<Suspense fallback={<PageLoader />}><ResetPasswordPage /></Suspense>} />
 
               {/* Role redirect from root */}
               <Route path="/" element={<RequireAuth><RoleRedirect /></RequireAuth>} />

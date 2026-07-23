@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { Camera, Loader2 } from 'lucide-react';
+import { Camera, Loader2, Bell, BellOff } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAppMutation } from '../../hooks/useAppMutation';
@@ -19,9 +19,10 @@ export default function TeamProfile() {
   const [savedEmail, setSavedEmail] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [notificationsOn, setNotificationsOn] = useState(true);
 
   useEffect(() => {
-    if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setSavedEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); }
+    if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setSavedEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); setNotificationsOn((user as Record<string, unknown>).notificationsEnabled !== false); }
   }, [user]);
 
   const avatarMutation = useAppMutation({
@@ -45,6 +46,15 @@ export default function TeamProfile() {
     onSuccess: (_, newEmail) => {
       setSavedEmail(newEmail);
       if (user) login(localStorage.getItem('gfix_token')!, { ...user, email: newEmail });
+    },
+  });
+
+  const notificationsMutation = useAppMutation({
+    mutationFn: (enabled: boolean) => profileApi.updateMyProfile({ notificationsEnabled: enabled }),
+    successMessage: (_data: unknown, enabled: boolean) => enabled ? 'Notifications enabled' : 'Notifications disabled',
+    onSuccess: (_, enabled) => {
+      setNotificationsOn(enabled);
+      if (user) login(localStorage.getItem('gfix_token')!, { ...user, notificationsEnabled: enabled } as any);
     },
   });
 
@@ -145,6 +155,59 @@ export default function TeamProfile() {
                     <InstallAppButton />
                     <EnableNotificationsButton />
                   </div>
+                </div>
+              </div>
+
+              {/* Notifications toggle */}
+              <div className="profile-card__section">
+                <div className="profile-card__section-title">Notifications</div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    {notificationsOn
+                      ? <Bell size={18} style={{ color: 'var(--accent)' }} />
+                      : <BellOff size={18} style={{ color: 'var(--text-tertiary)' }} />
+                    }
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                        {notificationsOn ? 'Notifications on' : 'Notifications off'}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 1 }}>
+                        {notificationsOn ? 'You will receive push notifications' : 'Push notifications are paused'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={notificationsOn}
+                    disabled={notificationsMutation.isPending}
+                    onClick={() => notificationsMutation.mutate(!notificationsOn)}
+                    style={{
+                      position: 'relative',
+                      width: 44,
+                      height: 24,
+                      borderRadius: 12,
+                      border: 'none',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      background: notificationsOn ? 'var(--accent)' : 'var(--border-bright)',
+                      transition: 'background 200ms',
+                    }}
+                  >
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 2,
+                        left: notificationsOn ? 22 : 2,
+                        width: 20,
+                        height: 20,
+                        borderRadius: '50%',
+                        background: '#fff',
+                        transition: 'left 200ms',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                      }}
+                    />
+                  </button>
                 </div>
               </div>
             </div>

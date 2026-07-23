@@ -34,11 +34,6 @@ export function buildOmEmailHtml({ omName, subject, body }: OmEmailTemplateOptio
             <td align="center">
               <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);border:1px solid #e2e8f0;border-collapse:collapse;">
                 
-                <!-- Accent Line: GFix Orange Gradient -->
-                <tr>
-                  <td height="4" style="background: linear-gradient(90deg, #ff8a3d 0%, #ff5e3a 100%); line-height: 4px; font-size: 4px; padding:0;">&nbsp;</td>
-                </tr>
-
                 <!-- Header -->
                 <tr>
                   <td style="background-color:#0f172a;padding:32px 32px 28px;text-align:center;">
@@ -59,11 +54,11 @@ export function buildOmEmailHtml({ omName, subject, body }: OmEmailTemplateOptio
                           <table cellpadding="0" cellspacing="0" role="presentation">
                             <tr>
                               <!-- Accent block next to signature -->
-                              <td width="4" style="background-color: #ff8a3d; border-radius: 2px;">&nbsp;</td>
+                              <td width="4" style="background-color: #0066ff; border-radius: 2px;">&nbsp;</td>
                               <td width="12"></td>
                               <td>
                                 <span style="font-size:16px;font-weight:700;color:#0f172a;display:block;margin-bottom:2px;">${omName}</span>
-                                <span style="font-size:13px;font-weight:600;color:#ff8a3d;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:4px;">Operations Manager</span>
+                                <span style="font-size:13px;font-weight:600;color:#0066ff;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:4px;">Operations Manager</span>
                                 <span style="font-size:12px;color:#64748b;display:block;">GFix Digital | Operations & Management</span>
                               </td>
                             </tr>
@@ -78,7 +73,7 @@ export function buildOmEmailHtml({ omName, subject, body }: OmEmailTemplateOptio
                 <tr>
                   <td style="background-color:#f8fafc;padding:24px 32px;border-top:1px solid #e2e8f0;text-align:center;">
                     <p style="margin:0 0 8px;font-size:12px;font-weight:600;color:#475569;letter-spacing:0.02em;">GFix Digital Operations Portal</p>
-                    <p style="margin:0;font-size:11px;color:#94a3b8;line-height:1.5;">This email was sent to you by the Operations Manager via the GFix Digital internal portal.<br>Mingora, Swat, Pakistan • <a href="https://portal.gfixdigital.com" style="color:#ff8a3d;text-decoration:none;font-weight:500;">portal.gfixdigital.com</a></p>
+                    <p style="margin:0;font-size:11px;color:#94a3b8;line-height:1.5;">This email was sent to you by the Operations Manager via the GFix Digital internal portal.<br>Mingora, Swat, Pakistan • <a href="https://portal.gfixdigital.com" style="color:#0066ff;text-decoration:none;font-weight:500;">portal.gfixdigital.com</a></p>
                   </td>
                 </tr>
 
