@@ -21,22 +21,30 @@ export function requireTaskGenAccess(req: AuthRequest, res: Response, next: Next
 }
 
 // ── Request validation ──────────────────────────────────────────────────────
+// v2 is description-first: the user describes the problem and the AI writes the
+// title. Minimum 10 chars keeps out junk like "fix bug".
 export const generateTaskSchema = z.object({
-  title: z.string().trim().min(3, 'Title must be at least 3 characters').max(200),
+  problem_description: z
+    .string()
+    .trim()
+    .min(10, 'Please describe the task in at least 10 characters')
+    .max(1000, 'Description is too long (max 1000 characters)'),
   language: z.enum(['en', 'ur']),
   assignee_id: z.string().optional(),
   project_id: z.string().optional(),
 });
 
 export type GenerateTaskResult = {
+  title: string;
   priority: 'Low' | 'Medium' | 'High';
   description: string;
   requirements: string[];
   deadline_days: number;
 };
 
-// The AI's JSON must match this shape exactly.
+// The AI's JSON must match this shape exactly (title is now AI-generated).
 const aiResponseSchema = z.object({
+  title: z.string().trim().min(3).max(120),
   priority: z.enum(['Low', 'Medium', 'High']),
   description: z.string().trim().min(1),
   requirements: z.array(z.string().trim().min(1)).min(1),
@@ -85,11 +93,11 @@ function logGeneration(
 }
 
 // Call Groq once and parse+validate its JSON output.
-async function generateOnce(systemPrompt: string, title: string): Promise<GenerateTaskResult> {
+async function generateOnce(systemPrompt: string, problemDescription: string): Promise<GenerateTaskResult> {
   const content = await callGroq(
     [
       { role: 'system', content: systemPrompt },
-      { role: 'user', content: title },
+      { role: 'user', content: problemDescription },
     ],
     { temperature: 0.4, jsonMode: true },
   );
@@ -112,7 +120,7 @@ export async function generateTask(req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    const { title, language, assignee_id } = parsed.data;
+    const { problem_description, language, assignee_id } = parsed.data;
 
     // Context injection — if an assignee is chosen, feed their role + current
     // open-task load so the AI can size the deadline (overloaded => longer).
@@ -132,17 +140,17 @@ export async function generateTask(req: AuthRequest, res: Response): Promise<voi
     }
 
     const systemPrompt = buildSystemPrompt(language, { role, openTaskCount });
-    const logInput = { title, assignee_id: assignee_id ?? null };
+    const logInput = { problem_description, assignee_id: assignee_id ?? null };
     const startedAt = Date.now();
 
     // Call the AI, retrying once on malformed JSON / validation failure.
     let result: GenerateTaskResult;
     try {
       try {
-        result = await generateOnce(systemPrompt, title);
+        result = await generateOnce(systemPrompt, problem_description);
       } catch (firstErr) {
         console.warn('[ai/generateTask] first attempt failed, retrying:', (firstErr as Error).message);
-        result = await generateOnce(systemPrompt, title);
+        result = await generateOnce(systemPrompt, problem_description);
       }
     } catch (genErr) {
       logGeneration(userId, language, logInput, null, Date.now() - startedAt, false);
