@@ -15,6 +15,7 @@ import { AITaskGenerator } from '../../components/tasks/AITaskGenerator';
 import type { AppliedTaskFields } from '../../lib/ai/taskGenerator';
 
 import { GDatePicker } from '../../components/ui/GDatePicker';
+import { GTimePicker } from '../../components/ui/GTimePicker';
 import '../tasks.css';
 
 type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
@@ -253,17 +254,8 @@ export default function CeoTaskCreate() {
                     />
                   </div>
                   {priority === 'URGENT' && (
-                    <div style={{ width: 150, flexShrink: 0 }}>
-                      <label htmlFor="task-due-time" className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1 block">
-                        Time <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="task-due-time"
-                        type="time"
-                        value={dueTime}
-                        onChange={(e) => setDueTime(e.target.value)}
-                        style={{ height: 40, width: '100%', padding: '0 10px', background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: '0.5rem', color: 'var(--text-primary)', fontSize: 13, fontFamily: 'var(--font-sans)', outline: 'none' }}
-                      />
+                    <div style={{ width: 160, flexShrink: 0 }}>
+                      <GTimePicker id="task-due-time" label="Time" required value={dueTime} onChange={setDueTime} />
                     </div>
                   )}
                 </div>
