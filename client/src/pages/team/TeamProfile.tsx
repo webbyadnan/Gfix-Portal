@@ -22,7 +22,7 @@ export default function TeamProfile() {
   const [notificationsOn, setNotificationsOn] = useState(true);
 
   useEffect(() => {
-    if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setSavedEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); setNotificationsOn((user as Record<string, unknown>).notificationsEnabled !== false); }
+    if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setSavedEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); setNotificationsOn(user.notificationsEnabled !== false); }
   }, [user]);
 
   const avatarMutation = useAppMutation({
