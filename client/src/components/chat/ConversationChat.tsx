@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Pencil } from 'lucide-react';
+import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Pencil, Download, Mic, Square, Loader2, FileText } from 'lucide-react';
+import { uploadApi } from '../../api/upload';
 import { conversationsApi, type Conversation, type MessageData } from '../../api/conversations';
 import { chatApi, type MessageableUser } from '../../api/chat';
 import { useChat } from '../../context/SocketContext';
@@ -84,17 +85,30 @@ interface BubbleProps {
   mentionNames: Set<string>;
   seen?: boolean;
   onReact: (messageId: string, emoji: string) => void;
+  onDelete: (messageId: string, scope: 'me' | 'everyone') => void;
 }
-const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact }: BubbleProps) => {
+const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact, onDelete }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
+  // Tap/click reveals the action bar on touch devices (hover reveals it on desktop).
+  const [showActions, setShowActions] = useState(false);
   // Reactions are persisted on the message itself (server-backed).
   const reactions = (msg.reactions ?? {}) as Record<string, string[]>;
   const pickerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!pickerOpen) return;
+    if (!pickerOpen && !showActions && !deleteMenuOpen) return;
     const handler = (e: MouseEvent) => {
+      // Click outside the whole bubble → close everything.
+      if (bubbleRef.current && !bubbleRef.current.contains(e.target as Node)) {
+        setPickerOpen(false);
+        setShowActions(false);
+        setDeleteMenuOpen(false);
+        return;
+      }
+      // Inside the bubble but outside the emoji picker → just close the picker.
       if (
         pickerRef.current && !pickerRef.current.contains(e.target as Node) &&
         triggerRef.current && !triggerRef.current.contains(e.target as Node)
@@ -104,18 +118,25 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, [pickerOpen]);
+  }, [pickerOpen, showActions]);
 
   const handleReact = (emoji: string) => {
     setPickerOpen(false);
+    setShowActions(false);
     onReact(msg.id, emoji);
+  };
+
+  // Tap the bubble (not a button/link) to toggle the action bar on mobile.
+  const handleBubbleClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('button, a, .wc-hover-bar, .wc-picker')) return;
+    setShowActions((s) => !s);
   };
 
   const reactionEntries = Object.entries(reactions).filter(([, users]) => users.length > 0);
 
   return (
     <div className={`wc-row ${isSelf ? 'wc-row--self' : ''}`}>
-      <div className={`wc-bubble ${isSelf ? 'wc-bubble--self' : ''} ${pending ? 'wc-bubble--pending' : ''}`}>
+      <div ref={bubbleRef} onClick={handleBubbleClick} className={`wc-bubble ${isSelf ? 'wc-bubble--self' : ''} ${pending ? 'wc-bubble--pending' : ''}`}>
         {showName && !isSelf && msg.sender?.name && (
           <span className="wc-sender">{msg.sender.name}</span>
         )}
@@ -128,11 +149,27 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
           </div>
         )}
         {msg.content && <p className="wc-text">{renderContentWithMentions(msg.content, mentionNames)}</p>}
-        {msg.attachments?.map((a, i) => (
-          <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="wc-file">
-            <Paperclip size={12} />{a.name}
-          </a>
-        ))}
+        {msg.attachments?.map((a, i) => {
+          if (a.type?.startsWith('image/')) {
+            return (
+              <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="wc-att-img">
+                <img src={a.url} alt={a.name} loading="lazy" />
+              </a>
+            );
+          }
+          if (a.type?.startsWith('audio/')) {
+            return <audio key={i} className="wc-att-audio" controls preload="none" src={a.url} />;
+          }
+          return (
+            <div key={i} className="wc-att-file">
+              <span className="wc-att-file__icon"><FileText size={16} /></span>
+              <span className="wc-att-file__name">{a.name}</span>
+              <a href={a.url} download target="_blank" rel="noopener noreferrer" className="wc-att-file__dl" title="Download">
+                <Download size={14} />
+              </a>
+            </div>
+          );
+        })}
         <div className="wc-meta">
           {msg.editedAt && <span className="wc-edited">edited</span>}
           <span className="wc-time">{fmtTime(msg.createdAt)}</span>
@@ -168,9 +205,9 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
           </div>
         )}
 
-        {/* Hover toolbar */}
+        {/* Action toolbar (top of bubble) */}
         {!pending && (
-          <div className="wc-hover-bar">
+          <div className={`wc-hover-bar${showActions ? ' wc-hover-bar--open' : ''}`}>
           <button
             ref={triggerRef}
             className="wc-hover-bar__btn"
@@ -183,6 +220,30 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
                 <Pencil size={12} />
               </button>
             )}
+            <div style={{ position: 'relative', display: 'flex' }}>
+              <button
+                className="wc-hover-bar__btn wc-hover-bar__btn--danger"
+                onClick={() => setDeleteMenuOpen((o) => !o)}
+                title="Delete"
+              >
+                <Trash2 size={13} />
+              </button>
+              {deleteMenuOpen && (
+                <div className={`wc-delete-menu${isSelf ? ' wc-delete-menu--self' : ''}`}>
+                  <button onClick={() => { setDeleteMenuOpen(false); setShowActions(false); onDelete(msg.id, 'me'); }}>
+                    Delete for me
+                  </button>
+                  {isSelf && (
+                    <button
+                      className="wc-delete-menu__danger"
+                      onClick={() => { setDeleteMenuOpen(false); setShowActions(false); onDelete(msg.id, 'everyone'); }}
+                    >
+                      Delete for everyone
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -228,6 +289,15 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [optMsgs, setOptMsgs] = useState<OptMsg[]>([]);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; convId: string } | null>(null);
+
+  // Attachments + voice recording
+  const [pendingAtts, setPendingAtts] = useState<{ url: string; type: string; name: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const discardRef = useRef(false);
 
   // Mention autocomplete state
   const [mentionState, setMentionState] = useState<{ query: string; caret: number } | null>(null);
@@ -343,6 +413,25 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       qc.invalidateQueries({ queryKey: ['conversation-messages', convId] });
     }
   }, [convId, user?.id, qc]);
+
+  // Delete a message ('me' hides it for you; 'everyone' removes it for all).
+  const handleMsgDelete = useCallback(async (messageId: string, scope: 'me' | 'everyone') => {
+    if (!convId) return;
+    qc.setQueryData(['conversation-messages', convId], (old: any) => {
+      if (!old?.data?.messages) return old;
+      return {
+        ...old,
+        data: { ...old.data, messages: old.data.messages.filter((m: MessageData) => m.id !== messageId) },
+      };
+    });
+    try {
+      if (scope === 'everyone') await conversationsApi.deleteMessage(convId, messageId);
+      else await conversationsApi.deleteMessageForMe(convId, messageId);
+    } catch {
+      qc.invalidateQueries({ queryKey: ['conversation-messages', convId] });
+      toast.error('Failed to delete the message.');
+    }
+  }, [convId, qc, toast]);
 
   // Participants of the active conversation (for @mention suggestions + rendering).
   // Excludes me — I can't mention myself.
@@ -541,18 +630,19 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       return;
     }
 
-    if (!trimmed && !replyTo) return;
+    const atts = pendingAtts;
+    if (!trimmed && !replyTo && atts.length === 0) return;
 
     // Optimistic bubble
     const tmp: OptMsg = {
       _tmp: true, id: `tmp-${Date.now()}`, conversationId: convId,
-      senderId: user.id, content: trimmed || null, attachments: null,
+      senderId: user.id, content: trimmed || null, attachments: atts.length ? atts : null,
       replyTo: replyTo ? { id: replyTo.id, senderId: replyTo.senderId, content: replyTo.content ?? '' } : null,
       deleted: false, deletedFor: [], createdAt: new Date().toISOString(),
       sender: { id: user.id, name: user.name, avatarUrl: user.avatarUrl ?? null },
     };
     setOptMsgs(prev => [...prev, tmp]);
-    setText(''); setReplyTo(null);
+    setText(''); setReplyTo(null); setPendingAtts([]);
     if (taRef.current) taRef.current.style.height = 'auto';
     atBottom.current = true;
     setTimeout(() => scrollBot(true), 30);
@@ -560,9 +650,10 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     // Send via SocketContext (which POSTs then dispatches chat:message)
     chatSend(
       convId, trimmed || undefined,
-      replyTo ? { id: replyTo.id, senderId: replyTo.senderId, content: replyTo.content ?? '' } : null
+      replyTo ? { id: replyTo.id, senderId: replyTo.senderId, content: replyTo.content ?? '' } : null,
+      atts.length ? atts : undefined
     );
-  }, [convId, text, replyTo, user, chatSend, scrollBot, editing, saveEdit]);
+  }, [convId, text, replyTo, user, chatSend, scrollBot, editing, saveEdit, pendingAtts]);
 
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Mention picker keyboard handling takes precedence.
@@ -579,6 +670,53 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
     else if (e.key === 'Escape' && editing) { e.preventDefault(); cancelEdit(); }
   };
+
+  // ── Attachments + voice ────────────────────────────────────────
+  const uploadAndQueue = useCallback(async (file: File | Blob, name: string, type: string) => {
+    setUploading(true);
+    try {
+      const res = await uploadApi.uploadFile(file, name);
+      setPendingAtts((prev) => [...prev, { url: res.url, type, name: res.name || name }]);
+    } catch {
+      toast.error('Upload failed. Please try again.');
+    } finally {
+      setUploading(false);
+    }
+  }, [toast]);
+
+  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = ''; // allow re-picking the same file
+    for (const f of files) {
+      await uploadAndQueue(f, f.name, f.type || 'application/octet-stream');
+    }
+  };
+
+  const removePending = (idx: number) => setPendingAtts((prev) => prev.filter((_, i) => i !== idx));
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      discardRef.current = false;
+      rec.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunksRef.current.push(ev.data); };
+      rec.onstop = async () => {
+        rec.stream.getTracks().forEach((t) => t.stop());
+        setRecording(false);
+        if (discardRef.current) { audioChunksRef.current = []; return; }
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        if (blob.size > 0) await uploadAndQueue(blob, `voice-${Date.now()}.webm`, 'audio/webm');
+      };
+      recorderRef.current = rec;
+      rec.start();
+      setRecording(true);
+    } catch {
+      toast.error('Could not access the microphone.');
+    }
+  };
+  const stopRecording = () => { discardRef.current = false; recorderRef.current?.stop(); };
+  const cancelRecording = () => { discardRef.current = true; recorderRef.current?.stop(); };
 
   // ── Create DM ─────────────────────────────────────────────────
   const startDm = useCallback(async (pid: string) => {
@@ -815,6 +953,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           userId={user?.id ?? ''}
                           mentionNames={mentionNames}
                           onReact={handleMsgReact}
+                          onDelete={handleMsgDelete}
                           seen={
                             !isDept && !!partnerReadAt &&
                             new Date(partnerReadAt).getTime() >= new Date(msg.createdAt).getTime()
@@ -871,20 +1010,55 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
               </div>
             )}
 
+            {/* Pending attachment previews */}
+            {(pendingAtts.length > 0 || uploading) && (
+              <div className="wc__att-tray">
+                {pendingAtts.map((a, i) => (
+                  <div key={i} className="wc__att-chip">
+                    {a.type.startsWith('image/')
+                      ? <img src={a.url} alt={a.name} className="wc__att-chip__thumb" />
+                      : <span className="wc__att-chip__icon">{a.type.startsWith('audio/') ? <Mic size={14} /> : <FileText size={14} />}</span>}
+                    <span className="wc__att-chip__name">{a.name}</span>
+                    <button className="wc__att-chip__x" onClick={() => removePending(i)} aria-label="Remove"><X size={12} /></button>
+                  </div>
+                ))}
+                {uploading && <span className="wc__att-uploading"><Loader2 size={14} className="ai-spin" /> Uploading…</span>}
+              </div>
+            )}
+
             {/* Input */}
             <div className="wc__input-bar">
-              <textarea
-                ref={taRef}
-                className="wc__input"
-                placeholder={editing ? 'Edit your message…' : 'Type a message… (use @ to mention)'}
-                rows={1}
-                value={text}
-                onChange={onTextChange}
-                onKeyDown={onKey}
-              />
-              <button className="wc__send" onClick={onSend} disabled={!text.trim() && !replyTo}>
-                <Send size={18} />
-              </button>
+              <input ref={fileInputRef} type="file" multiple hidden onChange={handleFilePick} />
+
+              {recording ? (
+                <div className="wc__recording">
+                  <span className="wc__recording__dot" />
+                  <span className="wc__recording__label">Recording…</span>
+                  <button className="wc__icon-btn wc__icon-btn--danger" onClick={cancelRecording} title="Cancel"><X size={18} /></button>
+                  <button className="wc__icon-btn wc__icon-btn--accent" onClick={stopRecording} title="Stop & attach"><Square size={16} /></button>
+                </div>
+              ) : (
+                <>
+                  <button className="wc__icon-btn" onClick={() => fileInputRef.current?.click()} title="Attach file" disabled={uploading}>
+                    <Paperclip size={18} />
+                  </button>
+                  <button className="wc__icon-btn" onClick={startRecording} title="Record voice message">
+                    <Mic size={18} />
+                  </button>
+                  <textarea
+                    ref={taRef}
+                    className="wc__input"
+                    placeholder={editing ? 'Edit your message…' : 'Type a message… (use @ to mention)'}
+                    rows={1}
+                    value={text}
+                    onChange={onTextChange}
+                    onKeyDown={onKey}
+                  />
+                  <button className="wc__send" onClick={onSend} disabled={!text.trim() && !replyTo && pendingAtts.length === 0}>
+                    <Send size={18} />
+                  </button>
+                </>
+              )}
             </div>
           </main>
         )}

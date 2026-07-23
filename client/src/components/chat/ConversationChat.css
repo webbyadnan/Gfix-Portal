@@ -558,43 +558,159 @@
 .wc-tick { font-size: 11px; color: var(--text-tertiary); }
 .wc-tick--seen { color: #53bdeb; }
 
-/* ── Hover toolbar (emoji + reply) ─────────────────────── */
+/* ── Action toolbar (emoji + reply + more) ─────────────────
+   Floats at the TOP of the bubble so it never runs off the left edge:
+   top-left for received messages, top-right for your own. */
 .wc-hover-bar {
   position: absolute;
-  top: 50%;
-  right: calc(100% + 2px);
-  transform: translateY(-50%);
+  top: -16px;
+  left: 6px;
+  right: auto;
   display: flex;
-  gap: 2px;
+  gap: 1px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 20px;
-  padding: 3px 4px;
+  padding: 2px 4px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s 0.2s;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  transition: opacity 0.15s;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.2);
   z-index: 20;
 }
-.wc-row:hover .wc-hover-bar { opacity: 1; pointer-events: auto; transition: opacity 0.15s 0s; }
+.wc-bubble--self .wc-hover-bar { left: auto; right: 6px; }
+
+.wc-row:hover .wc-hover-bar,
+.wc-hover-bar--open { opacity: 1; pointer-events: auto; }
+
+/* Invisible bridge below the bar so hover survives moving down to the bubble */
 .wc-hover-bar::after {
   content: '';
   position: absolute;
-  top: 0;
-  left: 100%;
-  width: 8px;
-  height: 100%;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 16px;
 }
 .wc-hover-bar__btn {
   background: none; border: none;
-  width: 26px; height: 26px;
+  width: 28px; height: 28px;
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
   font-size: 14px;
-  transition: background 0.12s, transform 0.12s;
+  color: var(--text-secondary);
+  transition: background 0.12s, transform 0.12s, color 0.12s;
 }
-.wc-hover-bar__btn:hover { background: var(--bg-surface-2); transform: scale(1.15); }
+.wc-hover-bar__btn:hover { background: var(--bg-surface-2); color: var(--text-primary); transform: scale(1.12); }
+.wc-hover-bar__btn--danger:hover { color: var(--danger); }
+
+/* Delete dropdown (for me / for everyone) */
+.wc-delete-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: auto;
+  min-width: 156px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 30;
+}
+.wc-delete-menu--self { left: auto; right: 0; }
+.wc-delete-menu button {
+  text-align: left;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wc-delete-menu button:hover { background: var(--bg-surface-2); color: var(--text-primary); }
+.wc-delete-menu__danger { color: var(--danger) !important; }
+.wc-delete-menu__danger:hover { background: var(--danger-muted) !important; }
+
+/* ── Message attachments ───────────────────────────────── */
+.wc-att-img {
+  display: block;
+  margin-top: 4px;
+  max-width: 240px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+.wc-att-img img { display: block; width: 100%; height: auto; max-height: 300px; object-fit: cover; }
+.wc-att-audio { margin-top: 5px; width: 230px; max-width: 100%; height: 38px; }
+.wc-att-file {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 4px; padding: 8px 10px;
+  background: var(--bg-surface-2); border: 1px solid var(--border);
+  border-radius: 10px; max-width: 260px;
+}
+.wc-att-file__icon { color: var(--accent); flex-shrink: 0; display: flex; }
+.wc-att-file__name { flex: 1; font-size: 12.5px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wc-att-file__dl { color: var(--text-secondary); flex-shrink: 0; display: flex; padding: 4px; border-radius: 6px; }
+.wc-att-file__dl:hover { color: var(--accent); background: var(--bg-surface-3); }
+
+/* ── Composer icon buttons ─────────────────────────────── */
+.wc__icon-btn {
+  flex-shrink: 0;
+  width: 38px; height: 38px;
+  border: none; background: transparent;
+  color: var(--text-secondary);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.wc__icon-btn:hover:not(:disabled) { background: var(--bg-surface-2); color: var(--text-primary); }
+.wc__icon-btn:disabled { opacity: 0.5; cursor: default; }
+.wc__icon-btn--danger:hover { color: var(--danger); }
+.wc__icon-btn--accent { color: var(--accent); }
+
+/* ── Pending attachment tray ───────────────────────────── */
+.wc__att-tray {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  padding: 8px 14px 0;
+  align-items: center;
+}
+.wc__att-chip {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 8px 5px 5px;
+  background: var(--bg-surface-2); border: 1px solid var(--border);
+  border-radius: 8px; max-width: 200px;
+}
+.wc__att-chip__thumb { width: 26px; height: 26px; border-radius: 5px; object-fit: cover; flex-shrink: 0; }
+.wc__att-chip__icon { color: var(--accent); display: flex; flex-shrink: 0; }
+.wc__att-chip__name { font-size: 11.5px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wc__att-chip__x { border: none; background: none; color: var(--text-tertiary); cursor: pointer; display: flex; padding: 2px; flex-shrink: 0; }
+.wc__att-chip__x:hover { color: var(--danger); }
+.wc__att-uploading { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-tertiary); }
+
+/* ── Recording state ───────────────────────────────────── */
+.wc__recording {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 0 4px;
+}
+.wc__recording__dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--danger); flex-shrink: 0;
+  animation: wc-rec-pulse 1s ease-in-out infinite;
+}
+.wc__recording__label { flex: 1; font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+@keyframes wc-rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+.ai-spin { animation: wc-spin 0.8s linear infinite; }
+@keyframes wc-spin { to { transform: rotate(360deg); } }
 
 /* ── Reply bar ─────────────────────────────────────────────── */
 .wc__reply-bar {

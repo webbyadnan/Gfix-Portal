@@ -14,6 +14,8 @@ import {
   deleteForMe,
   clearConversation,
   reactToMessage,
+  deleteMessage,
+  deleteMessageForMe,
 } from '../controllers/conversations.controller';
 
 const router = Router();
@@ -27,6 +29,8 @@ router.get('/:id/messages', verifyToken, getMessages);
 router.post('/:id/messages', verifyToken, sendMessage);
 router.patch('/:id/messages/:messageId', verifyToken, editMessage);
 router.post('/:id/messages/:messageId/react', verifyToken, reactToMessage);
+router.delete('/:id/messages/:messageId', verifyToken, deleteMessage);
+router.post('/:id/messages/:messageId/delete-for-me', verifyToken, deleteMessageForMe);
 router.patch('/:id/read', verifyToken, markRead);
 router.post('/:id/clear-for-me', verifyToken, clearForMe);
 router.post('/:id/delete-for-me', verifyToken, deleteForMe);

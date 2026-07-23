@@ -77,6 +77,14 @@ export const conversationsApi = {
       { emoji }
     ),
 
+  // Delete for everyone (sender/CEO only).
+  deleteMessage: (id: string, messageId: string) =>
+    apiClient.delete<{ success: boolean }>(`/api/conversations/${id}/messages/${messageId}`),
+
+  // Hide a single message for the current user only.
+  deleteMessageForMe: (id: string, messageId: string) =>
+    apiClient.post<{ success: boolean }>(`/api/conversations/${id}/messages/${messageId}/delete-for-me`),
+
   markRead: (id: string) =>
     apiClient.patch<{ success: boolean }>(`/api/conversations/${id}/read`),
 
