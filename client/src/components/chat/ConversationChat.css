@@ -558,43 +558,86 @@
 .wc-tick { font-size: 11px; color: var(--text-tertiary); }
 .wc-tick--seen { color: #53bdeb; }
 
-/* ── Hover toolbar (emoji + reply) ─────────────────────── */
+/* ── Action toolbar (emoji + reply + more) ─────────────────
+   Floats at the TOP of the bubble so it never runs off the left edge:
+   top-left for received messages, top-right for your own. */
 .wc-hover-bar {
   position: absolute;
-  top: 50%;
-  right: calc(100% + 2px);
-  transform: translateY(-50%);
+  top: -16px;
+  left: 6px;
+  right: auto;
   display: flex;
-  gap: 2px;
+  gap: 1px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 20px;
-  padding: 3px 4px;
+  padding: 2px 4px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s 0.2s;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  transition: opacity 0.15s;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.2);
   z-index: 20;
 }
-.wc-row:hover .wc-hover-bar { opacity: 1; pointer-events: auto; transition: opacity 0.15s 0s; }
+.wc-bubble--self .wc-hover-bar { left: auto; right: 6px; }
+
+.wc-row:hover .wc-hover-bar,
+.wc-hover-bar--open { opacity: 1; pointer-events: auto; }
+
+/* Invisible bridge below the bar so hover survives moving down to the bubble */
 .wc-hover-bar::after {
   content: '';
   position: absolute;
-  top: 0;
-  left: 100%;
-  width: 8px;
-  height: 100%;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 16px;
 }
 .wc-hover-bar__btn {
   background: none; border: none;
-  width: 26px; height: 26px;
+  width: 28px; height: 28px;
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
   font-size: 14px;
-  transition: background 0.12s, transform 0.12s;
+  color: var(--text-secondary);
+  transition: background 0.12s, transform 0.12s, color 0.12s;
 }
-.wc-hover-bar__btn:hover { background: var(--bg-surface-2); transform: scale(1.15); }
+.wc-hover-bar__btn:hover { background: var(--bg-surface-2); color: var(--text-primary); transform: scale(1.12); }
+.wc-hover-bar__btn--danger:hover { color: var(--danger); }
+
+/* Delete dropdown (for me / for everyone) */
+.wc-delete-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: auto;
+  min-width: 156px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 30;
+}
+.wc-delete-menu--self { left: auto; right: 0; }
+.wc-delete-menu button {
+  text-align: left;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wc-delete-menu button:hover { background: var(--bg-surface-2); color: var(--text-primary); }
+.wc-delete-menu__danger { color: var(--danger) !important; }
+.wc-delete-menu__danger:hover { background: var(--danger-muted) !important; }
 
 /* ── Reply bar ─────────────────────────────────────────────── */
 .wc__reply-bar {

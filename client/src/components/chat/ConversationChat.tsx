@@ -84,17 +84,30 @@ interface BubbleProps {
   mentionNames: Set<string>;
   seen?: boolean;
   onReact: (messageId: string, emoji: string) => void;
+  onDelete: (messageId: string, scope: 'me' | 'everyone') => void;
 }
-const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact }: BubbleProps) => {
+const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact, onDelete }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
+  // Tap/click reveals the action bar on touch devices (hover reveals it on desktop).
+  const [showActions, setShowActions] = useState(false);
   // Reactions are persisted on the message itself (server-backed).
   const reactions = (msg.reactions ?? {}) as Record<string, string[]>;
   const pickerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!pickerOpen) return;
+    if (!pickerOpen && !showActions && !deleteMenuOpen) return;
     const handler = (e: MouseEvent) => {
+      // Click outside the whole bubble → close everything.
+      if (bubbleRef.current && !bubbleRef.current.contains(e.target as Node)) {
+        setPickerOpen(false);
+        setShowActions(false);
+        setDeleteMenuOpen(false);
+        return;
+      }
+      // Inside the bubble but outside the emoji picker → just close the picker.
       if (
         pickerRef.current && !pickerRef.current.contains(e.target as Node) &&
         triggerRef.current && !triggerRef.current.contains(e.target as Node)
@@ -104,18 +117,25 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, [pickerOpen]);
+  }, [pickerOpen, showActions]);
 
   const handleReact = (emoji: string) => {
     setPickerOpen(false);
+    setShowActions(false);
     onReact(msg.id, emoji);
+  };
+
+  // Tap the bubble (not a button/link) to toggle the action bar on mobile.
+  const handleBubbleClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('button, a, .wc-hover-bar, .wc-picker')) return;
+    setShowActions((s) => !s);
   };
 
   const reactionEntries = Object.entries(reactions).filter(([, users]) => users.length > 0);
 
   return (
     <div className={`wc-row ${isSelf ? 'wc-row--self' : ''}`}>
-      <div className={`wc-bubble ${isSelf ? 'wc-bubble--self' : ''} ${pending ? 'wc-bubble--pending' : ''}`}>
+      <div ref={bubbleRef} onClick={handleBubbleClick} className={`wc-bubble ${isSelf ? 'wc-bubble--self' : ''} ${pending ? 'wc-bubble--pending' : ''}`}>
         {showName && !isSelf && msg.sender?.name && (
           <span className="wc-sender">{msg.sender.name}</span>
         )}
@@ -168,9 +188,9 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
           </div>
         )}
 
-        {/* Hover toolbar */}
+        {/* Action toolbar (top of bubble) */}
         {!pending && (
-          <div className="wc-hover-bar">
+          <div className={`wc-hover-bar${showActions ? ' wc-hover-bar--open' : ''}`}>
           <button
             ref={triggerRef}
             className="wc-hover-bar__btn"
@@ -183,6 +203,30 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
                 <Pencil size={12} />
               </button>
             )}
+            <div style={{ position: 'relative', display: 'flex' }}>
+              <button
+                className="wc-hover-bar__btn wc-hover-bar__btn--danger"
+                onClick={() => setDeleteMenuOpen((o) => !o)}
+                title="Delete"
+              >
+                <Trash2 size={13} />
+              </button>
+              {deleteMenuOpen && (
+                <div className={`wc-delete-menu${isSelf ? ' wc-delete-menu--self' : ''}`}>
+                  <button onClick={() => { setDeleteMenuOpen(false); setShowActions(false); onDelete(msg.id, 'me'); }}>
+                    Delete for me
+                  </button>
+                  {isSelf && (
+                    <button
+                      className="wc-delete-menu__danger"
+                      onClick={() => { setDeleteMenuOpen(false); setShowActions(false); onDelete(msg.id, 'everyone'); }}
+                    >
+                      Delete for everyone
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -343,6 +387,25 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       qc.invalidateQueries({ queryKey: ['conversation-messages', convId] });
     }
   }, [convId, user?.id, qc]);
+
+  // Delete a message ('me' hides it for you; 'everyone' removes it for all).
+  const handleMsgDelete = useCallback(async (messageId: string, scope: 'me' | 'everyone') => {
+    if (!convId) return;
+    qc.setQueryData(['conversation-messages', convId], (old: any) => {
+      if (!old?.data?.messages) return old;
+      return {
+        ...old,
+        data: { ...old.data, messages: old.data.messages.filter((m: MessageData) => m.id !== messageId) },
+      };
+    });
+    try {
+      if (scope === 'everyone') await conversationsApi.deleteMessage(convId, messageId);
+      else await conversationsApi.deleteMessageForMe(convId, messageId);
+    } catch {
+      qc.invalidateQueries({ queryKey: ['conversation-messages', convId] });
+      toast.error('Failed to delete the message.');
+    }
+  }, [convId, qc, toast]);
 
   // Participants of the active conversation (for @mention suggestions + rendering).
   // Excludes me — I can't mention myself.
@@ -815,6 +878,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           userId={user?.id ?? ''}
                           mentionNames={mentionNames}
                           onReact={handleMsgReact}
+                          onDelete={handleMsgDelete}
                           seen={
                             !isDept && !!partnerReadAt &&
                             new Date(partnerReadAt).getTime() >= new Date(msg.createdAt).getTime()

@@ -528,6 +528,71 @@ export async function reactToMessage(req: AuthRequest, res: Response): Promise<v
   }
 }
 
+// ─── DELETE /api/conversations/:id/messages/:messageId (delete for everyone) ─
+// Only the sender (or CEO/MD) can remove a message for everyone.
+export async function deleteMessage(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const role = req.userRole;
+    const conversationId = req.params.id as string;
+    const messageId = req.params.messageId as string;
+
+    const message = await prisma.message.findUnique({ where: { id: messageId } });
+    if (!message || message.conversationId !== conversationId) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+    if (message.senderId !== userId && role !== 'CEO' && role !== 'MD') {
+      res.status(403).json({ message: 'You can only delete your own messages.' });
+      return;
+    }
+
+    await prisma.message.update({
+      where: { id: messageId },
+      data: { deleted: true, content: null, attachments: undefined, replyTo: undefined },
+    });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[conversations/deleteMessage]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── POST /api/conversations/:id/messages/:messageId/delete-for-me ──────────
+// Hides a single message for the current user only.
+export async function deleteMessageForMe(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const conversationId = req.params.id as string;
+    const messageId = req.params.messageId as string;
+
+    const conv = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { participants: true },
+    });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    const message = await prisma.message.findUnique({ where: { id: messageId } });
+    if (!message || message.conversationId !== conversationId) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+    if (!message.deletedFor.includes(userId)) {
+      await prisma.message.update({
+        where: { id: messageId },
+        data: { deletedFor: { push: userId } },
+      });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[conversations/deleteMessageForMe]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 // ─── PATCH /api/conversations/:id/read ────────────────────────────────────
 export async function markRead(req: AuthRequest, res: Response): Promise<void> {
   try {
