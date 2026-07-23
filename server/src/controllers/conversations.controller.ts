@@ -258,7 +258,8 @@ export async function getMessages(req: AuthRequest, res: Response): Promise<void
     const messages = await prisma.message.findMany({
       where: {
         conversationId: id,
-        deleted: false,
+        // Deleted-for-everyone messages are kept and returned so the client can
+        // show a "This message was deleted" placeholder (WhatsApp-style).
       },
       orderBy: { createdAt: 'desc' },
       take: limit * 2, // fetch slightly more to account for any JS-filtered out messages

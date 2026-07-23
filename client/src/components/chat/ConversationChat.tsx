@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Pencil, Download, Mic, Square, Loader2, FileText } from 'lucide-react';
+import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Pencil, Download, Mic, Loader2, FileText, SmilePlus, Reply, Ban } from 'lucide-react';
 import { uploadApi } from '../../api/upload';
 import { conversationsApi, type Conversation, type MessageData } from '../../api/conversations';
 import { chatApi, type MessageableUser } from '../../api/chat';
@@ -86,8 +86,9 @@ interface BubbleProps {
   seen?: boolean;
   onReact: (messageId: string, emoji: string) => void;
   onDelete: (messageId: string, scope: 'me' | 'everyone') => void;
+  onImageClick: (url: string) => void;
 }
-const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact, onDelete }: BubbleProps) => {
+const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact, onDelete, onImageClick }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
   // Tap/click reveals the action bar on touch devices (hover reveals it on desktop).
@@ -134,8 +135,22 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
 
   const reactionEntries = Object.entries(reactions).filter(([, users]) => users.length > 0);
 
+  // WhatsApp-style tombstone for messages deleted for everyone.
+  if (msg.deleted) {
+    return (
+      <div className={`wc-row ${isSelf ? 'wc-row--self' : ''}`}>
+        <div className={`wc-bubble wc-bubble--deleted ${isSelf ? 'wc-bubble--self' : ''}`}>
+          <span className="wc-deleted"><Ban size={13} /> This message was deleted</span>
+          <div className="wc-meta"><span className="wc-time">{fmtTime(msg.createdAt)}</span></div>
+        </div>
+      </div>
+    );
+  }
+
+  const anyMenuOpen = pickerOpen || deleteMenuOpen || showActions;
+
   return (
-    <div className={`wc-row ${isSelf ? 'wc-row--self' : ''}`}>
+    <div className={`wc-row ${isSelf ? 'wc-row--self' : ''}${anyMenuOpen ? ' wc-row--active' : ''}`}>
       <div ref={bubbleRef} onClick={handleBubbleClick} className={`wc-bubble ${isSelf ? 'wc-bubble--self' : ''} ${pending ? 'wc-bubble--pending' : ''}`}>
         {showName && !isSelf && msg.sender?.name && (
           <span className="wc-sender">{msg.sender.name}</span>
@@ -152,9 +167,9 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
         {msg.attachments?.map((a, i) => {
           if (a.type?.startsWith('image/')) {
             return (
-              <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="wc-att-img">
+              <button key={i} type="button" className="wc-att-img" onClick={() => onImageClick(a.url)}>
                 <img src={a.url} alt={a.name} loading="lazy" />
-              </a>
+              </button>
             );
           }
           if (a.type?.startsWith('audio/')) {
@@ -213,11 +228,11 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
             className="wc-hover-bar__btn"
             onClick={() => setPickerOpen(o => !o)}
             title="React"
-          >😊</button>
-            <button className="wc-hover-bar__btn" onClick={() => onReply(msg)} title="Reply">↩</button>
+          ><SmilePlus size={15} /></button>
+            <button className="wc-hover-bar__btn" onClick={() => onReply(msg)} title="Reply"><Reply size={15} /></button>
             {isSelf && msg.content && (
               <button className="wc-hover-bar__btn" onClick={() => onEdit(msg)} title="Edit">
-                <Pencil size={12} />
+                <Pencil size={14} />
               </button>
             )}
             <div style={{ position: 'relative', display: 'flex' }}>
@@ -294,6 +309,8 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const [pendingAtts, setPendingAtts] = useState<{ url: string; type: string; name: string }[]>([]);
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [lightbox, setLightbox] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -419,10 +436,13 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     if (!convId) return;
     qc.setQueryData(['conversation-messages', convId], (old: any) => {
       if (!old?.data?.messages) return old;
-      return {
-        ...old,
-        data: { ...old.data, messages: old.data.messages.filter((m: MessageData) => m.id !== messageId) },
-      };
+      const messages = scope === 'everyone'
+        // Leave a "deleted" tombstone in place (WhatsApp-style).
+        ? old.data.messages.map((m: MessageData) =>
+            m.id === messageId ? { ...m, deleted: true, content: null, attachments: null, reactions: null } : m)
+        // Delete-for-me removes it from just this user's view.
+        : old.data.messages.filter((m: MessageData) => m.id !== messageId);
+      return { ...old, data: { ...old.data, messages } };
     });
     try {
       if (scope === 'everyone') await conversationsApi.deleteMessage(convId, messageId);
@@ -718,6 +738,14 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const stopRecording = () => { discardRef.current = false; recorderRef.current?.stop(); };
   const cancelRecording = () => { discardRef.current = true; recorderRef.current?.stop(); };
 
+  // Tick the recording timer while recording.
+  useEffect(() => {
+    if (!recording) { setRecSeconds(0); return; }
+    const t = setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [recording]);
+  const fmtRec = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
   // ── Create DM ─────────────────────────────────────────────────
   const startDm = useCallback(async (pid: string) => {
     try {
@@ -954,6 +982,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           mentionNames={mentionNames}
                           onReact={handleMsgReact}
                           onDelete={handleMsgDelete}
+                          onImageClick={setLightbox}
                           seen={
                             !isDept && !!partnerReadAt &&
                             new Date(partnerReadAt).getTime() >= new Date(msg.createdAt).getTime()
@@ -1027,42 +1056,67 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
             )}
 
             {/* Input */}
-            <div className="wc__input-bar">
+            <div className="wc__composer">
               <input ref={fileInputRef} type="file" multiple hidden onChange={handleFilePick} />
 
               {recording ? (
-                <div className="wc__recording">
-                  <span className="wc__recording__dot" />
-                  <span className="wc__recording__label">Recording…</span>
-                  <button className="wc__icon-btn wc__icon-btn--danger" onClick={cancelRecording} title="Cancel"><X size={18} /></button>
-                  <button className="wc__icon-btn wc__icon-btn--accent" onClick={stopRecording} title="Stop & attach"><Square size={16} /></button>
+                <div className="wc__rec">
+                  <button className="wc__rec-cancel" onClick={cancelRecording} title="Cancel recording"><Trash2 size={19} /></button>
+                  <span className="wc__rec-dot" />
+                  <span className="wc__rec-time">{fmtRec(recSeconds)}</span>
+                  <span className="wc__rec-hint">Recording voice message…</span>
+                  <button className="wc__send" onClick={stopRecording} title="Send"><Send size={19} /></button>
                 </div>
               ) : (
                 <>
-                  <button className="wc__icon-btn" onClick={() => fileInputRef.current?.click()} title="Attach file" disabled={uploading}>
-                    <Paperclip size={18} />
-                  </button>
-                  <button className="wc__icon-btn" onClick={startRecording} title="Record voice message">
-                    <Mic size={18} />
-                  </button>
-                  <textarea
-                    ref={taRef}
-                    className="wc__input"
-                    placeholder={editing ? 'Edit your message…' : 'Type a message… (use @ to mention)'}
-                    rows={1}
-                    value={text}
-                    onChange={onTextChange}
-                    onKeyDown={onKey}
-                  />
-                  <button className="wc__send" onClick={onSend} disabled={!text.trim() && !replyTo && pendingAtts.length === 0}>
-                    <Send size={18} />
-                  </button>
+                  <div className="wc__pill">
+                    <button className="wc__tool-btn" onClick={() => fileInputRef.current?.click()} title="Attach file" disabled={uploading}>
+                      <Paperclip size={20} />
+                    </button>
+                    <textarea
+                      ref={taRef}
+                      className="wc__input"
+                      placeholder={editing ? 'Edit your message…' : 'Message… (use @ to mention)'}
+                      rows={1}
+                      value={text}
+                      onChange={onTextChange}
+                      onKeyDown={onKey}
+                    />
+                  </div>
+                  {(text.trim() || replyTo || pendingAtts.length > 0) ? (
+                    <button className="wc__send" onClick={onSend} title="Send">
+                      <Send size={19} />
+                    </button>
+                  ) : (
+                    <button className="wc__mic" onClick={startRecording} title="Record voice message">
+                      <Mic size={20} />
+                    </button>
+                  )}
                 </>
               )}
             </div>
           </main>
         )}
       </div>
+
+      {/* In-chat image viewer */}
+      {lightbox && (
+        <div className="wc-lightbox" onClick={() => setLightbox(null)}>
+          <button className="wc-lightbox__close" onClick={() => setLightbox(null)} aria-label="Close"><X size={22} /></button>
+          <img src={lightbox} alt="" className="wc-lightbox__img" onClick={(e) => e.stopPropagation()} />
+          <a
+            href={lightbox}
+            download
+            target="_blank"
+            rel="noopener noreferrer"
+            className="wc-lightbox__dl"
+            onClick={(e) => e.stopPropagation()}
+            title="Download"
+          >
+            <Download size={18} /> Download
+          </a>
+        </div>
+      )}
     </>
   );
 }
