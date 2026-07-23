@@ -43,12 +43,13 @@ export default function LeaderTaskCreate() {
 
   // Apply AI-generated fields onto the form (never auto-saves).
   const handleAiApply = (fields: AppliedTaskFields) => {
+    setTitle(fields.title);
     setPriority(fields.priority as Priority);
     setDescription(fields.descriptionHtml);
     setDueDate(fields.dueDate);
   };
-  // "Clear & manual" — wipe the AI-filled fields, keep the typed title.
-  const handleAiClear = () => { setDescription(''); setPriority('MEDIUM'); setDueDate(''); setDueTime(''); };
+  // "Clear & manual" — wipe all AI-filled fields so the user can start manually.
+  const handleAiClear = () => { setTitle(''); setDescription(''); setPriority('MEDIUM'); setDueDate(''); setDueTime(''); };
 
   const { data: members } = useQuery({
     queryKey: ['leader', 'team', 'members'],
@@ -116,15 +117,18 @@ export default function LeaderTaskCreate() {
               <div className="task-create-form">
 
                 <AITaskGenerator
-                  title={title}
-                  onTitleChange={setTitle}
                   assigneeId={assigneeId}
-                  currentDescription={description}
+                  current={{ title, description, priority, dueDate }}
                   onGeneratingChange={setGenerating}
                   onApply={handleAiApply}
                   onClear={handleAiClear}
                   disabled={createMutation.isPending}
                 />
+
+                <div>
+                  <label className="task-create-form__label" htmlFor="task-title">Title</label>
+                  <input id="task-title" type="text" placeholder="Task title (or generate it above)" value={title} onChange={(e) => setTitle(e.target.value)} required />
+                </div>
 
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
