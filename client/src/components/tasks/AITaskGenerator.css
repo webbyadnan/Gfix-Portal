@@ -47,6 +47,35 @@
   background: var(--accent);
   color: #fff;
 }
+.ai-taskgen__hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.5;
+}
+.ai-taskgen__textarea {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  padding: 10px 12px;
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  outline: none;
+  transition: border-color 120ms;
+}
+.ai-taskgen__textarea:focus { border-color: var(--accent); }
+.ai-taskgen__textarea:disabled { opacity: 0.6; cursor: not-allowed; }
+.ai-taskgen__counter {
+  font-size: 11px;
+  text-align: right;
+  font-family: var(--font-mono);
+  margin-top: -4px;
+}
 .ai-taskgen__actions {
   display: flex;
   align-items: center;

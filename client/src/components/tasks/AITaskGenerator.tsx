@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Sparkles, Loader2, RefreshCw, Eraser } from 'lucide-react';
 import { useToast } from '../ui/Toast';
 import { useAuth } from '../../hooks/useAuth';
-import { generateTaskDetails, buildTaskFromAI, type AppliedTaskFields } from '../../lib/ai/taskGenerator';
+import { generateTaskFromDescription, buildTaskFromAI, type AppliedTaskFields } from '../../lib/ai/taskGenerator';
 import type { TaskGenLanguage } from '../../api/ai';
 import './AITaskGenerator.css';
 
@@ -12,55 +12,68 @@ function canUseTaskGen(user: { role?: string; isOM?: boolean } | null | undefine
   return ['CEO', 'MD', 'LEADER'].includes(user.role ?? '') || user.isOM === true;
 }
 
-interface AITaskGeneratorProps {
+const MIN_CHARS = 10;
+const MAX_CHARS = 1000;
+
+const PLACEHOLDERS: Record<TaskGenLanguage, string> = {
+  en: 'e.g. The login button is not working on mobile, users cant sign in since morning and we are losing signups...',
+  ur: 'مثال: portal ka chat bohat slow ho gaya hai, messages send hone mein 5 seconds lag rahay hain, users complain kar rahay hain...',
+};
+
+// Snapshot of the fields we last applied — used to detect manual edits.
+interface Snapshot {
   title: string;
-  onTitleChange: (title: string) => void;
+  description: string;
+  priority: string;
+  dueDate: string;
+}
+
+interface AITaskGeneratorProps {
   assigneeId?: string;
-  /** Current description in the form — used to detect manual edits before regenerating. */
-  currentDescription?: string;
+  /** Current form values, to detect manual edits before regenerating. */
+  current: Snapshot;
   /** Notified while a generation is in flight so the parent can show skeletons. */
   onGeneratingChange?: (generating: boolean) => void;
-  /** Called with the mapped form fields once generation succeeds. */
+  /** Called with the mapped form fields (incl. AI title) once generation succeeds. */
   onApply: (fields: AppliedTaskFields, meta: { language: TaskGenLanguage }) => void;
-  /** Reset the AI-filled fields so the user can fill them manually. */
+  /** Reset all AI-filled fields so the user can fill them manually. */
   onClear?: () => void;
   disabled?: boolean;
 }
 
-const PLACEHOLDERS: Record<TaskGenLanguage, string> = {
-  en: 'e.g. Fix broken login button on mobile',
-  ur: 'مثلاً: موبائل پر لاگ اِن بٹن ٹھیک کریں',
-};
-
 export function AITaskGenerator({
-  title,
-  onTitleChange,
   assigneeId,
-  currentDescription,
+  current,
   onGeneratingChange,
   onApply,
   onClear,
   disabled,
 }: AITaskGeneratorProps) {
   const [language, setLanguage] = useState<TaskGenLanguage>('en');
+  const [problemText, setProblemText] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasGenerated, setHasGenerated] = useState(false);
-  // The description we last applied — lets us detect manual edits before regenerating.
-  const lastGeneratedRef = useRef<string | null>(null);
+  const snapshotRef = useRef<Snapshot | null>(null);
   const toast = useToast();
   const { user } = useAuth();
 
   const runGenerate = async () => {
-    if (title.trim().length < 3) {
-      toast.error('Enter a task title first (at least 3 characters).');
+    const text = problemText.trim();
+    if (text.length < MIN_CHARS) {
+      toast.error(`Describe the task in at least ${MIN_CHARS} characters.`);
       return;
     }
     setBusy(true);
     onGeneratingChange?.(true);
     try {
-      const result = await generateTaskDetails(title, language, assigneeId);
+      const result = await generateTaskFromDescription(text, language, assigneeId);
       const fields = buildTaskFromAI(result);
-      lastGeneratedRef.current = fields.descriptionHtml;
+      snapshotRef.current = {
+        title: fields.title,
+        description: fields.descriptionHtml,
+        priority: fields.priority,
+        dueDate: fields.dueDate,
+      };
       onApply(fields, { language });
       setHasGenerated(true);
     } catch {
@@ -72,30 +85,38 @@ export function AITaskGenerator({
   };
 
   const handleRegenerate = () => {
-    // Warn before discarding manual edits to the description.
+    // Warn before discarding manual edits to any generated field.
+    const s = snapshotRef.current;
     const edited =
-      lastGeneratedRef.current !== null &&
-      (currentDescription ?? '') !== lastGeneratedRef.current;
+      s !== null &&
+      (current.title !== s.title ||
+        current.description !== s.description ||
+        current.priority !== s.priority ||
+        current.dueDate !== s.dueDate);
     if (edited && !window.confirm('This will replace your edits. Continue?')) return;
     runGenerate();
   };
 
   const handleClear = () => {
-    lastGeneratedRef.current = null;
+    snapshotRef.current = null;
     setHasGenerated(false);
+    setProblemText('');
     onClear?.();
   };
 
   // Hide entirely for non-allowlisted roles (backend also enforces 403).
   if (!canUseTaskGen(user)) return null;
 
+  const len = problemText.length;
+  const tooShort = len > 0 && len < MIN_CHARS;
+  const counterColor = tooShort ? 'var(--warning)' : 'var(--text-tertiary)';
+
   return (
     <div className="ai-taskgen">
       <div className="ai-taskgen__head">
         <div className="ai-taskgen__title">
-          <Sparkles size={15} /> Generate with AI
+          <Sparkles size={15} /> Generate Task with AI
         </div>
-        {/* Language toggle — affects the AI content language only */}
         <div className="ai-taskgen__lang" role="group" aria-label="Generation language">
           <button
             type="button"
@@ -116,16 +137,21 @@ export function AITaskGenerator({
         </div>
       </div>
 
-      <label className="task-create-form__label" htmlFor="task-title">Title</label>
-      <input
-        id="task-title"
-        type="text"
+      <p className="ai-taskgen__hint">Describe the problem or task in your own words — the AI writes the title and fills every field.</p>
+
+      <textarea
+        className="ai-taskgen__textarea"
+        rows={3}
         placeholder={PLACEHOLDERS[language]}
-        value={title}
-        onChange={(e) => onTitleChange(e.target.value)}
+        value={problemText}
+        onChange={(e) => setProblemText(e.target.value)}
+        maxLength={MAX_CHARS}
         disabled={disabled || busy}
-        required
+        dir="auto"
       />
+      <div className="ai-taskgen__counter" style={{ color: counterColor }}>
+        {tooShort ? `at least ${MIN_CHARS} characters · ` : ''}{len}/{MAX_CHARS}
+      </div>
 
       <div className="ai-taskgen__actions">
         {!hasGenerated ? (
@@ -134,10 +160,10 @@ export function AITaskGenerator({
             className="tasks-btn tasks-btn--primary"
             style={{ width: 'auto', gap: 8 }}
             onClick={runGenerate}
-            disabled={disabled || busy}
+            disabled={disabled || busy || problemText.trim().length < MIN_CHARS}
           >
             {busy ? <Loader2 size={15} className="ai-spin" /> : <Sparkles size={15} />}
-            {busy ? 'Generating…' : 'Generate'}
+            {busy ? 'Generating…' : 'Generate Task'}
           </button>
         ) : (
           <>
@@ -146,7 +172,7 @@ export function AITaskGenerator({
               className="tasks-btn tasks-btn--primary"
               style={{ width: 'auto', gap: 8 }}
               onClick={handleRegenerate}
-              disabled={disabled || busy}
+              disabled={disabled || busy || problemText.trim().length < MIN_CHARS}
             >
               {busy ? <Loader2 size={15} className="ai-spin" /> : <RefreshCw size={15} />}
               {busy ? 'Generating…' : 'Regenerate'}

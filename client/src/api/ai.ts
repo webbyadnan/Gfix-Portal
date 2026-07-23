@@ -3,6 +3,7 @@ import { apiClient } from './client';
 export type TaskGenLanguage = 'en' | 'ur';
 
 export interface GeneratedTask {
+  title: string;
   priority: 'Low' | 'Medium' | 'High';
   description: string;
   requirements: string[];
@@ -21,7 +22,7 @@ export const aiApi = {
   // AI Task Generator — returns structured task fields, or throws on failure so
   // the caller can show a "Try again" toast (server returns { error } on failure).
   generateTask: async (params: {
-    title: string;
+    problem_description: string;
     language: TaskGenLanguage;
     assignee_id?: string;
   }): Promise<GeneratedTask> => {

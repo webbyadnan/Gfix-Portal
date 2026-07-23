@@ -74,7 +74,7 @@ self.addEventListener('fetch', (event) => {
 // ── Web Push ──────────────────────────────────────────────────────────────
 // The server sends a JSON payload: { title, body, url, tag }. We show an OS
 // notification even when the app/tab is fully closed.
-const NOTIF_ICON = 'https://ik.imagekit.io/vveiuli91/Pictures/GFix%20digital%20Logo%20wth%20rectangle%20shape.png?updatedAt=1778654369159';
+const NOTIF_ICON = '/pwa-icon.png';
 
 self.addEventListener('push', (event) => {
   let data = {};

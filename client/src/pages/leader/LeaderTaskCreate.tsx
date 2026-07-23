@@ -14,6 +14,7 @@ import { AITaskGenerator } from '../../components/tasks/AITaskGenerator';
 import type { AppliedTaskFields } from '../../lib/ai/taskGenerator';
 
 import { GDatePicker } from '../../components/ui/GDatePicker';
+import { GTimePicker } from '../../components/ui/GTimePicker';
 import '../tasks.css';
 
 const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
@@ -43,12 +44,13 @@ export default function LeaderTaskCreate() {
 
   // Apply AI-generated fields onto the form (never auto-saves).
   const handleAiApply = (fields: AppliedTaskFields) => {
+    setTitle(fields.title);
     setPriority(fields.priority as Priority);
     setDescription(fields.descriptionHtml);
     setDueDate(fields.dueDate);
   };
-  // "Clear & manual" — wipe the AI-filled fields, keep the typed title.
-  const handleAiClear = () => { setDescription(''); setPriority('MEDIUM'); setDueDate(''); setDueTime(''); };
+  // "Clear & manual" — wipe all AI-filled fields so the user can start manually.
+  const handleAiClear = () => { setTitle(''); setDescription(''); setPriority('MEDIUM'); setDueDate(''); setDueTime(''); };
 
   const { data: members } = useQuery({
     queryKey: ['leader', 'team', 'members'],
@@ -116,15 +118,18 @@ export default function LeaderTaskCreate() {
               <div className="task-create-form">
 
                 <AITaskGenerator
-                  title={title}
-                  onTitleChange={setTitle}
                   assigneeId={assigneeId}
-                  currentDescription={description}
+                  current={{ title, description, priority, dueDate }}
                   onGeneratingChange={setGenerating}
                   onApply={handleAiApply}
                   onClear={handleAiClear}
                   disabled={createMutation.isPending}
                 />
+
+                <div>
+                  <label className="task-create-form__label" htmlFor="task-title">Title</label>
+                  <input id="task-title" type="text" dir="auto" placeholder="Task title (or generate it above)" value={title} onChange={(e) => setTitle(e.target.value)} required />
+                </div>
 
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -178,17 +183,8 @@ export default function LeaderTaskCreate() {
                     />
                   </div>
                   {priority === 'URGENT' && (
-                    <div style={{ width: 150, flexShrink: 0 }}>
-                      <label htmlFor="task-due-time" className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1 block">
-                        Time <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="task-due-time"
-                        type="time"
-                        value={dueTime}
-                        onChange={(e) => setDueTime(e.target.value)}
-                        style={{ height: 40, width: '100%', padding: '0 10px', background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: '0.5rem', color: 'var(--text-primary)', fontSize: 13, fontFamily: 'var(--font-sans)', outline: 'none' }}
-                      />
+                    <div style={{ width: 160, flexShrink: 0 }}>
+                      <GTimePicker id="task-due-time" label="Time" required value={dueTime} onChange={setDueTime} />
                     </div>
                   )}
                 </div>
