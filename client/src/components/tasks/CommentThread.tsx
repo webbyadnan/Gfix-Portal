@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Smile, MessageSquare, CornerDownRight, X, Loader2, Send } from 'lucide-react';
+import { Smile, MessageSquare, CornerDownRight, X, Loader2, Send, Edit2, Trash2 } from 'lucide-react';
 
 interface CommentAuthor {
   id: string;
@@ -16,6 +16,7 @@ interface CommentData {
   author?: CommentAuthor;
   replyToId?: string | null;
   reactions?: any;
+  editedAt?: string | Date | null;
 }
 
 interface CommentThreadProps {
@@ -23,6 +24,8 @@ interface CommentThreadProps {
   currentUserId: string;
   onSubmitComment: (body: string, replyToId?: string) => any;
   onToggleReaction: (commentId: string, emoji: string) => any;
+  onEditComment?: (commentId: string, body: string) => any;
+  onDeleteComment?: (commentId: string) => any;
   isSubmitting: boolean;
 }
 
@@ -33,11 +36,15 @@ export function CommentThread({
   currentUserId,
   onSubmitComment,
   onToggleReaction,
+  onEditComment,
+  onDeleteComment,
   isSubmitting
 }: CommentThreadProps) {
   const [commentBody, setCommentBody] = useState('');
   const [replyTo, setReplyTo] = useState<CommentData | null>(null);
   const [showEmojiPickerFor, setShowEmojiPickerFor] = useState<string | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editBody, setEditBody] = useState('');
 
   const getInitials = (name?: string) => {
     if (!name) return '?';
@@ -124,13 +131,44 @@ export function CommentThread({
             </span>
             <span className="text-[10px] text-slate-400 dark:text-slate-500">
               {formatDate(c.createdAt)}
+              {c.editedAt && ' (edited)'}
             </span>
           </div>
 
           <div className="bg-slate-50/50 dark:bg-slate-900/30 rounded-xl p-3 border border-slate-100/50 dark:border-slate-800/40">
-            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
-              {c.body}
-            </p>
+            {editingCommentId === c.id ? (
+              <div className="space-y-2">
+                <textarea
+                  value={editBody}
+                  onChange={(e) => setEditBody(e.target.value)}
+                  className="w-full text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded p-2 focus:ring-1 focus:ring-accent outline-none resize-none"
+                  rows={2}
+                />
+                <div className="flex gap-2 justify-end">
+                  <button 
+                    onClick={() => setEditingCommentId(null)}
+                    className="text-xs px-2 py-1 text-slate-500 hover:text-slate-700"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    onClick={() => {
+                      if (editBody.trim() && onEditComment) {
+                        onEditComment(c.id, editBody.trim());
+                      }
+                      setEditingCommentId(null);
+                    }}
+                    className="text-xs px-2 py-1 bg-accent text-white rounded"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                {c.body}
+              </p>
+            )}
           </div>
 
           {/* Action row & Reactions */}
@@ -214,6 +252,32 @@ export function CommentThread({
                   <MessageSquare size={12} />
                   <span>Reply</span>
                 </button>
+              )}
+
+              {/* Edit / Delete Buttons */}
+              {c.authorId === currentUserId && (
+                <>
+                  <button
+                    onClick={() => { setEditingCommentId(c.id); setEditBody(c.body); }}
+                    className="flex items-center gap-0.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors p-0.5"
+                    title="Edit"
+                  >
+                    <Edit2 size={12} />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (window.confirm('Delete this comment?') && onDeleteComment) {
+                        onDeleteComment(c.id);
+                      }
+                    }}
+                    className="flex items-center gap-0.5 text-slate-500 hover:text-red-500 transition-colors p-0.5"
+                    title="Delete"
+                  >
+                    <Trash2 size={12} />
+                    <span>Delete</span>
+                  </button>
+                </>
               )}
             </div>
           </div>

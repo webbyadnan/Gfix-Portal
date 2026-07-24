@@ -728,3 +728,133 @@ export async function clearConversation(req: AuthRequest, res: Response): Promis
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+// ─── GET /api/conversations/:id/messages/search?q=... ─────────────────────
+export async function searchMessages(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+    const q = (req.query.q as string || '').trim();
+
+    if (!q || q.length < 2) {
+      res.status(400).json({ message: 'Search query must be at least 2 characters' });
+      return;
+    }
+
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    const messages = await prisma.message.findMany({
+      where: {
+        conversationId: id,
+        deleted: false,
+        content: { contains: q, mode: 'insensitive' },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+
+    // Filter out messages hidden for this user
+    const filtered = messages.filter((m) => !m.deletedFor.includes(userId));
+
+    // Batch-fetch senders
+    const senderIds = [...new Set(filtered.map((m) => m.senderId))];
+    const senders = await prisma.user.findMany({
+      where: { id: { in: senderIds } },
+      select: { id: true, name: true, avatarUrl: true },
+    });
+    const senderMap = Object.fromEntries(senders.map((s) => [s.id, s]));
+
+    const enriched = filtered.map((msg) => ({ ...msg, sender: senderMap[msg.senderId] ?? null }));
+
+    res.json({ messages: enriched });
+  } catch (err) {
+    console.error('[conversations/searchMessages]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── POST /api/conversations/:id/messages/:messageId/pin ──────────────────
+export async function togglePinMessage(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const conversationId = req.params.id as string;
+    const messageId = req.params.messageId as string;
+
+    const conv = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { participants: true },
+    });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    const message = await prisma.message.findUnique({ where: { id: messageId } });
+    if (!message || message.conversationId !== conversationId || message.deleted) {
+      res.status(404).json({ message: 'Message not found' });
+      return;
+    }
+
+    const nowPinned = !message.pinned;
+    const updated = await prisma.message.update({
+      where: { id: messageId },
+      data: {
+        pinned: nowPinned,
+        pinnedAt: nowPinned ? new Date() : null,
+        pinnedBy: nowPinned ? userId : null,
+      },
+    });
+
+    const sender = await prisma.user.findUnique({
+      where: { id: message.senderId },
+      select: { id: true, name: true, avatarUrl: true },
+    });
+
+    res.json({ ...updated, sender });
+  } catch (err) {
+    console.error('[conversations/togglePinMessage]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── GET /api/conversations/:id/pinned ────────────────────────────────────
+export async function getPinnedMessages(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Conversation not found' });
+      return;
+    }
+
+    const messages = await prisma.message.findMany({
+      where: {
+        conversationId: id,
+        pinned: true,
+        deleted: false,
+      },
+      orderBy: { pinnedAt: 'desc' },
+    });
+
+    // Batch-fetch senders
+    const senderIds = [...new Set(messages.map((m) => m.senderId))];
+    const senders = await prisma.user.findMany({
+      where: { id: { in: senderIds } },
+      select: { id: true, name: true, avatarUrl: true },
+    });
+    const senderMap = Object.fromEntries(senders.map((s) => [s.id, s]));
+
+    const enriched = messages.map((msg) => ({ ...msg, sender: senderMap[msg.senderId] ?? null }));
+
+    res.json({ messages: enriched });
+  } catch (err) {
+    console.error('[conversations/getPinnedMessages]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

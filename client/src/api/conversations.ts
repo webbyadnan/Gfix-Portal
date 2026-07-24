@@ -31,6 +31,9 @@ export interface MessageData {
   editedAt?: string | null;
   mentions?: string[];
   reactions?: Record<string, string[]> | null;
+  pinned?: boolean;
+  pinnedAt?: string | null;
+  pinnedBy?: string | null;
   sender: { id: string; name: string; avatarUrl: string | null } | null;
 }
 
@@ -96,4 +99,13 @@ export const conversationsApi = {
 
   deleteForMe: (id: string) =>
     apiClient.post<{ success: boolean }>(`/api/conversations/${id}/delete-for-me`),
+
+  searchMessages: (id: string, q: string) =>
+    apiClient.get<{ messages: MessageData[] }>(`/api/conversations/${id}/messages/search?q=${encodeURIComponent(q)}`),
+
+  getPinnedMessages: (id: string) =>
+    apiClient.get<{ messages: MessageData[] }>(`/api/conversations/${id}/pinned`),
+
+  togglePinMessage: (id: string, messageId: string) =>
+    apiClient.post<MessageData>(`/api/conversations/${id}/messages/${messageId}/pin`),
 };

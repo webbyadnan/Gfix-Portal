@@ -169,3 +169,69 @@ export async function toggleTaskCommentReaction(req: AuthRequest, res: Response)
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+// PATCH /api/tasks/:taskId/comments/:commentId
+export async function editTaskComment(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { commentId } = req.params as { commentId: string };
+    const { body } = req.body as { body: string };
+
+    if (!body || typeof body !== 'string' || body.trim().length === 0) {
+      res.status(400).json({ message: 'Comment body is required' });
+      return;
+    }
+
+    const comment = await prisma.taskComment.findUnique({ where: { id: commentId } });
+    if (!comment) {
+      res.status(404).json({ message: 'Comment not found' });
+      return;
+    }
+
+    if (comment.authorId !== userId) {
+      res.status(403).json({ message: 'You can only edit your own comments' });
+      return;
+    }
+
+    const updated = await prisma.taskComment.update({
+      where: { id: commentId },
+      data: { body: body.trim(), editedAt: new Date() },
+      include: {
+        author: { select: { id: true, name: true, avatarUrl: true } },
+      },
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[comments/editTaskComment]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// DELETE /api/tasks/:taskId/comments/:commentId
+export async function deleteTaskComment(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const role = req.userRole;
+    const { commentId } = req.params as { commentId: string };
+
+    const comment = await prisma.taskComment.findUnique({ where: { id: commentId } });
+    if (!comment) {
+      res.status(404).json({ message: 'Comment not found' });
+      return;
+    }
+
+    // Only the author or CEO/MD can delete
+    if (comment.authorId !== userId && role !== 'CEO' && role !== 'MD') {
+      res.status(403).json({ message: 'You can only delete your own comments' });
+      return;
+    }
+
+    await prisma.taskComment.delete({ where: { id: commentId } });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[comments/deleteTaskComment]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

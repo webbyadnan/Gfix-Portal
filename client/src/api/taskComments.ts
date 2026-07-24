@@ -16,4 +16,14 @@ export const taskCommentsApi = {
     const { data } = await apiClient.patch<TaskComment>(`/api/tasks/${taskId}/comments/${commentId}/react`, { emoji });
     return data;
   },
+
+  editComment: async (taskId: string, commentId: string, body: string): Promise<TaskComment> => {
+    const { data } = await apiClient.patch<TaskComment>(`/api/tasks/${taskId}/comments/${commentId}`, { body });
+    return data;
+  },
+
+  deleteComment: async (taskId: string, commentId: string): Promise<void> => {
+    await apiClient.delete(`/api/tasks/${taskId}/comments/${commentId}`);
+  },
 };
+

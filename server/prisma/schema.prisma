@@ -195,13 +195,14 @@ model Task {
 }
 
 model TaskComment {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   taskId    String
   authorId  String
   body      String
   replyToId String?
-  reactions Json?    // structure: { [emoji]: string[] } (array of userIds)
-  createdAt DateTime @default(now())
+  reactions Json?     // structure: { [emoji]: string[] } (array of userIds)
+  createdAt DateTime  @default(now())
+  editedAt  DateTime? // set when the comment is edited
 
   task      Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
   author    User          @relation(fields: [authorId], references: [id])
@@ -373,6 +374,9 @@ model Message {
   reactions      Json?        // { [emoji]: userId[] } — persisted message reactions
   deleted        Boolean      @default(false)
   deletedFor     String[]
+  pinned         Boolean      @default(false)
+  pinnedAt       DateTime?
+  pinnedBy       String?      // userId who pinned the message
   createdAt      DateTime     @default(now())
   editedAt       DateTime?
   mentions       String[]     // userIds mentioned via @name in the content
