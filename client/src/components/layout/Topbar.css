@@ -13,7 +13,7 @@
   gap: 16px;
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 100;
 }
 
 /* ── Left: title / breadcrumb ──────────────────────────── */
@@ -344,6 +344,7 @@
 /* mobile padding compensation for bottom bar */
 @media (max-width: 768px) {
   .topbar {
+    z-index: 10;
     padding: 0 12px 0 56px !important; /* leave room for hamburger */
     min-height: 56px;
     gap: 8px;
