@@ -10,4 +10,9 @@ export const profileApi = {
     const { data } = await apiClient.patch('/api/profile/me', payload);
     return data;
   },
+
+  changePassword: async (payload: { currentPassword: string; newPassword: string }) => {
+    const { data } = await apiClient.post('/api/profile/change-password', payload);
+    return data;
+  },
 };

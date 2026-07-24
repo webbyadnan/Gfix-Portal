@@ -451,6 +451,24 @@ export default function TeamTaskDetail() {
                       qc.invalidateQueries({ queryKey: key });
                     }
                   }}
+                  onEditComment={async (commentId, body) => {
+                    try {
+                      await taskCommentsApi.editComment(task.id, commentId, body);
+                      qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
+                      toast.success('Comment updated');
+                    } catch (err) {
+                      toast.error('Failed to edit comment');
+                    }
+                  }}
+                  onDeleteComment={async (commentId) => {
+                    try {
+                      await taskCommentsApi.deleteComment(task.id, commentId);
+                      qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
+                      toast.success('Comment deleted');
+                    } catch (err) {
+                      toast.error('Failed to delete comment');
+                    }
+                  }}
                 />
               </div>
             </div>

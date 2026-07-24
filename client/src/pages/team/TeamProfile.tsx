@@ -21,6 +21,11 @@ export default function TeamProfile() {
   const [uploading, setUploading] = useState(false);
   const [notificationsOn, setNotificationsOn] = useState(true);
 
+  // Password change state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   useEffect(() => {
     if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setSavedEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); setNotificationsOn(user.notificationsEnabled !== false); }
   }, [user]);
@@ -55,6 +60,16 @@ export default function TeamProfile() {
     onSuccess: (_, enabled) => {
       setNotificationsOn(enabled);
       if (user) login(localStorage.getItem('gfix_token')!, { ...user, notificationsEnabled: enabled } as any);
+    },
+  });
+
+  const passwordMutation = useAppMutation({
+    mutationFn: () => profileApi.changePassword({ currentPassword, newPassword }),
+    successMessage: 'Password changed successfully!',
+    onSuccess: () => {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
     },
   });
 
@@ -140,6 +155,43 @@ export default function TeamProfile() {
                       </p>
                     </>
                   )}
+                </div>
+              </div>
+
+              {/* Security section (Password) */}
+              <div className="profile-card__section">
+                <div className="profile-card__section-title">Security</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Current Password
+                    <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    New Password
+                    <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Confirm New Password
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} style={{ flex: 1, height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
+                      {currentPassword && newPassword && confirmPassword && (
+                        <button 
+                          className="tasks-btn tasks-btn--primary" 
+                          style={{ whiteSpace: 'nowrap', height: 36 }} 
+                          onClick={() => {
+                            if (newPassword !== confirmPassword) {
+                              alert('New passwords do not match');
+                              return;
+                            }
+                            passwordMutation.mutate();
+                          }} 
+                          disabled={passwordMutation.isPending}
+                        >
+                          {passwordMutation.isPending ? 'Updating…' : 'Update Password'}
+                        </button>
+                      )}
+                    </div>
+                  </label>
                 </div>
               </div>
 

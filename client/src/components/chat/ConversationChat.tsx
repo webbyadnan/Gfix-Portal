@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Pencil, Download, Mic, Loader2, FileText, SmilePlus, Reply, Ban } from 'lucide-react';
+import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Pencil, Download, Mic, Loader2, FileText, SmilePlus, Reply, Ban, Pin } from 'lucide-react';
 import { uploadApi } from '../../api/upload';
 import { conversationsApi, type Conversation, type MessageData } from '../../api/conversations';
 import { chatApi, type MessageableUser } from '../../api/chat';
@@ -87,8 +87,9 @@ interface BubbleProps {
   onReact: (messageId: string, emoji: string) => void;
   onDelete: (messageId: string, scope: 'me' | 'everyone') => void;
   onImageClick: (url: string) => void;
+  onPin: (messageId: string) => void;
 }
-const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact, onDelete, onImageClick }: BubbleProps) => {
+const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact, onDelete, onImageClick, onPin }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
   // Tap/click reveals the action bar on touch devices (hover reveals it on desktop).
@@ -163,6 +164,11 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
             <span className="wc-quote__text">{msg.replyTo.content}</span>
           </div>
         )}
+        {msg.pinned && (
+          <div style={{ fontSize: 10, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4, fontWeight: 500 }}>
+            <Pin size={10} /> Pinned
+          </div>
+        )}
         {msg.content && <p className="wc-text">{renderContentWithMentions(msg.content, mentionNames)}</p>}
         {msg.attachments?.map((a, i) => {
           if (a.type?.startsWith('image/')) {
@@ -230,6 +236,9 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
             title="React"
           ><SmilePlus size={15} /></button>
             <button className="wc-hover-bar__btn" onClick={() => onReply(msg)} title="Reply"><Reply size={15} /></button>
+            <button className="wc-hover-bar__btn" onClick={() => onPin(msg.id)} title={msg.pinned ? "Unpin" : "Pin"}>
+              <Pin size={14} fill={msg.pinned ? "currentColor" : "none"} />
+            </button>
             {isSelf && msg.content && (
               <button className="wc-hover-bar__btn" onClick={() => onEdit(msg)} title="Edit">
                 <Pencil size={14} />
@@ -302,6 +311,12 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const [q, setQ] = useState('');
   const [showContacts, setShowContacts] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  
+  // Search & Pins State
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showPinned, setShowPinned] = useState(false);
+  
   const [optMsgs, setOptMsgs] = useState<OptMsg[]>([]);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; convId: string } | null>(null);
 
@@ -354,6 +369,21 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     refetchInterval: 4000,
     gcTime: 5 * 60000,
   });
+
+  const { data: searchRes, isFetching: searchFetching } = useQuery({
+    queryKey: ['conversation-search', convId, searchQuery],
+    queryFn: () => conversationsApi.searchMessages(convId!, searchQuery),
+    enabled: !!convId && searchQuery.length >= 2,
+    staleTime: 60000,
+  });
+
+  const { data: pinnedRes, isLoading: pinnedLoading } = useQuery({
+    queryKey: ['conversation-pinned', convId],
+    queryFn: () => conversationsApi.getPinnedMessages(convId!),
+    enabled: !!convId && showPinned,
+    staleTime: 10000,
+  });
+
 
   // ── Derived data ──────────────────────────────────────────────
   // convListRes is an AxiosResponse — .data is the array
@@ -430,6 +460,31 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       qc.invalidateQueries({ queryKey: ['conversation-messages', convId] });
     }
   }, [convId, user?.id, qc]);
+
+  // Toggle pin on a message
+  const handleMsgPin = useCallback(async (messageId: string) => {
+    if (!convId) return;
+    // Optimistic cache update
+    qc.setQueryData(['conversation-messages', convId], (old: any) => {
+      if (!old?.data?.messages) return old;
+      return {
+        ...old,
+        data: {
+          ...old.data,
+          messages: old.data.messages.map((m: MessageData) => {
+            if (m.id !== messageId) return m;
+            return { ...m, pinned: !m.pinned };
+          }),
+        },
+      };
+    });
+    try {
+      await conversationsApi.togglePinMessage(convId, messageId);
+      qc.invalidateQueries({ queryKey: ['conversation-pinned', convId] });
+    } catch {
+      qc.invalidateQueries({ queryKey: ['conversation-messages', convId] });
+    }
+  }, [convId, qc]);
 
   // Delete a message ('me' hides it for you; 'everyone' removes it for all).
   const handleMsgDelete = useCallback(async (messageId: string, scope: 'me' | 'everyone') => {
@@ -944,10 +999,91 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                     : isTyping ? 'typing…' : lastSeenLabel(partnerLastSeen)}
                 </span>
               </div>
-              <button className="wc__icon-btn wc__icon-btn--danger" onClick={() => setConfirmClear(true)} title="Clear chat for me">
-                <Trash2 size={16} />
-              </button>
+              <div className="flex gap-1 items-center">
+                <button
+                  className={`wc__icon-btn ${showSearch ? 'text-accent' : ''}`}
+                  onClick={() => { setShowSearch(!showSearch); setShowPinned(false); }}
+                  title="Search messages"
+                >
+                  <Search size={16} />
+                </button>
+                <button
+                  className={`wc__icon-btn ${showPinned ? 'text-accent' : ''}`}
+                  onClick={() => { setShowPinned(!showPinned); setShowSearch(false); }}
+                  title="Pinned messages"
+                >
+                  <Pin size={16} />
+                </button>
+                <button className="wc__icon-btn wc__icon-btn--danger" onClick={() => setConfirmClear(true)} title="Clear chat for me">
+                  <Trash2 size={16} />
+                </button>
+              </div>
             </div>
+
+            {/* Sub-header panels */}
+            {showSearch && (
+              <div className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 p-3 flex flex-col gap-2">
+                <div className="flex items-center gap-2 relative">
+                  <Search size={14} className="absolute left-3 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search in conversation..."
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md py-1.5 pl-8 pr-3 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                  />
+                  <button onClick={() => setShowSearch(false)} className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded"><X size={14} /></button>
+                </div>
+                {searchQuery.length >= 2 && (
+                  <div className="max-h-48 overflow-y-auto space-y-2 mt-2">
+                    {searchFetching && <p className="text-xs text-slate-500">Searching...</p>}
+                    {!searchFetching && searchRes?.data.messages.length === 0 && (
+                      <p className="text-xs text-slate-500">No results found.</p>
+                    )}
+                    {searchRes?.data.messages.map(m => (
+                      <div key={m.id} className="p-2 bg-white dark:bg-slate-950 rounded border border-slate-100 dark:border-slate-800 text-sm">
+                        <div className="flex justify-between items-center mb-1">
+                          <span className="font-semibold text-xs">{m.sender?.name || 'Unknown'}</span>
+                          <span className="text-[10px] text-slate-500">{relativeTime(m.createdAt)}</span>
+                        </div>
+                        <p className="text-slate-700 dark:text-slate-300 text-xs truncate">{m.content}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            
+            {showPinned && (
+              <div className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 p-3 flex flex-col gap-2 max-h-64 overflow-hidden flex-shrink-0">
+                <div className="flex justify-between items-center">
+                  <h4 className="text-sm font-semibold flex items-center gap-1"><Pin size={14} /> Pinned Messages</h4>
+                  <button onClick={() => setShowPinned(false)} className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded"><X size={14} /></button>
+                </div>
+                <div className="overflow-y-auto space-y-2 flex-1">
+                  {pinnedLoading && <p className="text-xs text-slate-500">Loading...</p>}
+                  {!pinnedLoading && pinnedRes?.data.messages.length === 0 && (
+                    <p className="text-xs text-slate-500">No pinned messages.</p>
+                  )}
+                  {pinnedRes?.data.messages.map(m => (
+                    <div key={m.id} className="p-2 bg-white dark:bg-slate-950 rounded border border-slate-100 dark:border-slate-800 text-sm relative group">
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-semibold text-xs">{m.sender?.name || 'Unknown'}</span>
+                        <span className="text-[10px] text-slate-500">{relativeTime(m.createdAt)}</span>
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-300 text-xs whitespace-pre-wrap">{m.content}</p>
+                      <button 
+                        onClick={() => handleMsgPin(m.id)}
+                        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 bg-white dark:bg-slate-950 rounded shadow-sm transition-opacity"
+                        title="Unpin"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Messages area */}
             <div className="wc__msgs-wrap">
@@ -983,6 +1119,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           onReact={handleMsgReact}
                           onDelete={handleMsgDelete}
                           onImageClick={setLightbox}
+                          onPin={handleMsgPin}
                           seen={
                             !isDept && !!partnerReadAt &&
                             new Date(partnerReadAt).getTime() >= new Date(msg.createdAt).getTime()

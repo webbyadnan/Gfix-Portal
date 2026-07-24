@@ -16,6 +16,9 @@ import {
   reactToMessage,
   deleteMessage,
   deleteMessageForMe,
+  searchMessages,
+  togglePinMessage,
+  getPinnedMessages,
 } from '../controllers/conversations.controller';
 
 const router = Router();
@@ -26,8 +29,11 @@ router.post('/', verifyToken, createOrGetConversation);
 router.post('/department', verifyToken, createOrGetDepartmentConversation);
 router.get('/:id', verifyToken, getConversation);
 router.get('/:id/messages', verifyToken, getMessages);
+router.get('/:id/messages/search', verifyToken, searchMessages);
+router.get('/:id/pinned', verifyToken, getPinnedMessages);
 router.post('/:id/messages', verifyToken, sendMessage);
 router.patch('/:id/messages/:messageId', verifyToken, editMessage);
+router.post('/:id/messages/:messageId/pin', verifyToken, togglePinMessage);
 router.post('/:id/messages/:messageId/react', verifyToken, reactToMessage);
 router.delete('/:id/messages/:messageId', verifyToken, deleteMessage);
 router.post('/:id/messages/:messageId/delete-for-me', verifyToken, deleteMessageForMe);
