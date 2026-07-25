@@ -508,8 +508,8 @@ tr:hover td { background: var(--bg-surface-2); }
   font-size: 13px !important;
   box-shadow: var(--shadow-md) !important;
 }
-.gfix-toast-success { border-left: 3px solid var(--success) !important; }
-.gfix-toast-error   { border-left: 3px solid var(--danger) !important; }
+.gfix-toast-success { border-left: none !important; }
+.gfix-toast-error   { border-left: none !important; }
 
 /* -- GButton (the primitive used across the app) --------------------------- */
 .gbtn {

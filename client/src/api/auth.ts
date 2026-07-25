@@ -30,4 +30,9 @@ export const authApi = {
     const { data } = await apiClient.post<{ message: string }>('/api/auth/reset-password', { token, password });
     return data;
   },
+
+  verifyResetToken: async (token: string): Promise<{ message: string }> => {
+    const { data } = await apiClient.post<{ message: string }>('/api/auth/verify-reset-token', { token });
+    return data;
+  },
 };

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, Eye, EyeOff, AlertTriangle, CheckCircle2, ArrowLeft } from 'lucide-react';
@@ -16,9 +16,17 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [tokenStatus, setTokenStatus] = useState<'checking' | 'valid' | 'invalid'>('checking');
 
   const [shaking, setShaking] = useState(false);
   const triggerShake = () => { setShaking(true); setTimeout(() => setShaking(false), 450); };
+
+  useEffect(() => {
+    if (!token) return;
+    authApi.verifyResetToken(token)
+      .then(() => setTokenStatus('valid'))
+      .catch(() => setTokenStatus('invalid'));
+  }, [token]);
 
   if (!token) {
     return (
@@ -36,6 +44,61 @@ export default function ResetPasswordPage() {
               <AlertTriangle size={40} color="var(--danger)" style={{ margin: '0 auto 12px' }} />
               <h2 className="auth-heading" style={{ textAlign: 'center' }}>Invalid link</h2>
               <p className="auth-sub" style={{ textAlign: 'center' }}>This password reset link is missing or invalid. Please request a new one.</p>
+              <button
+                type="button"
+                onClick={() => navigate('/forgot-password')}
+                style={{
+                  width: '100%', padding: '11px', background: 'var(--accent)', color: 'var(--bg-base)',
+                  border: 'none', borderRadius: 'var(--radius-sm)', fontSize: 14, fontWeight: 600,
+                  fontFamily: 'var(--font-sans)', cursor: 'pointer', marginTop: 8,
+                }}
+              >
+                Request new link
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (tokenStatus === 'checking') {
+    return (
+      <div className="auth-shell">
+        <div className="auth-left">
+          <div className="auth-left-inner">
+            <div className="auth-wordmark">
+              <div className="auth-wordmark-row">
+                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
+                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
+              </div>
+              <span className="auth-logo-sub">Internal Portal</span>
+            </div>
+            <div className="auth-form-card" style={{ textAlign: 'center' }}>
+              <p className="auth-sub" style={{ textAlign: 'center' }}>Verifying link…</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (tokenStatus === 'invalid') {
+    return (
+      <div className="auth-shell">
+        <div className="auth-left">
+          <div className="auth-left-inner">
+            <div className="auth-wordmark">
+              <div className="auth-wordmark-row">
+                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
+                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
+              </div>
+              <span className="auth-logo-sub">Internal Portal</span>
+            </div>
+            <div className="auth-form-card" style={{ textAlign: 'center' }}>
+              <AlertTriangle size={40} color="var(--danger)" style={{ margin: '0 auto 12px' }} />
+              <h2 className="auth-heading" style={{ textAlign: 'center' }}>Link expired or already used</h2>
+              <p className="auth-sub" style={{ textAlign: 'center' }}>This password reset link is invalid, has expired, or has already been used. Please request a new one.</p>
               <button
                 type="button"
                 onClick={() => navigate('/forgot-password')}

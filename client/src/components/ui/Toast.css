@@ -60,17 +60,8 @@
 
 /* Left accent bar by type */
 .toast::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  border-radius: 3px 0 0 3px;
+  display: none;
 }
-.toast--success::before { background: var(--success); }
-.toast--error::before   { background: var(--danger); }
-.toast--info::before    { background: var(--accent); }
 
 /* Icon in a tinted rounded square */
 .toast__icon {
