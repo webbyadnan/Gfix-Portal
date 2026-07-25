@@ -434,6 +434,24 @@ export function ProjectTaskDrawer({
                       await projectTasksApi.toggleReaction(taskId, commentId, emoji);
                       invalidate();
                     }}
+                    onEditComment={async (commentId, body) => {
+                      try {
+                        await projectTasksApi.editComment(taskId, commentId, body);
+                        invalidate();
+                        toast.success('Comment updated');
+                      } catch (err) {
+                        toast.error(getApiErrorMessage(err, 'Failed to edit comment'));
+                      }
+                    }}
+                    onDeleteComment={async (commentId) => {
+                      try {
+                        await projectTasksApi.deleteComment(taskId, commentId);
+                        invalidate();
+                        toast.success('Comment deleted');
+                      } catch (err) {
+                        toast.error(getApiErrorMessage(err, 'Failed to delete comment'));
+                      }
+                    }}
                   />
                 </div>
               </div>

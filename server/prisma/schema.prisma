@@ -549,6 +549,7 @@ model ProjectTaskComment {
   replyToId  String?
   reactions  Json?       // structure: { [emoji]: string[] } (array of userIds)
   createdAt  DateTime    @default(now())
+  editedAt   DateTime?
 
   task       ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
   author     User        @relation(fields: [authorId], references: [id])

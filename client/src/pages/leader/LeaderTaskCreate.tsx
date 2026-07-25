@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Paperclip, X, Loader2 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useAppMutation } from '../../hooks/useAppMutation';
@@ -9,6 +9,7 @@ import { getApiErrorMessage } from '../../lib/apiError';
 import { useToast } from '../../components/ui/Toast';
 import { leaderTaskDetailApi, type CreateTaskPayload, type Priority } from '../../api/leaderTaskDetail';
 import { leaderTeamApi } from '../../api/leaderTeam';
+import { taskAttachmentsApi } from '../../api/taskAttachments';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AITaskGenerator } from '../../components/tasks/AITaskGenerator';
 import type { AppliedTaskFields } from '../../lib/ai/taskGenerator';
@@ -31,16 +32,18 @@ export default function LeaderTaskCreate() {
   const qc = useQueryClient();
   const toast = useToast();
 
-  const [title,       setTitle]       = useState('');
-  const [description, setDescription] = useState('');
-  const [dueDate,     setDueDate]     = useState('');
-  const [dueTime,     setDueTime]     = useState('');
-  const [priority,    setPriority]    = useState<Priority>('MEDIUM');
-  const [assigneeId,  setAssigneeId]  = useState('');
-  const [saveError,   setSaveError]   = useState('');
-  const [generating,  setGenerating]  = useState(false);
+  const [title,        setTitle]        = useState('');
+  const [description,  setDescription]  = useState('');
+  const [dueDate,      setDueDate]      = useState('');
+  const [dueTime,      setDueTime]      = useState('');
+  const [priority,     setPriority]     = useState<Priority>('MEDIUM');
+  const [assigneeId,   setAssigneeId]   = useState('');
+  const [saveError,    setSaveError]    = useState('');
+  const [generating,   setGenerating]   = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [isUploading,  setIsUploading]  = useState(false);
 
-  const resetForm = () => { setTitle(''); setDescription(''); setDueDate(''); setDueTime(''); setPriority('MEDIUM'); setAssigneeId(''); setSaveError(''); };
+  const resetForm = () => { setTitle(''); setDescription(''); setDueDate(''); setDueTime(''); setPriority('MEDIUM'); setAssigneeId(''); setSaveError(''); setPendingFiles([]); };
 
   // Apply AI-generated fields onto the form (never auto-saves).
   const handleAiApply = (fields: AppliedTaskFields) => {
@@ -62,37 +65,48 @@ export default function LeaderTaskCreate() {
 
   const createMutation = useAppMutation({
     mutationFn: (payload: CreateTaskPayload) => leaderTaskDetailApi.createTask(payload),
-    successMessage: (newTask) => {
-      const name = newTask.assignee?.name ?? assignableMembers.find((m) => m.id === newTask.assigneeId)?.name;
-      return name ? `Task assigned to ${name} successfully!` : 'Task created successfully!';
-    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['leader', 'tasks'] }); },
     showErrorToast: false,
     onError: (err: unknown) => { const msg = getApiErrorMessage(err, 'Failed to create task.'); toast.error(msg); },
   });
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaveError('');
     if (!title.trim()) { setSaveError('Title is required.'); toast.error('Title is required.'); return; }
     if (!dueDate) { setSaveError('Due date is required.'); toast.error('Due date is required.'); return; }
     if (priority === 'URGENT' && !dueTime) { setSaveError('Time is required for urgent tasks.'); toast.error('Time is required for urgent tasks.'); return; }
 
-    // Urgent tasks carry an exact due time; convert the local date+time to an
-    // absolute timestamp so it's stored/displayed correctly across timezones.
     const finalDueDate = (priority === 'URGENT' && dueTime)
       ? new Date(`${dueDate}T${dueTime}`).toISOString()
       : dueDate;
 
-    // Fire the mutation and navigate immediately — the toast and the list
-    // will catch up in the background.
-    createMutation.mutate({
-      title: title.trim(), description: description.trim() || undefined,
-      dueDate: finalDueDate, points: 10, priority,
-      assigneeId: assigneeId || undefined,
-    });
-    resetForm();
-    navigate('/leader/tasks');
+    try {
+      const newTask = await createMutation.mutateAsync({
+        title: title.trim(), description: description.trim() || undefined,
+        dueDate: finalDueDate, points: 10, priority,
+        assigneeId: assigneeId || undefined,
+      });
+
+      if (pendingFiles.length > 0) {
+        setIsUploading(true);
+        await Promise.allSettled(pendingFiles.map((f) => taskAttachmentsApi.uploadFile(newTask.id, f)));
+        setIsUploading(false);
+      }
+
+      const assigneeName = newTask.assignee?.name ?? assignableMembers.find((m) => m.id === newTask.assigneeId)?.name;
+      toast.success(assigneeName ? `Task assigned to ${assigneeName} successfully!` : 'Task created successfully!');
+      resetForm();
+      navigate('/leader/tasks');
+    } catch {
+      // Error is already shown by the mutation's onError
+    }
+  };
+
+  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    setPendingFiles((prev) => [...prev, ...files]);
   };
 
   return (
@@ -205,12 +219,39 @@ export default function LeaderTaskCreate() {
                   </select>
                 </div>
 
+                {/* Attachments */}
+                <div>
+                  <label className="task-create-form__label">Attachments <span style={{ fontWeight: 400, color: 'var(--text-tertiary)' }}>(optional)</span></label>
+                  <input type="file" id="create-task-file" multiple style={{ display: 'none' }} onChange={handleFilePick} />
+                  <button
+                    type="button"
+                    className="tasks-btn tasks-btn--ghost"
+                    style={{ width: 'auto' }}
+                    onClick={() => document.getElementById('create-task-file')?.click()}
+                  >
+                    <Paperclip size={14} /> Add files
+                  </button>
+                  {pendingFiles.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
+                      {pendingFiles.map((f, i) => (
+                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-secondary)', background: 'var(--bg-surface-2)', borderRadius: 'var(--radius-sm)', padding: '4px 8px' }}>
+                          <Paperclip size={12} />
+                          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                          <button type="button" onClick={() => setPendingFiles((prev) => prev.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 0 }}>
+                            <X size={12} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {saveError && <p className="task-create-form__error">{saveError}</p>}
 
                 <div className="task-create-form__footer">
                   <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => navigate('/leader/tasks')}>Cancel</button>
-                  <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={createMutation.isPending}>
-                    {createMutation.isPending ? 'Creating…' : 'Create Task'}
+                  <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={createMutation.isPending || isUploading}>
+                    {isUploading ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : createMutation.isPending ? 'Creating…' : 'Create Task'}
                   </button>
                 </div>
               </div>

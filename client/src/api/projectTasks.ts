@@ -6,6 +6,7 @@ export interface ProjectTaskComment {
   authorId: string;
   body: string;
   createdAt: string;
+  editedAt?: string | null;
   author: { id: string; name: string; avatarUrl: string | null };
   replyToId?: string | null;
   reactions?: Record<string, string[]> | null;
@@ -76,6 +77,15 @@ export const projectTasksApi = {
   toggleReaction: async (taskId: string, commentId: string, emoji: string): Promise<ProjectTaskComment> => {
     const { data } = await apiClient.patch<ProjectTaskComment>(`/api/project-tasks/${taskId}/comments/${commentId}/react`, { emoji });
     return data;
+  },
+
+  editComment: async (taskId: string, commentId: string, body: string): Promise<ProjectTaskComment> => {
+    const { data } = await apiClient.patch<ProjectTaskComment>(`/api/project-tasks/${taskId}/comments/${commentId}`, { body });
+    return data;
+  },
+
+  deleteComment: async (taskId: string, commentId: string): Promise<void> => {
+    await apiClient.delete(`/api/project-tasks/${taskId}/comments/${commentId}`);
   },
 
   // Attachments
