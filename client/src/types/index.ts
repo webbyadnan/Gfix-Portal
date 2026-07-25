@@ -145,4 +145,5 @@ export interface Paginated<T> {
   total: number;
   page: number;
   pageSize: number;
+  doneCount?: number;
 }

@@ -8,6 +8,8 @@ import {
   getProjectTaskComments,
   createProjectTaskComment,
   toggleProjectTaskCommentReaction,
+  editProjectTaskComment,
+  deleteProjectTaskComment,
   getProjectTaskAttachments,
   uploadProjectTaskAttachment,
   addProjectTaskDriveLink,
@@ -31,6 +33,8 @@ router.patch('/:taskId/reject',                 rejectProjectTask);
 router.get('/:taskId/comments',                 getProjectTaskComments);
 router.post('/:taskId/comments',                createProjectTaskComment);
 router.patch('/:taskId/comments/:commentId/react', toggleProjectTaskCommentReaction);
+router.patch('/:taskId/comments/:commentId',       editProjectTaskComment);
+router.delete('/:taskId/comments/:commentId',      deleteProjectTaskComment);
 
 // Attachments
 router.get('/:taskId/attachments',              getProjectTaskAttachments);

@@ -718,16 +718,13 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
       tzOffsetMinutes,
     });
 
-    // When filtering by a specific user, also report how many tasks they've
-    // completed (all-time) so the UI can show "X completed".
-    let completedCount: number | undefined;
-    if (assigneeId) {
-      completedCount = await prisma.task.count({
-        where: { assigneeId, status: TaskStatus.DONE },
-      });
-    }
+    // All-time done count for the current scope.
+    const doneCountWhere: Record<string, unknown> = { status: TaskStatus.DONE };
+    if (departmentId) doneCountWhere.departmentId = departmentId;
+    if (assigneeId)   doneCountWhere.assigneeId   = assigneeId;
+    const doneCount = await prisma.task.count({ where: doneCountWhere });
 
-    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize, completedCount });
+    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize, doneCount });
   } catch (err) {
     console.error('[ceo/getTasks]', err);
     res.status(500).json({ message: 'Internal server error' });

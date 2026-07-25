@@ -242,15 +242,12 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
       tzOffsetMinutes,
     });
 
-    // "X completed" for the selected member (scoped to this leader's department).
-    let completedCount: number | undefined;
-    if (assigneeId) {
-      completedCount = await prisma.task.count({
-        where: { assigneeId, departmentId: leader.departmentId, status: 'DONE' },
-      });
-    }
+    // All-time done count for the current scope (whole dept, or filtered by assignee).
+    const doneCountWhere: Record<string, unknown> = { departmentId: leader.departmentId, status: 'DONE' };
+    if (assigneeId) doneCountWhere.assigneeId = assigneeId;
+    const doneCount = await prisma.task.count({ where: doneCountWhere });
 
-    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize, completedCount });
+    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize, doneCount });
   } catch (err) {
     console.error('[leader/getDeptTasks]', err);
     res.status(500).json({ message: 'Internal server error' });

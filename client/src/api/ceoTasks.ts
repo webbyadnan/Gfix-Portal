@@ -24,6 +24,7 @@ export interface CeoTasksResponse {
   page: number;
   pageSize: number;
   completedCount?: number;
+  doneCount?: number;
 }
 
 export type CeoTaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';

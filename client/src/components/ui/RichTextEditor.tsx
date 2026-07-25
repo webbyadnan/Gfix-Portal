@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
+import TextStyle from '@tiptap/extension-text-style';
+import Color from '@tiptap/extension-color';
 import { Bold, Italic, List, ListOrdered, Code, Quote, ChevronDown } from 'lucide-react';
 import './RichTextEditor.css';
 
@@ -182,16 +184,9 @@ const MenuBar = ({ editor }: { editor: any }) => {
                 title={c.label}
                 onClick={() => {
                   if (c.value === '') {
-                    editor.chain().focus().unsetMark('textStyle').run();
+                    editor.chain().focus().unsetColor().run();
                   } else {
-                    editor.chain().focus().run();
-                    // Inline style via mark — works with StarterKit marks
-                    const { from, to } = editor.state.selection;
-                    if (from !== to) {
-                      editor.chain().focus().setMark('textStyle', { style: `color:${c.value}` }).run();
-                    } else {
-                      editor.chain().focus().selectAll().setMark('textStyle', { style: `color:${c.value}` }).run();
-                    }
+                    editor.chain().focus().setColor(c.value).run();
                   }
                   setColorOpen(false);
                 }}
@@ -218,6 +213,8 @@ export function RichTextEditor({ content, onChange, placeholder = 'Write somethi
         heading: { levels: [1, 2, 3] },
       }),
       Placeholder.configure({ placeholder }),
+      TextStyle,
+      Color,
     ],
     content,
     editable: !disabled,

@@ -81,6 +81,7 @@ export default function LeaderTaskDetail() {
   const [commentBody,    setCommentBody]    = useState('');
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [rejectReason,     setRejectReason]     = useState('');
+  const [isUploading,      setIsUploading]      = useState(false);
 
   const { data: task, isLoading, error } = useQuery({
     queryKey: ['leader', 'task', id],
@@ -216,12 +217,16 @@ export default function LeaderTaskDetail() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !id) return;
+    e.target.value = '';
+    setIsUploading(true);
     try {
       await taskAttachmentsApi.uploadFile(id, file);
       qc.invalidateQueries({ queryKey: ['leader', 'task', 'attachments', id] });
       toast.success('File uploaded successfully!');
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Upload failed.'));
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -471,9 +476,9 @@ export default function LeaderTaskDetail() {
                   ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}</div>
                   : <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
                 }
-                <input type="file" id="leader-task-file-upload" style={{ display: 'none' }} onChange={handleFileUpload} />
-                <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => document.getElementById('leader-task-file-upload')?.click()}>
-                  <Paperclip size={14} /> Upload file
+                <input type="file" id="leader-task-file-upload" style={{ display: 'none' }} onChange={handleFileUpload} disabled={isUploading} />
+                <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => document.getElementById('leader-task-file-upload')?.click()} disabled={isUploading}>
+                  {isUploading ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : <><Paperclip size={14} /> Upload file</>}
                 </button>
                 <div className="attach-input-row">
                   <input id="drive-link-name" type="text" placeholder="File name" className="attach-text-input attach-text-input--name" />
@@ -495,6 +500,24 @@ export default function LeaderTaskDetail() {
                   onToggleReaction={async (commentId, emoji) => {
                     await taskCommentsApi.toggleReaction(id!, commentId, emoji);
                     qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
+                  }}
+                  onEditComment={async (commentId, body) => {
+                    try {
+                      await taskCommentsApi.editComment(id!, commentId, body);
+                      qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
+                      toast.success('Comment updated');
+                    } catch (err) {
+                      toast.error(getApiErrorMessage(err, 'Failed to edit comment'));
+                    }
+                  }}
+                  onDeleteComment={async (commentId) => {
+                    try {
+                      await taskCommentsApi.deleteComment(id!, commentId);
+                      qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
+                      toast.success('Comment deleted');
+                    } catch (err) {
+                      toast.error(getApiErrorMessage(err, 'Failed to delete comment'));
+                    }
                   }}
                 />
               </div>

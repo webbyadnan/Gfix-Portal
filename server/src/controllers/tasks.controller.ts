@@ -60,12 +60,13 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
       points: true, dueDate: true, createdAt: true,
     };
 
-    const [tasks, total] = await prisma.$transaction([
+    const [tasks, total, doneCount] = await prisma.$transaction([
       prisma.task.findMany({ where, orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }], select, skip, take: pageSize }),
       prisma.task.count({ where }),
+      prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.DONE } }),
     ]);
 
-    res.json({ data: tasks, total, page, pageSize });
+    res.json({ data: tasks, total, page, pageSize, doneCount });
   } catch (err) {
     console.error('[tasks/getMyTasks]', err);
     res.status(500).json({ message: 'Internal server error' });

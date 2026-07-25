@@ -91,6 +91,7 @@ export default function LeaderTaskList() {
   });
 
   const completedCount = data?.completedCount;
+  const doneCount      = data?.doneCount ?? 0;
 
   function handleTabChange(val: string) { 
     setSearchParams(prev => {
@@ -194,6 +195,9 @@ export default function LeaderTaskList() {
                     onClick={() => handleTabChange(tab.value)}
                   >
                     {tab.label}
+                    {tab.value === 'DONE' && doneCount > 0 && (
+                      <span className="done-count-badge">{doneCount}</span>
+                    )}
                   </button>
                 ))}
               </div>
