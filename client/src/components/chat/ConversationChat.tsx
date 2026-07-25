@@ -128,9 +128,9 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
     onReact(msg.id, emoji);
   };
 
-  // Tap the bubble (not a button/link) to toggle the action bar on mobile.
+  // Tap the bubble (not a button/link/audio) to toggle the action bar on mobile.
   const handleBubbleClick = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('button, a, .wc-hover-bar, .wc-picker')) return;
+    if ((e.target as HTMLElement).closest('button, a, audio, .wc-att-audio, .wc-hover-bar, .wc-picker')) return;
     setShowActions((s) => !s);
   };
 
