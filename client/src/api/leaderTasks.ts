@@ -22,6 +22,7 @@ export interface DeptTasksResponse {
   page: number;
   pageSize: number;
   completedCount?: number;
+  doneCount?: number;
 }
 
 export const leaderTasksApi = {

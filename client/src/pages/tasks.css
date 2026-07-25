@@ -81,6 +81,23 @@
   font-weight: 600;
 }
 
+/* Done-count badge inside the segmented control */
+.done-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--success-muted, rgba(5,150,105,0.12));
+  color: var(--success, #059669);
+  margin-left: 5px;
+  line-height: 1;
+}
+
 /* View-mode toggle (list | kanban) */
 .view-toggle {
   display: flex;

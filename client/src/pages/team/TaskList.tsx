@@ -132,8 +132,9 @@ export default function TeamTaskList() {
     }
   };
 
-  const tasks = data?.data  ?? [];
-  const total = data?.total ?? 0;
+  const tasks     = data?.data      ?? [];
+  const total     = data?.total     ?? 0;
+  const doneCount = data?.doneCount ?? 0;
 
   // Clear selection whenever the visible page changes so users never act on
   // stale off-screen selections after paginating or switching tabs.
@@ -214,6 +215,9 @@ export default function TeamTaskList() {
                     onClick={() => handleTabChange(tab.value)}
                   >
                     {tab.label}
+                    {tab.value === 'DONE' && doneCount > 0 && (
+                      <span className="done-count-badge">{doneCount}</span>
+                    )}
                   </button>
                 ))}
               </div>

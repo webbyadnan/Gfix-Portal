@@ -100,9 +100,10 @@ export default function CeoTasks() {
     });
   };
 
-  const tasks = tasksResp?.data ?? [];
-  const total = tasksResp?.total ?? 0;
+  const tasks          = tasksResp?.data         ?? [];
+  const total          = tasksResp?.total        ?? 0;
   const completedCount = tasksResp?.completedCount;
+  const doneCount      = tasksResp?.doneCount    ?? 0;
 
   const sortedTasks = useMemo(() => {
     return [...tasks].sort((a, b) => {
@@ -172,6 +173,9 @@ export default function CeoTasks() {
                     onClick={() => handleStatusClick(s)}
                   >
                     {LABEL[s]}
+                    {s === 'DONE' && doneCount > 0 && (
+                      <span className="done-count-badge">{doneCount}</span>
+                    )}
                   </button>
                 ))}
               </div>
