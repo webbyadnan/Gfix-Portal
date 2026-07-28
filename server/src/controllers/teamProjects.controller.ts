@@ -35,7 +35,7 @@ async function recomputeProjectProgress(tx: any, projectId: string): Promise<num
 export async function getTeamProjects(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId as string;
-    const status = req.query.status === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE';
+    const status = req.query.status === 'ARCHIVED' ? 'ARCHIVED' : req.query.status === 'COMPLETED' ? 'COMPLETED' : 'ACTIVE';
 
     const projects = await prisma.project.findMany({
       where: {
@@ -179,8 +179,8 @@ export async function updateTeamProjectTaskStatus(req: AuthRequest, res: Respons
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot edit tasks of an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot edit tasks of an archived or completed project' });
       return;
     }
 
@@ -299,8 +299,8 @@ export async function createTeamProjectTask(req: AuthRequest, res: Response): Pr
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot add tasks to an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot add tasks to an archived or completed project' });
       return;
     }
 
@@ -399,8 +399,8 @@ export async function updateTeamProjectTask(req: AuthRequest, res: Response): Pr
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot edit tasks of an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot edit tasks of an archived or completed project' });
       return;
     }
 

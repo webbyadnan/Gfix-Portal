@@ -13,7 +13,7 @@ import { ProjectCardSkeleton } from '../../components/ui/Skeleton';
 
 export default function TeamProjects() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'ACTIVE' | 'ARCHIVED'>('ACTIVE');
+  const [activeTab, setActiveTab] = useState<'ACTIVE' | 'ARCHIVED' | 'COMPLETED'>('ACTIVE');
 
   // Fetch projects
   const { data: projects, isLoading: projectsLoading, error: projectsError } = useQuery({
@@ -46,6 +46,12 @@ export default function TeamProjects() {
                 Active
               </button>
               <button
+                className={`tab-btn ${activeTab === 'COMPLETED' ? 'tab-btn--active' : ''}`}
+                onClick={() => setActiveTab('COMPLETED')}
+              >
+                Completed
+              </button>
+              <button
                 className={`tab-btn ${activeTab === 'ARCHIVED' ? 'tab-btn--active' : ''}`}
                 onClick={() => setActiveTab('ARCHIVED')}
               >
@@ -64,8 +70,8 @@ export default function TeamProjects() {
             ) : !projects || projects.length === 0 ? (
               <GEmptyState
                 icon={FolderOpen}
-                title={activeTab === 'ACTIVE' ? "No active projects" : "No archived projects"}
-                description={activeTab === 'ACTIVE' ? "You are not a member of any active project." : "Your archived projects will appear here."}
+                title={activeTab === 'ACTIVE' ? "No active projects" : activeTab === 'COMPLETED' ? "No completed projects" : "No archived projects"}
+                description={activeTab === 'ACTIVE' ? "You are not a member of any active project." : activeTab === 'COMPLETED' ? "Completed projects you participated in will appear here." : "Your archived projects will appear here."}
               />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -84,8 +90,8 @@ export default function TeamProjects() {
                       >
                         {project.title}
                       </h3>
-                      <GBadge variant={project.status === 'ACTIVE' ? 'success' : 'muted'}>
-                        {project.status === 'ACTIVE' ? 'Active' : 'Archived'}
+                      <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
+                        {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
                       </GBadge>
                     </div>
 

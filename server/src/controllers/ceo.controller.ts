@@ -1044,10 +1044,11 @@ export async function getAllActiveUsers(req: AuthRequest, res: Response): Promis
   }
 }
 
-// GET /api/ceo/projects?status=ACTIVE|ARCHIVED
+// GET /api/ceo/projects?status=ACTIVE|ARCHIVED|COMPLETED
 export async function getCeoProjects(req: AuthRequest, res: Response): Promise<void> {
   try {
-    const status = (req.query.status as string) === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE';
+    const queryStatus = req.query.status as string;
+    const status = queryStatus === 'ARCHIVED' ? 'ARCHIVED' : queryStatus === 'COMPLETED' ? 'COMPLETED' : 'ACTIVE';
     
     const projects = await prisma.project.findMany({
       where: { status },
@@ -1350,8 +1351,8 @@ export async function updateProject(req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Archived projects cannot be edited' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Archived or completed projects cannot be edited' });
       return;
     }
 
@@ -1445,9 +1446,9 @@ export async function updateProjectStatus(req: AuthRequest, res: Response): Prom
   try {
     const actorId = req.userId!;
     const id = req.params.id as string;
-    const { status } = req.body as { status: 'ACTIVE' | 'ARCHIVED' };
+    const { status } = req.body as { status: 'ACTIVE' | 'ARCHIVED' | 'COMPLETED' };
 
-    if (!status || (status !== 'ACTIVE' && status !== 'ARCHIVED')) {
+    if (!status || (status !== 'ACTIVE' && status !== 'ARCHIVED' && status !== 'COMPLETED')) {
       res.status(400).json({ message: 'Invalid status' });
       return;
     }
@@ -1501,12 +1502,23 @@ export async function updateProjectStatus(req: AuthRequest, res: Response): Prom
       }
     });
 
+    const action = status === 'ARCHIVED' 
+      ? ACTIVITY_ACTIONS.PROJECT_ARCHIVED 
+      : status === 'COMPLETED' 
+      ? ACTIVITY_ACTIONS.PROJECT_COMPLETED 
+      : ACTIVITY_ACTIONS.PROJECT_RESTORED;
+    const summaryVerb = status === 'ARCHIVED' 
+      ? 'Archived' 
+      : status === 'COMPLETED' 
+      ? 'Completed' 
+      : 'Restored';
+
     await logActivity({
       actorId,
-      action: status === 'ARCHIVED' ? ACTIVITY_ACTIONS.PROJECT_ARCHIVED : ACTIVITY_ACTIONS.PROJECT_RESTORED,
+      action,
       targetType: 'PROJECT',
       targetId: id,
-      summary: `${status === 'ARCHIVED' ? 'Archived' : 'Restored'} project "${updated.title}"`,
+      summary: `${summaryVerb} project "${updated.title}"`,
       metadata: { title: updated.title, newStatus: status },
     });
 
@@ -1535,8 +1547,8 @@ export async function addProjectMember(req: AuthRequest, res: Response): Promise
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot modify members of an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot modify members of an archived or completed project' });
       return;
     }
 
@@ -1695,8 +1707,8 @@ export async function removeProjectMember(req: AuthRequest, res: Response): Prom
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot modify members of an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot modify members of an archived or completed project' });
       return;
     }
 
@@ -1806,8 +1818,8 @@ export async function changeProjectLeader(req: AuthRequest, res: Response): Prom
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot modify leader of an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot modify leader of an archived or completed project' });
       return;
     }
 
@@ -1951,8 +1963,8 @@ export async function createProjectTask(req: AuthRequest, res: Response): Promis
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot add tasks to an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot add tasks to an archived or completed project' });
       return;
     }
 
@@ -2058,8 +2070,8 @@ export async function updateProjectTask(req: AuthRequest, res: Response): Promis
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot edit tasks of an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot edit tasks of an archived or completed project' });
       return;
     }
 

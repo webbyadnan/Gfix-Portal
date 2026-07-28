@@ -2,7 +2,7 @@ import { apiClient } from './client';
 import type { Project, ProjectTask } from './ceoProjects';
 
 export const teamProjectsApi = {
-  getProjects: async (status: 'ACTIVE' | 'ARCHIVED'): Promise<Project[]> => {
+  getProjects: async (status: 'ACTIVE' | 'ARCHIVED' | 'COMPLETED'): Promise<Project[]> => {
     const { data } = await apiClient.get<Project[]>(`/api/team/projects?status=${status}`);
     return data;
   },

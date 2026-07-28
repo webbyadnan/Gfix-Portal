@@ -20,7 +20,7 @@ export default function CeoProjects() {
   const qc = useQueryClient();
   const toast = useToast();
 
-  const [activeTab, setActiveTab] = useState<'ACTIVE' | 'ARCHIVED'>('ACTIVE');
+  const [activeTab, setActiveTab] = useState<'ACTIVE' | 'ARCHIVED' | 'COMPLETED'>('ACTIVE');
   const [createOpen, setCreateOpen] = useState(false);
 
   // Form states
@@ -188,6 +188,12 @@ export default function CeoProjects() {
                 Active
               </button>
               <button
+                className={`tab-btn ${activeTab === 'COMPLETED' ? 'tab-btn--active' : ''}`}
+                onClick={() => setActiveTab('COMPLETED')}
+              >
+                Completed
+              </button>
+              <button
                 className={`tab-btn ${activeTab === 'ARCHIVED' ? 'tab-btn--active' : ''}`}
                 onClick={() => setActiveTab('ARCHIVED')}
               >
@@ -206,8 +212,8 @@ export default function CeoProjects() {
             ) : !projects || projects.length === 0 ? (
               <GEmptyState
                 icon={FolderOpen}
-                title={activeTab === 'ACTIVE' ? "No active projects" : "No archived projects"}
-                description={activeTab === 'ACTIVE' ? "Create a new project to get started." : "Archived projects will appear here."}
+                title={activeTab === 'ACTIVE' ? "No active projects" : activeTab === 'COMPLETED' ? "No completed projects" : "No archived projects"}
+                description={activeTab === 'ACTIVE' ? "Create a new project to get started." : activeTab === 'COMPLETED' ? "Completed projects will appear here." : "Archived projects will appear here."}
                 action={
                   activeTab === 'ACTIVE' && (
                     <button onClick={() => setCreateOpen(true)} className="btn btn--primary mt-2">
@@ -233,8 +239,8 @@ export default function CeoProjects() {
                       >
                         {project.title}
                       </h3>
-                      <GBadge variant={project.status === 'ACTIVE' ? 'success' : 'muted'}>
-                        {project.status === 'ACTIVE' ? 'Active' : 'Archived'}
+                      <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
+                        {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
                       </GBadge>
                     </div>
 

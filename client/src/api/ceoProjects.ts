@@ -53,7 +53,7 @@ export interface Project {
   title: string;
   description: string | null;
   deadline: string | null;
-  status: 'ACTIVE' | 'ARCHIVED';
+  status: 'ACTIVE' | 'ARCHIVED' | 'COMPLETED';
   progress: number;
   leaderId: string;
   chatChannelId: string | null;
@@ -88,7 +88,7 @@ export interface CreateProjectPayload {
 }
 
 export const ceoProjectsApi = {
-  getProjects: async (status: 'ACTIVE' | 'ARCHIVED'): Promise<Project[]> => {
+  getProjects: async (status: 'ACTIVE' | 'ARCHIVED' | 'COMPLETED'): Promise<Project[]> => {
     const { data } = await apiClient.get<Project[]>(`/api/ceo/projects?status=${status}`);
     return data;
   },
@@ -116,7 +116,7 @@ export const ceoProjectsApi = {
     return data;
   },
 
-  updateProjectStatus: async (id: string, status: 'ACTIVE' | 'ARCHIVED'): Promise<Project> => {
+  updateProjectStatus: async (id: string, status: 'ACTIVE' | 'ARCHIVED' | 'COMPLETED'): Promise<Project> => {
     const { data } = await apiClient.patch<Project>(`/api/ceo/projects/${id}/status`, { status });
     return data;
   },

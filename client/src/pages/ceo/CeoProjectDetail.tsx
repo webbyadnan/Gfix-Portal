@@ -49,6 +49,7 @@ export default function CeoProjectDetail() {
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [changeLeaderOpen, setChangeLeaderOpen] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
+  const [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; name: string } | null>(null);
 
   // Drawer (slide-over) state
@@ -92,7 +93,7 @@ export default function CeoProjectDetail() {
   });
 
   // Check read-only status
-  const isArchived = project?.status === 'ARCHIVED';
+  const isArchived = project?.status === 'ARCHIVED' || project?.status === 'COMPLETED';
 
   // Open Project Edit Modal
   const handleOpenEdit = () => {
@@ -137,6 +138,18 @@ export default function CeoProjectDetail() {
       setConfirmArchiveOpen(false);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to archive project.');
+    }
+  };
+
+  // Complete Project
+  const handleCompleteProject = async () => {
+    try {
+      await ceoProjectsApi.updateProjectStatus(projectId, 'COMPLETED');
+      toast.success('Project marked as complete!');
+      qc.invalidateQueries({ queryKey: ['ceo', 'project', projectId] });
+      setConfirmCompleteOpen(false);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to complete project.');
     }
   };
 
@@ -315,8 +328,8 @@ export default function CeoProjectDetail() {
                           <h1 className="text-xl font-bold text-[var(--text-primary)] leading-tight">
                             {project.title}
                           </h1>
-                          <GBadge variant={project.status === 'ACTIVE' ? 'success' : 'muted'}>
-                            {project.status === 'ACTIVE' ? 'Active' : 'Archived'}
+                          <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
+                            {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
                           </GBadge>
                         </div>
                         <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -328,9 +341,17 @@ export default function CeoProjectDetail() {
                         </p>
                       </div>
 
-                      {/* Controls (edit/archive) - active mode only */}
+                      {/* Controls (edit/archive/complete) - active mode only */}
                       {!isArchived && (
                         <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => setConfirmCompleteOpen(true)}
+                            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[var(--bg-surface-3)] hover:bg-[#22c55e]/15 text-[var(--text-secondary)] hover:text-[#22c55e] border border-[var(--border)] hover:border-[#22c55e]/30 rounded-md text-xs font-medium transition-all"
+                            title="Mark Project as Complete"
+                          >
+                            <CheckCircle size={14} className="text-[#22c55e]" />
+                            <span>Mark Complete</span>
+                          </button>
                           <button 
                             onClick={handleOpenEdit} 
                             className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-3)]/60 rounded-md transition-all"
@@ -919,6 +940,37 @@ export default function CeoProjectDetail() {
               className="btn btn--danger h-9 px-4"
             >
               Confirm Archive
+            </button>
+          </div>
+        </div>
+      </GModal>
+
+      {/* Modal: Confirm Complete */}
+      <GModal
+        open={confirmCompleteOpen}
+        onClose={() => setConfirmCompleteOpen(false)}
+        title="Mark Project as Complete"
+        maxWidth={420}
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex items-start gap-2.5 p-3 bg-[#22c55e]/10 border border-[#22c55e]/35 rounded-lg text-[#22c55e] text-xs">
+            <CheckCircle className="shrink-0 mt-0.5" size={16} />
+            <p className="text-[var(--text-primary)]">
+              Are you sure you want to mark <strong>{project?.title}</strong> as complete? Moving this project to the completed section will lock further editing of tasks and team membership.
+            </p>
+          </div>
+          <div className="flex justify-end gap-2 mt-2">
+            <button 
+              onClick={() => setConfirmCompleteOpen(false)}
+              className="btn btn--ghost h-9 px-4"
+            >
+              Cancel
+            </button>
+            <button 
+              onClick={handleCompleteProject}
+              className="btn btn--primary h-9 px-4 !bg-[#22c55e] hover:!bg-[#16a34a] !border-none text-white font-semibold"
+            >
+              Confirm Complete
             </button>
           </div>
         </div>

@@ -9,7 +9,8 @@ import {
   ShieldAlert, 
   Crown, 
   Clock, 
-  AlertCircle
+  AlertCircle,
+  CheckCircle
 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
@@ -24,6 +25,7 @@ import { GDatePicker } from '../../components/ui/GDatePicker';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
 import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
+import { GModal } from '../../components/ui/GModal';
 
 export default function LeaderProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +38,7 @@ export default function LeaderProjectDetail() {
 
   // Drawer (slide-over) state
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null); // null = Creating a task
 
   // Form states - Task
@@ -60,8 +63,20 @@ export default function LeaderProjectDetail() {
     retry: false, // Don't retry on error (e.g. 403)
   });
 
-  const isArchived = project?.status === 'ARCHIVED';
+  const isArchived = project?.status === 'ARCHIVED' || project?.status === 'COMPLETED';
   const isProjectManager = project?.leader?.id === user?.id;
+
+  // Complete Project
+  const handleCompleteProject = async () => {
+    try {
+      await leaderProjectsApi.updateProjectStatus(projectId, 'COMPLETED');
+      toast.success('Project marked as complete!');
+      qc.invalidateQueries({ queryKey: ['leader', 'project', projectId] });
+      setConfirmCompleteOpen(false);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to complete project.');
+    }
+  };
 
   // Open Drawer for Creating a Task
   const handleOpenCreateTask = () => {
@@ -202,8 +217,8 @@ export default function LeaderProjectDetail() {
                           <h1 className="text-xl font-bold text-[var(--text-primary)] leading-tight">
                             {project.title}
                           </h1>
-                          <GBadge variant={project.status === 'ACTIVE' ? 'success' : 'muted'}>
-                            {project.status === 'ACTIVE' ? 'Active' : 'Archived'}
+                          <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
+                            {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
                           </GBadge>
                         </div>
                         <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -214,6 +229,16 @@ export default function LeaderProjectDetail() {
                           )}
                         </p>
                       </div>
+                      {!isArchived && isProjectManager && (
+                        <button
+                          onClick={() => setConfirmCompleteOpen(true)}
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[var(--bg-surface-3)] hover:bg-[#22c55e]/15 text-[var(--text-secondary)] hover:text-[#22c55e] border border-[var(--border)] hover:border-[#22c55e]/30 rounded-md text-xs font-medium transition-all shrink-0"
+                          title="Mark Project as Complete"
+                        >
+                          <CheckCircle size={14} className="text-[#22c55e]" />
+                          <span>Mark Complete</span>
+                        </button>
+                      )}
                     </div>
 
                     {/* Progress Bar */}
@@ -682,6 +707,37 @@ export default function LeaderProjectDetail() {
           </>
         )}
       </AnimatePresence>
+
+      {/* Modal: Confirm Complete */}
+      <GModal
+        open={confirmCompleteOpen}
+        onClose={() => setConfirmCompleteOpen(false)}
+        title="Mark Project as Complete"
+        maxWidth={420}
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex items-start gap-2.5 p-3 bg-[#22c55e]/10 border border-[#22c55e]/35 rounded-lg text-[#22c55e] text-xs">
+            <CheckCircle className="shrink-0 mt-0.5" size={16} />
+            <p className="text-[var(--text-primary)]">
+              Are you sure you want to mark <strong>{project?.title}</strong> as complete? Moving this project to the completed section will lock further editing of tasks and team membership.
+            </p>
+          </div>
+          <div className="flex justify-end gap-2 mt-2">
+            <button 
+              onClick={() => setConfirmCompleteOpen(false)}
+              className="btn btn--ghost h-9 px-4"
+            >
+              Cancel
+            </button>
+            <button 
+              onClick={handleCompleteProject}
+              className="btn btn--primary h-9 px-4 !bg-[#22c55e] hover:!bg-[#16a34a] !border-none text-white font-semibold"
+            >
+              Confirm Complete
+            </button>
+          </div>
+        </div>
+      </GModal>
 
     </div>
   );
