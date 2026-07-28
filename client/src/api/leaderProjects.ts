@@ -2,8 +2,13 @@ import { apiClient } from './client';
 import type { Project, ProjectTask } from './ceoProjects';
 
 export const leaderProjectsApi = {
-  getProjects: async (status: 'ACTIVE' | 'ARCHIVED'): Promise<Project[]> => {
+  getProjects: async (status: 'ACTIVE' | 'ARCHIVED' | 'COMPLETED'): Promise<Project[]> => {
     const { data } = await apiClient.get<Project[]>(`/api/leader/projects?status=${status}`);
+    return data;
+  },
+
+  updateProjectStatus: async (id: string, status: 'ACTIVE' | 'ARCHIVED' | 'COMPLETED'): Promise<Project> => {
+    const { data } = await apiClient.patch<Project>(`/api/leader/projects/${id}/status`, { status });
     return data;
   },
 

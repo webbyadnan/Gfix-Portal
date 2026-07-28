@@ -577,6 +577,7 @@ model ProjectTaskAttachment {
 enum ProjectStatus {
   ACTIVE
   ARCHIVED
+  COMPLETED
 }
 
 enum Priority {

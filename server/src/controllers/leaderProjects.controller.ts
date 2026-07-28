@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 import { sendTaskAssignmentEmail } from '../lib/mailer';
 import { createNotification, roleBasePath } from '../lib/notifications';
+import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 
 // Helper to compute and update project progress
 async function recomputeProjectProgress(tx: any, projectId: string): Promise<number> {
@@ -34,7 +35,7 @@ async function recomputeProjectProgress(tx: any, projectId: string): Promise<num
 export async function getLeaderProjects(req: AuthRequest, res: Response): Promise<void> {
   try {
     const leaderId = req.userId as string;
-    const status = req.query.status === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE';
+    const status = req.query.status === 'ARCHIVED' ? 'ARCHIVED' : req.query.status === 'COMPLETED' ? 'COMPLETED' : 'ACTIVE';
 
     const projects = await prisma.project.findMany({
       where: {
@@ -196,8 +197,8 @@ export async function createLeaderProjectTask(req: AuthRequest, res: Response): 
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot add tasks to an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot add tasks to an archived or completed project' });
       return;
     }
 
@@ -294,8 +295,8 @@ export async function updateLeaderProjectTask(req: AuthRequest, res: Response): 
       return;
     }
 
-    if (project.status === 'ARCHIVED') {
-      res.status(400).json({ message: 'Cannot edit tasks of an archived project' });
+    if (project.status !== 'ACTIVE') {
+      res.status(400).json({ message: 'Cannot edit tasks of an archived or completed project' });
       return;
     }
 
@@ -408,6 +409,100 @@ export async function updateLeaderProjectTask(req: AuthRequest, res: Response): 
     res.json(updatedTask);
   } catch (err) {
     console.error('[leader/updateLeaderProjectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/leader/projects/:id/status
+export async function updateLeaderProjectStatus(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const leaderId = req.userId as string;
+    const id = req.params.id as string;
+    const { status } = req.body as { status: 'ACTIVE' | 'ARCHIVED' | 'COMPLETED' };
+
+    if (!status || (status !== 'ACTIVE' && status !== 'ARCHIVED' && status !== 'COMPLETED')) {
+      res.status(400).json({ message: 'Invalid status' });
+      return;
+    }
+
+    const project = await prisma.project.findUnique({ where: { id } });
+    if (!project) {
+      res.status(404).json({ message: 'Project not found' });
+      return;
+    }
+
+    if (project.leaderId !== leaderId) {
+      res.status(403).json({ message: 'Access denied: You are not the leader of this project' });
+      return;
+    }
+
+    const updated = await prisma.project.update({
+      where: { id },
+      data: { status },
+      include: {
+        leader: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            role: true,
+            department: { select: { name: true, color: true } }
+          }
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          }
+        },
+        tasks: {
+          include: {
+            assignee: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                role: true,
+                department: { select: { name: true, color: true } }
+              }
+            }
+          },
+          orderBy: { createdAt: 'desc' }
+        },
+        phases: true
+      }
+    });
+
+    const action = status === 'ARCHIVED' 
+      ? ACTIVITY_ACTIONS.PROJECT_ARCHIVED 
+      : status === 'COMPLETED' 
+      ? ACTIVITY_ACTIONS.PROJECT_COMPLETED 
+      : ACTIVITY_ACTIONS.PROJECT_RESTORED;
+    const summaryVerb = status === 'ARCHIVED' 
+      ? 'Archived' 
+      : status === 'COMPLETED' 
+      ? 'Completed' 
+      : 'Restored';
+
+    await logActivity({
+      actorId: leaderId,
+      action,
+      targetType: 'PROJECT',
+      targetId: id,
+      summary: `${summaryVerb} project "${updated.title}"`,
+      metadata: { title: updated.title, newStatus: status },
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[leader/updateLeaderProjectStatus]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

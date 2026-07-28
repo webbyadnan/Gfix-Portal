@@ -64,7 +64,7 @@ export default function TeamProjectDetail() {
     retry: false,
   });
 
-  const isArchived = project?.status === 'ARCHIVED';
+  const isArchived = project?.status === 'ARCHIVED' || project?.status === 'COMPLETED';
   const isProjectManager = project?.leader?.id === currentUserId;
 
   const handleOpenDetails = (taskId: string) => {
@@ -199,8 +199,8 @@ export default function TeamProjectDetail() {
                           <h1 className="text-xl font-bold text-[var(--text-primary)] leading-tight">
                             {project.title}
                           </h1>
-                          <GBadge variant={project.status === 'ACTIVE' ? 'success' : 'muted'}>
-                            {project.status === 'ACTIVE' ? 'Active' : 'Archived'}
+                          <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
+                            {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
                           </GBadge>
                         </div>
                         <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
