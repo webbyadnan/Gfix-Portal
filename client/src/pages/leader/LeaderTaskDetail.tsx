@@ -19,7 +19,7 @@ import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
-import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
+import { AttachmentList } from '../../components/tasks/AttachmentList';
 import { leaderApproveApi } from '../../api/leaderApprove';
 import { tasksApi } from '../../api/tasks';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
@@ -472,10 +472,11 @@ export default function LeaderTaskDetail() {
             <div className="task-panel">
               <div className="task-panel__head">Attachments</div>
               <div className="task-panel__body">
-                {attachments && attachments.length > 0
-                  ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}</div>
-                  : <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
-                }
+                <AttachmentList
+                  attachments={attachments ?? []}
+                  currentUserId={authUser?.id ?? ''}
+                  onDelete={handleDeleteAttachment}
+                />
                 <input type="file" id="leader-task-file-upload" style={{ display: 'none' }} onChange={handleFileUpload} disabled={isUploading} />
                 <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => document.getElementById('leader-task-file-upload')?.click()} disabled={isUploading}>
                   {isUploading ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : <><Paperclip size={14} /> Upload file</>}

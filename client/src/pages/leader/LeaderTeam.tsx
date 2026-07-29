@@ -9,7 +9,7 @@ import { departmentsApi } from '../../api/departments';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { useOpenDm } from '../../hooks/useOpenDm';
 import { useToast } from '../../components/ui/Toast';
-import { MessageSquare, UserPlus, Pencil, Trash2, Users } from 'lucide-react';
+import { MessageSquare, UserPlus, Pencil, Trash2, Users, ListChecks } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Badge } from '../../components/ui/badge';
@@ -41,6 +41,26 @@ function StatusBadge({ status }: { status: string }) {
     return <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20">Invited</Badge>;
   }
   return <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-muted-foreground dark:border-slate-700">Inactive</Badge>;
+}
+
+/**
+ * How many tasks this member currently has in progress. Zero reads as a calm
+ * "None" rather than a loud 0, so a busy column only draws the eye where there
+ * is actual work in flight.
+ */
+function ActiveTaskCount({ count }: { count: number }) {
+  if (count === 0) {
+    return <span className="text-xs text-muted-foreground">None</span>;
+  }
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-400"
+      title={`${count} task${count === 1 ? '' : 's'} in progress`}
+    >
+      <ListChecks size={12} />
+      {count}
+    </span>
+  );
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -167,6 +187,7 @@ export default function LeaderTeam() {
                   <TableHeader className="bg-secondary/30">
                     <TableRow className="hover:bg-transparent border-border/60">
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Member</TableHead>
+                      <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground w-[140px]">Active Tasks</TableHead>
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Status</TableHead>
                       <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground text-center w-[160px]">Actions</TableHead>
                     </TableRow>
@@ -190,6 +211,13 @@ export default function LeaderTeam() {
                               <div className="text-xs text-muted-foreground dark:text-muted-foreground">{m.email}</div>
                             </div>
                           </div>
+                        </TableCell>
+                        <TableCell className="py-4 px-6">
+                          {m.isPending ? (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          ) : (
+                            <ActiveTaskCount count={m.activeTasks ?? 0} />
+                          )}
                         </TableCell>
                         <TableCell className="py-4 px-6">
                           <StatusBadge status={m.status} />

@@ -4,6 +4,7 @@ import { apiClient } from '../../api/client';
 import { Calendar, Clock, Video, Plus, Trash2, X, Loader2, Link as LinkIcon, Users } from 'lucide-react';
 import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { MeetingDescription } from '../../components/meetings/MeetingDescription';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { GDatePicker } from '../../components/ui/GDatePicker';
@@ -320,11 +321,7 @@ export default function OmMeetings() {
                         </div>
                         
                         <div className="card-body flex-1 flex flex-col gap-3">
-                          {meeting.description && (
-                            <p className="text-sm text-text-secondary line-clamp-2">
-                              {meeting.description}
-                            </p>
-                          )}
+                          {meeting.description && <MeetingDescription text={meeting.description} />}
                           
                           <div className="flex items-center gap-2 text-sm text-text-primary font-medium mt-auto">
                             <Calendar size={16} className="text-accent" />

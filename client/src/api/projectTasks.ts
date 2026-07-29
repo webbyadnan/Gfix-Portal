@@ -20,6 +20,8 @@ export interface ProjectTaskAttachment {
   driveLink: string | null;
   fileSize: number | null;
   uploadedAt: string;
+  uploadedById?: string | null;
+  uploadedBy?: { id: string; name: string; avatarUrl: string | null } | null;
 }
 
 export interface ProjectTaskFull {

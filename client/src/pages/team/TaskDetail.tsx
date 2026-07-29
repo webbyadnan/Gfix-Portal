@@ -22,7 +22,7 @@ import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
-import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
+import { AttachmentList } from '../../components/tasks/AttachmentList';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -368,13 +368,11 @@ export default function TeamTaskDetail() {
             <div className="task-panel">
               <div className="task-panel__head">Attachments</div>
               <div className="task-panel__body">
-                {task.attachments && task.attachments.length > 0 ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}
-                  </div>
-                ) : (
-                  <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
-                )}
+                <AttachmentList
+                  attachments={task.attachments ?? []}
+                  currentUserId={authUser?.id ?? ''}
+                  onDelete={handleDeleteAttachment}
+                />
 
                 <input type="file" className="hidden" id="task-file-upload" onChange={handleFileUpload} style={{ display: 'none' }} />
                 <button

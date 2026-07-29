@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CheckSquare, Users, ArrowRight, FolderKanban } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
@@ -17,13 +17,21 @@ import '../dashboard.css';
 
 // ── Stat card ─────────────────────────────────────────────────────────────────
 function StatCard({
-  label, value, icon: Icon, color, glowColor,
+  label, value, icon: Icon, color, glowColor, onClick,
 }: {
   label: string; value: string | number;
   icon: React.ElementType; color: string; glowColor: string;
+  onClick?: () => void;
 }) {
   return (
-    <div className="stat-card">
+    <div
+      className="stat-card"
+      onClick={onClick}
+      style={onClick ? { cursor: 'pointer' } : undefined}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
+    >
       <div className="stat-card__glow" style={{ background: glowColor }} />
       <div className="stat-card__header">
         <span className="stat-card__label">{label}</span>
@@ -39,6 +47,7 @@ function StatCard({
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function CeoDashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['ceo', 'dashboard'],
@@ -86,6 +95,7 @@ export default function CeoDashboard() {
                     icon={CheckSquare}
                     color="var(--accent)"
                     glowColor="var(--accent-muted)"
+                    onClick={() => navigate('/ceo/tasks?status=IN_PROGRESS')}
                   />
                   <StatCard
                     label="Active Projects"

@@ -358,6 +358,104 @@ tr:hover td { background: var(--bg-surface-2); }
   text-align: center;
 }
 
+/* ── Meetings page ───────────────────────────────────────────────────────── */
+.meeting-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.meeting-section__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.meeting-section__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--bg-surface-3);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.meeting-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: box-shadow 180ms, border-color 180ms;
+}
+.meeting-card:hover { box-shadow: var(--shadow-md, 0 4px 16px rgba(0,0,0,0.08)); }
+
+.meeting-card--live { border-color: var(--success); }
+.meeting-card__live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--success-muted);
+  color: var(--success);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.meeting-card__live-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: meeting-live-pulse 1.8s ease-in-out infinite;
+}
+@keyframes meeting-live-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.35; }
+}
+
+.meeting-card__desc {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.meeting-card__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 6px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.meeting-card__more:hover { text-decoration: underline; }
+
+@media (prefers-reduced-motion: reduce) {
+  .meeting-card__live-pill::before { animation: none; }
+}
+
 /* Tabs — segmented control that matches the OM panel style */
 .tab-bar {
   display: inline-flex;

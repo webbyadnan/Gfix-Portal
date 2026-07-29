@@ -23,7 +23,7 @@ import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
-import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
+import { AttachmentList } from '../../components/tasks/AttachmentList';
 import '../tasks.css';
 
 type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
@@ -473,10 +473,11 @@ export default function CeoTaskDetail() {
             <div className="task-panel" style={{ marginTop: 24 }}>
               <div className="task-panel__head">Attachments</div>
               <div className="task-panel__body">
-                {task.attachments && task.attachments.length > 0
-                  ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}</div>
-                  : <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
-                }
+                <AttachmentList
+                  attachments={task.attachments ?? []}
+                  currentUserId={authUser?.id ?? ''}
+                  onDelete={handleDeleteAttachment}
+                />
                 <input type="file" id="ceo-task-file-upload" style={{ display: 'none' }} onChange={handleFileUpload} />
                 <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} disabled={uploading} onClick={() => document.getElementById('ceo-task-file-upload')?.click()}>
                   {uploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />} Upload file

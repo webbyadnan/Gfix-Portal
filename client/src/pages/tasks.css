@@ -646,15 +646,86 @@
   background: var(--bg-surface-3);
   border-color: var(--border-bright, var(--accent));
 }
-.att-item--glow {
-  box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent);
-  border-color: var(--accent);
-  animation: att-glow-pulse 300ms ease-out;
+/* Pressing an attachment dips it slightly — instant tactile feedback that costs
+   nothing to composite (transform only, no layout/paint). */
+.att-item:active { transform: scale(0.985); }
+
+/* ── Image lightbox: 60fps open animation ──────────────────────────────────
+   Only `opacity` and `transform` are animated, so the whole thing runs on the
+   compositor and never touches layout or paint. */
+.att-lightbox {
+  animation: att-lightbox-fade 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  will-change: opacity;
 }
-@keyframes att-glow-pulse {
-  0%   { box-shadow: 0 0 0 0 var(--accent); }
-  50%  { box-shadow: 0 0 0 4px var(--accent), 0 0 24px var(--accent); }
-  100% { box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent); }
+@keyframes att-lightbox-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.att-lightbox__figure {
+  animation: att-lightbox-zoom 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  will-change: transform, opacity;
+  transform-origin: center center;
+  backface-visibility: hidden;
+}
+@keyframes att-lightbox-zoom {
+  from { opacity: 0; transform: scale(0.92) translate3d(0, 12px, 0); }
+  to   { opacity: 1; transform: scale(1)    translate3d(0, 0,    0); }
+}
+
+.att-lightbox__close {
+  animation: att-lightbox-fade 260ms 80ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* Respect users who ask for reduced motion — snap straight to the end state. */
+@media (prefers-reduced-motion: reduce) {
+  .att-lightbox,
+  .att-lightbox__figure,
+  .att-lightbox__close { animation-duration: 1ms; }
+  .att-item:active { transform: none; }
+}
+
+/* ── Attachment groups (your uploads vs. shared by others) ───────────────── */
+.att-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.att-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.att-group__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.att-group__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--bg-surface-3);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+}
+.att-group__items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .att-thumb {

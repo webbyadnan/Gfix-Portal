@@ -18,9 +18,10 @@ import { invalidate as invalidateCache } from '../lib/cache';
 // GET /api/ceo/dashboard
 export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<void> {
   try {
-    // 1. Org-wide active task count
+    // 1. Org-wide active task count — "active" means currently being worked on
+    // (IN_PROGRESS), so the number matches what the task list shows.
     const activeTasks = await prisma.task.count({
-      where: { status: { not: 'DONE' } },
+      where: { status: 'IN_PROGRESS' },
     });
 
     // 2. Departments breakdown
@@ -31,7 +32,7 @@ export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<
           select: { id: true, role: true, name: true }
         },
         tasks: {
-          where: { status: { not: 'DONE' } },
+          where: { status: 'IN_PROGRESS' },
           select: { id: true }
         }
       }

@@ -177,7 +177,7 @@ export default function LeaderDashboard() {
                   <StatCard
                     label="Active Tasks"
                     value={data.activeTasks}
-                    meta="not yet completed"
+                    meta="currently in progress"
                     icon={CheckSquare}
                     color="var(--text-primary)"
                     glow="rgba(136,146,170,0.14)"

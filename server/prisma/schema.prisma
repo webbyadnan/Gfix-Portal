@@ -117,6 +117,7 @@ model User {
   taskComments    TaskComment[]
   taskAttachments TaskAttachment[]
   projectTaskComments ProjectTaskComment[]
+  projectTaskAttachments ProjectTaskAttachment[]
   chatReactions   ChatReaction[]
   leaveRequests   LeaveRequest[] @relation("LeaveRequester")
   leavesReviewed  LeaveRequest[] @relation("LeaveReviewer")
@@ -561,15 +562,17 @@ model ProjectTaskComment {
 }
 
 model ProjectTaskAttachment {
-  id         String      @id @default(cuid())
-  taskId     String
-  fileName   String
-  fileUrl    String?
-  driveLink  String?
-  fileSize   Int?
-  uploadedAt DateTime    @default(now())
+  id           String      @id @default(cuid())
+  taskId       String
+  fileName     String
+  fileUrl      String?
+  driveLink    String?
+  fileSize     Int?
+  uploadedAt   DateTime    @default(now())
+  uploadedById String?     // user who attached this file
 
-  task       ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task         ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedBy   User?       @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
 
   @@map("project_task_attachments")
 }

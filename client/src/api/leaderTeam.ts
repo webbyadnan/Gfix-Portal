@@ -7,6 +7,8 @@ export interface TeamMember {
   avatarUrl: string | null;
   status: 'ACTIVE' | 'INACTIVE' | 'INVITED';
   points: number;
+  /** Tasks currently IN_PROGRESS for this member. */
+  activeTasks: number;
   lastAttendance: string | null;
   isPending: boolean;
 }

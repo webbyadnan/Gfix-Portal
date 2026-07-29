@@ -26,14 +26,13 @@ interface Attachment {
 
 export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: (id: string) => void }) {
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [glowing, setGlowing] = useState(false);
   const imagePreview = att.fileUrl && isImage(att.fileName);
 
   const handleClick = () => {
     if (imagePreview) {
-      // Glow animation then open preview (Bug 11)
-      setGlowing(true);
-      setTimeout(() => { setGlowing(false); setPreviewOpen(true); }, 300);
+      // Open immediately — the zoom-in animation carries the transition, so no
+      // artificial delay is needed (a delay reads as lag, not polish).
+      setPreviewOpen(true);
     } else if (att.fileUrl) {
       window.open(att.fileUrl, '_blank', 'noopener noreferrer');
     } else if (att.driveLink) {
@@ -44,7 +43,7 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
   return (
     <>
       <div
-        className={`att-item${glowing ? ' att-item--glow' : ''}`}
+        className="att-item"
         onClick={handleClick}
         style={{ cursor: 'pointer' }}
       >
@@ -114,6 +113,7 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
         <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
           <DialogContent
             showCloseButton={false}
+            className="att-lightbox"
             style={{
               position: 'fixed', inset: 0,
               width: '100vw', height: '100vh',
@@ -127,6 +127,7 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
           >
             <button
               onClick={() => setPreviewOpen(false)}
+              className="att-lightbox__close"
               style={{
                 position: 'absolute', top: 16, right: 16, zIndex: 10,
                 width: 40, height: 40,
@@ -139,7 +140,7 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
             </button>
 
             <div style={{ position: 'relative', display: 'inline-flex', maxWidth: '92vw', maxHeight: '88vh' }}
-                 className="group">
+                 className="group att-lightbox__figure">
               <img
                 src={att.fileUrl!}
                 alt={att.fileName}
