@@ -8,6 +8,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { RealtimeProvider } from './hooks/RealtimeProvider';
 import { ChatProvider } from './context/SocketContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { SidebarProvider } from './context/SidebarContext';
 import CommandPalette from './components/layout/CommandPalette';
 import { InstallPromptPopup } from './components/pwa/InstallApp';
 import type { Role } from './types';
@@ -191,6 +192,7 @@ export default function App() {
   // ThemeProvider keeps it in sync from here.
   return (
     <ThemeProvider>
+    <SidebarProvider>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <ErrorBoundary>
@@ -440,6 +442,7 @@ export default function App() {
         </ErrorBoundary>
       </ToastProvider>
     </QueryClientProvider>
+    </SidebarProvider>
     </ThemeProvider>
   );
 }

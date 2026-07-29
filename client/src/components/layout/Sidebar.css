@@ -1,22 +1,65 @@
 /* Sidebar.css — Phase 2 (Precision OS) */
 
 .sidebar {
-  width: 240px;
-  min-width: 240px;
+  width: var(--sidebar-w);
+  min-width: var(--sidebar-w);
   height: 100vh;
   display: flex;
   flex-direction: column;
   background: var(--bg-surface);
   border-right: 1px solid var(--border);
-  transition: width 250ms ease, min-width 250ms ease;
+  transition: width var(--dur-slow) var(--ease-out),
+              min-width var(--dur-slow) var(--ease-out);
   overflow: hidden;
   flex-shrink: 0;
   position: relative;
   z-index: 20;
+  /* `width` is a layout property, so this transition cannot run on the
+     compositor. Containment scopes the resulting reflow to the sidebar's own
+     subtree instead of letting it invalidate the whole document. */
+  contain: layout paint;
 }
-.sidebar--collapsed {
-  width: 64px;
-  min-width: 64px;
+
+/* Two selectors, one state. `[data-sidebar]` is set pre-paint by the boot
+   script in index.html so a collapsed-by-preference user never sees a
+   240px→64px snap on load; the class is what React drives afterwards. */
+.sidebar--collapsed,
+html[data-sidebar='collapsed'] .sidebar {
+  width: var(--sidebar-w-collapsed);
+  min-width: var(--sidebar-w-collapsed);
+}
+
+/* ── Collapse toggle ───────────────────────────────────── */
+.sidebar__collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out);
+}
+.sidebar__collapse-btn:hover {
+  background: var(--bg-surface-2);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+.sidebar__collapse-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* Collapsed: the wordmark is hidden, so the button becomes the whole bar. */
+.sidebar--collapsed .sidebar__collapse-btn,
+html[data-sidebar='collapsed'] .sidebar__collapse-btn {
+  margin-left: 0;
 }
 
 /* ── Logo bar ──────────────────────────────────────────── */
@@ -312,6 +355,20 @@
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Labels fade and slide rather than being hard-clipped by the parent's
+     overflow as it narrows. Both properties are compositor-only, so this part
+     of the transition is free. */
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity var(--dur-fast) var(--ease-out),
+              transform var(--dur-med) var(--ease-out);
+}
+.sidebar--collapsed .sidebar__label,
+html[data-sidebar='collapsed'] .sidebar__label {
+  opacity: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
 }
 
 /* notification badge */
@@ -465,10 +522,9 @@
     background: var(--bg-surface-2);
   }
 
-  /* Push topbar content to the right */
-  .topbar {
-    padding-left: 56px !important;
-  }
+  /* NOTE: the rule that pushes .topbar content clear of the floating hamburger
+     lives in Topbar.css, where it belongs. It used to be here with !important,
+     reaching across component boundaries. */
 
   /* Overlay backdrop */
   .sidebar__overlay {

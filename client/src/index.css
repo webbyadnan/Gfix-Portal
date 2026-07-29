@@ -81,8 +81,12 @@
   --text-muted:       #6C757D;
   --text-subtle:      #ADB5BD;
   --radius:           10px;
-  --sidebar-w:        240px;
-  --topbar-h:         60px;
+  /* Shell dimensions — consumed by Sidebar.css / Topbar.css. These were
+     previously declared but unused while the real values sat hardcoded in the
+     component sheets; --topbar-h was also wrong (60px vs the actual 56px). */
+  --sidebar-w:           240px;
+  --sidebar-w-collapsed: 64px;
+  --topbar-h:            56px;
   --transition:       150ms ease;
 }
 
@@ -304,6 +308,11 @@ input, textarea, select { font-family: inherit; }
   flex: 1;
   overflow-y: auto;
   padding: 28px 32px;
+  /* Scopes reflow during the sidebar collapse transition. Without this, every
+     frame of that width animation re-layouts the entire page subtree, which is
+     thousands of nodes on the task and chat screens. `layout` only — not
+     `paint` — since dropdowns and popovers must still overflow this box. */
+  contain: layout;
 }
 
 /* Page header pattern */
