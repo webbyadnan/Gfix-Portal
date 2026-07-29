@@ -1,6 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Geist is self-hosted (bundled, no network round trip). JetBrains Mono and
+   Noto Nastaliq Urdu still come from the <link> in index.html — a CSS @import
+   for them would be render-blocking AND serialized after this sheet downloads. */
+@import "@fontsource-variable/geist";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 @tailwind base;
 @tailwind components;
@@ -42,7 +44,7 @@
   --warning-muted:    rgba(217,119,6,0.10);
 
   /* Typography */
-  --font-sans:        'Inter', system-ui, 'Noto Nastaliq Urdu', sans-serif;
+  --font-sans:        'Geist Variable', system-ui, 'Noto Nastaliq Urdu', sans-serif;
   --font-mono:        'JetBrains Mono', 'Fira Code', monospace;
 
   /* Border radius */
