@@ -477,7 +477,6 @@
 }
 
 .ann-card--pinned {
-  border-left: 3px solid var(--accent);
 }
 
 .ann-feed__section-label {
