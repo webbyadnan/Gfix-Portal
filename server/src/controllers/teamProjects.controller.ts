@@ -40,11 +40,10 @@ export async function getTeamProjects(req: AuthRequest, res: Response): Promise<
     const projects = await prisma.project.findMany({
       where: {
         status,
-        members: {
-          some: {
-            userId
-          }
-        }
+        OR: [
+          { leaderId: userId },
+          { members: { some: { userId } } }
+        ]
       },
       include: {
         phases: true,
@@ -113,7 +112,6 @@ export async function getTeamProjectDetail(req: AuthRequest, res: Response): Pro
           }
         },
         tasks: {
-          where: { assigneeId: userId },
           include: {
             assignee: {
               select: {
@@ -135,11 +133,16 @@ export async function getTeamProjectDetail(req: AuthRequest, res: Response): Pro
       return;
     }
 
-    // 403 guard: check if user is a ProjectMember
     const isMember = project.members.some(m => m.userId === userId);
-    if (!isMember) {
+    const isLeader = project.leaderId === userId;
+
+    if (!isMember && !isLeader) {
       res.status(403).json({ message: 'Access denied: You are not a member of this project' });
       return;
+    }
+
+    if (!isLeader) {
+      project.tasks = project.tasks.filter(t => t.assigneeId === userId);
     }
 
     res.json(project);
@@ -157,7 +160,7 @@ export async function updateTeamProjectTaskStatus(req: AuthRequest, res: Respons
     const userId = req.userId as string;
     const { status: newStatus } = req.body as { status: string };
 
-    if (!newStatus || !['TODO', 'IN_PROGRESS', 'DONE'].includes(newStatus)) {
+    if (!newStatus || !['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'].includes(newStatus)) {
       res.status(400).json({ message: 'Invalid status' });
       return;
     }
@@ -172,9 +175,10 @@ export async function updateTeamProjectTaskStatus(req: AuthRequest, res: Respons
       return;
     }
 
-    // 403 guard: check if user is a member
     const isMember = project.members.some(m => m.userId === userId);
-    if (!isMember) {
+    const isLeader = project.leaderId === userId;
+
+    if (!isMember && !isLeader) {
       res.status(403).json({ message: 'Access denied: You are not a member of this project' });
       return;
     }
@@ -193,25 +197,29 @@ export async function updateTeamProjectTaskStatus(req: AuthRequest, res: Respons
       return;
     }
 
-    // Validate assigneeId ownership: 403 if trying to move someone else's task
-    if (task.assigneeId !== userId) {
+    if (task.assigneeId !== userId && !isLeader) {
       res.status(403).json({ message: 'Access denied: You can only update tasks assigned to you' });
       return;
     }
 
-    // Validate sequential changes: TODO -> IN_PROGRESS -> DONE (no skipping)
     if (task.status !== newStatus) {
-      if (task.status === 'TODO' && newStatus !== 'IN_PROGRESS') {
-        res.status(400).json({ message: 'Tasks must move sequentially from TODO to IN_PROGRESS' });
-        return;
-      }
-      if (task.status === 'IN_PROGRESS' && newStatus !== 'DONE') {
-        res.status(400).json({ message: 'Tasks must move sequentially from IN_PROGRESS to DONE' });
-        return;
-      }
-      if (task.status === 'DONE') {
-        res.status(400).json({ message: 'Completed tasks cannot be moved' });
-        return;
+      if (!isLeader) {
+        if (task.status === 'TODO' && newStatus !== 'IN_PROGRESS') {
+          res.status(400).json({ message: 'Tasks must move sequentially from TODO to IN_PROGRESS' });
+          return;
+        }
+        if (task.status === 'IN_PROGRESS' && newStatus !== 'DONE' && newStatus !== 'PENDING_APPROVAL') {
+          res.status(400).json({ message: 'Tasks must move sequentially from IN_PROGRESS' });
+          return;
+        }
+        if (task.status === 'PENDING_APPROVAL' && newStatus !== 'DONE') {
+          res.status(403).json({ message: 'Only leaders can approve tasks' });
+          return;
+        }
+        if (task.status === 'DONE') {
+          res.status(400).json({ message: 'Completed tasks cannot be moved' });
+          return;
+        }
       }
     }
 
