@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyToken } from '../middleware/auth';
-import { getMyAnnouncements, getAnnouncementById, createAnnouncement, deleteAnnouncement, markAllAsRead, clearAll } from '../controllers/announcements.controller';
+import { getMyAnnouncements, getAnnouncementById, createAnnouncement, deleteAnnouncement, markAllAsRead, clearAll, togglePinAnnouncement } from '../controllers/announcements.controller';
 
 const router = Router();
 
@@ -21,5 +21,8 @@ router.post('/', verifyToken, createAnnouncement);
 
 // DELETE /api/announcements/:id
 router.delete('/:id', verifyToken, deleteAnnouncement);
+
+// PATCH /api/announcements/:id/pin
+router.patch('/:id/pin', verifyToken, togglePinAnnouncement);
 
 export default router;

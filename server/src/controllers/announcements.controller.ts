@@ -291,3 +291,34 @@ export async function clearAll(req: AuthRequest, res: Response): Promise<void> {
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+// ─── PATCH /api/announcements/:id/pin ─────────────────────────────────────
+export async function togglePinAnnouncement(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { id } = req.params as { id: string };
+    const role = req.userRole;
+    const isOM = req.isOM;
+
+    if (role !== 'CEO' && role !== 'MD' && !isOM) {
+      res.status(403).json({ message: 'Only the CEO, MD, and Operations Manager can pin/unpin announcements.' });
+      return;
+    }
+
+    const existing = await prisma.announcement.findUnique({ where: { id } });
+    if (!existing) {
+      res.status(404).json({ message: 'Announcement not found.' });
+      return;
+    }
+
+    const updated = await prisma.announcement.update({
+      where: { id },
+      data: { isPinned: !existing.isPinned },
+      include: { author: { select: { name: true, avatarUrl: true } } },
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[announcements/togglePin]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

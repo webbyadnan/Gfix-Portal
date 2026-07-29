@@ -58,4 +58,9 @@ export const announcementsApi = {
   clearAll: async (): Promise<void> => {
     await apiClient.delete('/api/announcements');
   },
+
+  togglePin: async (id: string): Promise<Announcement> => {
+    const { data } = await apiClient.patch<Announcement>(`/api/announcements/${id}/pin`);
+    return data;
+  },
 };

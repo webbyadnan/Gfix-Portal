@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Pin, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pin, PinOff, Trash2 } from 'lucide-react';
 import DOMPurify from 'dompurify';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
@@ -25,6 +25,7 @@ export default function AnnouncementDetail() {
   const listPath = pathname.split('/').slice(0, -1).join('/');
   const { user } = useAuth();
   const toast = useToast();
+  const qc = useQueryClient();
   const [showDelete, setShowDelete] = useState(false);
 
   const { data: ann, isLoading, error } = useQuery({
@@ -37,7 +38,16 @@ export default function AnnouncementDetail() {
   const status = (error as any)?.response?.status;
   const errMsg = error ? (status === 403 ? "You don't have access to this announcement." : status === 404 ? "Announcement not found." : "Failed to load.") : '';
 
+  const canPin = !!(user?.role === 'CEO' || user?.role === 'MD' || user?.isOM);
   const canDelete = user?.role === 'CEO' || user?.role === 'MD';
+
+  const pinMutation = useMutation({
+    mutationFn: announcementsApi.togglePin,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['announcements'] });
+    },
+    onError: () => toast.error('Failed to update pin.'),
+  });
 
   return (
     <div className="app-shell">
@@ -46,13 +56,26 @@ export default function AnnouncementDetail() {
         <Topbar title="Announcement" />
         <main className="page-area">
           <div className="ann-detail">
-            {/* Back + Delete */}
+            {/* Back + Actions */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <Link to={listPath} className="ann-detail__back"><ArrowLeft size={13} /> Back to announcements</Link>
-              {canDelete && ann && (
-                <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 30, fontSize: 12, color: 'var(--danger)' }} onClick={() => setShowDelete(true)}>
-                  <Trash2 size={13} /> Delete
-                </button>
+              {ann && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {canPin && (
+                    <button
+                      className="tasks-btn tasks-btn--ghost"
+                      style={{ width: 'auto', height: 30, fontSize: 12, color: ann.isPinned ? 'var(--accent)' : 'var(--text-tertiary)' }}
+                      onClick={() => pinMutation.mutate(id!)}
+                    >
+                      {ann.isPinned ? <><PinOff size={13} /> Unpin</> : <><Pin size={13} /> Pin</>}
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 30, fontSize: 12, color: 'var(--danger)' }} onClick={() => setShowDelete(true)}>
+                      <Trash2 size={13} /> Delete
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
