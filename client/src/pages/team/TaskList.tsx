@@ -1,17 +1,17 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronLeft, ChevronRight, LayoutGrid, List, Trophy, X } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, LayoutGrid, List, Trophy, X, Clock, Calendar, CheckSquare, AlertCircle } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { tasksApi } from '../../api/tasks';
 import type { Task, TaskStatus } from '../../types';
 import { isTaskOverdue } from '../../lib/overdue';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
-import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
-import { GAvatar } from '../../components/ui/GAvatar';
-import { TasksTableSkeleton } from '../../components/ui/Skeleton';
+import { GEmptyState } from '../../components/ui/GEmptyState';
 import { useToast } from '../../components/ui/Toast';
+import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -39,6 +39,42 @@ function formatDue(iso: string | null | undefined): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+const getPriorityColor = (p: number) => {
+  switch (p) {
+    case 4:
+    case 3: return 'text-red-400 bg-red-500/10 border-red-500/30';
+    case 2: return 'text-amber-400 bg-amber-500/10 border-amber-500/30';
+    default: return 'text-blue-400 bg-blue-500/10 border-blue-500/30';
+  }
+};
+
+const getPriorityText = (p: number) => {
+  switch (p) {
+    case 4: return 'URGENT';
+    case 3: return 'HIGH';
+    case 2: return 'MEDIUM';
+    default: return 'LOW';
+  }
+};
+
+// ── Animation Variants ───────────────────────────────────────────────────────
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.05 }
+  }
+};
+
+const itemVariants: any = {
+  hidden: { opacity: 0, y: 10 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: 'spring', stiffness: 300, damping: 24 }
+  }
+};
+
 // ── Pagination ────────────────────────────────────────────────────────────────
 function Pagination({ page, pageSize, total, onPrev, onNext }: {
   page: number; pageSize: number; total: number; onPrev: () => void; onNext: () => void;
@@ -46,17 +82,25 @@ function Pagination({ page, pageSize, total, onPrev, onNext }: {
   const totalPages = Math.ceil(total / pageSize);
   if (totalPages <= 1) return null;
   return (
-    <div className="tasks-pagination">
-      <span>
-        Showing <strong>{(page - 1) * pageSize + 1}</strong>–<strong>{Math.min(page * pageSize, total)}</strong> of <strong>{total}</strong>
+    <div className="flex items-center justify-between mt-6 pt-4 border-t border-[var(--border-subtle)]">
+      <span className="text-[13px] text-[var(--text-secondary)] font-medium">
+        Showing <strong className="text-[var(--text-primary)]">{(page - 1) * pageSize + 1}</strong>–<strong className="text-[var(--text-primary)]">{Math.min(page * pageSize, total)}</strong> of <strong className="text-[var(--text-primary)]">{total}</strong>
       </span>
-      <div className="tasks-pagination__controls">
-        <button id="btn-prev-page" className="tasks-pagination__btn" onClick={onPrev} disabled={page === 1}>
-          <ChevronLeft size={13} /> Prev
+      <div className="flex items-center gap-2">
+        <button 
+          onClick={onPrev} 
+          disabled={page === 1}
+          className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          <ChevronLeft size={14} /> Prev
         </button>
-        <span className="tasks-pagination__page">Page {page} of {totalPages}</span>
-        <button id="btn-next-page" className="tasks-pagination__btn" onClick={onNext} disabled={page === totalPages}>
-          Next <ChevronRight size={13} />
+        <span className="text-[12px] font-bold text-[var(--text-tertiary)] px-2">Page {page} of {totalPages}</span>
+        <button 
+          onClick={onNext} 
+          disabled={page === totalPages}
+          className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border)] text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          Next <ChevronRight size={14} />
         </button>
       </div>
     </div>
@@ -74,7 +118,6 @@ export default function TeamTaskList() {
   const page = parseInt(searchParams.get('page') || '1', 10);
   const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
 
-  // Selection is a Set for O(1) has/delete and stable ordering by insertion.
   const [selected, setSelected]   = useState<Set<string>>(() => new Set());
   const [bulkPending, setBulkPending] = useState(false);
 
@@ -108,9 +151,6 @@ export default function TeamTaskList() {
     });
   };
 
-  // Optimistic: card jumps to the new column instantly; the API call runs in
-  // the background. If it fails, we roll the cache back — the card visually
-  // returns to its original column and a toast surfaces the reason.
   const handleTaskMove = async (taskId: string, newStatus: Task['status']) => {
     const key = ['tasks', 'list', activeTab, page] as const;
     const prev = qc.getQueryData<typeof data>(key);
@@ -123,8 +163,6 @@ export default function TeamTaskList() {
     });
     try {
       await tasksApi.updateStatus(taskId, newStatus);
-      // Re-fetch quietly to reconcile derived fields (updatedAt, etc.) — no
-      // visible loading state because the UI is already correct.
       qc.invalidateQueries({ queryKey: ['tasks', 'list'] });
     } catch (err) {
       if (prev) qc.setQueryData(key, prev);
@@ -136,24 +174,23 @@ export default function TeamTaskList() {
   const total     = data?.total     ?? 0;
   const doneCount = data?.doneCount ?? 0;
 
-  // Clear selection whenever the visible page changes so users never act on
-  // stale off-screen selections after paginating or switching tabs.
   useEffect(() => { setSelected(new Set()); }, [activeTab, page]);
 
-  const toggleSelect = (id: string) => setSelected((prev) => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
+  const toggleSelect = (id: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const toggleSelectAll = () => setSelected((prev) => {
     if (prev.size === tasks.length) return new Set();
     return new Set(tasks.map((t) => t.id));
   });
 
-  // Bulk action — server returns per-task results so we can toast an accurate
-  // "N moved, M skipped" and skip the noise for rows that never applied.
   const handleBulk = async (status: Task['status']) => {
     if (selected.size === 0 || bulkPending) return;
     setBulkPending(true);
@@ -189,154 +226,268 @@ export default function TeamTaskList() {
       <Sidebar />
       <div className="main-content">
         <Topbar title="My Tasks" />
-        <main className="page-area">
-          <div className="tasks-page">
+        <main className="page-area overflow-x-hidden pb-32">
+          <div className="flex flex-col gap-6 w-full max-w-7xl mx-auto">
 
-            {/* Header */}
-            <div className="tasks-page__header">
-              <div className="tasks-page__title-block">
-                <h1 className="tasks-page__title">My Tasks</h1>
-                <p className="tasks-page__count">
-                  {isLoading ? 'Loading…' : `${total} task${total !== 1 ? 's' : ''} total`}
-                </p>
-              </div>
-            </div>
-
-            {/* Toolbar */}
-            <div className="tasks-toolbar">
-              <div className="segmented-control" role="tablist" aria-label="Filter tasks">
-                {TABS.map((tab) => (
-                  <button
-                    key={tab.value}
-                    id={`tab-${tab.value.toLowerCase()}`}
-                    role="tab"
-                    aria-selected={activeTab === tab.value}
-                    className={`segmented-control__segment${activeTab === tab.value ? ' segmented-control__segment--active' : ''}`}
-                    onClick={() => handleTabChange(tab.value)}
-                  >
-                    {tab.label}
-                    {tab.value === 'DONE' && doneCount > 0 && (
-                      <span className="done-count-badge">{doneCount}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-              <div className="view-toggle" role="group" aria-label="View mode">
-                <button
-                  type="button"
-                  className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`}
-                  onClick={() => handleViewChange('list')}
-                  aria-pressed={view === 'list'}
-                  title="List view"
-                >
-                  <List size={15} />
-                </button>
-                <button
-                  type="button"
-                  className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`}
-                  onClick={() => handleViewChange('kanban')}
-                  aria-pressed={view === 'kanban'}
-                  title="Kanban view"
-                >
-                  <LayoutGrid size={15} />
-                </button>
-              </div>
-            </div>
-
-            {/* Kanban */}
-            {view === 'kanban' && (
-              <div style={{ height: 'calc(100vh - 280px)', minHeight: 500 }}>
-                <KanbanBoard tasks={tasks} onTaskMove={handleTaskMove} isLoading={isLoading} basePath="/team/tasks" />
-              </div>
-            )}
-
-            {/* List */}
-            {view === 'list' && (
-              <div className="tasks-table-wrap">
-                {isFetching && !isLoading && <div className="tasks-table-wrap__shimmer" />}
-
-                {isLoading ? (
-                  <TasksTableSkeleton rows={5} cols={4} />
-                ) : sortedTasks.length === 0 ? (
-                  <div className="tasks-empty">
-                    <div className="tasks-empty__icon"><Trophy size={22} /></div>
-                    <div className="tasks-empty__title">No tasks here</div>
-                    <div className="tasks-empty__sub">You've caught up with all your work!</div>
-                  </div>
-                ) : (
+            {/* 1. Hero Header */}
+            <motion.div 
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="relative overflow-hidden rounded-3xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-sm p-6 sm:p-8 flex flex-col justify-center gap-2"
+            >
+              <div className="absolute -right-32 -bottom-32 w-96 h-96 bg-gradient-to-tl from-[var(--accent)]/10 to-transparent rounded-full blur-3xl pointer-events-none" />
+              
+              <h1 className="text-3xl sm:text-4xl font-black text-[var(--text-primary)] tracking-tight">
+                My Tasks
+              </h1>
+              <p className="text-[13px] font-bold text-[var(--text-tertiary)] uppercase tracking-widest flex items-center gap-2">
+                {isLoading ? 'Loading...' : (
                   <>
-                    {/* Bulk action bar — only when at least one task is selected */}
-                    {selected.size > 0 && (
-                      <div className="bulk-bar">
-                        <div className="bulk-bar__label">
-                          <CheckCircle2 size={14} /> {selected.size} selected
-                        </div>
-                        <div className="bulk-bar__actions">
-                          <button className="btn btn--ghost" disabled={bulkPending} onClick={() => handleBulk('IN_PROGRESS')}>Move to In Progress</button>
-                          <button className="btn btn--ghost" disabled={bulkPending} onClick={() => handleBulk('PENDING_APPROVAL')}>Submit for Approval</button>
-                          <button className="btn btn--ghost" onClick={() => setSelected(new Set())} title="Clear selection">
-                            <X size={13} />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                    <table className="tasks-table">
-                      <thead>
-                        <tr>
-                          <th style={{ width: 32, paddingRight: 0 }}>
-                            <input
-                              type="checkbox"
-                              aria-label="Select all"
-                              checked={tasks.length > 0 && selected.size === tasks.length}
-                              onChange={toggleSelectAll}
-                            />
-                          </th>
-                          <th>Task</th>
-                          <th>Priority</th>
-                          <th>Status</th>
-                          <th>Due Date</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sortedTasks.map((task) => {
-                          const overdue = isTaskOverdue(task.dueDate, task.status);
-                          const isSelected = selected.has(task.id);
-                          return (
-                            <tr
-                              key={task.id}
-                              id={`task-row-${task.id}`}
-                              className={isSelected ? 'is-selected' : ''}
-                              onClick={() => navigate(`/team/tasks/${task.id}`)}
-                              tabIndex={0}
-                              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate(`/team/tasks/${task.id}`)}
-                            >
-                              <td onClick={(e) => e.stopPropagation()} style={{ paddingRight: 0 }}>
-                                <input
-                                  type="checkbox"
-                                  aria-label={`Select task ${task.title}`}
-                                  checked={isSelected}
-                                  onChange={() => toggleSelect(task.id)}
-                                />
-                              </td>
-                              <td>{task.title}</td>
-                              <td><GPriorityBadge priority={task.priority} /></td>
-                              <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
-                              <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                    <CheckSquare size={14} className="text-[var(--accent)]" />
+                    <span>{total} Tasks in Pipeline</span>
                   </>
                 )}
+              </p>
+            </motion.div>
 
-                {!isLoading && (
-                  <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPrev={() => handlePageChange(p => p - 1)} onNext={() => handlePageChange(p => p + 1)} />
+            {/* 2. Toolbar */}
+            <motion.div 
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)]"
+            >
+              {/* Tabs */}
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-subtle)]">
+                {TABS.map((tab) => {
+                  const isActive = activeTab === tab.value;
+                  return (
+                    <button
+                      key={tab.value}
+                      onClick={() => handleTabChange(tab.value)}
+                      className="relative px-4 py-2 text-[13px] font-bold rounded-lg transition-colors overflow-hidden"
+                      style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)' }}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId="active-tab"
+                          className="absolute inset-0 bg-[var(--bg-surface)] rounded-lg shadow-sm border border-[var(--border)]"
+                          transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                        />
+                      )}
+                      <span className="relative z-10 flex items-center gap-2">
+                        {tab.label}
+                        {tab.value === 'DONE' && doneCount > 0 && (
+                          <span className={`px-1.5 py-0.5 text-[10px] rounded-full ${isActive ? 'bg-[var(--accent)]/20 text-[var(--accent)]' : 'bg-[var(--bg-surface-3)] text-[var(--text-tertiary)]'}`}>
+                            {doneCount}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* View Toggle */}
+              <div className="flex items-center gap-1 p-1 bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-subtle)] mr-1">
+                <button
+                  onClick={() => handleViewChange('list')}
+                  className={`p-2 rounded-lg transition-colors ${view === 'list' ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                  title="List View"
+                >
+                  <List size={18} />
+                </button>
+                <button
+                  onClick={() => handleViewChange('kanban')}
+                  className={`p-2 rounded-lg transition-colors ${view === 'kanban' ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                  title="Kanban View"
+                >
+                  <LayoutGrid size={18} />
+                </button>
+              </div>
+            </motion.div>
+
+            {/* 3. Main Content Area */}
+            {view === 'kanban' && (
+              <motion.div 
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                style={{ height: 'calc(100vh - 350px)', minHeight: 500 }}
+              >
+                <KanbanBoard tasks={tasks} onTaskMove={handleTaskMove} isLoading={isLoading} basePath="/team/tasks" />
+              </motion.div>
+            )}
+
+            {view === 'list' && (
+              <div className="relative">
+                {isFetching && !isLoading && (
+                  <div className="absolute inset-0 bg-[var(--bg-surface)]/30 backdrop-blur-[1px] z-10 rounded-xl" />
+                )}
+
+                {isLoading ? (
+                  <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border)] p-4">
+                    <TasksTableSkeleton rows={5} cols={4} />
+                  </div>
+                ) : sortedTasks.length === 0 ? (
+                  <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border)] p-12">
+                    <GEmptyState
+                      icon={Trophy}
+                      title="No tasks found"
+                      description="You have no tasks matching this criteria. Enjoy your free time!"
+                    />
+                  </div>
+                ) : (
+                  <motion.div 
+                    variants={containerVariants}
+                    initial="hidden"
+                    animate="visible"
+                    className="flex flex-col gap-2"
+                  >
+                    {/* Header Row for Select All */}
+                    <div className="flex items-center px-4 py-2 text-[11px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider pl-[60px]">
+                      <div className="absolute left-6">
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 rounded border-[var(--border-strong)] text-[var(--accent)] focus:ring-[var(--accent)]"
+                          checked={tasks.length > 0 && selected.size === tasks.length}
+                          onChange={toggleSelectAll}
+                        />
+                      </div>
+                      <div className="flex-1">Task Details</div>
+                      <div className="w-32 hidden md:block">Priority</div>
+                      <div className="w-32 hidden md:block">Status</div>
+                      <div className="w-32 text-right hidden sm:block pr-4">Due Date</div>
+                    </div>
+
+                    {sortedTasks.map((task) => {
+                      const overdue = isTaskOverdue(task.dueDate, task.status);
+                      const isSelected = selected.has(task.id);
+                      
+                      return (
+                        <motion.div
+                          variants={itemVariants}
+                          key={task.id}
+                          onClick={() => navigate(`/team/tasks/${task.id}`)}
+                          className={`group relative flex items-center p-4 rounded-xl border transition-all cursor-pointer ${
+                            isSelected 
+                              ? 'bg-[var(--accent)]/5 border-[var(--accent)] shadow-sm'
+                              : overdue 
+                                ? 'bg-red-500/5 border-red-500/20 hover:border-red-500/40' 
+                                : 'bg-[var(--bg-surface)] border-[var(--border)] hover:border-[var(--accent)] hover:shadow-md'
+                          }`}
+                        >
+                          <div className="absolute left-4 z-10" onClick={(e) => toggleSelect(task.id, e)}>
+                            <input
+                              type="checkbox"
+                              className={`w-4 h-4 rounded border-[var(--border-strong)] text-[var(--accent)] focus:ring-[var(--accent)] transition-all cursor-pointer ${
+                                isSelected ? 'border-[var(--accent)] bg-[var(--accent)]' : ''
+                              }`}
+                              checked={isSelected}
+                              readOnly
+                            />
+                          </div>
+
+                          <div className="flex-1 flex items-center gap-3 pl-[36px]">
+                            <div className={`p-2 rounded-lg shrink-0 ${overdue ? 'bg-red-500/20 text-red-500' : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] group-hover:text-[var(--accent)] group-hover:bg-[var(--accent)]/10 transition-colors'}`}>
+                              {overdue ? <AlertCircle size={18} /> : <CheckSquare size={18} />}
+                            </div>
+                            <div className="flex flex-col">
+                              <span className={`text-[15px] font-bold line-clamp-1 ${overdue ? 'text-red-400' : 'text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors'}`}>
+                                {task.title}
+                              </span>
+                              {/* Mobile Only Metadata */}
+                              <div className="flex items-center gap-2 mt-1.5 md:hidden">
+                                {task.priority !== undefined && task.priority !== null && (
+                                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getPriorityColor(task.priority)}`}>
+                                    {getPriorityText(task.priority)}
+                                  </span>
+                                )}
+                                <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${overdue ? 'text-red-400 bg-red-500/10 border-red-500/30' : 'text-[var(--text-secondary)] bg-[var(--bg-surface-3)] border-[var(--border)]'}`}>
+                                  {task.status.replace(/_/g, ' ')}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="w-32 hidden md:block">
+                            {task.priority !== undefined && task.priority !== null && (
+                              <span className={`text-[10px] px-2 py-1 rounded-md font-bold uppercase border tracking-wider ${getPriorityColor(task.priority)}`}>
+                                {getPriorityText(task.priority)}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="w-32 hidden md:block">
+                            <span className={`text-[10px] font-mono px-2 py-1 rounded-md font-bold uppercase tracking-wider border ${overdue ? 'text-red-400 bg-red-500/10 border-red-500/30' : 'text-[var(--text-secondary)] bg-[var(--bg-surface-3)] border-[var(--border)]'}`}>
+                              {task.status.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+
+                          <div className="w-32 text-right hidden sm:block">
+                            <span className={`inline-flex items-center gap-1.5 text-[12px] font-mono font-semibold px-2.5 py-1.5 rounded-lg border ${overdue ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-[var(--text-tertiary)] bg-[var(--bg-surface-2)] border-[var(--border-subtle)]'}`}>
+                              <Calendar size={13} />
+                              {formatDue(task.dueDate)}
+                            </span>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+
+                    {!isLoading && (
+                      <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPrev={() => handlePageChange(p => p - 1)} onNext={() => handlePageChange(p => p + 1)} />
+                    )}
+                  </motion.div>
                 )}
               </div>
             )}
           </div>
         </main>
+
+        {/* Floating Bulk Action Bar */}
+        <AnimatePresence>
+          {selected.size > 0 && view === 'list' && (
+            <motion.div 
+              initial={{ y: 100, opacity: 0, x: '-50%' }}
+              animate={{ y: 0, opacity: 1, x: '-50%' }}
+              exit={{ y: 100, opacity: 0, x: '-50%' }}
+              className="fixed bottom-8 left-1/2 z-50 flex items-center gap-4 px-6 py-4 rounded-2xl bg-[var(--bg-surface)]/80 backdrop-blur-xl border border-[var(--border)] shadow-2xl"
+            >
+              <div className="flex items-center gap-3 border-r border-[var(--border-strong)] pr-6">
+                <div className="w-8 h-8 rounded-full bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center">
+                  <CheckCircle2 size={16} />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[14px] font-black text-[var(--text-primary)] leading-tight">{selected.size}</span>
+                  <span className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">Selected</span>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <button 
+                  disabled={bulkPending} 
+                  onClick={() => handleBulk('IN_PROGRESS')}
+                  className="px-4 py-2 rounded-xl text-[12px] font-bold text-[var(--text-primary)] bg-[var(--bg-surface-2)] border border-[var(--border)] hover:bg-[var(--bg-surface-3)] hover:border-[var(--border-bright)] transition-all"
+                >
+                  Move to In Progress
+                </button>
+                <button 
+                  disabled={bulkPending} 
+                  onClick={() => handleBulk('PENDING_APPROVAL')}
+                  className="px-4 py-2 rounded-xl text-[12px] font-bold text-white bg-[var(--accent)] hover:bg-[var(--accent-hover)] transition-all shadow-md shadow-[var(--accent)]/20"
+                >
+                  Submit for Approval
+                </button>
+                <button 
+                  onClick={() => setSelected(new Set())}
+                  className="w-8 h-8 ml-2 rounded-full flex items-center justify-center text-[var(--text-tertiary)] hover:bg-[var(--bg-surface-2)] hover:text-[var(--text-primary)] transition-all"
+                  title="Clear Selection"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
       </div>
     </div>
   );

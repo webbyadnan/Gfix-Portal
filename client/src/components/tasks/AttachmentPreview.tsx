@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Dialog, DialogContent } from '../ui/dialog';
 import { FileText, ExternalLink, Download, X, Trash2 } from 'lucide-react';
-import { Button } from '../ui/button';
 import { GAvatar } from '../ui/GAvatar';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export function isImage(fileName: string) {
   return /\.(jpg|jpeg|png|webp|avif|gif|svg)$/i.test(fileName);
@@ -110,36 +109,36 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
       </div>
 
       {/* Full-screen image preview (Bug 9) */}
-      {imagePreview && previewOpen && (
-        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogContent
-            showCloseButton={false}
+      <AnimatePresence>
+        {imagePreview && previewOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
             style={{
               position: 'fixed', inset: 0,
               width: '100vw', height: '100vh',
-              maxWidth: '100vw', maxHeight: '100vh',
               background: 'rgba(0,0,0,0.85)',
-              border: 'none', boxShadow: 'none', padding: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              transform: 'none', borderRadius: 0,
-              zIndex: 1000,
+              zIndex: 9999,
             }}
+            onClick={() => setPreviewOpen(false)}
           >
-            <button
-              onClick={() => setPreviewOpen(false)}
-              style={{
-                position: 'absolute', top: 16, right: 16, zIndex: 10,
-                width: 40, height: 40,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                borderRadius: 8, background: 'rgba(255,255,255,0.15)', color: '#fff',
-                border: 'none', cursor: 'pointer', backdropFilter: 'blur(4px)',
-              }}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              style={{ position: 'relative', display: 'inline-flex', maxWidth: '92vw', maxHeight: '88vh' }}
+              onClick={(e) => e.stopPropagation()}
             >
-              <X size={22} />
-            </button>
-
-            <div style={{ position: 'relative', display: 'inline-flex', maxWidth: '92vw', maxHeight: '88vh' }}
-                 className="group">
+              <button
+                onClick={() => setPreviewOpen(false)}
+                className="absolute top-4 right-4 z-10 w-11 h-11 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/60 text-white border border-white/20 backdrop-blur-md cursor-pointer transition-all duration-200 hover:scale-105"
+              >
+                <X size={24} />
+              </button>
               <img
                 src={att.fileUrl!}
                 alt={att.fileName}
@@ -147,24 +146,16 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
                   maxWidth: '92vw', maxHeight: '88vh',
                   width: 'auto', height: 'auto',
                   objectFit: 'contain',
-                  borderRadius: 8,
+                  borderRadius: 12,
                   boxShadow: '0 24px 80px rgba(0,0,0,0.6)',
                 }}
               />
+              
               <div
-                style={{
-                  position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)',
-                  display: 'flex', gap: 8,
-                }}
-                className="att-preview-actions"
+                className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-3 transition-all duration-300"
               >
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  style={{
-                    gap: 6, background: 'rgba(0,0,0,0.7)', color: '#fff',
-                    border: 'none', backdropFilter: 'blur(8px)',
-                  }}
+                <button
+                  className="flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/30 backdrop-blur-md px-5 py-2.5 rounded-full text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
                   onClick={async (e) => {
                     e.stopPropagation();
                     try {
@@ -181,25 +172,25 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
                     }
                   }}
                 >
-                  <Download size={14} /> Download
-                </Button>
+                  <Download size={18} /> Download Image
+                </button>
               </div>
-            </div>
+            </motion.div>
 
             {att.uploadedBy && (
-              <div style={{
-                position: 'absolute', bottom: 16, left: 16,
-                display: 'flex', alignItems: 'center', gap: 8,
-                background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
-                padding: '6px 12px', borderRadius: 8, color: '#fff', fontSize: 12,
-              }}>
+              <motion.div 
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
+                className="absolute bottom-6 left-6 flex items-center gap-2.5 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full text-white text-sm border border-white/10"
+              >
                 <GAvatar src={att.uploadedBy.avatarUrl} name={att.uploadedBy.name} size="xs" />
-                Uploaded by {att.uploadedBy.name}
-              </div>
+                <span className="opacity-90">Uploaded by <strong className="font-semibold">{att.uploadedBy.name}</strong></span>
+              </motion.div>
             )}
-          </DialogContent>
-        </Dialog>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
