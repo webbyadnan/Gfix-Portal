@@ -13,6 +13,11 @@
    ============================================================ */
 
 :root {
+  /* Tells the browser to theme native UI — scrollbars, <select> popups, date
+     pickers, autofill backgrounds, form controls — to match. Without it those
+     stay light in dark mode and read as "webpage" rather than "app". */
+  color-scheme: light;
+
   /* Background layers */
   --bg-base:          #F8F9FA;
   --bg-surface:       #FFFFFF;
@@ -83,6 +88,8 @@
 
 /* ── Dark mode overrides ──────────────────────────────────────────── */
 .dark {
+  color-scheme: dark;
+
   --bg-base:          #0B0D10;
   --bg-surface:       #14171C;
   --bg-surface-2:     #1B1F26;

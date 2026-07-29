@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
 import { useToast } from '../../components/ui/Toast';
+import { useTheme } from '../../context/ThemeContext';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { apiClient } from '../../api/client';
 import FeatureFlagsPanel from '../../components/settings/FeatureFlagsPanel';
@@ -76,7 +77,7 @@ export default function CeoSettings() {
   const [timezone, setTimezone] = useState('UTC+5 (Pakistan Standard Time)');
   const [activeTab, setActiveTab] = useState<'org' | 'billing' | 'integrations'>('org');
   const [isSaving, setIsSaving] = useState(false);
-  const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
+  const { theme, setTheme } = useTheme();
 
   // OM state
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -143,32 +144,9 @@ export default function CeoSettings() {
     },
   });
 
-  // Theme logic
-  useEffect(() => {
-    const saved = localStorage.getItem('gfix-theme') as 'light' | 'dark' | 'system' | null;
-    const t = saved ?? 'system';
-    setTheme(t);
-    applyTheme(t);
-  }, []);
-
-  useEffect(() => {
-    if (theme !== 'system') return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => document.documentElement.classList.toggle('dark', e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, [theme]);
-
-  const applyTheme = (t: 'light' | 'dark' | 'system') => {
-    localStorage.setItem('gfix-theme', t);
-    setTheme(t);
-    if (t === 'dark') document.documentElement.classList.add('dark');
-    else if (t === 'light') document.documentElement.classList.remove('dark');
-    else {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.classList.toggle('dark', prefersDark);
-    }
-  };
+  // Theme is owned by ThemeProvider — this picker just reads and sets it, so it
+  // stays in sync with the Topbar toggle (previously these two drifted apart).
+  const applyTheme = setTheme;
 
   const themeOptions = [
     { value: 'light' as const, label: 'White Theme', icon: Sun },

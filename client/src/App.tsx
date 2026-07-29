@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, type ReactElement } from 'react';
+import { Suspense, lazy, type ReactElement } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,6 +7,7 @@ import { ToastProvider } from './components/ui/Toast';
 import ErrorBoundary from './components/ErrorBoundary';
 import { RealtimeProvider } from './hooks/RealtimeProvider';
 import { ChatProvider } from './context/SocketContext';
+import { ThemeProvider } from './context/ThemeContext';
 import CommandPalette from './components/layout/CommandPalette';
 import { InstallPromptPopup } from './components/pwa/InstallApp';
 import type { Role } from './types';
@@ -186,19 +187,10 @@ function PageLoader() {
 
 // ── App ──────────────────────────────────────────────────────
 export default function App() {
-  useEffect(() => {
-    const saved = localStorage.getItem('gfix-theme') as 'light' | 'dark' | 'system' | null;
-    const t = saved ?? 'system';
-    if (t === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else if (t === 'light') {
-      document.documentElement.classList.remove('dark');
-    } else {
-      document.documentElement.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
-    }
-  }, []);
-
+  // The theme is applied pre-paint by the inline boot script in index.html;
+  // ThemeProvider keeps it in sync from here.
   return (
+    <ThemeProvider>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <ErrorBoundary>
@@ -448,5 +440,6 @@ export default function App() {
         </ErrorBoundary>
       </ToastProvider>
     </QueryClientProvider>
+    </ThemeProvider>
   );
 }
