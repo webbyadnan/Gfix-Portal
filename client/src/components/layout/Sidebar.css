@@ -366,9 +366,21 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
 }
 .sidebar--collapsed .sidebar__label,
 html[data-sidebar='collapsed'] .sidebar__label {
+  /* Must leave the flow, not just turn invisible. The label is `flex: 1`, so
+     fading it alone left it still claiming the row's free space and shoving the
+     icon off-centre in the 64px rail. */
+  flex: 0 0 0;
+  width: 0;
+  margin: 0;
   opacity: 0;
   transform: translateX(-6px);
   pointer-events: none;
+}
+/* The 10px icon↔label gap has nothing left to separate once collapsed, and
+   would otherwise offset the icon by half of it. */
+.sidebar--collapsed .sidebar__link,
+html[data-sidebar='collapsed'] .sidebar__link {
+  gap: 0;
 }
 
 /* notification badge */
