@@ -1,0 +1,42 @@
+/* ============================================================
+   Shared motion primitives
+   ------------------------------------------------------------
+   @keyframes are GLOBAL regardless of which file declares them, and the
+   last-parsed definition silently wins. Parse order depends on bundler
+   chunking, so duplicate names are a genuine "works in dev, wrong in prod"
+   hazard — this codebase had `ai-shimmer` declared in two files, `wc-fade`
+   twice within one file, and `gfix-spin` in both index.css and an inline
+   <style> injected by GSpinner.
+
+   Everything reusable lives here under a `gfx-` prefix. Only keep a keyframe
+   in a component sheet if it is genuinely specific to that component.
+
+   All of these animate `transform` / `opacity` / `filter` only, so they run on
+   the compositor and never trigger layout or paint.
+   ============================================================ */
+
+@keyframes gfx-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes gfx-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.4; }
+}
+
+/* Sweeps a highlight across a skeleton. Pair with a pseudo-element that starts
+   at translateX(-100%) inside an `overflow: hidden` parent — do NOT animate
+   `background-position`, which repaints every frame. */
+@keyframes gfx-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@keyframes gfx-fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gfx-scale-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}

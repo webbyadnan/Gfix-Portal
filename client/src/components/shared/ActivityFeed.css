@@ -59,6 +59,9 @@
   cursor: pointer;
   text-align: left;
   transition: background var(--transition);
+  /* Activity logs grow without bound; skip render work for off-screen rows. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 62px;
 }
 
 .activity-item:last-child {
