@@ -991,12 +991,19 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
               }
               <div className="wc__header-info">
                 <span className="wc__header-name">
-                  {isDept ? (activeConv?.department?.name ?? activeConv?.name ?? 'Group') : (otherUser?.name ?? 'Unknown')}
+                  {isDept
+                    ? (activeConv?.department?.name ?? activeConv?.name ?? 'Group')
+                    /* Distinguish "not loaded yet" from "genuinely unknown". Showing
+                       "Unknown" and "offline" for a conversation that simply hasn't
+                       arrived in the list yet reads as a broken chat rather than a
+                       pending one. */
+                    : (otherUser?.name ?? (activeConv ? 'Unknown' : 'Loading…'))}
                 </span>
                 <span className={`wc__header-sub${!isDept && isOnlineFrom(partnerLastSeen) ? ' wc__header-sub--online' : ''}`}>
                   {isDept
                     ? `${activeConv?.participants?.length ?? 0} members`
-                    : isTyping ? 'typing…' : lastSeenLabel(partnerLastSeen)}
+                    : isTyping ? 'typing…'
+                    : activeConv ? lastSeenLabel(partnerLastSeen) : ''}
                 </span>
               </div>
               <div className="flex gap-1 items-center">
