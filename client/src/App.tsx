@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, type ReactElement } from 'react';
+import { Suspense, lazy, type ReactElement } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,6 +7,9 @@ import { ToastProvider } from './components/ui/Toast';
 import ErrorBoundary from './components/ErrorBoundary';
 import { RealtimeProvider } from './hooks/RealtimeProvider';
 import { ChatProvider } from './context/SocketContext';
+import { ThemeProvider } from './context/ThemeContext';
+import { SidebarProvider } from './context/SidebarContext';
+import AppLayout from './components/layout/AppLayout';
 import CommandPalette from './components/layout/CommandPalette';
 import { InstallPromptPopup } from './components/pwa/InstallApp';
 import type { Role } from './types';
@@ -186,19 +189,11 @@ function PageLoader() {
 
 // ── App ──────────────────────────────────────────────────────
 export default function App() {
-  useEffect(() => {
-    const saved = localStorage.getItem('gfix-theme') as 'light' | 'dark' | 'system' | null;
-    const t = saved ?? 'system';
-    if (t === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else if (t === 'light') {
-      document.documentElement.classList.remove('dark');
-    } else {
-      document.documentElement.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
-    }
-  }, []);
-
+  // The theme is applied pre-paint by the inline boot script in index.html;
+  // ThemeProvider keeps it in sync from here.
   return (
+    <ThemeProvider>
+    <SidebarProvider>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <ErrorBoundary>
@@ -228,16 +223,21 @@ export default function App() {
                   <CommandPalette />
                   <InstallPromptPopup />
                   <Routes>
-              {/* Public */}
+              {/* Public — no app chrome */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/accept-invite/:token" element={<AcceptInvitePage />} />
               <Route path="/forgot-password" element={<Suspense fallback={<PageLoader />}><ForgotPasswordPage /></Suspense>} />
               <Route path="/reset-password" element={<Suspense fallback={<PageLoader />}><ResetPasswordPage /></Suspense>} />
 
-              {/* Role redirect from root */}
+              {/* Pure redirects, kept outside the layout so they don't paint a
+                  frame of empty chrome on the way through. */}
               <Route path="/" element={<RequireAuth><RoleRedirect /></RequireAuth>} />
-
               <Route path="/ceo" element={<Navigate to="/ceo/dashboard" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+
+              {/* Everything below renders inside the persistent shell: Sidebar
+                  and Topbar mount once and survive navigation. */}
+              <Route element={<AppLayout />}>
               <Route path="/ceo/dashboard" element={
                 <RequireAuth roles={['CEO', 'MD']}><CeoDashboard /></RequireAuth>
               } />
@@ -436,9 +436,7 @@ export default function App() {
               <Route path="/om/tasks" element={
                 <RequireOM><OmTasks /></RequireOM>
               } />
-
-              {/* Fallback */}
-              <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
                   </Routes>
                 </Suspense>
               </BrowserRouter>
@@ -448,5 +446,7 @@ export default function App() {
         </ErrorBoundary>
       </ToastProvider>
     </QueryClientProvider>
+    </SidebarProvider>
+    </ThemeProvider>
   );
 }

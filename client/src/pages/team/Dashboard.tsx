@@ -2,8 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CheckSquare, Trophy, Clock, ArrowRight, Sparkles, Users, Calendar, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
+import PageShell from '../../components/layout/PageShell';
 import { useAuth } from '../../hooks/useAuth';
 import { tasksApi } from '../../api/tasks';
 import { teamProjectsApi } from '../../api/teamProjects';
@@ -184,12 +183,7 @@ export default function TeamDashboard() {
   const overdueCount = tasks.filter(isOverdue).length;
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Dashboard" />
-        
-        <main className="page-area overflow-x-hidden">
+    <PageShell title="Dashboard" mainClassName="overflow-x-hidden">
           <motion.div 
             className="flex flex-col gap-6 w-full max-w-7xl mx-auto pb-8"
             variants={containerVariants}
@@ -403,8 +397,6 @@ export default function TeamDashboard() {
             </div>
 
           </motion.div>
-        </main>
-      </div>
-    </div>
+    </PageShell>
   );
 }

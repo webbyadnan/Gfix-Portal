@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useChatUnreadTotal } from '../../hooks/useChatUnread';
 import { useAnnouncementsUnread } from '../../hooks/useAnnouncementsUnread';
 import { useToast } from '../../components/ui/Toast';
+import { useSidebar } from '../../context/SidebarContext';
 import type { Role } from '../../types';
 import { GAvatar } from '../ui/GAvatar';
 import { GTooltip } from '../ui/GTooltip';
@@ -12,7 +13,8 @@ import {
   LayoutDashboard, Building2, Users, CheckSquare,
   Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
   Settings, LogOut, User as UserIcon, Sun, Menu, X, FolderKanban,
-  FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers, History
+  FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers, History,
+  PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { prefetchPath, prefetchRoleRoutes } from '../../lib/routePrefetch';
@@ -93,7 +95,7 @@ export default function Sidebar() {
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const { collapsed: isCollapsed, toggle: toggleCollapsed } = useSidebar();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Auto-close the drawer whenever the user navigates
@@ -232,6 +234,19 @@ export default function Sidebar() {
           />
           <span className="sidebar__logo-text">PORTAL</span>
         </div>
+
+        {/* Desktop collapse toggle — hidden on mobile, which uses the drawer. */}
+        <GTooltip content={`${isCollapsed ? 'Expand' : 'Collapse'} sidebar  ⌘B`} side="right">
+          <button
+            className="sidebar__collapse-btn"
+            onClick={toggleCollapsed}
+            aria-expanded={!isCollapsed}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {isCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
+        </GTooltip>
+
         {/* Mobile close button */}
         <button
           className="sidebar__mobile-close"
@@ -315,15 +330,26 @@ export default function Sidebar() {
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const count = badgeCount(item);
+                  // NavLink accepts a function for `className` to receive
+                  // `isActive`, but this NavLink is wrapped in Radix's
+                  // TooltipPrimitive.Trigger via MaybeTooltip / GTooltip. Slot
+                  // (asChild) passes the function straight to the DOM, where
+                  // the class attribute gets set to the function's stringified
+                  // source ("({ isActive }) => `sidebar__link...`"). Every CSS
+                  // rule targeting .sidebar__link has therefore been
+                  // silently no-op'ing on the actual rendered elements.
+                  // Fix: compute isActive here with useLocation so className
+                  // is a plain string — Slot forwards strings unchanged.
+                  const isActive =
+                    location.pathname === item.to ||
+                    location.pathname.startsWith(item.to + '/');
                   return (
                     <MaybeTooltip key={item.to} label={item.label} collapsed={isCollapsed}>
                       <NavLink
                         to={item.to}
                         onMouseEnter={() => prefetchPath(item.to)}
                         onFocus={() => prefetchPath(item.to)}
-                        className={({ isActive }) =>
-                          `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
-                        }
+                        className={`sidebar__link${isActive ? ' sidebar__link--active' : ''}`}
                       >
                         <span className="sidebar__icon">
                           <Icon size={18} strokeWidth={1.5} />

@@ -86,23 +86,31 @@
   padding: 8px 0;
 }
 
+/* Transform-swept rather than background-position-swept — see styles/motion.css. */
 .ai-shimmer-line {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   height: 12px;
   border-radius: 6px;
-  background: linear-gradient(90deg, rgba(255, 138, 61, 0.05) 25%, rgba(255, 138, 61, 0.15) 50%, rgba(255, 138, 61, 0.05) 75%);
-  background-size: 200% 100%;
-  animation: ai-shimmer 1.5s infinite linear;
+  background: rgba(255, 138, 61, 0.06);
+}
+.ai-shimmer-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 138, 61, 0.18) 50%, transparent 100%);
+  animation: gfx-shimmer 1.5s infinite linear;
 }
 
-.ai-shimmer-line:nth-child(2) {
-  width: 85%;
-  animation-delay: 0.15s;
-}
+/* The stagger delay has to sit on ::after now, since that is what carries the
+   animation — on the line itself it would apply to nothing. */
+.ai-shimmer-line:nth-child(2) { width: 85%; }
+.ai-shimmer-line:nth-child(2)::after { animation-delay: 0.15s; }
 
-.ai-shimmer-line:nth-child(3) {
-  width: 60%;
-  animation-delay: 0.3s;
-}
+.ai-shimmer-line:nth-child(3) { width: 60%; }
+.ai-shimmer-line:nth-child(3)::after { animation-delay: 0.3s; }
 
 /* Q&A Textarea & Send Wrapper */
 .ai-input-wrapper {
@@ -216,14 +224,9 @@
   }
 }
 
-@keyframes ai-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
+/* `ai-shimmer` removed — it was declared identically here AND in
+   AITaskGenerator.css. Duplicate @keyframes are global and the last one parsed
+   wins, which depends on chunk order. Both now use gfx-shimmer. */
 
 @keyframes ai-fade-in-slide {
   from {

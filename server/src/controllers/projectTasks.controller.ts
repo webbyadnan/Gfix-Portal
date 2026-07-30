@@ -29,7 +29,10 @@ const projectTaskFullInclude = {
     orderBy: { createdAt: 'asc' as const },
     include: { author: { select: { id: true, name: true, avatarUrl: true } } },
   },
-  attachments: { orderBy: { uploadedAt: 'desc' as const } },
+  attachments: {
+    orderBy: { uploadedAt: 'desc' as const },
+    include: { uploadedBy: { select: { id: true, name: true, avatarUrl: true } } },
+  },
 };
 
 // ── GET /api/project-tasks/:taskId ──────────────────────────────────────────
@@ -489,6 +492,7 @@ export async function getProjectTaskAttachments(req: AuthRequest, res: Response)
     const attachments = await prisma.projectTaskAttachment.findMany({
       where: { taskId },
       orderBy: { uploadedAt: 'desc' },
+      include: { uploadedBy: { select: { id: true, name: true, avatarUrl: true } } },
     });
 
     res.json(attachments);
@@ -529,7 +533,9 @@ export async function uploadProjectTaskAttachment(req: AuthRequest, res: Respons
         fileName: result.name,
         fileUrl: result.url,
         fileSize: result.size,
+        uploadedById: userId,
       },
+      include: { uploadedBy: { select: { id: true, name: true, avatarUrl: true } } },
     });
 
     res.status(201).json(attachment);
@@ -560,7 +566,8 @@ export async function addProjectTaskDriveLink(req: AuthRequest, res: Response): 
     if (!canAccessProjectTask(req, task)) { res.status(403).json({ message: 'Access denied' }); return; }
 
     const attachment = await prisma.projectTaskAttachment.create({
-      data: { taskId, fileName: fileName.trim(), driveLink: driveLink.trim() },
+      data: { taskId, fileName: fileName.trim(), driveLink: driveLink.trim(), uploadedById: userId },
+      include: { uploadedBy: { select: { id: true, name: true, avatarUrl: true } } },
     });
 
     res.status(201).json(attachment);

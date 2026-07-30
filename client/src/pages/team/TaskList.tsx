@@ -3,8 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronLeft, ChevronRight, LayoutGrid, List, Trophy, X, Clock, Calendar, CheckSquare, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
+import PageShell from '../../components/layout/PageShell';
 import { tasksApi } from '../../api/tasks';
 import type { Task, TaskStatus } from '../../types';
 import { isTaskOverdue } from '../../lib/overdue';
@@ -222,11 +221,7 @@ export default function TeamTaskList() {
   }, [tasks]);
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="My Tasks" />
-        <main className="page-area overflow-x-hidden pb-32">
+    <PageShell title="My Tasks" mainClassName="overflow-x-hidden pb-32">
           <div className="flex flex-col gap-6 w-full max-w-7xl mx-auto">
 
             {/* 1. Hero Header */}
@@ -440,9 +435,9 @@ export default function TeamTaskList() {
               </div>
             )}
           </div>
-        </main>
 
-        {/* Floating Bulk Action Bar */}
+        {/* Floating Bulk Action Bar — position: fixed, so its place in the
+            tree is immaterial; kept inside the shell for simpler nesting. */}
         <AnimatePresence>
           {selected.size > 0 && view === 'list' && (
             <motion.div 
@@ -487,8 +482,6 @@ export default function TeamTaskList() {
             </motion.div>
           )}
         </AnimatePresence>
-
-      </div>
-    </div>
+    </PageShell>
   );
 }

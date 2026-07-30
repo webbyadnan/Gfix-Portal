@@ -1,7 +1,6 @@
 import { useState, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
+import PageShell from '../../components/layout/PageShell';
 import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
@@ -157,13 +156,8 @@ export default function OmNotifications() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-space)]">
-      <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0">
-        <Topbar title="OM Broadcast Center" />
-
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-          <div className="max-w-[1280px] mx-auto flex flex-col gap-6">
+    <PageShell title="OM Broadcast Center">
+      <div className="max-w-[1280px] mx-auto flex flex-col gap-6">
 
             {/* Header Area */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-[var(--border)] pb-5">
@@ -677,9 +671,7 @@ export default function OmNotifications() {
 
             </div>
 
-          </div>
-        </main>
       </div>
-    </div>
+    </PageShell>
   );
 }

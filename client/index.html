@@ -1,6 +1,37 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
+    <!-- Applies the persisted theme and sidebar state BEFORE first paint.
+         This must stay inline and blocking: hardcoding a theme on <html> or
+         applying it from a React effect guarantees a flash of the wrong theme
+         on every cold load. Kept dependency-free and wrapped in try/catch so a
+         disabled/failing localStorage can never block the app from booting. -->
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+
+          var theme = localStorage.getItem('gfix-theme') || 'system';
+          var dark = theme === 'dark' ||
+            (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          root.classList.toggle('dark', dark);
+
+          // The theme-color meta is written rather than queried: this script is
+          // deliberately placed before it in <head> (so the class lands as early
+          // as possible), which means the tag does not exist yet to be found.
+          var meta = document.createElement('meta');
+          meta.name = 'theme-color';
+          meta.content = dark ? '#0B0D10' : '#F8F9FA';
+          document.head.appendChild(meta);
+
+          if (localStorage.getItem('gfix-sidebar-collapsed') === 'true') {
+            root.dataset.sidebar = 'collapsed';
+          }
+        } catch (e) {
+          /* Private mode / blocked storage — fall back to the light default. */
+        }
+      })();
+    </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/pwa-icon.png" />
     <link rel="apple-touch-icon" href="/pwa-icon.png" />
@@ -9,12 +40,15 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="format-detection" content="telephone=no" />
-    <meta name="theme-color" content="#0a0a0c" />
+    <!-- theme-color is injected by the boot script above so it always matches
+         the resolved theme; a static one here would be wrong in light mode. -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>GFix Portal</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Sans is Geist, self-hosted via @fontsource-variable/geist. Only the mono
+         and Urdu faces still need a network fetch. -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
   </head>
   <body>
     <div id="root"></div>

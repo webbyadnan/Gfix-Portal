@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Users, CheckSquare, AlertTriangle, ClipboardCheck, Trophy, ArrowRight, Circle, PlayCircle, Clock, CheckCircle2 } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { leaderApi } from '../../api/leader';
 import ActivityFeed from '../../components/shared/ActivityFeed';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { StatCardSkeleton, TaskRowSkeleton } from '../../components/ui/Skeleton';
+import PageShell from '../../components/layout/PageShell';
 import '../dashboard.css';
 
 // ── Stat card ──────────────────────────────────────────────────────────────
@@ -131,115 +130,109 @@ export default function LeaderDashboard() {
   const pageTitle = data?.departmentName ? `${data.departmentName} Dashboard` : 'Dashboard';
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title={pageTitle} />
-        <main className="page-area">
-          <div className="dash">
-            {/* Greeting */}
-            <div className="dash-greeting">
-              <div style={{ position: 'relative', zIndex: 1 }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent)', background: 'var(--accent-muted)', padding: '4px 10px', borderRadius: 999, marginBottom: 10 }}>
-                  <Trophy size={11} /> Leader Overview
-                </div>
-                <h1 className="dash-greeting__title">{data?.departmentName ?? 'Dashboard'}</h1>
-                <p className="dash-greeting__sub" style={{ marginTop: 2 }}>A quick snapshot of your department's activity.</p>
+    <PageShell title={pageTitle}>
+      <div className="dash">
+        {/* Greeting */}
+        <div className="dash-greeting">
+          <div style={{ position: 'relative', zIndex: 1 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent)', background: 'var(--accent-muted)', padding: '4px 10px', borderRadius: 999, marginBottom: 10 }}>
+              <Trophy size={11} /> Leader Overview
+            </div>
+            <h1 className="dash-greeting__title">{data?.departmentName ?? 'Dashboard'}</h1>
+            <p className="dash-greeting__sub" style={{ marginTop: 2 }}>A quick snapshot of your department's activity.</p>
+          </div>
+        </div>
+
+        {isLoading && (
+          <>
+            <StatCardSkeleton count={4} />
+            <TaskRowSkeleton rows={3} />
+          </>
+        )}
+
+        {isError && (
+          <div style={{ padding: 20, background: 'var(--danger-muted)', color: 'var(--danger)', borderRadius: 'var(--radius-md)', fontSize: 13 }}>
+            Failed to load dashboard data.
+          </div>
+        )}
+
+        {data && (
+          <>
+            {/* Stats row — 4 real stats now */}
+            <div className="dash-stats">
+              <StatCard
+                label="Team Members"
+                value={data.totalMembers}
+                meta={`${data.totalMembers} in ${data.departmentName}`}
+                icon={Users}
+                color="var(--accent)"
+                glow="var(--accent-muted)"
+                onClick={() => navigate('/leader/team')}
+              />
+              <StatCard
+                label="Active Tasks"
+                value={data.activeTasks}
+                meta="currently in progress"
+                icon={CheckSquare}
+                color="var(--text-primary)"
+                glow="rgba(136,146,170,0.14)"
+                onClick={() => navigate('/leader/tasks?status=IN_PROGRESS')}
+              />
+              <StatCard
+                label="Overdue"
+                value={data.overdueTasks}
+                meta={data.overdueTasks > 0 ? 'past due date' : 'all on track'}
+                icon={AlertTriangle}
+                color={data.overdueTasks > 0 ? 'var(--danger)' : 'var(--success)'}
+                glow={data.overdueTasks > 0 ? 'var(--danger-muted)' : 'var(--success-muted)'}
+                onClick={() => navigate('/leader/tasks?status=OVERDUE')}
+              />
+              <StatCard
+                label="Pending Approval"
+                value={data.pendingApprovalTasks}
+                meta={data.pendingApprovalTasks > 0 ? 'waiting on you' : 'nothing to review'}
+                icon={ClipboardCheck}
+                color={data.pendingApprovalTasks > 0 ? 'var(--warning)' : 'var(--text-secondary)'}
+                glow={data.pendingApprovalTasks > 0 ? 'var(--warning-muted)' : 'rgba(136,146,170,0.10)'}
+                onClick={() => navigate('/leader/tasks?status=PENDING_APPROVAL')}
+              />
+            </div>
+
+            {/* Task breakdown */}
+            <div className="dash-section" style={{ marginTop: 8 }}>
+              <h2 className="dash-section__title">Task Breakdown</h2>
+              <div className="dash-panel" style={{ padding: 18 }}>
+                <BreakdownBar tasksByStatus={data.tasksByStatus} />
               </div>
             </div>
 
-            {isLoading && (
-              <>
-                <StatCardSkeleton count={4} />
-                <TaskRowSkeleton rows={3} />
-              </>
-            )}
-
-            {isError && (
-              <div style={{ padding: 20, background: 'var(--danger-muted)', color: 'var(--danger)', borderRadius: 'var(--radius-md)', fontSize: 13 }}>
-                Failed to load dashboard data.
-              </div>
-            )}
-
-            {data && (
-              <>
-                {/* Stats row — 4 real stats now */}
-                <div className="dash-stats">
-                  <StatCard
-                    label="Team Members"
-                    value={data.totalMembers}
-                    meta={`${data.totalMembers} in ${data.departmentName}`}
-                    icon={Users}
-                    color="var(--accent)"
-                    glow="var(--accent-muted)"
+            {/* Two-column: Top Performers + Activity */}
+            <div className="dash-body">
+              <div className="dash-section" style={{ margin: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <h2 className="dash-section__title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Trophy size={15} color="var(--warning)" /> Top Performers
+                  </h2>
+                  <button
+                    type="button"
                     onClick={() => navigate('/leader/team')}
-                  />
-                  <StatCard
-                    label="Active Tasks"
-                    value={data.activeTasks}
-                    meta="not yet completed"
-                    icon={CheckSquare}
-                    color="var(--text-primary)"
-                    glow="rgba(136,146,170,0.14)"
-                    onClick={() => navigate('/leader/tasks?status=IN_PROGRESS')}
-                  />
-                  <StatCard
-                    label="Overdue"
-                    value={data.overdueTasks}
-                    meta={data.overdueTasks > 0 ? 'past due date' : 'all on track'}
-                    icon={AlertTriangle}
-                    color={data.overdueTasks > 0 ? 'var(--danger)' : 'var(--success)'}
-                    glow={data.overdueTasks > 0 ? 'var(--danger-muted)' : 'var(--success-muted)'}
-                    onClick={() => navigate('/leader/tasks?status=OVERDUE')}
-                  />
-                  <StatCard
-                    label="Pending Approval"
-                    value={data.pendingApprovalTasks}
-                    meta={data.pendingApprovalTasks > 0 ? 'waiting on you' : 'nothing to review'}
-                    icon={ClipboardCheck}
-                    color={data.pendingApprovalTasks > 0 ? 'var(--warning)' : 'var(--text-secondary)'}
-                    glow={data.pendingApprovalTasks > 0 ? 'var(--warning-muted)' : 'rgba(136,146,170,0.10)'}
-                    onClick={() => navigate('/leader/tasks?status=PENDING_APPROVAL')}
-                  />
+                    style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--accent)', fontWeight: 600, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                  >
+                    View team <ArrowRight size={12} />
+                  </button>
                 </div>
-
-                {/* Task breakdown */}
-                <div className="dash-section" style={{ marginTop: 8 }}>
-                  <h2 className="dash-section__title">Task Breakdown</h2>
-                  <div className="dash-panel" style={{ padding: 18 }}>
-                    <BreakdownBar tasksByStatus={data.tasksByStatus} />
-                  </div>
+                <div className="dash-panel" style={{ padding: '4px 14px' }}>
+                  <TopPerformers items={data.topPerformers} />
                 </div>
+              </div>
 
-                {/* Two-column: Top Performers + Activity */}
-                <div className="dash-body">
-                  <div className="dash-section" style={{ margin: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                      <h2 className="dash-section__title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Trophy size={15} color="var(--warning)" /> Top Performers
-                      </h2>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/leader/team')}
-                        style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--accent)', fontWeight: 600, border: 'none', background: 'transparent', cursor: 'pointer' }}
-                      >
-                        View team <ArrowRight size={12} />
-                      </button>
-                    </div>
-                    <div className="dash-panel" style={{ padding: '4px 14px' }}>
-                      <TopPerformers items={data.topPerformers} />
-                    </div>
-                  </div>
-
-                  <div className="dash-section" style={{ margin: 0, minWidth: 0 }}>
-                    <ActivityFeed limit={6} />
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        </main>
+              <div className="dash-section" style={{ margin: 0, minWidth: 0 }}>
+                <ActivityFeed limit={6} />
+              </div>
+            </div>
+          </>
+        )}
       </div>
-    </div>
+    </PageShell>
   );
 }

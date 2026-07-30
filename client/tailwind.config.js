@@ -30,9 +30,20 @@ export default {
   				DEFAULT: 'var(--muted)',
   				foreground: 'var(--muted-foreground)'
   			},
+  			// shadcn's `accent` means "muted hover surface", NOT the brand colour.
+  			// It was mapped to var(--accent), which in this codebase is brand blue,
+  			// so every `bg-accent` hover state rendered saturated blue-on-white
+  			// instead of a subtle grey. The brand colour is available as `primary`.
   			accent: {
-  				DEFAULT: 'var(--accent)',
+  				DEFAULT: 'var(--surface-hover)',
   				foreground: 'var(--accent-foreground)'
+  			},
+  			// Escape hatch for the few places that genuinely want brand blue via a
+  			// utility class rather than through `primary`.
+  			brand: {
+  				DEFAULT: 'var(--accent)',
+  				hover: 'var(--accent-hover)',
+  				muted: 'var(--accent-muted)'
   			},
   			destructive: {
   				DEFAULT: 'var(--destructive)',
@@ -58,19 +69,22 @@ export default {
   				border: 'var(--sidebar-border)',
   				ring: 'var(--sidebar-ring)'
   			},
+  			// Chat used to hardcode a pure-black palette here, so it stayed dark
+  			// even in light mode and read as a bolted-on section rather than part
+  			// of the product. Now aliased to the shared tokens like everything else.
   			chat: {
-  				bg: '#000000',
-  				surface: '#09090B',
-  				card: '#18181B',
-  				border: 'rgba(255,255,255,0.06)',
-  				primary: '#10B981',
-  				accent: '#3B82F6',
-  				success: '#22C55E',
-  				danger: '#EF4444',
-  				text: '#FAFAFA',
-  				'muted': '#A1A1AA',
-  				'subtle': '#52525B',
-  				hover: 'rgba(255,255,255,0.04)',
+  				bg: 'var(--bg-base)',
+  				surface: 'var(--bg-surface)',
+  				card: 'var(--bg-surface-2)',
+  				border: 'var(--border)',
+  				primary: 'var(--accent)',
+  				accent: 'var(--accent)',
+  				success: 'var(--success)',
+  				danger: 'var(--danger)',
+  				text: 'var(--text-primary)',
+  				'muted': 'var(--text-secondary)',
+  				'subtle': 'var(--text-tertiary)',
+  				hover: 'var(--bg-surface-3)',
   			}
   		},
   		borderRadius: {
@@ -79,7 +93,15 @@ export default {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		fontFamily: {
-  			display: ['Inter', 'system-ui', 'sans-serif'],
+  			display: ['Geist Variable', 'system-ui', 'sans-serif'],
+  		},
+  		// Semantic spacing on the shared 4px grid. Use these for shell/layout
+  		// rhythm (p-page, gap-card) so every surface lines up; Tailwind's numeric
+  		// scale remains available for one-off local spacing.
+  		spacing: {
+  			page: 'var(--pad-page)',
+  			card: 'var(--pad-card)',
+  			section: 'var(--gutter-section)',
   		},
   		boxShadow: {
   			'chat-bubble': '0 2px 8px rgba(0,0,0,0.2), 0 1px 2px rgba(0,0,0,0.1)',

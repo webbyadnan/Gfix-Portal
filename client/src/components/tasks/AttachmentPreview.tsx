@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FileText, ExternalLink, Download, X, Trash2 } from 'lucide-react';
 import { GAvatar } from '../ui/GAvatar';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 
 export function isImage(fileName: string) {
   return /\.(jpg|jpeg|png|webp|avif|gif|svg)$/i.test(fileName);
@@ -25,14 +25,18 @@ interface Attachment {
 
 export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: (id: string) => void }) {
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [glowing, setGlowing] = useState(false);
   const imagePreview = att.fileUrl && isImage(att.fileName);
+
+  // Framer Motion drives transforms from JS, so the global
+  // @media (prefers-reduced-motion) block in index.css does NOT reach it.
+  const reduceMotion = useReducedMotion();
 
   const handleClick = () => {
     if (imagePreview) {
-      // Glow animation then open preview (Bug 11)
-      setGlowing(true);
-      setTimeout(() => { setGlowing(false); setPreviewOpen(true); }, 300);
+      // Open immediately. There was a setTimeout(…, 300) here that played a
+      // glow first — an artificial delay before a user-initiated action reads
+      // as lag, not polish. The zoom-in carries the transition on its own.
+      setPreviewOpen(true);
     } else if (att.fileUrl) {
       window.open(att.fileUrl, '_blank', 'noopener noreferrer');
     } else if (att.driveLink) {
@@ -40,10 +44,19 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
     }
   };
 
+  // Radix Dialog used to provide Esc-to-close for free; this lightbox is now a
+  // plain motion.div, so it has to be wired up explicitly.
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreviewOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [previewOpen]);
+
   return (
     <>
       <div
-        className={`att-item${glowing ? ' att-item--glow' : ''}`}
+        className="att-item"
         onClick={handleClick}
         style={{ cursor: 'pointer' }}
       >
@@ -115,7 +128,7 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2 }}
             style={{
               position: 'fixed', inset: 0,
               width: '100vw', height: '100vh',
@@ -124,12 +137,15 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
               zIndex: 9999,
             }}
             onClick={() => setPreviewOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Preview of ${att.fileName}`}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 20 }}
+              transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 25, stiffness: 300 }}
               style={{ position: 'relative', display: 'inline-flex', maxWidth: '92vw', maxHeight: '88vh' }}
               onClick={(e) => e.stopPropagation()}
             >

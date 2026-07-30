@@ -2,14 +2,12 @@ import { TableSkeleton } from '../../components/ui/Skeleton';
 import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { leaderTeamApi, type TeamMember } from '../../api/leaderTeam';
 import { departmentsApi } from '../../api/departments';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { useOpenDm } from '../../hooks/useOpenDm';
 import { useToast } from '../../components/ui/Toast';
-import { MessageSquare, UserPlus, Pencil, Trash2, Users } from 'lucide-react';
+import { MessageSquare, UserPlus, Pencil, Trash2, Users, ListChecks } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Badge } from '../../components/ui/badge';
@@ -17,6 +15,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../../components/ui/dialog';
+import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -41,6 +40,26 @@ function StatusBadge({ status }: { status: string }) {
     return <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20">Invited</Badge>;
   }
   return <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-muted-foreground dark:border-slate-700">Inactive</Badge>;
+}
+
+/**
+ * How many tasks this member currently has in progress. Zero reads as a calm
+ * "None" rather than a loud 0, so a busy column only draws the eye where there
+ * is actual work in flight.
+ */
+function ActiveTaskCount({ count }: { count: number }) {
+  if (count === 0) {
+    return <span className="text-xs text-muted-foreground">None</span>;
+  }
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-400"
+      title={`${count} task${count === 1 ? '' : 's'} in progress`}
+    >
+      <ListChecks size={12} />
+      {count}
+    </span>
+  );
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -122,86 +141,118 @@ export default function LeaderTeam() {
   };
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="My Team" />
-        <main className="page-area">
-          <div className="max-w-[1200px] mx-auto w-full">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground">My Team</h1>
-              <p className="text-muted-foreground mt-1 text-sm">Department members and their status</p>
-            </div>
-            <button className="tasks-btn tasks-btn--primary self-start sm:self-auto flex-shrink-0" onClick={() => setShowModal(true)}>
-              <UserPlus size={15} /> Invite Team Member
-            </button>
+    <>
+      <PageShell title="My Team">
+        <div className="max-w-[1200px] mx-auto w-full">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">My Team</h1>
+            <p className="text-muted-foreground mt-1 text-sm">Department members and their status</p>
           </div>
+          <button className="tasks-btn tasks-btn--primary self-start sm:self-auto flex-shrink-0" onClick={() => setShowModal(true)}>
+            <UserPlus size={15} /> Invite Team Member
+          </button>
+        </div>
 
-          {deptInfo && deptInfo.departmentId && (
-            <div className="flex items-center gap-3 p-4 mb-6 rounded-lg border border-border bg-card">
-              <div className="flex items-center justify-center w-10 h-10 rounded-lg" style={{ background: 'var(--accent-muted)' }}>
-                <Users size={18} style={{ color: 'var(--accent)' }} />
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-foreground">{deptInfo.memberCount}</div>
-                <div className="text-xs text-muted-foreground">Total members in {deptInfo.departmentName ?? 'your department'}</div>
-              </div>
+        {deptInfo && deptInfo.departmentId && (
+          <div className="flex items-center gap-3 p-4 mb-6 rounded-lg border border-border bg-card">
+            <div className="flex items-center justify-center w-10 h-10 rounded-lg" style={{ background: 'var(--accent-muted)' }}>
+              <Users size={18} style={{ color: 'var(--accent)' }} />
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-foreground">{deptInfo.memberCount}</div>
+              <div className="text-xs text-muted-foreground">Total members in {deptInfo.departmentName ?? 'your department'}</div>
+            </div>
+          </div>
+        )}
+
+        <Card className="border-border shadow-sm overflow-hidden bg-card text-card-foreground">
+          {isLoading && <div className="p-6"><TableSkeleton /></div>}
+          {isError && <div className="p-8 text-center text-red-500 bg-red-50 dark:bg-red-950/20">Failed to load team members.</div>}
+
+          {members && members.length === 0 && (
+            <div className="p-16 text-center flex flex-col items-center">
+              <span className="text-4xl mb-4">👥</span>
+              <p className="text-muted-foreground dark:text-muted-foreground">No team members yet. Invite your first member.</p>
             </div>
           )}
 
-          <Card className="border-border shadow-sm overflow-hidden bg-card text-card-foreground">
-            {isLoading && <div className="p-6"><TableSkeleton /></div>}
-            {isError && <div className="p-8 text-center text-red-500 bg-red-50 dark:bg-red-950/20">Failed to load team members.</div>}
-
-            {members && members.length === 0 && (
-              <div className="p-16 text-center flex flex-col items-center">
-                <span className="text-4xl mb-4">👥</span>
-                <p className="text-muted-foreground dark:text-muted-foreground">No team members yet. Invite your first member.</p>
-              </div>
-            )}
-
-            {members && members.length > 0 && (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader className="bg-secondary/30">
-                    <TableRow className="hover:bg-transparent border-border/60">
-                      <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Member</TableHead>
-                      <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Status</TableHead>
-                      <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground text-center w-[160px]">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {members.map((m: TeamMember) => (
-                      <TableRow
-                        key={m.id}
-                        onClick={() => { if (!m.isPending) navigate(`/leader/team/${m.id}`); }}
-                        className={`border-border/60 transition-colors ${
-                          m.isPending 
-                            ? 'cursor-default opacity-70 bg-slate-50/30 dark:bg-slate-900/30' 
-                            : 'cursor-pointer hover:bg-slate-50/50 dark:hover:bg-slate-800/30'
-                        }`}
-                      >
-                        <TableCell className="py-4 px-6">
-                          <div className="flex items-center gap-3">
-                            <Avatar url={m.avatarUrl} name={m.name} isPending={m.isPending} />
-                            <div>
-                              <div className={`font-medium text-sm ${m.isPending ? 'text-muted-foreground dark:text-muted-foreground' : 'text-slate-900 dark:text-slate-100'}`}>{m.name}</div>
-                              <div className="text-xs text-muted-foreground dark:text-muted-foreground">{m.email}</div>
-                            </div>
+          {members && members.length > 0 && (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader className="bg-secondary/30">
+                  <TableRow className="hover:bg-transparent border-border/60">
+                    <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Member</TableHead>
+                    <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground w-[140px]">Active Tasks</TableHead>
+                    <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground">Status</TableHead>
+                    <TableHead className="py-4 px-6 font-medium text-slate-600 dark:text-muted-foreground text-center w-[160px]">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {members.map((m: TeamMember) => (
+                    <TableRow
+                      key={m.id}
+                      onClick={() => { if (!m.isPending) navigate(`/leader/team/${m.id}`); }}
+                      className={`border-border/60 transition-colors ${
+                        m.isPending 
+                          ? 'cursor-default opacity-70 bg-slate-50/30 dark:bg-slate-900/30' 
+                          : 'cursor-pointer hover:bg-slate-50/50 dark:hover:bg-slate-800/30'
+                      }`}
+                    >
+                      <TableCell className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <Avatar url={m.avatarUrl} name={m.name} isPending={m.isPending} />
+                          <div>
+                            <div className={`font-medium text-sm ${m.isPending ? 'text-muted-foreground dark:text-muted-foreground' : 'text-slate-900 dark:text-slate-100'}`}>{m.name}</div>
+                            <div className="text-xs text-muted-foreground dark:text-muted-foreground">{m.email}</div>
                           </div>
-                        </TableCell>
-                        <TableCell className="py-4 px-6">
-                          <StatusBadge status={m.status} />
-                        </TableCell>
-                        <TableCell className="py-4 px-6 text-center">
-                          <div className="flex items-center justify-center gap-1">
-                            {m.isPending ? (
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-4 px-6">
+                        {m.isPending ? (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        ) : (
+                          <ActiveTaskCount count={m.activeTasks ?? 0} />
+                        )}
+                      </TableCell>
+                      <TableCell className="py-4 px-6">
+                        <StatusBadge status={m.status} />
+                      </TableCell>
+                      <TableCell className="py-4 px-6 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          {m.isPending ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+                              title="Cancel invite"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeletingMember(m);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          ) : (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                title="Edit member"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingMember(m);
+                                  setEditName(m.name);
+                                }}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
-                                title="Cancel invite"
+                                title="Remove member"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setDeletingMember(m);
@@ -209,59 +260,31 @@ export default function LeaderTeam() {
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
-                            ) : (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
-                                  title="Edit member"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditingMember(m);
-                                    setEditName(m.name);
-                                  }}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
-                                  title="Remove member"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDeletingMember(m);
-                                  }}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
-                                  title="Send message"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openDm.mutate(m.id);
-                                  }}
-                                >
-                                  <MessageSquare className="h-4 w-4" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </Card>
-                  </div>
-        </main>
-      </div>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                title="Send message"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openDm.mutate(m.id);
+                                }}
+                              >
+                                <MessageSquare className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </Card>
+                </div>
+      </PageShell>
 
       <Dialog 
         open={showModal} 
@@ -414,6 +437,6 @@ export default function LeaderTeam() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

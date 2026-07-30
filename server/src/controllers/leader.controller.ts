@@ -38,7 +38,9 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
     // ── 2. Task breakdown for department ──────────────────────────────────────
     const now = new Date();
     const [activeTasks, todoTasks, inProgressTasks, pendingApprovalTasks, doneTasks, overdueTasks] = await Promise.all([
-      prisma.task.count({ where: { departmentId, status: { not: 'DONE' } } }),
+      // "Active" = currently being worked on. Matches the IN_PROGRESS filter the
+      // dashboard card links to, so the count and the list always agree.
+      prisma.task.count({ where: { departmentId, status: 'IN_PROGRESS' } }),
       prisma.task.count({ where: { departmentId, status: 'TODO' } }),
       prisma.task.count({ where: { departmentId, status: 'IN_PROGRESS' } }),
       prisma.task.count({ where: { departmentId, status: 'PENDING_APPROVAL' } }),
@@ -135,6 +137,21 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
       select: { id: true, email: true, name: true, expiresAt: true },
     });
 
+    // Active (in-progress) task load per member — one grouped query instead of
+    // one count per member.
+    const activeGroups = await prisma.task.groupBy({
+      by: ['assigneeId'],
+      where: {
+        departmentId,
+        status: 'IN_PROGRESS',
+        assigneeId: { in: members.map((m) => m.id) },
+      },
+      _count: { _all: true },
+    });
+    const activeMap = new Map(
+      activeGroups.map((g) => [g.assigneeId as string, g._count._all])
+    );
+
     const memberRows = members.map((m) => ({
       id: m.id,
       name: m.name,
@@ -142,6 +159,7 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
       avatarUrl: m.avatarUrl,
       status: m.isActive ? 'ACTIVE' : 'INACTIVE',
       points: pointsMap.get(m.id) ?? 0,
+      activeTasks: activeMap.get(m.id) ?? 0,
       lastAttendance: null,
       isPending: false,
     }));
@@ -153,6 +171,7 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
       avatarUrl: null,
       status: 'INVITED',
       points: 0,
+      activeTasks: 0,
       lastAttendance: null,
       isPending: true,
     }));

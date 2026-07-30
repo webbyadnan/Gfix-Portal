@@ -1,18 +1,34 @@
 /* Skeleton.css */
 
-/* Shimmer sweep instead of an opacity pulse — reads as premium, not "blinking". */
+/* Shimmer sweep instead of an opacity pulse — reads as premium, not "blinking".
+ *
+ * The sweep is a translated pseudo-element, NOT an animated `background-position`.
+ * background-position is not a compositable property: animating it repaints the
+ * element every single frame, and this component is imported by 42 files, so
+ * loading states were the app's worst paint offender. `transform` runs on the
+ * compositor instead, and the promotion is implicit — no `will-change` needed
+ * (the old `will-change: background-position` promoted a layer permanently for
+ * a property that can't benefit from one). */
 .skeleton {
-  background:
-    linear-gradient(
-      90deg,
-      var(--bg-surface-2) 0%,
-      var(--bg-surface-3) 50%,
-      var(--bg-surface-2) 100%
-    );
-  background-size: 200% 100%;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--bg-surface-2);
   border-radius: var(--radius-md);
-  animation: gfix-shimmer 1.6s var(--ease-out) infinite;
-  will-change: background-position;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--bg-surface-3) 50%,
+    transparent 100%
+  );
+  animation: gfx-shimmer 1.6s var(--ease-out) infinite;
 }
 
 .skeleton--circle { border-radius: 50%; }

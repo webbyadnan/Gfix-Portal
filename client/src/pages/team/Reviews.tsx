@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart2, ChevronDown, ChevronUp } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { reviewsApi, type Review } from '../../api/reviews';
 import { ReviewCardSkeleton } from '../../components/ui/Skeleton';
 import ReviewRatingBars from '../../components/reviews/ReviewRatingBars';
+import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 
 function scoreClass(score: number | null) {
@@ -61,50 +60,44 @@ export default function Reviews() {
   });
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Performance Reviews" />
-        <main className="page-area">
-          <div className="p6-page">
-            <div className="p6-header">
-              <div className="p6-header__left">
-                <h1>Performance Reviews</h1>
-                <p>Your past evaluation records</p>
-              </div>
+    <PageShell title="Performance Reviews">
+      <div className="p6-page">
+        <div className="p6-header">
+          <div className="p6-header__left">
+            <h1>Performance Reviews</h1>
+            <p>Your past evaluation records</p>
+          </div>
+        </div>
+
+        {isLoading && <ReviewCardSkeleton count={3} />}
+        {isError   && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load reviews.</div>}
+
+        {data?.data.length === 0 && !isLoading && (
+          <div className="p6-empty">
+            <div className="p6-empty__icon"><BarChart2 size={36} /></div>
+            <div className="p6-empty__title">No reviews yet</div>
+            <div className="p6-empty__sub">Your leader will add a review after your first review cycle.</div>
+          </div>
+        )}
+
+        {data && data.data.length > 0 && (
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {data.data.map(rev => <ReviewCard key={rev.id} review={rev} />)}
             </div>
 
-            {isLoading && <ReviewCardSkeleton count={3} />}
-            {isError   && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load reviews.</div>}
-
-            {data?.data.length === 0 && !isLoading && (
-              <div className="p6-empty">
-                <div className="p6-empty__icon"><BarChart2 size={36} /></div>
-                <div className="p6-empty__title">No reviews yet</div>
-                <div className="p6-empty__sub">Your leader will add a review after your first review cycle.</div>
+            {data.meta.totalPages > 1 && (
+              <div className="p6-pagination">
+                <span>Page <strong>{page}</strong> of <strong>{data.meta.totalPages}</strong></span>
+                <div className="p6-pagination__btns">
+                  <button className="p6-pagination__btn" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Previous</button>
+                  <button className="p6-pagination__btn" disabled={page === data.meta.totalPages} onClick={() => setPage(p => p + 1)}>Next</button>
+                </div>
               </div>
             )}
-
-            {data && data.data.length > 0 && (
-              <>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {data.data.map(rev => <ReviewCard key={rev.id} review={rev} />)}
-                </div>
-
-                {data.meta.totalPages > 1 && (
-                  <div className="p6-pagination">
-                    <span>Page <strong>{page}</strong> of <strong>{data.meta.totalPages}</strong></span>
-                    <div className="p6-pagination__btns">
-                      <button className="p6-pagination__btn" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Previous</button>
-                      <button className="p6-pagination__btn" disabled={page === data.meta.totalPages} onClick={() => setPage(p => p + 1)}>Next</button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </main>
+          </>
+        )}
       </div>
-    </div>
+    </PageShell>
   );
 }

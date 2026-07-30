@@ -2,8 +2,6 @@ import { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Users, Upload, Link, Loader2, Trash2 } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { ceoPeopleApi, type UserListItem } from '../../api/ceoPeople';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { useOpenDm } from '../../hooks/useOpenDm';
@@ -13,6 +11,7 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { PeopleCardSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { apiClient } from '../../api/client';
+import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 import '../tasks.css';
 
@@ -162,111 +161,107 @@ export default function CeoPeople() {
   };
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Team Directory" />
-        <main className="page-area">
-          <div className="p6-page p6-page--wide">
-            {/* Header */}
-            <div className="p6-header" style={{ marginBottom: 24 }}>
-              <div className="p6-header__left">
-                <h1>Team Directory</h1>
-                <p>Manage and view all registered users and pending invitations</p>
-              </div>
-              <div className="p6-header__actions">
-                <button className="tasks-btn tasks-btn--primary" onClick={() => setIsModalOpen(true)}>
-                  <Plus size={14} /> Invite Member
-                </button>
-              </div>
+    <>
+      <PageShell title="Team Directory">
+        <div className="p6-page p6-page--wide">
+          {/* Header */}
+          <div className="p6-header" style={{ marginBottom: 24 }}>
+            <div className="p6-header__left">
+              <h1>Team Directory</h1>
+              <p>Manage and view all registered users and pending invitations</p>
+            </div>
+            <div className="p6-header__actions">
+              <button className="tasks-btn tasks-btn--primary" onClick={() => setIsModalOpen(true)}>
+                <Plus size={14} /> Invite Member
+              </button>
+            </div>
+          </div>
+
+          {/* Filters */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 24 }}>
+            {/* Search */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 6, padding: '0 10px', height: 32 }}>
+              <Search size={13} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
+              <input
+                type="text"
+                placeholder="Search members by name or email..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                style={{ background: 'none', border: 'none', outline: 'none', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', width: 240 }}
+              />
             </div>
 
-            {/* Filters */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 24 }}>
-              {/* Search */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 6, padding: '0 10px', height: 32 }}>
-                <Search size={13} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
-                <input
-                  type="text"
-                  placeholder="Search members by name or email..."
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  style={{ background: 'none', border: 'none', outline: 'none', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', width: 240 }}
-                />
-              </div>
-              
-              {/* Dept Dropdown */}
-              <select
-                value={filterDept}
-                onChange={e => setFilterDept(e.target.value)}
-                style={{ height: 32, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}
+            {/* Dept Dropdown */}
+            <select
+              value={filterDept}
+              onChange={e => setFilterDept(e.target.value)}
+              style={{ height: 32, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}
+            >
+              <option value="all">All Departments</option>
+              {departments?.map(d => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
+            </select>
+
+            {filterDept !== 'all' && (
+              <button
+                className="tasks-btn tasks-btn--ghost text-xs"
+                style={{ width: 'auto', height: 32 }}
+                onClick={() => {
+                  navigate(`/om/reports?tab=leave&deptId=${filterDept}`);
+                }}
               >
-                <option value="all">All Departments</option>
-                {departments?.map(d => (
-                  <option key={d.id} value={d.id}>{d.name}</option>
-                ))}
-              </select>
-
-              {filterDept !== 'all' && (
-                <button
-                  className="tasks-btn tasks-btn--ghost text-xs"
-                  style={{ width: 'auto', height: 32 }}
-                  onClick={() => {
-                    navigate(`/om/reports?tab=leave&deptId=${filterDept}`);
-                  }}
-                >
-                  Leave Report
-                </button>
-              )}
-            </div>
-
-            {/* Error or Loading */}
-            {isLoading && <PeopleCardSkeleton count={8} />}
-            {error && <div className="p6-error">Error loading people directory.</div>}
-
-            {!isLoading && filtered.length === 0 && (
-              <div className="p6-empty"><div className="p6-empty__icon"><Users size={36} /></div><div className="p6-empty__title">No members found</div></div>
-            )}
-
-            {filtered.length > 0 && (
-              <div className="people-grid">
-                {filtered.map((p: UserListItem) => (
-                  <div
-                    key={p.id}
-                    className={`people-card${p.status === 'SUSPENDED' ? ' people-card--suspended' : ''}`}
-                    id={`people-card-${p.id}`}
-                    onClick={() => handleCardClick(p)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <div className="people-card__avatar-wrap">
-                      <GAvatar src={p.avatarUrl} name={p.name} size="xl" />
-                      <StatusDot status={p.status} />
-                    </div>
-                    <div className="people-card__name">{p.name}</div>
-                    <div className="people-card__email">{p.email}</div>
-                    <div className="people-card__badges">
-                      <span className="people-card__badge people-card__badge--role">{p.role}</span>
-                      {p.departmentName && <span className="people-card__badge people-card__badge--dept">{p.departmentName}</span>}
-                      {p.status === 'SUSPENDED' && <span className="people-card__badge people-card__badge--susp">Suspended</span>}
-                    </div>
-                    {p.id !== user?.id && (
-                      <button
-                        className="people-card__view-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openDm.mutate(p.id);
-                        }}
-                      >
-                        Message →
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
+                Leave Report
+              </button>
             )}
           </div>
-        </main>
-      </div>
+
+          {/* Error or Loading */}
+          {isLoading && <PeopleCardSkeleton count={8} />}
+          {error && <div className="p6-error">Error loading people directory.</div>}
+
+          {!isLoading && filtered.length === 0 && (
+            <div className="p6-empty"><div className="p6-empty__icon"><Users size={36} /></div><div className="p6-empty__title">No members found</div></div>
+          )}
+
+          {filtered.length > 0 && (
+            <div className="people-grid">
+              {filtered.map((p: UserListItem) => (
+                <div
+                  key={p.id}
+                  className={`people-card${p.status === 'SUSPENDED' ? ' people-card--suspended' : ''}`}
+                  id={`people-card-${p.id}`}
+                  onClick={() => handleCardClick(p)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="people-card__avatar-wrap">
+                    <GAvatar src={p.avatarUrl} name={p.name} size="xl" />
+                    <StatusDot status={p.status} />
+                  </div>
+                  <div className="people-card__name">{p.name}</div>
+                  <div className="people-card__email">{p.email}</div>
+                  <div className="people-card__badges">
+                    <span className="people-card__badge people-card__badge--role">{p.role}</span>
+                    {p.departmentName && <span className="people-card__badge people-card__badge--dept">{p.departmentName}</span>}
+                    {p.status === 'SUSPENDED' && <span className="people-card__badge people-card__badge--susp">Suspended</span>}
+                  </div>
+                  {p.id !== user?.id && (
+                    <button
+                      className="people-card__view-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDm.mutate(p.id);
+                      }}
+                    >
+                      Message →
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </PageShell>
 
       {/* Invite modal */}
       {isModalOpen && (
@@ -447,6 +442,6 @@ export default function CeoPeople() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

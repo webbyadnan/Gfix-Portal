@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Trophy, Medal, Crown } from 'lucide-react';
-import Sidebar from '../components/layout/Sidebar';
-import Topbar from '../components/layout/Topbar';
 import { GAvatar } from '../components/ui/GAvatar';
 import { leaderboardApi, type LeaderboardEntry } from '../api/leaderboard';
 import { ceoDepartmentsApi } from '../api/ceoDepartments';
 import { useAuth } from '../hooks/useAuth';
+import PageShell from '../components/layout/PageShell';
 import './leaderboard.css';
 
 const MEDAL_COLORS = ['#F5C518', '#C0C4CC', '#CD7F32']; // gold, silver, bronze
@@ -61,81 +60,75 @@ export default function Leaderboard() {
   const rest = top.slice(3);
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Leaderboard" />
-        <main className="page-area">
-          <div className="lb-page">
+    <PageShell title="Leaderboard">
+      <div className="lb-page">
 
-            <div className="lb-header">
-              <div className="lb-header__title-block">
-                <h1 className="lb-title"><Trophy size={22} className="lb-title__icon" /> Leaderboard</h1>
-                <p className="lb-subtitle">Ranked by points earned from completed tasks</p>
-              </div>
-              {isExec && (
-                <select className="lb-dept-select" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
-                  <option value="all">All Departments</option>
-                  {departments?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-              )}
+        <div className="lb-header">
+          <div className="lb-header__title-block">
+            <h1 className="lb-title"><Trophy size={22} className="lb-title__icon" /> Leaderboard</h1>
+            <p className="lb-subtitle">Ranked by points earned from completed tasks</p>
+          </div>
+          {isExec && (
+            <select className="lb-dept-select" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
+              <option value="all">All Departments</option>
+              {departments?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          )}
+        </div>
+
+        {isLoading && !data ? (
+          <div className="lb-loading">Loading rankings…</div>
+        ) : top.length === 0 ? (
+          <div className="lb-empty">
+            <Trophy size={26} />
+            <div className="lb-empty__title">No points yet</div>
+            <div className="lb-empty__sub">Complete tasks with points to climb the board.</div>
+          </div>
+        ) : (
+          <>
+            {/* Podium — top 3 */}
+            <div className="lb-podium">
+              <PodiumCard entry={podium[1]} place={1} isMe={podium[1]?.userId === user?.id} />
+              <PodiumCard entry={podium[0]} place={0} isMe={podium[0]?.userId === user?.id} />
+              <PodiumCard entry={podium[2]} place={2} isMe={podium[2]?.userId === user?.id} />
             </div>
 
-            {isLoading && !data ? (
-              <div className="lb-loading">Loading rankings…</div>
-            ) : top.length === 0 ? (
-              <div className="lb-empty">
-                <Trophy size={26} />
-                <div className="lb-empty__title">No points yet</div>
-                <div className="lb-empty__sub">Complete tasks with points to climb the board.</div>
-              </div>
-            ) : (
-              <>
-                {/* Podium — top 3 */}
-                <div className="lb-podium">
-                  <PodiumCard entry={podium[1]} place={1} isMe={podium[1]?.userId === user?.id} />
-                  <PodiumCard entry={podium[0]} place={0} isMe={podium[0]?.userId === user?.id} />
-                  <PodiumCard entry={podium[2]} place={2} isMe={podium[2]?.userId === user?.id} />
-                </div>
-
-                {/* Full ranked list */}
-                <div className="lb-list">
-                  {rest.map((e) => {
-                    const isMe = e.userId === user?.id;
-                    return (
-                      <div key={e.userId} className={`lb-row${isMe ? ' lb-row--me' : ''}`}>
-                        <span className="lb-row__rank">{e.rank}</span>
-                        <GAvatar src={e.avatarUrl} name={e.name} size="sm" />
-                        <div className="lb-row__info">
-                          <span className="lb-row__name">{e.name}{isMe && ' (You)'}</span>
-                          {e.department && <span className="lb-row__dept">{e.department}</span>}
-                        </div>
-                        <span className="lb-row__pts">{e.points.toLocaleString()} <small>pts</small></span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Your position — shown when you're outside the top 20 */}
-                {me && !me.inTop20 && (
-                  <div className="lb-you-card">
-                    <div className="lb-you-card__label"><Medal size={14} /> Your position</div>
-                    <div className="lb-row lb-row--me lb-row--flush">
-                      <span className="lb-row__rank">{me.rank}</span>
-                      <GAvatar src={me.avatarUrl} name={me.name} size="sm" />
-                      <div className="lb-row__info">
-                        <span className="lb-row__name">{me.name} (You)</span>
-                        {me.department && <span className="lb-row__dept">{me.department}</span>}
-                      </div>
-                      <span className="lb-row__pts">{me.points.toLocaleString()} <small>pts</small></span>
+            {/* Full ranked list */}
+            <div className="lb-list">
+              {rest.map((e) => {
+                const isMe = e.userId === user?.id;
+                return (
+                  <div key={e.userId} className={`lb-row${isMe ? ' lb-row--me' : ''}`}>
+                    <span className="lb-row__rank">{e.rank}</span>
+                    <GAvatar src={e.avatarUrl} name={e.name} size="sm" />
+                    <div className="lb-row__info">
+                      <span className="lb-row__name">{e.name}{isMe && ' (You)'}</span>
+                      {e.department && <span className="lb-row__dept">{e.department}</span>}
                     </div>
+                    <span className="lb-row__pts">{e.points.toLocaleString()} <small>pts</small></span>
                   </div>
-                )}
-              </>
+                );
+              })}
+            </div>
+
+            {/* Your position — shown when you're outside the top 20 */}
+            {me && !me.inTop20 && (
+              <div className="lb-you-card">
+                <div className="lb-you-card__label"><Medal size={14} /> Your position</div>
+                <div className="lb-row lb-row--me lb-row--flush">
+                  <span className="lb-row__rank">{me.rank}</span>
+                  <GAvatar src={me.avatarUrl} name={me.name} size="sm" />
+                  <div className="lb-row__info">
+                    <span className="lb-row__name">{me.name} (You)</span>
+                    {me.department && <span className="lb-row__dept">{me.department}</span>}
+                  </div>
+                  <span className="lb-row__pts">{me.points.toLocaleString()} <small>pts</small></span>
+                </div>
+              </div>
             )}
-          </div>
-        </main>
+          </>
+        )}
       </div>
-    </div>
+    </PageShell>
   );
 }

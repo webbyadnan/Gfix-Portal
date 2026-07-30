@@ -17,7 +17,7 @@ import { GAvatar } from '../ui/GAvatar';
 import { GStatusBadge, GPriorityBadge } from '../ui/GStatusBadge';
 import { getApiErrorMessage } from '../../lib/apiError';
 import { CommentThread } from '../tasks/CommentThread';
-import { AttachmentItem } from '../tasks/AttachmentPreview';
+import { AttachmentList } from '../tasks/AttachmentList';
 import { TaskDetailSkeleton } from '../ui/Skeleton';
 import '../../pages/tasks.css';
 
@@ -369,13 +369,11 @@ export function ProjectTaskDrawer({
               <div className="task-panel">
                 <div className="task-panel__head">Attachments</div>
                 <div className="task-panel__body">
-                  {task.attachments.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}
-                    </div>
-                  ) : (
-                    <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
-                  )}
+                  <AttachmentList
+                    attachments={task.attachments}
+                    currentUserId={currentUserId}
+                    onDelete={handleDeleteAttachment}
+                  />
 
                   <input
                     type="file"

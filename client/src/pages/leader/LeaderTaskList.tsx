@@ -2,8 +2,6 @@ import { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2 } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leaderTasks';
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { isTaskOverdue } from '../../lib/overdue';
@@ -13,6 +11,7 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { useAppMutation } from '../../hooks/useAppMutation';
+import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -153,136 +152,132 @@ export default function LeaderTaskList() {
   }, [tasks]);
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Department Tasks" />
-        <main className="page-area">
-          <div className="tasks-page">
+    <>
+      <PageShell title="Department Tasks">
+        <div className="tasks-page">
 
-            {/* Header */}
-            <div className="tasks-page__header">
-              <div className="tasks-page__title-block">
-                <h1 className="tasks-page__title">Department Tasks</h1>
-                <p className="tasks-page__count">
-                  {assignee !== 'all'
-                    ? <>{members?.find(m => m.id === assignee)?.name ?? 'Member'}'s tasks{completedCount !== undefined && <> · <strong style={{ color: '#22c55e' }}>{completedCount} completed</strong></>}</>
-                    : 'All tasks across your team'}
-                </p>
-              </div>
-              <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <select
-                  style={{ height: 32, padding: '0 28px 0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer', appearance: 'none' }}
-                  value={assignee}
-                  onChange={(e) => handleAssigneeChange(e.target.value)}
-                >
-                  <option value="all">All Members</option>
-                  {members?.filter(m => !m.isPending).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-                </select>
-                <button className="tasks-btn tasks-btn--primary" onClick={() => navigate('/leader/tasks/new')}>
-                  <Plus size={15} /> Create Task
-                </button>
-              </div>
+          {/* Header */}
+          <div className="tasks-page__header">
+            <div className="tasks-page__title-block">
+              <h1 className="tasks-page__title">Department Tasks</h1>
+              <p className="tasks-page__count">
+                {assignee !== 'all'
+                  ? <>{members?.find(m => m.id === assignee)?.name ?? 'Member'}'s tasks{completedCount !== undefined && <> · <strong style={{ color: '#22c55e' }}>{completedCount} completed</strong></>}</>
+                  : 'All tasks across your team'}
+              </p>
             </div>
-
-            {/* Toolbar */}
-            <div className="tasks-toolbar">
-              <div className="segmented-control">
-                {STATUS_TABS.map((tab) => (
-                  <button
-                    key={tab.value}
-                    className={`segmented-control__segment${activeStatus === tab.value ? ' segmented-control__segment--active' : ''}`}
-                    onClick={() => handleTabChange(tab.value)}
-                  >
-                    {tab.label}
-                    {tab.value === 'DONE' && doneCount > 0 && (
-                      <span className="done-count-badge">{doneCount}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-              {/* <div className="view-toggle">
-                <button className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('list')} title="List view"><List size={15} /></button>
-                <button className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('kanban')} title="Kanban view"><LayoutGrid size={15} /></button>
-              </div> */}
+            <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <select
+                style={{ height: 32, padding: '0 28px 0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer', appearance: 'none' }}
+                value={assignee}
+                onChange={(e) => handleAssigneeChange(e.target.value)}
+              >
+                <option value="all">All Members</option>
+                {members?.filter(m => !m.isPending).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+              <button className="tasks-btn tasks-btn--primary" onClick={() => navigate('/leader/tasks/new')}>
+                <Plus size={15} /> Create Task
+              </button>
             </div>
-
-            {/* Kanban
-            {view === 'kanban' && (
-              <div style={{ height: 'calc(100vh - 280px)', minHeight: 500 }}>
-                <KanbanBoard tasks={tasks as any} onTaskMove={handleTaskMove} isLoading={isLoading} basePath="/leader/tasks" />
-              </div>
-            )} */}
-
-            {/* List */}
-            {view === 'list' && (
-              <div className="tasks-table-wrap">
-                {isLoading && <TasksTableSkeleton rows={5} cols={7} />}
-
-                {isError && (
-                  <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>
-                )}
-
-                {!isLoading && !isError && tasks.length === 0 && (
-                  <div className="tasks-empty">
-                    <div className="tasks-empty__icon"><ClipboardList size={22} /></div>
-                    <div className="tasks-empty__title">No tasks yet</div>
-                    <div className="tasks-empty__sub">{activeStatus ? `No tasks with the selected status.` : 'Create a task to get started.'}</div>
-                  </div>
-                )}
-
-                {!isLoading && tasks.length > 0 && (
-                    <table className="tasks-table">
-                    <thead>
-                      <tr>
-                        <th>Title</th>
-                        <th>Priority</th>
-                        <th>Assignee</th>
-                        <th>Status</th>
-                        <th>Due Date</th>
-                        <th>Points</th>
-                        <th style={{ width: 44, textAlign: 'center' }}></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sortedTasks.map((task) => {
-                        const overdue = isOverdue(task);
-                        return (
-                          <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/leader/tasks/${task.id}`)}>
-                            <td style={{ maxWidth: 280 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.title}</span></td>
-                            <td><GPriorityBadge priority={task.priority} /></td>
-                            <td>
-                              <div className="td-assignee">
-                                <GAvatar src={(task as any).assignee?.avatarUrl} name={(task as any).assignee?.name} size="xs" />
-                                <span>{(task as any).assignee?.name ?? 'Unassigned'}</span>
-                              </div>
-                            </td>
-                            <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
-                            <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
-                            <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
-                            <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                              <button
-                                className="td-delete-btn"
-                                title="Delete task"
-                                aria-label={`Delete task ${task.title}`}
-                                onClick={() => setDeletingTask(task)}
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-
-                {!isLoading && <Pagination page={page} total={total} onPrev={() => setPage(p => p - 1)} onNext={() => setPage(p => p + 1)} />}
-              </div>
-            )}
           </div>
-        </main>
-      </div>
+
+          {/* Toolbar */}
+          <div className="tasks-toolbar">
+            <div className="segmented-control">
+              {STATUS_TABS.map((tab) => (
+                <button
+                  key={tab.value}
+                  className={`segmented-control__segment${activeStatus === tab.value ? ' segmented-control__segment--active' : ''}`}
+                  onClick={() => handleTabChange(tab.value)}
+                >
+                  {tab.label}
+                  {tab.value === 'DONE' && doneCount > 0 && (
+                    <span className="done-count-badge">{doneCount}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            {/* <div className="view-toggle">
+              <button className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('list')} title="List view"><List size={15} /></button>
+              <button className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('kanban')} title="Kanban view"><LayoutGrid size={15} /></button>
+            </div> */}
+          </div>
+
+          {/* Kanban
+          {view === 'kanban' && (
+            <div style={{ height: 'calc(100vh - 280px)', minHeight: 500 }}>
+              <KanbanBoard tasks={tasks as any} onTaskMove={handleTaskMove} isLoading={isLoading} basePath="/leader/tasks" />
+            </div>
+          )} */}
+
+          {/* List */}
+          {view === 'list' && (
+            <div className="tasks-table-wrap">
+              {isLoading && <TasksTableSkeleton rows={5} cols={7} />}
+
+              {isError && (
+                <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>
+              )}
+
+              {!isLoading && !isError && tasks.length === 0 && (
+                <div className="tasks-empty">
+                  <div className="tasks-empty__icon"><ClipboardList size={22} /></div>
+                  <div className="tasks-empty__title">No tasks yet</div>
+                  <div className="tasks-empty__sub">{activeStatus ? `No tasks with the selected status.` : 'Create a task to get started.'}</div>
+                </div>
+              )}
+
+              {!isLoading && tasks.length > 0 && (
+                  <table className="tasks-table">
+                  <thead>
+                    <tr>
+                      <th>Title</th>
+                      <th>Priority</th>
+                      <th>Assignee</th>
+                      <th>Status</th>
+                      <th>Due Date</th>
+                      <th>Points</th>
+                      <th style={{ width: 44, textAlign: 'center' }}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedTasks.map((task) => {
+                      const overdue = isOverdue(task);
+                      return (
+                        <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/leader/tasks/${task.id}`)}>
+                          <td style={{ maxWidth: 280 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.title}</span></td>
+                          <td><GPriorityBadge priority={task.priority} /></td>
+                          <td>
+                            <div className="td-assignee">
+                              <GAvatar src={(task as any).assignee?.avatarUrl} name={(task as any).assignee?.name} size="xs" />
+                              <span>{(task as any).assignee?.name ?? 'Unassigned'}</span>
+                            </div>
+                          </td>
+                          <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
+                          <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
+                          <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
+                          <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                            <button
+                              className="td-delete-btn"
+                              title="Delete task"
+                              aria-label={`Delete task ${task.title}`}
+                              onClick={() => setDeletingTask(task)}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+
+              {!isLoading && <Pagination page={page} total={total} onPrev={() => setPage(p => p - 1)} onNext={() => setPage(p => p + 1)} />}
+            </div>
+          )}
+        </div>
+      </PageShell>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={!!deletingTask} onOpenChange={(open) => { if (!open) setDeletingTask(null); }}>
@@ -316,6 +311,6 @@ export default function LeaderTaskList() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

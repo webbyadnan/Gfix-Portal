@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Calendar, FolderOpen, Search, Check, X, ShieldAlert } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { ceoProjectsApi, type ProjectUser, type Project } from '../../api/ceoProjects';
 import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -14,6 +12,7 @@ import { GModal } from '../../components/ui/GModal';
 import { ProjectCardSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { GDatePicker } from '../../components/ui/GDatePicker';
+import PageShell from '../../components/layout/PageShell';
 
 export default function CeoProjects() {
   const navigate = useNavigate();
@@ -161,161 +160,157 @@ export default function CeoProjects() {
   };
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Projects" />
-        <main className="page-area">
-          <div className="flex flex-col gap-6">
-            
-            {/* Header section */}
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="page-title">Projects</h1>
-                <p className="page-subtitle">Manage organisation-wide project portfolios</p>
-              </div>
-              <button onClick={() => setCreateOpen(true)} className="btn btn--primary">
-                <Plus size={16} /> New Project
-              </button>
+    <>
+      <PageShell title="Projects">
+        <div className="flex flex-col gap-6">
+
+          {/* Header section */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="page-title">Projects</h1>
+              <p className="page-subtitle">Manage organisation-wide project portfolios</p>
             </div>
-
-            {/* Tabs */}
-            <div className="tab-bar">
-              <button
-                className={`tab-btn ${activeTab === 'ACTIVE' ? 'tab-btn--active' : ''}`}
-                onClick={() => setActiveTab('ACTIVE')}
-              >
-                Active
-              </button>
-              <button
-                className={`tab-btn ${activeTab === 'COMPLETED' ? 'tab-btn--active' : ''}`}
-                onClick={() => setActiveTab('COMPLETED')}
-              >
-                Completed
-              </button>
-              <button
-                className={`tab-btn ${activeTab === 'ARCHIVED' ? 'tab-btn--active' : ''}`}
-                onClick={() => setActiveTab('ARCHIVED')}
-              >
-                Archived
-              </button>
-            </div>
-
-            {/* List grid */}
-            {projectsLoading ? (
-              <ProjectCardSkeleton count={6} />
-            ) : projectsError ? (
-              <div className="p-4 bg-red-950/20 text-red-400 border border-red-900/50 rounded-lg text-sm flex items-center gap-2">
-                <ShieldAlert size={16} />
-                <span>Failed to load projects. Please try again.</span>
-              </div>
-            ) : !projects || projects.length === 0 ? (
-              <GEmptyState
-                icon={FolderOpen}
-                title={activeTab === 'ACTIVE' ? "No active projects" : activeTab === 'COMPLETED' ? "No completed projects" : "No archived projects"}
-                description={activeTab === 'ACTIVE' ? "Create a new project to get started." : activeTab === 'COMPLETED' ? "Completed projects will appear here." : "Archived projects will appear here."}
-                action={
-                  activeTab === 'ACTIVE' && (
-                    <button onClick={() => setCreateOpen(true)} className="btn btn--primary mt-2">
-                      <Plus size={16} /> New Project
-                    </button>
-                  )
-                }
-              />
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {projects.map((project) => (
-                  <GCard
-                    key={project.id}
-                    hover={true}
-                    onClick={() => navigate(`/ceo/projects/${project.id}`)}
-                    className="flex flex-col h-[200px] justify-between cursor-pointer"
-                  >
-                    {/* Top: Title & Badge */}
-                    <div className="flex items-start justify-between gap-4">
-                      <h3 
-                        className="font-semibold text-[15px] text-[var(--text-primary)] line-clamp-1"
-                        style={{ fontFamily: 'var(--font-sans)', fontWeight: 600 }}
-                      >
-                        {project.title}
-                      </h3>
-                      <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
-                        {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
-                      </GBadge>
-                    </div>
-
-                    {/* Middle: Progress */}
-                    <div className="my-2">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[11px] text-[var(--text-secondary)] font-medium">Progress</span>
-                        <span className="font-mono text-[11px] text-[var(--text-tertiary)]">
-                          {Math.round(project.progress)}% complete
-                        </span>
-                      </div>
-                      <div className="w-full h-1.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-[var(--accent)] rounded-full transition-all duration-300"
-                          style={{ width: `${Math.min(100, Math.max(0, project.progress))}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Team Members Strip */}
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-[var(--text-secondary)] font-medium">Team:</span>
-                      <div className="flex items-center">
-                        {project.members.slice(0, 4).map((member, idx) => (
-                          <div 
-                            key={member.id} 
-                            style={{ marginLeft: idx > 0 ? '-8px' : '0px', zIndex: 10 - idx }}
-                            title={`${member.user.name} (${member.user.role})`}
-                          >
-                            <GAvatar 
-                              size="xs" 
-                              name={member.user.name} 
-                              src={member.user.avatarUrl} 
-                              className="border border-[var(--bg-surface)]" 
-                            />
-                          </div>
-                        ))}
-                        {project.members.length > 4 && (
-                          <span className="text-[11px] text-[var(--text-tertiary)] font-medium ml-2">
-                            +{project.members.length - 4} more
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Bottom Row */}
-                    <div className="flex items-center justify-between border-t border-[var(--border)] pt-2.5 mt-2">
-                      {/* Left: Deadline */}
-                      <div className="flex items-center gap-1 text-[var(--text-secondary)] font-mono text-[11px]">
-                        <Calendar size={12} className="text-[var(--text-tertiary)]" />
-                        <span>
-                          {project.deadline 
-                            ? new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-                            : 'No deadline'
-                          }
-                        </span>
-                      </div>
-
-                      {/* Right: Leader */}
-                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                        <span className="text-[var(--text-tertiary)] font-medium">Lead:</span>
-                        <GAvatar size="xs" name={project.leader.name} src={project.leader.avatarUrl} />
-                        <span className="font-medium text-[var(--text-primary)] max-w-[80px] truncate" title={project.leader.name}>
-                          {project.leader.name.split(' ')[0]}
-                        </span>
-                      </div>
-                    </div>
-
-                  </GCard>
-                ))}
-              </div>
-            )}
+            <button onClick={() => setCreateOpen(true)} className="btn btn--primary">
+              <Plus size={16} /> New Project
+            </button>
           </div>
-        </main>
-      </div>
+
+          {/* Tabs */}
+          <div className="tab-bar">
+            <button
+              className={`tab-btn ${activeTab === 'ACTIVE' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('ACTIVE')}
+            >
+              Active
+            </button>
+            <button
+              className={`tab-btn ${activeTab === 'COMPLETED' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('COMPLETED')}
+            >
+              Completed
+            </button>
+            <button
+              className={`tab-btn ${activeTab === 'ARCHIVED' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('ARCHIVED')}
+            >
+              Archived
+            </button>
+          </div>
+
+          {/* List grid */}
+          {projectsLoading ? (
+            <ProjectCardSkeleton count={6} />
+          ) : projectsError ? (
+            <div className="p-4 bg-red-950/20 text-red-400 border border-red-900/50 rounded-lg text-sm flex items-center gap-2">
+              <ShieldAlert size={16} />
+              <span>Failed to load projects. Please try again.</span>
+            </div>
+          ) : !projects || projects.length === 0 ? (
+            <GEmptyState
+              icon={FolderOpen}
+              title={activeTab === 'ACTIVE' ? "No active projects" : activeTab === 'COMPLETED' ? "No completed projects" : "No archived projects"}
+              description={activeTab === 'ACTIVE' ? "Create a new project to get started." : activeTab === 'COMPLETED' ? "Completed projects will appear here." : "Archived projects will appear here."}
+              action={
+                activeTab === 'ACTIVE' && (
+                  <button onClick={() => setCreateOpen(true)} className="btn btn--primary mt-2">
+                    <Plus size={16} /> New Project
+                  </button>
+                )
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {projects.map((project) => (
+                <GCard
+                  key={project.id}
+                  hover={true}
+                  onClick={() => navigate(`/ceo/projects/${project.id}`)}
+                  className="flex flex-col h-[200px] justify-between cursor-pointer"
+                >
+                  {/* Top: Title & Badge */}
+                  <div className="flex items-start justify-between gap-4">
+                    <h3 
+                      className="font-semibold text-[15px] text-[var(--text-primary)] line-clamp-1"
+                      style={{ fontFamily: 'var(--font-sans)', fontWeight: 600 }}
+                    >
+                      {project.title}
+                    </h3>
+                    <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
+                      {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
+                    </GBadge>
+                  </div>
+
+                  {/* Middle: Progress */}
+                  <div className="my-2">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[11px] text-[var(--text-secondary)] font-medium">Progress</span>
+                      <span className="font-mono text-[11px] text-[var(--text-tertiary)]">
+                        {Math.round(project.progress)}% complete
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-[var(--accent)] rounded-full transition-all duration-300"
+                        style={{ width: `${Math.min(100, Math.max(0, project.progress))}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Team Members Strip */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-[var(--text-secondary)] font-medium">Team:</span>
+                    <div className="flex items-center">
+                      {project.members.slice(0, 4).map((member, idx) => (
+                        <div 
+                          key={member.id} 
+                          style={{ marginLeft: idx > 0 ? '-8px' : '0px', zIndex: 10 - idx }}
+                          title={`${member.user.name} (${member.user.role})`}
+                        >
+                          <GAvatar 
+                            size="xs" 
+                            name={member.user.name} 
+                            src={member.user.avatarUrl} 
+                            className="border border-[var(--bg-surface)]" 
+                          />
+                        </div>
+                      ))}
+                      {project.members.length > 4 && (
+                        <span className="text-[11px] text-[var(--text-tertiary)] font-medium ml-2">
+                          +{project.members.length - 4} more
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Bottom Row */}
+                  <div className="flex items-center justify-between border-t border-[var(--border)] pt-2.5 mt-2">
+                    {/* Left: Deadline */}
+                    <div className="flex items-center gap-1 text-[var(--text-secondary)] font-mono text-[11px]">
+                      <Calendar size={12} className="text-[var(--text-tertiary)]" />
+                      <span>
+                        {project.deadline 
+                          ? new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                          : 'No deadline'
+                        }
+                      </span>
+                    </div>
+
+                    {/* Right: Leader */}
+                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                      <span className="text-[var(--text-tertiary)] font-medium">Lead:</span>
+                      <GAvatar size="xs" name={project.leader.name} src={project.leader.avatarUrl} />
+                      <span className="font-medium text-[var(--text-primary)] max-w-[80px] truncate" title={project.leader.name}>
+                        {project.leader.name.split(' ')[0]}
+                      </span>
+                    </div>
+                  </div>
+
+                </GCard>
+              ))}
+            </div>
+          )}
+        </div>
+      </PageShell>
 
       {/* Creation Modal */}
       <GModal
@@ -620,6 +615,6 @@ export default function CeoProjects() {
 
         </form>
       </GModal>
-    </div>
+    </>
   );
 }

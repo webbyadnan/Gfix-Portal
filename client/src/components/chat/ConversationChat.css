@@ -340,10 +340,8 @@
 .wc__msgs::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.22); }
 
 /* ── Skeleton loader ───────────────────────────────────────── */
-@keyframes wc-shimmer {
-  0%   { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
-}
+/* `wc-shimmer` removed — it animated background-position (full repaint per
+   frame). The skeletons below now use the shared gfx-shimmer transform sweep. */
 .wc__skeleton-wrap {
   flex: 1;
   display: flex;
@@ -362,20 +360,31 @@
   align-self: flex-end;
   flex-direction: row-reverse;
 }
+/* Transform-swept rather than background-position-swept — see styles/motion.css. */
+.wc__skel-av,
+.wc__skel-bubble {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--bg-surface-2);
+}
+.wc__skel-av::after,
+.wc__skel-bubble::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent 0%, var(--bg-surface-3) 50%, transparent 100%);
+  animation: gfx-shimmer 1.4s infinite linear;
+}
 .wc__skel-av {
   width: 32px; height: 32px;
   border-radius: 50%;
-  background: linear-gradient(90deg, var(--bg-surface-2) 25%, var(--bg-surface-3) 50%, var(--bg-surface-2) 75%);
-  background-size: 800px 100%;
-  animation: wc-shimmer 1.4s infinite linear;
   flex-shrink: 0;
 }
 .wc__skel-bubble {
   height: 40px;
   border-radius: 14px;
-  background: linear-gradient(90deg, var(--bg-surface-2) 25%, var(--bg-surface-3) 50%, var(--bg-surface-2) 75%);
-  background-size: 800px 100%;
-  animation: wc-shimmer 1.4s infinite linear;
 }
 .wc__skel-row--self .wc__skel-bubble { border-radius: 14px 4px 14px 14px; }
 
@@ -411,6 +420,12 @@
   align-self: flex-start;          /* ← key fix: received msgs hug left */
   margin-bottom: 6px;              /* gap between bubbles */
   animation: wc-pop 0.16s cubic-bezier(0.18,0.89,0.32,1.08) both;
+  /* Skip rendering work for messages scrolled out of view. The message list is
+     unbounded, so this is the single biggest scroll-smoothness win in the app.
+     contain-intrinsic-size is required, not optional: without a placeholder
+     size the scrollbar jumps as off-screen rows collapse to zero height. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
 }
 .wc-row--self {
   align-self: flex-end;            /* sent msgs hug right */
@@ -891,7 +906,8 @@
   display: flex; align-items: center; justify-content: center;
   animation: wc-fade 0.15s ease;
 }
-@keyframes wc-fade { from { opacity: 0; } to { opacity: 1; } }
+/* (second identical `wc-fade` declaration removed — it was declared twice in
+   this same file; the one above at the lightbox rule is the survivor.) */
 
 .wc-dialog {
   background: var(--bg-surface);

@@ -5,8 +5,6 @@ import {
   ArrowLeft, CheckCircle2, Clock, Calendar,
   AlertCircle, Paperclip, Send, Loader2, Link2, Trash2,
 } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { useToast } from '../../components/ui/Toast';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { getApiErrorMessage } from '../../lib/apiError';
@@ -17,6 +15,7 @@ import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
+import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -38,23 +37,17 @@ function formatDate(iso: string | null | undefined): string {
 
 function NotFound() {
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Task Not Found" />
-        <main className="page-area">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, padding: 32 }}>
-            <div style={{ textAlign: 'center', maxWidth: 360 }}>
-              <AlertCircle size={40} style={{ color: 'var(--text-tertiary)', margin: '0 auto 12px' }} />
-              <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>Task not found</h2>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
-                This task doesn't exist or you don't have access.
-              </p>
-            </div>
-          </div>
-        </main>
+    <PageShell title="Task Not Found">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, padding: 32 }}>
+        <div style={{ textAlign: 'center', maxWidth: 360 }}>
+          <AlertCircle size={40} style={{ color: 'var(--text-tertiary)', margin: '0 auto 12px' }} />
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>Task not found</h2>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
+            This task doesn't exist or you don't have access.
+          </p>
+        </div>
       </div>
-    </div>
+    </PageShell>
   );
 }
 
@@ -191,15 +184,9 @@ export default function ProjectTaskDetailPage() {
 
   if (isLoading || !task) {
     return (
-      <div className="app-shell">
-        <Sidebar />
-        <div className="main-content">
-          <Topbar title="Project Task" />
-          <main className="page-area">
-            <TaskDetailSkeleton />
-          </main>
-        </div>
-      </div>
+      <PageShell title="Project Task">
+        <TaskDetailSkeleton />
+      </PageShell>
     );
   }
 
@@ -211,226 +198,220 @@ export default function ProjectTaskDetailPage() {
   const isPendingApproval = task.status === 'PENDING_APPROVAL';
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Project Task" />
-        <main className="page-area">
-          {showRejectDialog && (
-            <RejectDialog
-              onConfirm={(r) => rejectMutation.mutate(r)}
-              onCancel={() => setShowRejectDialog(false)}
-              isPending={rejectMutation.isPending}
-            />
-          )}
+    <PageShell title="Project Task">
+      {showRejectDialog && (
+        <RejectDialog
+          onConfirm={(r) => rejectMutation.mutate(r)}
+          onCancel={() => setShowRejectDialog(false)}
+          isPending={rejectMutation.isPending}
+        />
+      )}
 
-          <div className="task-detail">
-            <Link to={`/${roleBase}/projects/${projectId}`} className="task-detail__back">
-              <ArrowLeft size={14} /> Back to Project
-            </Link>
+      <div className="task-detail">
+        <Link to={`/${roleBase}/projects/${projectId}`} className="task-detail__back">
+          <ArrowLeft size={14} /> Back to Project
+        </Link>
 
-            {/* Main task card */}
-            <div className="task-card">
-              <div className="task-card__head">
-                <h1 className="task-card__title">{task.title}</h1>
-                <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                  <GStatusBadge status={task.status} />
-                  <GPriorityBadge priority={task.priority} />
-                </div>
-              </div>
-
-              <div className="task-card__body">
-                {task.description ? (
-                  <p className="task-card__desc">{task.description}</p>
-                ) : (
-                  <p className="task-card__desc task-card__desc--empty">No description provided.</p>
-                )}
-
-                <div className="task-card__divider" />
-
-                <div className="task-card__meta-grid">
-                  <div>
-                    <div className="task-meta-item__label"><Clock size={11} /> Due date</div>
-                    <div className="task-meta-item__value">{formatDate(task.dueDate)}</div>
-                  </div>
-                  <div>
-                    <div className="task-meta-item__label">Priority</div>
-                    <div><GPriorityBadge priority={task.priority} /></div>
-                  </div>
-                  <div>
-                    <div className="task-meta-item__label"><Calendar size={11} /> Created</div>
-                    <div className="task-meta-item__value">{formatDate(task.createdAt)}</div>
-                  </div>
-                  <div>
-                    <div className="task-meta-item__label">Assignee</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
-                      <span className="task-meta-item__value">{task.assignee.name}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="task-card__divider" />
-
-                {isDone ? (
-                  <div className="task-banner task-banner--success">
-                    <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
-                    <div>
-                      <div className="task-banner__title">Task Completed</div>
-                      <div className="task-banner__sub">Finished on {formatDate(task.updatedAt)}</div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="task-stepper">
-                    {isPendingApproval && (
-                      <div className="task-banner task-banner--warning" style={{ marginBottom: 20 }}>
-                        <div className="task-banner__icon"><Clock size={22} /></div>
-                        <div>
-                          <div className="task-banner__title">Pending Approval</div>
-                          <div className="task-banner__sub">
-                            {isLeader
-                              ? 'This task requires your approval.'
-                              : 'Submitted for review. Please wait.'}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="task-stepper__track">
-                      <div className="task-stepper__line" />
-                      {STEPS.map((s, i) => {
-                        const curIdx = STEPS.indexOf(task.status as typeof STEPS[number]);
-                        const isAct = i === curIdx;
-                        const isPast = i < curIdx;
-                        return (
-                          <div key={s} className="task-stepper__step">
-                            <div className={`task-stepper__dot${isPast ? ' task-stepper__dot--past' : isAct ? ' task-stepper__dot--active' : ''}`}>
-                              {isPast ? <CheckCircle2 size={14} /> : i + 1}
-                            </div>
-                            <span className={`task-stepper__label${isAct ? ' task-stepper__label--active' : ''}`}>
-                              {STATUS_LABEL[s]}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {isAssignee && nextAction && (
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                        <button
-                          className="tasks-btn tasks-btn--primary"
-                          style={{ minWidth: 240, justifyContent: 'center' }}
-                          onClick={() => {
-                            if (nextAction.next === 'PENDING_APPROVAL' && (!task.attachments || task.attachments.length === 0)) {
-                              toast.info('Please attach a file before submitting for approval.');
-                              return;
-                            }
-                            statusMutation.mutate(nextAction.next);
-                          }}
-                          disabled={statusMutation.isPending}
-                        >
-                          {statusMutation.isPending ? 'Updating…' : nextAction.label}
-                        </button>
-                      </div>
-                    )}
-
-                    {isPendingApproval && isLeader && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <button
-                            onClick={() => approveMutation.mutate()}
-                            disabled={approveMutation.isPending}
-                            className="tasks-btn tasks-btn--primary"
-                            style={{ flex: 1, justifyContent: 'center' }}
-                          >
-                            {approveMutation.isPending ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={13} />}
-                            Approve
-                          </button>
-                          <button
-                            onClick={() => setShowRejectDialog(true)}
-                            disabled={rejectMutation.isPending}
-                            className="tasks-btn tasks-btn--danger"
-                            style={{ flex: 1, justifyContent: 'center' }}
-                          >
-                            Request Changes
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Attachments */}
-            <div className="task-panel">
-              <div className="task-panel__head">Attachments</div>
-              <div className="task-panel__body">
-                {task.attachments && task.attachments.length > 0 ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}
-                  </div>
-                ) : (
-                  <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
-                )}
-
-                <input type="file" style={{ display: 'none' }} id="project-task-file-upload" onChange={handleFileUpload} />
-                <button
-                  className="tasks-btn tasks-btn--ghost"
-                  style={{ width: 'auto' }}
-                  disabled={uploading}
-                  onClick={() => document.getElementById('project-task-file-upload')?.click()}
-                >
-                  {uploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
-                  Upload file
-                </button>
-
-                <div className="attach-input-row">
-                  <input
-                    type="text"
-                    placeholder="File name"
-                    value={driveLinkName}
-                    onChange={(e) => setDriveLinkName(e.target.value)}
-                    className="attach-text-input attach-text-input--name"
-                  />
-                  <input
-                    type="url"
-                    placeholder="Google Drive link"
-                    value={driveLinkUrl}
-                    onChange={(e) => setDriveLinkUrl(e.target.value)}
-                    className="attach-text-input attach-text-input--url"
-                  />
-                  <button
-                    className="tasks-btn tasks-btn--ghost"
-                    style={{ width: 'auto' }}
-                    onClick={handleAddDriveLink}
-                    disabled={!driveLinkName.trim() || !driveLinkUrl.trim()}
-                  >
-                    Add link
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Comments */}
-            <div className="task-panel">
-              <div className="task-panel__head">Comments</div>
-              <div className="task-panel__body">
-                <CommentThread
-                  comments={task.comments ?? []}
-                  currentUserId={currentUserId}
-                  isSubmitting={commentMutation.isPending}
-                  onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
-                  onToggleReaction={async (commentId, emoji) => {
-                    await projectTasksApi.toggleReaction(taskId!, commentId, emoji);
-                    invalidate();
-                  }}
-                />
-              </div>
+        {/* Main task card */}
+        <div className="task-card">
+          <div className="task-card__head">
+            <h1 className="task-card__title">{task.title}</h1>
+            <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+              <GStatusBadge status={task.status} />
+              <GPriorityBadge priority={task.priority} />
             </div>
           </div>
-        </main>
+
+          <div className="task-card__body">
+            {task.description ? (
+              <p className="task-card__desc">{task.description}</p>
+            ) : (
+              <p className="task-card__desc task-card__desc--empty">No description provided.</p>
+            )}
+
+            <div className="task-card__divider" />
+
+            <div className="task-card__meta-grid">
+              <div>
+                <div className="task-meta-item__label"><Clock size={11} /> Due date</div>
+                <div className="task-meta-item__value">{formatDate(task.dueDate)}</div>
+              </div>
+              <div>
+                <div className="task-meta-item__label">Priority</div>
+                <div><GPriorityBadge priority={task.priority} /></div>
+              </div>
+              <div>
+                <div className="task-meta-item__label"><Calendar size={11} /> Created</div>
+                <div className="task-meta-item__value">{formatDate(task.createdAt)}</div>
+              </div>
+              <div>
+                <div className="task-meta-item__label">Assignee</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
+                  <span className="task-meta-item__value">{task.assignee.name}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="task-card__divider" />
+
+            {isDone ? (
+              <div className="task-banner task-banner--success">
+                <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
+                <div>
+                  <div className="task-banner__title">Task Completed</div>
+                  <div className="task-banner__sub">Finished on {formatDate(task.updatedAt)}</div>
+                </div>
+              </div>
+            ) : (
+              <div className="task-stepper">
+                {isPendingApproval && (
+                  <div className="task-banner task-banner--warning" style={{ marginBottom: 20 }}>
+                    <div className="task-banner__icon"><Clock size={22} /></div>
+                    <div>
+                      <div className="task-banner__title">Pending Approval</div>
+                      <div className="task-banner__sub">
+                        {isLeader
+                          ? 'This task requires your approval.'
+                          : 'Submitted for review. Please wait.'}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="task-stepper__track">
+                  <div className="task-stepper__line" />
+                  {STEPS.map((s, i) => {
+                    const curIdx = STEPS.indexOf(task.status as typeof STEPS[number]);
+                    const isAct = i === curIdx;
+                    const isPast = i < curIdx;
+                    return (
+                      <div key={s} className="task-stepper__step">
+                        <div className={`task-stepper__dot${isPast ? ' task-stepper__dot--past' : isAct ? ' task-stepper__dot--active' : ''}`}>
+                          {isPast ? <CheckCircle2 size={14} /> : i + 1}
+                        </div>
+                        <span className={`task-stepper__label${isAct ? ' task-stepper__label--active' : ''}`}>
+                          {STATUS_LABEL[s]}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {isAssignee && nextAction && (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                    <button
+                      className="tasks-btn tasks-btn--primary"
+                      style={{ minWidth: 240, justifyContent: 'center' }}
+                      onClick={() => {
+                        if (nextAction.next === 'PENDING_APPROVAL' && (!task.attachments || task.attachments.length === 0)) {
+                          toast.info('Please attach a file before submitting for approval.');
+                          return;
+                        }
+                        statusMutation.mutate(nextAction.next);
+                      }}
+                      disabled={statusMutation.isPending}
+                    >
+                      {statusMutation.isPending ? 'Updating…' : nextAction.label}
+                    </button>
+                  </div>
+                )}
+
+                {isPendingApproval && isLeader && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        onClick={() => approveMutation.mutate()}
+                        disabled={approveMutation.isPending}
+                        className="tasks-btn tasks-btn--primary"
+                        style={{ flex: 1, justifyContent: 'center' }}
+                      >
+                        {approveMutation.isPending ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                        Approve
+                      </button>
+                      <button
+                        onClick={() => setShowRejectDialog(true)}
+                        disabled={rejectMutation.isPending}
+                        className="tasks-btn tasks-btn--danger"
+                        style={{ flex: 1, justifyContent: 'center' }}
+                      >
+                        Request Changes
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Attachments */}
+        <div className="task-panel">
+          <div className="task-panel__head">Attachments</div>
+          <div className="task-panel__body">
+            {task.attachments && task.attachments.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}
+              </div>
+            ) : (
+              <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
+            )}
+
+            <input type="file" style={{ display: 'none' }} id="project-task-file-upload" onChange={handleFileUpload} />
+            <button
+              className="tasks-btn tasks-btn--ghost"
+              style={{ width: 'auto' }}
+              disabled={uploading}
+              onClick={() => document.getElementById('project-task-file-upload')?.click()}
+            >
+              {uploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
+              Upload file
+            </button>
+
+            <div className="attach-input-row">
+              <input
+                type="text"
+                placeholder="File name"
+                value={driveLinkName}
+                onChange={(e) => setDriveLinkName(e.target.value)}
+                className="attach-text-input attach-text-input--name"
+              />
+              <input
+                type="url"
+                placeholder="Google Drive link"
+                value={driveLinkUrl}
+                onChange={(e) => setDriveLinkUrl(e.target.value)}
+                className="attach-text-input attach-text-input--url"
+              />
+              <button
+                className="tasks-btn tasks-btn--ghost"
+                style={{ width: 'auto' }}
+                onClick={handleAddDriveLink}
+                disabled={!driveLinkName.trim() || !driveLinkUrl.trim()}
+              >
+                Add link
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Comments */}
+        <div className="task-panel">
+          <div className="task-panel__head">Comments</div>
+          <div className="task-panel__body">
+            <CommentThread
+              comments={task.comments ?? []}
+              currentUserId={currentUserId}
+              isSubmitting={commentMutation.isPending}
+              onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
+              onToggleReaction={async (commentId, emoji) => {
+                await projectTasksApi.toggleReaction(taskId!, commentId, emoji);
+                invalidate();
+              }}
+            />
+          </div>
+        </div>
       </div>
-    </div>
+    </PageShell>
   );
 }

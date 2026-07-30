@@ -95,14 +95,22 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface);
 }
+/* Transform-swept rather than background-position-swept — see styles/motion.css.
+   The `ai-shimmer` keyframe that lived here was a duplicate of an identical one
+   in aiAssistant.css; both now use the shared gfx-shimmer. */
 .ai-field-skeleton__bar {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   height: 14px;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--bg-surface-2), var(--bg-surface-3), var(--bg-surface-2));
-  background-size: 200% 100%;
-  animation: ai-shimmer 1.2s ease-in-out infinite;
+  background: var(--bg-surface-2);
 }
-@keyframes ai-shimmer {
-  0%   { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+.ai-field-skeleton__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent 0%, var(--bg-surface-3) 50%, transparent 100%);
+  animation: gfx-shimmer 1.2s ease-in-out infinite;
 }
