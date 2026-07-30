@@ -41,6 +41,7 @@ import {
   revokeOM,
   getMaintenanceStatus,
   setMaintenanceStatus,
+  deleteProject,
 } from '../controllers/ceo.controller';
 
 const router = Router();
@@ -140,6 +141,7 @@ router.delete('/projects/:id/members/:userId', execAuth, removeProjectMember);
 router.patch('/projects/:id/leader', execAuth, changeProjectLeader);
 router.post('/projects/:id/tasks', execAuth, createProjectTask);
 router.patch('/projects/:id/tasks/:taskId', execAuth, updateProjectTask);
+router.delete('/projects/:id', execAuth, deleteProject);
 
 // ─── Operations Manager (CEO-only) ──────────────────────────────────────────
 const ceoOnly = requireRole(['CEO']);

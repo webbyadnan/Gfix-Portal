@@ -50,6 +50,7 @@ export default function CeoProjectDetail() {
   const [changeLeaderOpen, setChangeLeaderOpen] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
   const [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; name: string } | null>(null);
 
   // Drawer (slide-over) state
@@ -138,6 +139,17 @@ export default function CeoProjectDetail() {
       setConfirmArchiveOpen(false);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to archive project.');
+    }
+  };
+
+  // Delete Project
+  const handleDeleteProject = async () => {
+    try {
+      await ceoProjectsApi.deleteProject(projectId);
+      toast.success('Project deleted successfully.');
+      navigate('/ceo/projects');
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to delete project.');
     }
   };
 
@@ -341,33 +353,42 @@ export default function CeoProjectDetail() {
                         </p>
                       </div>
 
-                      {/* Controls (edit/archive/complete) - active mode only */}
-                      {!isArchived && (
                         <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            onClick={() => setConfirmCompleteOpen(true)}
-                            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[var(--bg-surface-3)] hover:bg-[#22c55e]/15 text-[var(--text-secondary)] hover:text-[#22c55e] border border-[var(--border)] hover:border-[#22c55e]/30 rounded-md text-xs font-medium transition-all"
-                            title="Mark Project as Complete"
-                          >
-                            <CheckCircle size={14} className="text-[#22c55e]" />
-                            <span>Mark Complete</span>
-                          </button>
+                          {/* Controls (edit/archive/complete) - active mode only */}
+                          {!isArchived && (
+                            <>
+                              <button
+                                onClick={() => setConfirmCompleteOpen(true)}
+                                className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[var(--bg-surface-3)] hover:bg-[#22c55e]/15 text-[var(--text-secondary)] hover:text-[#22c55e] border border-[var(--border)] hover:border-[#22c55e]/30 rounded-md text-xs font-medium transition-all"
+                                title="Mark Project as Complete"
+                              >
+                                <CheckCircle size={14} className="text-[#22c55e]" />
+                                <span>Mark Complete</span>
+                              </button>
+                              <button 
+                                onClick={handleOpenEdit} 
+                                className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-3)]/60 rounded-md transition-all"
+                                title="Edit Project"
+                              >
+                                <Edit3 size={15} />
+                              </button>
+                              <button 
+                                onClick={() => setConfirmArchiveOpen(true)}
+                                className="p-1.5 text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 rounded-md transition-all"
+                                title="Archive Project"
+                              >
+                                <Archive size={15} />
+                              </button>
+                            </>
+                          )}
                           <button 
-                            onClick={handleOpenEdit} 
-                            className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-3)]/60 rounded-md transition-all"
-                            title="Edit Project"
-                          >
-                            <Edit3 size={15} />
-                          </button>
-                          <button 
-                            onClick={() => setConfirmArchiveOpen(true)}
+                            onClick={() => setConfirmDeleteOpen(true)}
                             className="p-1.5 text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 rounded-md transition-all"
-                            title="Archive Project"
+                            title="Delete Project Completely"
                           >
-                            <Archive size={15} />
+                            <Trash2 size={15} />
                           </button>
                         </div>
-                      )}
                     </div>
 
                     {/* Progress Bar (Height 10px, Accent Color Fill) */}
@@ -971,6 +992,37 @@ export default function CeoProjectDetail() {
               className="btn btn--primary h-9 px-4 !bg-[#22c55e] hover:!bg-[#16a34a] !border-none text-white font-semibold"
             >
               Confirm Complete
+            </button>
+          </div>
+        </div>
+      </GModal>
+
+      {/* Modal: Confirm Delete */}
+      <GModal
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        title="Delete Project Completely"
+        maxWidth={420}
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex items-start gap-2.5 p-3 bg-red-500/10 border border-red-500/35 rounded-lg text-red-500 text-xs">
+            <ShieldAlert className="shrink-0 mt-0.5" size={16} />
+            <p className="text-[var(--text-primary)]">
+              Are you sure you want to completely delete <strong>{project?.title}</strong>? This will permanently remove all tasks, team members, phases, and chat channels associated with this project. This action cannot be undone.
+            </p>
+          </div>
+          <div className="flex justify-end gap-2 mt-2">
+            <button 
+              onClick={() => setConfirmDeleteOpen(false)}
+              className="btn btn--ghost h-9 px-4"
+            >
+              Cancel
+            </button>
+            <button 
+              onClick={handleDeleteProject}
+              className="btn btn--danger h-9 px-4"
+            >
+              Confirm Delete
             </button>
           </div>
         </div>

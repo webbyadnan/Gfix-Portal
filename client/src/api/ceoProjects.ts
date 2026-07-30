@@ -160,4 +160,8 @@ export const ceoProjectsApi = {
     const { data } = await apiClient.patch<ProjectTask>(`/api/ceo/projects/${id}/tasks/${taskId}`, payload);
     return data;
   },
+
+  deleteProject: async (id: string): Promise<void> => {
+    await apiClient.delete(`/api/ceo/projects/${id}`);
+  },
 };
