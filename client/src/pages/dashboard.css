@@ -11,28 +11,19 @@
 }
 
 /* ── Greeting block ───────────────────────────────────── */
+/* Restraint: no gradient wash, no radial glow. The greeting is the FIRST thing
+   after login — it should feel confident, not decorated. A hairline border and
+   the surface tint from being --bg-surface (vs --bg-base outside) is enough. */
 .dash-greeting {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
-  padding: 20px 24px;
-  background: linear-gradient(135deg,
-    color-mix(in srgb, var(--accent) 14%, var(--bg-surface)) 0%,
-    var(--bg-surface) 100%);
-  border: 1px solid var(--border);
+  gap: 16px;
+  padding: 24px 28px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  position: relative;
-  overflow: hidden;
-}
-.dash-greeting::before {
-  content: '';
-  position: absolute;
-  top: -80px; right: -60px;
-  width: 240px; height: 240px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--accent-muted), transparent 70%);
-  pointer-events: none;
+  box-shadow: var(--shadow-xs);
 }
 .dash-greeting__left {
   display: flex;
@@ -40,13 +31,15 @@
   gap: 4px;
 }
 .dash-greeting__title {
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--text-primary);
   font-family: var(--font-sans);
   margin: 0;
 }
 .dash-greeting__sub {
+  margin-top: 4px;
   font-size: 13px;
   color: var(--text-secondary);
   font-family: var(--font-sans);
@@ -99,33 +92,29 @@
 
 .stat-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   position: relative;
   overflow: hidden;
-  transition: border-color 200ms, box-shadow 200ms, transform 200ms;
-  min-height: 118px;
+  /* Transitions only on paint properties. Transform on hover is out — it looks
+     jumpy on a grid of cards and doesn't add information. */
+  transition: border-color var(--dur-fast) var(--ease-out),
+              background var(--dur-fast) var(--ease-out);
+  min-height: 108px;
 }
 .stat-card:hover {
-  border-color: var(--border-bright);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
+  border-color: var(--border);
+  background: var(--bg-surface);
 }
-.stat-card:active { transform: translateY(0); }
+/* The old glow was filter: blur(48px) — a paint offender on every hover frame.
+   Kept the class as a no-op so the JSX doesn't need to change; the div is now
+   inert. */
 .stat-card__glow {
-  position: absolute;
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  filter: blur(48px);
-  top: -30px;
-  right: -30px;
-  pointer-events: none;
-  opacity: 0.9;
+  display: none;
 }
 .stat-card__header {
   display: flex;
@@ -136,36 +125,36 @@
 }
 .stat-card__label {
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  /* Sentence-case, not shouty small-caps. The number is the hero here. */
+  text-transform: none;
+  color: var(--text-secondary);
   font-family: var(--font-sans);
 }
 .stat-card__icon {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-md);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
 }
 .stat-card__value {
-  font-size: 34px;
-  font-weight: 800;
+  font-size: 30px;
+  font-weight: 600;
   color: var(--text-primary);
   font-family: var(--font-sans);
   line-height: 1;
   letter-spacing: -0.02em;
-  position: relative;
-  z-index: 1;
+  /* Tabular figures — makes rows of stat cards line up their decimals and
+     digit widths, which is the giveaway that a data card is designed vs just
+     styled. */
+  font-variant-numeric: tabular-nums;
 }
 .stat-card__meta {
   font-size: 12px;
-  color: var(--text-secondary);
-  position: relative;
-  z-index: 1;
+  color: var(--text-tertiary);
   line-height: 1.4;
 }
 
@@ -185,35 +174,34 @@
   gap: 12px;
 }
 .dash-section__title {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: -0.005em;
   color: var(--text-primary);
   font-family: var(--font-sans);
   margin: 0;
 }
 
-/* ── Panel card (surface-2 fill) ──────────────────────── */
+/* ── Panel card ──────────────────────────────────────── */
 .dash-panel {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   overflow: hidden;
-  transition: border-color 200ms, box-shadow 200ms;
-}
-.dash-panel:hover {
-  border-color: var(--border-bright);
+  /* Hover border-color change on panels was aggressive — the panel is a
+     container, not an actionable element. Removed. */
 }
 .dash-panel__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px 12px;
-  border-bottom: 1px solid var(--border);
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .dash-panel__head-label {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-tertiary);
   font-family: var(--font-sans);
@@ -234,20 +222,20 @@
   align-items: flex-start;
   gap: 12px;
   padding: 12px 14px;
-  background: var(--bg-surface-2);
-  border: 1px solid var(--border-subtle);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   cursor: pointer;
   text-align: left;
   width: 100%;
-  transition: background 150ms, border-color 150ms, transform 150ms;
+  transition: background var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out);
   font-family: var(--font-sans);
   position: relative;
 }
 .dash-task-row:hover {
-  background: var(--bg-surface-3);
-  border-color: var(--border-bright);
-  transform: translateY(-1px);
+  background: var(--bg-surface-2);
+  border-color: var(--border-subtle);
 }
 .dash-task-row--overdue {
   border-left: 3px solid var(--danger);
