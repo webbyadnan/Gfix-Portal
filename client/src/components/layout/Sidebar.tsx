@@ -330,15 +330,26 @@ export default function Sidebar() {
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const count = badgeCount(item);
+                  // NavLink accepts a function for `className` to receive
+                  // `isActive`, but this NavLink is wrapped in Radix's
+                  // TooltipPrimitive.Trigger via MaybeTooltip / GTooltip. Slot
+                  // (asChild) passes the function straight to the DOM, where
+                  // the class attribute gets set to the function's stringified
+                  // source ("({ isActive }) => `sidebar__link...`"). Every CSS
+                  // rule targeting .sidebar__link has therefore been
+                  // silently no-op'ing on the actual rendered elements.
+                  // Fix: compute isActive here with useLocation so className
+                  // is a plain string — Slot forwards strings unchanged.
+                  const isActive =
+                    location.pathname === item.to ||
+                    location.pathname.startsWith(item.to + '/');
                   return (
                     <MaybeTooltip key={item.to} label={item.label} collapsed={isCollapsed}>
                       <NavLink
                         to={item.to}
                         onMouseEnter={() => prefetchPath(item.to)}
                         onFocus={() => prefetchPath(item.to)}
-                        className={({ isActive }) =>
-                          `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
-                        }
+                        className={`sidebar__link${isActive ? ' sidebar__link--active' : ''}`}
                       >
                         <span className="sidebar__icon">
                           <Icon size={18} strokeWidth={1.5} />
