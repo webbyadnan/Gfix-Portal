@@ -341,11 +341,18 @@ input, textarea, select { font-family: inherit; }
   flex: 1;
   overflow-y: auto;
   padding: 28px 32px;
-  /* Scopes reflow during the sidebar collapse transition. Without this, every
-     frame of that width animation re-layouts the entire page subtree, which is
-     thousands of nodes on the task and chat screens. `layout` only — not
-     `paint` — since dropdowns and popovers must still overflow this box. */
-  contain: layout;
+  /* DO NOT add `contain: layout` (or `paint`) here.
+   *
+   * It was added to scope reflow during the sidebar-collapse transition, but
+   * layout/paint containment makes the element a containing block for
+   * ABSOLUTELY AND FIXED positioned descendants. Every `position: fixed`
+   * overlay rendered inside a page — image lightbox, floating bulk-action bar,
+   * modals — then resolves against this box instead of the viewport.
+   *
+   * Measured: with containment the lightbox opened 56px down; scrolled 800px
+   * it landed at top: -744px, i.e. entirely off screen. Cheap sidebar
+   * animation is not worth breaking every overlay in the app.
+   */
 }
 
 /* Page header pattern */

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FileText, ExternalLink, Download, X, Trash2 } from 'lucide-react';
 import { GAvatar } from '../ui/GAvatar';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -121,7 +122,17 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
         </div>
       </div>
 
-      {/* Full-screen image preview (Bug 9) */}
+      {/* Full-screen image preview.
+       *
+       * Portalled to <body> deliberately. `position: fixed` resolves against
+       * the nearest ancestor that establishes a containing block, and MANY
+       * things do that: `transform` (which Framer Motion sets on every
+       * animating element — the dashboard and task list both wrap content in
+       * animated motion.div now), `filter`, `perspective`, `will-change`, and
+       * `contain: layout|paint`. Any one of them silently drags a full-screen
+       * overlay out of the viewport. Rendering into <body> removes the whole
+       * class of bug rather than playing whack-a-mole with ancestors. */}
+      {createPortal(
       <AnimatePresence>
         {imagePreview && previewOpen && (
           <motion.div
@@ -206,7 +217,9 @@ export function AttachmentItem({ att, onDelete }: { att: Attachment; onDelete?: 
             )}
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body,
+      )}
     </>
   );
 }
