@@ -6,9 +6,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px;
+  padding: 0 20px;
+  /* Sits ON the page background rather than announcing itself as a separate
+     surface. The hairline is enough separation; a filled bar behind the topbar
+     is what makes the chrome feel bureaucratic. */
   background: var(--bg-base);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
   gap: 16px;
   position: sticky;
@@ -40,9 +43,9 @@
   opacity: 0.6;
 }
 .topbar__title {
-  font-size: 24px;
-  font-weight: 650;
-  letter-spacing: -0.021em;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -50,20 +53,9 @@
   font-family: var(--font-sans);
   margin: 0;
 }
-/* Gradient accent bar before every page title — gives the header a designed,
-   branded feel consistently across all 50+ pages. Kept as an inline-block
-   pseudo-element (not flex) so long titles still truncate with an ellipsis. */
-.topbar__title::before {
-  content: '';
-  display: inline-block;
-  vertical-align: -0.12em;
-  width: 3px;
-  height: 0.92em;
-  margin-right: 11px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--accent), var(--accent-hover));
-  box-shadow: 0 0 0 3px var(--accent-muted);
-}
+/* The old title had a chunky gradient accent bar with a glow ring, which read
+   as decorative rather than intentional. Restraint here is the whole point of
+   the Linear/Vercel direction — the page title stands on its own. */
 
 /* ── Center: search ────────────────────────────────────── */
 .topbar__search {

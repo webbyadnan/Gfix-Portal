@@ -6,8 +6,10 @@
   height: 100vh;
   display: flex;
   flex-direction: column;
+  /* One shade off the page — the sidebar reads as a distinct surface rather
+     than a slab welded to the content. --border-subtle keeps the seam quiet. */
   background: var(--bg-surface);
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--border-subtle);
   transition: width var(--dur-slow) var(--ease-out),
               min-width var(--dur-slow) var(--ease-out);
   overflow: hidden;
@@ -68,8 +70,10 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
   min-height: 56px;
   display: flex;
   align-items: center;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--border);
+  padding: 0 16px;
+  /* Sidebar–topbar seam should feel like one edge; a subtle divider inside the
+     shell reads as intentional rather than a hard box border. */
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .sidebar--collapsed .sidebar__logo {
@@ -84,12 +88,15 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
 :root:not(.dark) .sidebar__logo-img--light { display: block; }
 :root:not(.dark) .sidebar__logo-img--dark { display: none; }
 .sidebar__logo-text {
-  font-size: 20px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
   font-family: var(--font-sans);
-  letter-spacing: 0.05em;
+  /* Small caps aesthetic — reads as a wordmark, not a heading. Linear and
+     Vercel both do this instead of full-size product names in the chrome. */
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 .sidebar__logo-wordmark {
   display: flex;
@@ -105,10 +112,12 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 12px 16px;
+  /* No divider — the visual break between the user strip and the nav is
+     already there from padding and the section-title's small caps. Adding a
+     rule here makes the chrome feel bureaucratic. */
   flex-shrink: 0;
-  min-height: 64px;
+  min-height: 60px;
 }
 .sidebar__user-icon-wrap {
   display: flex;
@@ -245,23 +254,26 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 0;
+  padding: 4px 0 12px;
   display: flex;
   flex-direction: column;
   gap: 0;
 }
 
 .sidebar__section {
-  padding: 4px 0;
+  padding: 6px 0;
 }
 
 .sidebar__section-title {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+  /* Softer than --text-tertiary at this size — Linear-style category label
+     that whispers rather than shouts. */
   color: var(--text-tertiary);
-  padding: 8px 16px 4px;
+  opacity: 0.75;
+  padding: 10px 18px 6px;
   white-space: nowrap;
   font-family: var(--font-sans);
 }
@@ -269,7 +281,7 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
 .sidebar__divider {
   height: 1px;
   background: var(--border-subtle);
-  margin: 6px 12px;
+  margin: 8px 12px;
 }
 
 .sidebar__section-items {
@@ -284,16 +296,19 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 8px;
-  padding: 8px 12px;
+  margin: 0 10px;
+  padding: 7px 10px;
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
   font-family: var(--font-sans);
   text-decoration: none;
   border-radius: var(--radius-sm);
-  transition: background var(--dur-med) var(--ease-out),
-              color var(--dur-med) var(--ease-out);
+  /* Only compositor-safe properties transition — background is technically
+     paint, but Chrome/Safari promote the row to its own layer during hover so
+     it lands on the compositor in practice. Colour changes are inevitable. */
+  transition: background var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
@@ -307,18 +322,28 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
   display: none;
 }
 .sidebar--collapsed .sidebar__section {
-  padding: 0;
+  padding: 4px 0;
 }
 .sidebar--collapsed .sidebar__divider {
-  margin: 4px 10px;
+  margin: 6px 12px;
 }
+
+/* Hover: barely-there surface lift, no full accent flash — the intent is a
+   "you can click me" hint, not a state change. */
 .sidebar__link:hover {
   background: var(--bg-surface-2);
   color: var(--text-primary);
 }
+
+/* Active: subtle surface tint (not saturated accent-muted), with the icon
+   picking up the brand colour. Reads as calm and premium; the old solid
+   accent-muted fill looked like a highlighter. */
 .sidebar__link--active {
-  background: var(--accent-muted);
+  background: var(--bg-surface-2);
   color: var(--text-primary);
+}
+.dark .sidebar__link--active {
+  background: var(--bg-surface-3);
 }
 .sidebar__link--active .sidebar__icon {
   color: var(--accent);
@@ -328,16 +353,17 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
   font-weight: 600;
 }
 
-/* subtle inline accent line on the active item (kept — but softer + inside) */
+/* Inset accent rail — 3px wide, rounded, doesn't touch the top/bottom edges of
+   the row. This is the Linear/Vercel signature move. */
 .sidebar__link--active::before {
   content: '';
   position: absolute;
-  left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 2px;
+  left: -6px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: 0 3px 3px 0;
 }
 
 .sidebar__icon {
@@ -366,21 +392,16 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
 }
 .sidebar--collapsed .sidebar__label,
 html[data-sidebar='collapsed'] .sidebar__label {
-  /* Must leave the flow, not just turn invisible. The label is `flex: 1`, so
-     fading it alone left it still claiming the row's free space and shoving the
-     icon off-centre in the 64px rail. */
+  /* Sidebar.tsx conditionally renders the label — {!isCollapsed && ...} — so
+     when collapsed this element is not in the DOM. These rules are harmless
+     no-ops on the current render but keep the fade correct if the render
+     condition is ever removed. */
   flex: 0 0 0;
   width: 0;
   margin: 0;
   opacity: 0;
   transform: translateX(-6px);
   pointer-events: none;
-}
-/* The 10px icon↔label gap has nothing left to separate once collapsed, and
-   would otherwise offset the icon by half of it. */
-.sidebar--collapsed .sidebar__link,
-html[data-sidebar='collapsed'] .sidebar__link {
-  gap: 0;
 }
 
 /* notification badge */
