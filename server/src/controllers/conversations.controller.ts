@@ -152,6 +152,22 @@ export async function createOrGetConversation(req: AuthRequest, res: Response): 
       where: { type: 'dm', participants: { hasEvery: [userId, participantId] } },
     });
     if (existing) {
+      // Deliberately re-opening a conversation un-hides it.
+      //
+      // `deleteForMe` only adds the user to `deletedBy`; the row survives so the
+      // other participant keeps their history. But the conversation list filters
+      // on `NOT deletedBy has userId`, so without this the client would receive
+      // a valid conversation here, navigate to it, and then have it vanish from
+      // the list on the next refetch — leaving activeConv undefined and the
+      // header rendering "Unknown" and "offline" instead of the contact.
+      if (existing.deletedBy?.includes(userId)) {
+        const restored = await prisma.conversation.update({
+          where: { id: existing.id },
+          data: { deletedBy: { set: existing.deletedBy.filter((id) => id !== userId) } },
+        });
+        res.json(await enrichConversation(restored, userId));
+        return;
+      }
       res.json(await enrichConversation(existing, userId));
       return;
     }
