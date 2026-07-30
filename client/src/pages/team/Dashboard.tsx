@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckSquare, Trophy, Clock, ArrowRight, Sparkles, Users } from 'lucide-react';
+import { CheckSquare, Trophy, Clock, ArrowRight, Sparkles, Users, Calendar, AlertCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
+import PageShell from '../../components/layout/PageShell';
 import { useAuth } from '../../hooks/useAuth';
 import { tasksApi } from '../../api/tasks';
 import { teamProjectsApi } from '../../api/teamProjects';
@@ -10,11 +12,8 @@ import type { Task } from '../../types';
 import { isTaskOverdue } from '../../lib/overdue';
 import ActivityFeed from '../../components/shared/ActivityFeed';
 import { GEmptyState } from '../../components/ui/GEmptyState';
-import { TaskRowSkeleton, Skeleton } from '../../components/ui/Skeleton';
-import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { LiveClock } from '../../components/shared/LiveClock';
-import PageShell from '../../components/layout/PageShell';
-import '../dashboard.css';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -40,53 +39,116 @@ function isOverdue(task: Task): boolean {
   return isTaskOverdue(task.dueDate, task.status);
 }
 
-// ── Task row ─────────────────────────────────────────────────────────────────
+// ── Animation Variants ───────────────────────────────────────────────────────
 
-function TaskRow({ task, onClick }: { task: Task; onClick: () => void }) {
-  const overdue = isOverdue(task);
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    }
+  }
+};
+
+const itemVariants: any = {
+  hidden: { opacity: 0, y: 15 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: 'spring', stiffness: 300, damping: 24 }
+  }
+};
+
+// ── Components ───────────────────────────────────────────────────────────────
+
+function StatCard({ 
+  label, value, meta, icon: Icon, color, bgVariant 
+}: { 
+  label: string; value: string | number; meta?: string; icon: any; color: string; bgVariant: string 
+}) {
   return (
-    <button
-      id={`task-row-${task.id}`}
-      className={`dash-task-row${overdue ? ' dash-task-row--overdue' : ''}`}
-      onClick={onClick}
+    <motion.div 
+      variants={itemVariants}
+      whileHover={{ y: -4, transition: { duration: 0.2 } }}
+      className="relative overflow-hidden p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] hover:border-[var(--border-bright)] shadow-sm hover:shadow-md transition-all group cursor-default flex flex-col gap-3"
     >
-      <span className="dash-task-row__title">{task.title}</span>
-      <span className="dash-task-row__meta">
-        {task.priority && <GPriorityBadge priority={task.priority} />}
-        <GStatusBadge status={overdue ? 'OVERDUE' : task.status} />
-        <span className={`dash-task-row__due${overdue ? ' dash-task-row__due--overdue' : ''}`}>
-          <Clock size={11} style={{ display: 'inline', marginRight: 3 }} />
-          {formatDueDate(task.dueDate)}
-        </span>
-      </span>
-    </button>
+      <div className={`absolute -right-6 -top-6 w-24 h-24 rounded-full blur-2xl opacity-20 group-hover:opacity-40 transition-opacity ${bgVariant}`} />
+      
+      <div className="flex items-start justify-between">
+        <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">{label}</span>
+        <div className={`p-2 rounded-xl bg-[var(--bg-surface-2)] shadow-inner border border-[var(--border-subtle)] group-hover:scale-110 transition-transform`}>
+          <Icon size={18} style={{ color }} />
+        </div>
+      </div>
+      
+      <div className="flex flex-col gap-1">
+        <span className="text-3xl font-black text-[var(--text-primary)] tracking-tight">{value}</span>
+        {meta && <span className="text-[11px] font-medium text-[var(--text-tertiary)]">{meta}</span>}
+      </div>
+    </motion.div>
   );
 }
 
-// ── Stat card ─────────────────────────────────────────────────────────────────
+function TaskRow({ task, onClick }: { task: Task; onClick: () => void }) {
+  const overdue = isOverdue(task);
+  
+  const getPriorityColor = (p: number) => {
+    switch (p) {
+      case 4:
+      case 3: return 'text-red-400 bg-red-500/10 border-red-500/30';
+      case 2: return 'text-amber-400 bg-amber-500/10 border-amber-500/30';
+      default: return 'text-blue-400 bg-blue-500/10 border-blue-500/30';
+    }
+  };
 
-interface StatCardProps {
-  label: string;
-  value: string | number;
-  meta?: string;
-  icon: React.ElementType;
-  color: string;
-  glowColor: string;
-}
+  const getPriorityText = (p: number) => {
+    switch (p) {
+      case 4: return 'URGENT';
+      case 3: return 'HIGH';
+      case 2: return 'MEDIUM';
+      default: return 'LOW';
+    }
+  };
 
-function StatCard({ label, value, meta, icon: Icon, color, glowColor }: StatCardProps) {
   return (
-    <div className="stat-card">
-      <div className="stat-card__glow" style={{ background: glowColor }} />
-      <div className="stat-card__header">
-        <span className="stat-card__label">{label}</span>
-        <div className="stat-card__icon" style={{ background: glowColor }}>
-          <Icon size={16} color={color} />
+    <motion.div
+      variants={itemVariants}
+      onClick={onClick}
+      className={`group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition-all cursor-pointer ${
+        overdue 
+          ? 'bg-red-500/5 border-red-500/20 hover:border-red-500/40 hover:bg-red-500/10' 
+          : 'bg-[var(--bg-surface-2)] border-[var(--border)] hover:border-[var(--accent)] hover:shadow-sm'
+      }`}
+    >
+      <div className="flex items-start sm:items-center gap-3">
+        <div className={`mt-0.5 sm:mt-0 p-1.5 rounded-md shrink-0 ${overdue ? 'bg-red-500/20 text-red-500' : 'bg-[var(--bg-surface-3)] text-[var(--text-secondary)] group-hover:text-[var(--accent)] group-hover:bg-[var(--accent)]/10 transition-colors'}`}>
+          {overdue ? <AlertCircle size={16} /> : <CheckSquare size={16} />}
+        </div>
+        <div className="flex flex-col">
+          <span className={`text-sm font-semibold line-clamp-1 ${overdue ? 'text-red-400' : 'text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors'}`}>
+            {task.title}
+          </span>
+          <div className="flex items-center gap-2 mt-1">
+            {task.priority !== undefined && task.priority !== null && (
+              <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getPriorityColor(task.priority)}`}>
+                {getPriorityText(task.priority)}
+              </span>
+            )}
+            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-medium border ${overdue ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-[var(--text-secondary)] bg-[var(--bg-surface-3)] border-[var(--border)]'}`}>
+              {task.status.replace('_', ' ')}
+            </span>
+          </div>
         </div>
       </div>
-      <div className="stat-card__value" style={{ color }}>{value}</div>
-      {meta && <div className="stat-card__meta">{meta}</div>}
-    </div>
+      
+      <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+        <span className={`flex items-center gap-1.5 text-[11px] font-mono font-medium px-2 py-1 rounded-md ${overdue ? 'text-red-400 bg-red-500/10' : 'text-[var(--text-tertiary)] bg-[var(--bg-surface)]'}`}>
+          <Clock size={12} />
+          {formatDueDate(task.dueDate)}
+        </span>
+      </div>
+    </motion.div>
   );
 }
 
@@ -117,173 +179,224 @@ export default function TeamDashboard() {
     queryFn: departmentsApi.getMyDepartment,
   });
 
-  const top3Projects = projects.slice(0, 3);
-
+  const topProjects = projects.slice(0, 4);
   const overdueCount = tasks.filter(isOverdue).length;
 
   return (
-    <PageShell title="Dashboard">
-      <div className="dash">
-        {/* Greeting */}
-        <div className="dash-greeting">
-          <div>
-            <h1 className="dash-greeting__title">
-              Good {getTimeOfDay()}, {user?.name}
-            </h1>
-            <p className="dash-greeting__sub">Here's your summary for today.</p>
-          </div>
-          <LiveClock />
-        </div>
+    <PageShell title="Dashboard" mainClassName="overflow-x-hidden">
+          <motion.div 
+            className="flex flex-col gap-6 w-full max-w-7xl mx-auto pb-8"
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+          >
+            
+            {/* 1. Hero Greeting */}
+            <motion.div 
+              variants={itemVariants}
+              className="relative overflow-hidden rounded-3xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-sm p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6"
+            >
+              {/* Decorative Background Elements */}
+              <div className="absolute -left-32 -top-32 w-96 h-96 bg-gradient-to-br from-[var(--accent)]/10 to-transparent rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute -right-32 -bottom-32 w-96 h-96 bg-gradient-to-tl from-purple-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
+              
+              <div className="relative z-10 flex flex-col gap-1.5">
+                <span className="text-[13px] font-bold text-[var(--text-tertiary)] uppercase tracking-widest">
+                  Overview
+                </span>
+                <h1 className="text-3xl sm:text-4xl font-black text-[var(--text-primary)] tracking-tight">
+                  Good {getTimeOfDay()}, <span className="text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent)] to-purple-400">{user?.name?.split(' ')[0]}</span>
+                </h1>
+                <p className="text-sm text-[var(--text-secondary)] mt-1 font-medium">
+                  Here is what is happening with your projects and tasks today.
+                </p>
+              </div>
 
-        {/* Stats */}
-        <div className="dash-stats">
-          <StatCard
-            label="Tasks Due Today"
-            value={tasksLoading ? '—' : tasks.length}
-            meta={overdueCount > 0 ? `${overdueCount} overdue` : 'All on track'}
-            icon={CheckSquare}
-            color={overdueCount > 0 ? 'var(--danger)' : 'var(--success)'}
-            glowColor={overdueCount > 0 ? 'var(--danger-muted)' : 'var(--success-muted)'}
-          />
-          <StatCard
-            label="Points This Week"
-            value={pointsSummary?.weeklyPoints ?? '—'}
-            meta={
-              pointsSummary
-                ? pointsSummary.tasksCompleted > 0
-                  ? `from ${pointsSummary.tasksCompleted} completed task${pointsSummary.tasksCompleted === 1 ? '' : 's'}`
-                  : 'no tasks completed yet'
-                : 'loading…'
-            }
-            icon={Sparkles}
-            color="var(--accent)"
-            glowColor="var(--accent-muted)"
-          />
-          <StatCard
-            label="Active Projects"
-            value={projectsLoading ? '—' : projects.length}
-            meta={projects.length === 0 ? 'none assigned' : 'you are a member of'}
-            icon={Trophy}
-            color="var(--warning)"
-            glowColor="var(--warning-muted)"
-          />
-          {deptInfo && deptInfo.departmentId && (
-            <StatCard
-              label="Department Members"
-              value={deptInfo.memberCount}
-              meta={deptInfo.departmentName ?? 'your department'}
-              icon={Users}
-              color="var(--accent)"
-              glowColor="var(--accent-muted)"
-            />
-          )}
-        </div>
-
-        {/* My Projects widget */}
-        <div className="dash-section" style={{ marginTop: 8 }}>
-          <h2 className="dash-section__title">My Projects</h2>
-          <div className="dash-panel" style={{ padding: 18 }}>
-            {projectsLoading ? (
-              <div className="skeleton-project-grid" style={{ gap: 14 }}>
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="skeleton-card" style={{ minHeight: 120 }}>
-                    <Skeleton width="60%" height={14} />
-                    <Skeleton width="100%" height={6} className="skeleton--rounded" />
-                    <Skeleton width="40%" height={10} />
+              <div className="relative z-10 shrink-0">
+                <div className="px-5 py-3 rounded-2xl bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] shadow-inner flex flex-col items-center justify-center gap-1 backdrop-blur-sm">
+                  <div className="text-[var(--text-primary)] font-mono font-bold text-lg tracking-tight">
+                    <LiveClock />
                   </div>
-                ))}
+                  <span className="text-[10px] text-[var(--text-tertiary)] uppercase font-semibold tracking-wider">
+                    {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                  </span>
+                </div>
               </div>
-            ) : top3Projects.length === 0 ? (
-              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic', padding: '10px 0' }}>
-                You are not assigned to any active projects.
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
-                {top3Projects.map((project) => (
-                  <div key={project.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: 14 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-                      <span style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {project.title}
-                      </span>
-                      <span style={{ fontSize: 11, color: 'var(--text-secondary)' }} className="font-mono">
-                        {Math.round(project.progress)}%
-                      </span>
-                    </div>
-                    <div className="dash-progress-bar">
-                      <div 
-                        className="dash-progress-bar__fill" 
-                        style={{ width: `${Math.min(100, Math.max(0, project.progress))}%`, backgroundColor: 'var(--accent)' }}
+            </motion.div>
+
+            {/* 2. Stat Cards Grid (Bento style) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              <StatCard
+                label="Due Today"
+                value={tasksLoading ? '—' : tasks.length}
+                meta={overdueCount > 0 ? `${overdueCount} overdue tasks` : 'All tasks on track'}
+                icon={CheckSquare}
+                color={overdueCount > 0 ? '#ef4444' : '#22c55e'}
+                bgVariant={overdueCount > 0 ? 'bg-red-500' : 'bg-green-500'}
+              />
+              <StatCard
+                label="Weekly Points"
+                value={pointsSummary?.weeklyPoints ?? '—'}
+                meta={pointsSummary && pointsSummary.tasksCompleted > 0 ? `From ${pointsSummary.tasksCompleted} completed tasks` : 'Keep it up!'}
+                icon={Sparkles}
+                color="#8b5cf6"
+                bgVariant="bg-purple-500"
+              />
+              <StatCard
+                label="Active Projects"
+                value={projectsLoading ? '—' : projects.length}
+                meta={projects.length === 0 ? 'No active assignments' : 'Currently contributing to'}
+                icon={Trophy}
+                color="#eab308"
+                bgVariant="bg-yellow-500"
+              />
+              <StatCard
+                label="Department"
+                value={deptInfo?.memberCount ?? '—'}
+                meta={deptInfo?.departmentName ?? 'Your team'}
+                icon={Users}
+                color="#3b82f6"
+                bgVariant="bg-blue-500"
+              />
+            </div>
+
+            {/* 3. Main Dashboard Body */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              
+              {/* Left Column: Tasks (Takes 2/3 space on large screens) */}
+              <motion.div variants={itemVariants} className="lg:col-span-2 flex flex-col gap-4">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-[15px] font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <CheckSquare size={18} className="text-[var(--accent)]" /> 
+                    My Tasks Today
+                  </h2>
+                  <button 
+                    onClick={() => navigate('/team/tasks')}
+                    className="text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)] uppercase tracking-wider transition-colors flex items-center gap-1"
+                  >
+                    View All <ArrowRight size={12} />
+                  </button>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  {tasksLoading ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                      <div key={i} className="p-4 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)]">
+                        <Skeleton width="60%" height={16} className="mb-2" />
+                        <Skeleton width="30%" height={12} />
+                      </div>
+                    ))
+                  ) : tasks.length === 0 ? (
+                    <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-8">
+                      <GEmptyState
+                        icon={Sparkles}
+                        title="You're all caught up!"
+                        description="There are no tasks due today. Enjoy your day!"
                       />
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                      {project.deadline ? (
-                        <span style={{ fontSize: 10, color: 'var(--text-tertiary)' }} className="font-mono">
-                          Due: {new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </span>
-                      ) : (
-                        <span style={{ fontSize: 10, color: 'var(--text-tertiary)' }}>No deadline</span>
-                      )}
-                      <button 
-                        onClick={() => navigate(`/team/projects/${project.id}`)}
-                        style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
-                        className="hover:underline"
-                      >
-                        Open Details
-                      </button>
-                    </div>
+                  ) : (
+                    tasks.map((task) => (
+                      <TaskRow
+                        key={task.id}
+                        task={task}
+                        onClick={() => navigate(`/team/tasks/${task.id}`)}
+                      />
+                    ))
+                  )}
+                </div>
+              </motion.div>
+
+              {/* Right Column: Projects & Activity */}
+              <div className="flex flex-col gap-6">
+                
+                {/* Active Projects Mini-Board */}
+                <motion.div variants={itemVariants} className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-[15px] font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Trophy size={18} className="text-yellow-500" /> 
+                      Active Projects
+                    </h2>
+                    <button 
+                      onClick={() => navigate('/team/projects')}
+                      className="text-[11px] font-bold text-[var(--text-secondary)] hover:text-yellow-500 uppercase tracking-wider transition-colors"
+                    >
+                      View All
+                    </button>
                   </div>
-                ))}
+
+                  <div className="flex flex-col gap-3">
+                    {projectsLoading ? (
+                       Array.from({ length: 2 }).map((_, i) => (
+                        <div key={i} className="p-4 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)]">
+                          <Skeleton width="80%" height={16} className="mb-3" />
+                          <Skeleton width="100%" height={8} className="rounded-full" />
+                        </div>
+                      ))
+                    ) : topProjects.length === 0 ? (
+                      <div className="p-6 text-center border border-dashed border-[var(--border-bright)] rounded-2xl bg-[var(--bg-surface-2)]/50">
+                        <p className="text-[11px] text-[var(--text-tertiary)] italic">No active projects right now.</p>
+                      </div>
+                    ) : (
+                      topProjects.map((project) => (
+                        <div 
+                          key={project.id} 
+                          onClick={() => navigate(`/team/projects/${project.id}`)}
+                          className="group relative p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border)] hover:border-[var(--accent)] hover:shadow-md cursor-pointer transition-all overflow-hidden flex flex-col gap-3"
+                        >
+                          {/* Subtle hover gradient */}
+                          <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)]/0 to-[var(--accent)]/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                          
+                          <div className="relative z-10 flex items-start justify-between gap-2">
+                            <span className="text-[13px] font-bold text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors leading-tight line-clamp-2">
+                              {project.title}
+                            </span>
+                            <span className="text-[11px] font-black text-[var(--text-tertiary)] group-hover:text-[var(--accent)] transition-colors shrink-0">
+                              {Math.round(project.progress)}%
+                            </span>
+                          </div>
+                          
+                          <div className="relative z-10 w-full h-1.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
+                            <motion.div 
+                              initial={{ width: 0 }}
+                              animate={{ width: `${Math.min(100, Math.max(0, project.progress))}%` }}
+                              transition={{ duration: 1, ease: 'easeOut' }}
+                              className="h-full bg-gradient-to-r from-[var(--accent)] to-purple-500 rounded-full"
+                            />
+                          </div>
+
+                          <div className="relative z-10 flex items-center justify-between text-[10px] font-medium text-[var(--text-tertiary)]">
+                            {project.deadline ? (
+                              <span className="flex items-center gap-1"><Calendar size={11} /> {new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+                            ) : (
+                              <span>No deadline</span>
+                            )}
+                            <span className="uppercase font-bold tracking-wider opacity-0 group-hover:opacity-100 transition-opacity text-[var(--accent)]">
+                              Open <ArrowRight size={10} className="inline ml-0.5 -mt-0.5" />
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </motion.div>
+
+                {/* Activity Feed Widget */}
+                <motion.div variants={itemVariants} className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-[15px] font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Clock size={18} className="text-blue-500" /> 
+                      Recent Activity
+                    </h2>
+                  </div>
+                  <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 shadow-sm">
+                    <ActivityFeed limit={4} />
+                  </div>
+                </motion.div>
+
               </div>
-            )}
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, marginTop: 12 }}>
-              <button 
-                onClick={() => navigate('/team/projects')}
-                style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--accent)', fontWeight: 600, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
-                className="hover:underline"
-              >
-                View all <ArrowRight size={12} style={{ display: 'inline' }} />
-              </button>
             </div>
-          </div>
-        </div>
 
-        {/* Main body */}
-        <div className="dash-body">
-          {/* Left: tasks */}
-          <div className="dash-section">
-            <h2 className="dash-section__title">My Tasks Today</h2>
-
-            {tasksLoading && (
-              <TaskRowSkeleton rows={4} />
-            )}
-
-            {!tasksLoading && tasks.length === 0 && (
-              <div className="dash-panel">
-                <GEmptyState
-                  icon={Trophy}
-                  title="All caught up!"
-                  description="No tasks due today. Great work!"
-                />
-              </div>
-            )}
-
-            {!tasksLoading && tasks.length > 0 && (
-              <div className="dash-task-list">
-                {tasks.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    onClick={() => navigate(`/team/tasks/${task.id}`)}
-                  />
-                ))}
-              </div>
-            )}
-
-            <ActivityFeed limit={5} />
-          </div>
-
-        </div>
-      </div>
+          </motion.div>
     </PageShell>
   );
 }

@@ -1443,6 +1443,46 @@ export async function updateProject(req: AuthRequest, res: Response): Promise<vo
 }
 
 // PATCH /api/ceo/projects/:id/status
+export async function deleteProject(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const id = req.params.id as string;
+
+    const project = await prisma.project.findUnique({
+      where: { id }
+    });
+
+    if (!project) {
+      res.status(404).json({ error: 'Project not found' });
+      return;
+    }
+
+    // Optionally delete chat channel if there is one
+    if (project.chatChannelId) {
+      await prisma.chatChannel.delete({
+        where: { id: project.chatChannelId }
+      });
+    }
+
+    // Delete project itself, prisma cascade takes care of members, tasks, phases
+    await prisma.project.delete({
+      where: { id }
+    });
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.PROJECT_DELETED,
+      targetType: 'PROJECT',
+      targetId: id,
+      summary: `Deleted project "${project.title}"`
+    });
+
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[ceo/deleteProject]', err);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+}
+
 export async function updateProjectStatus(req: AuthRequest, res: Response): Promise<void> {
   try {
     const actorId = req.userId!;

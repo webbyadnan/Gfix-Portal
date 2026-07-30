@@ -29,6 +29,12 @@ interface PageShellProps {
    * loop, but a stable reference skips the comparison entirely.
    */
   mainStyle?: React.CSSProperties;
+  /**
+   * Extra classes for the scroll container, appended to `page-area`. Used by
+   * pages that need their own overflow or padding behaviour (e.g. Tailwind
+   * `overflow-x-hidden pb-32`) without replacing the base class.
+   */
+  mainClassName?: string;
   children: React.ReactNode;
 }
 
@@ -45,15 +51,15 @@ interface PageShellProps {
  * mounted outside the layout still renders correctly rather than losing its
  * chrome entirely.
  */
-export default function PageShell({ title, parent, mainStyle, children }: PageShellProps) {
+export default function PageShell({ title, parent, mainStyle, mainClassName, children }: PageShellProps) {
   const ctx = useContext(PageMetaContext);
 
   // Layout effect, not a passive one: the title must be in place before the
   // browser paints, or every navigation shows one frame of the previous
   // page's title.
   useLayoutEffect(() => {
-    ctx?.setMeta({ title, parent, mainStyle });
-  }, [ctx, title, parent, mainStyle]);
+    ctx?.setMeta({ title, parent, mainStyle, mainClassName });
+  }, [ctx, title, parent, mainStyle, mainClassName]);
 
   if (ctx) return <>{children}</>;
 
@@ -62,7 +68,7 @@ export default function PageShell({ title, parent, mainStyle, children }: PageSh
       <Sidebar />
       <div className="main-content">
         <Topbar title={title} parent={parent} />
-        <main className="page-area" style={mainStyle}>
+        <main className={mainClassName ? `page-area ${mainClassName}` : 'page-area'} style={mainStyle}>
           {children}
         </main>
       </div>

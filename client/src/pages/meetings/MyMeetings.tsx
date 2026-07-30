@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
-import { Calendar, Clock, Video } from 'lucide-react';
+import { Calendar, Clock, Video, Info } from 'lucide-react';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { GModal } from '../../components/ui/GModal';
 import { MeetingDescription } from '../../components/meetings/MeetingDescription';
 import PageShell from '../../components/layout/PageShell';
 
@@ -63,7 +64,7 @@ function groupFor(scheduledAt: string, now: Date): GroupKey {
 }
 
 // ── Card ─────────────────────────────────────────────────────────────────────
-function MeetingCard({ meeting, live }: { meeting: Meeting; live: boolean }) {
+function MeetingCard({ meeting, live, onDetails }: { meeting: Meeting; live: boolean; onDetails: () => void }) {
   const dateObj = new Date(meeting.scheduledAt);
   const dateStr = dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric' });
   const timeStr = dateObj.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -96,15 +97,23 @@ function MeetingCard({ meeting, live }: { meeting: Meeting; live: boolean }) {
         </div>
       </div>
 
-      <div className="card-footer mt-6 pt-4 border-t border-border">
+      <div className="card-footer mt-6 pt-4 border-t border-border flex gap-3">
+        <button
+          type="button"
+          onClick={onDetails}
+          className="btn btn-secondary flex-1 flex items-center justify-center gap-2 py-2"
+        >
+          <Info size={16} />
+          Details
+        </button>
         <a
           href={meeting.meetUrl}
           target="_blank"
           rel="noreferrer"
-          className="btn btn-primary w-full flex items-center justify-center gap-2"
+          className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-2"
         >
-          <Video size={18} />
-          Join Google Meet
+          <Video size={16} />
+          Join
         </a>
       </div>
     </div>
@@ -113,6 +122,7 @@ function MeetingCard({ meeting, live }: { meeting: Meeting; live: boolean }) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function MyMeetings() {
+  const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const { data: meetings, isLoading, isError } = useQuery<Meeting[]>({
     queryKey: ['my-meetings'],
     queryFn: () => apiClient.get('/api/meetings').then(res => res.data),
@@ -183,6 +193,7 @@ export default function MyMeetings() {
                       key={meeting.id}
                       meeting={meeting}
                       live={group.key === 'happeningNow'}
+                      onDetails={() => setSelectedMeeting(meeting)}
                     />
                   ))}
                 </div>
@@ -191,6 +202,75 @@ export default function MyMeetings() {
           </div>
         )}
       </div>
+
+      {/* Details modal — ported from the parallel redesign on origin. */}
+      <GModal
+        open={!!selectedMeeting}
+        onClose={() => setSelectedMeeting(null)}
+        title="Meeting Details"
+      >
+        {selectedMeeting && (
+          <div className="flex flex-col gap-4 text-sm">
+            <div>
+              <h4 className="font-semibold text-text-primary mb-1">Title</h4>
+              <p className="text-text-secondary">{selectedMeeting.title}</p>
+            </div>
+
+            {selectedMeeting.description && (
+              <div>
+                <h4 className="font-semibold text-text-primary mb-1">Description</h4>
+                <p className="text-text-secondary whitespace-pre-wrap">{selectedMeeting.description}</p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <h4 className="font-semibold text-text-primary mb-1">Date</h4>
+                <div className="flex items-center gap-2 text-text-secondary">
+                  <Calendar size={16} className="text-accent" />
+                  <span>
+                    {new Date(selectedMeeting.scheduledAt).toLocaleDateString(undefined, {
+                      weekday: 'short', month: 'long', day: 'numeric',
+                    })}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold text-text-primary mb-1">Time</h4>
+                <div className="flex items-center gap-2 text-text-secondary">
+                  <Clock size={16} className="text-accent" />
+                  <span>
+                    {new Date(selectedMeeting.scheduledAt).toLocaleTimeString(undefined, {
+                      hour: '2-digit', minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-text-primary mb-1">Scheduled By</h4>
+              <div className="flex items-center gap-2 text-text-secondary">
+                <GAvatar src={selectedMeeting.createdBy.avatarUrl} name={selectedMeeting.createdBy.name} size="sm" />
+                <span>{selectedMeeting.createdBy.name}</span>
+              </div>
+            </div>
+
+            <div className="mt-4 pt-4 border-t border-border flex justify-end">
+              <a
+                href={selectedMeeting.meetUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-primary flex items-center justify-center gap-2"
+              >
+                <Video size={18} />
+                Join Google Meet
+              </a>
+            </div>
+          </div>
+        )}
+      </GModal>
     </PageShell>
   );
 }

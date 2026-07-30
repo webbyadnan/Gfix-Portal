@@ -7,6 +7,8 @@ export interface PageMeta {
   title: string;
   parent?: string;
   mainStyle?: React.CSSProperties;
+  /** Appended to `page-area` on the scroll container. */
+  mainClassName?: string;
 }
 
 interface PageMetaContextValue {
@@ -77,6 +79,7 @@ export default function AppLayout() {
         setMeta((prev) =>
           prev.title === next.title &&
           prev.parent === next.parent &&
+          prev.mainClassName === next.mainClassName &&
           shallowEqualStyle(prev.mainStyle, next.mainStyle)
             ? prev
             : next,
@@ -91,7 +94,11 @@ export default function AppLayout() {
         <Sidebar />
         <div className="main-content">
           <Topbar title={meta.title} parent={meta.parent} />
-          <main className="page-area" ref={scrollRef} style={meta.mainStyle}>
+          <main
+            className={meta.mainClassName ? `page-area ${meta.mainClassName}` : 'page-area'}
+            ref={scrollRef}
+            style={meta.mainStyle}
+          >
             {/* Scoped inside the shell so a lazy page chunk loading no longer
                 blanks the entire window — the chrome stays put. */}
             <Suspense fallback={<PageFallback />}>
