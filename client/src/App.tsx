@@ -9,6 +9,7 @@ import { RealtimeProvider } from './hooks/RealtimeProvider';
 import { ChatProvider } from './context/SocketContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { SidebarProvider } from './context/SidebarContext';
+import AppLayout from './components/layout/AppLayout';
 import CommandPalette from './components/layout/CommandPalette';
 import { InstallPromptPopup } from './components/pwa/InstallApp';
 import type { Role } from './types';
@@ -222,16 +223,21 @@ export default function App() {
                   <CommandPalette />
                   <InstallPromptPopup />
                   <Routes>
-              {/* Public */}
+              {/* Public — no app chrome */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/accept-invite/:token" element={<AcceptInvitePage />} />
               <Route path="/forgot-password" element={<Suspense fallback={<PageLoader />}><ForgotPasswordPage /></Suspense>} />
               <Route path="/reset-password" element={<Suspense fallback={<PageLoader />}><ResetPasswordPage /></Suspense>} />
 
-              {/* Role redirect from root */}
+              {/* Pure redirects, kept outside the layout so they don't paint a
+                  frame of empty chrome on the way through. */}
               <Route path="/" element={<RequireAuth><RoleRedirect /></RequireAuth>} />
-
               <Route path="/ceo" element={<Navigate to="/ceo/dashboard" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+
+              {/* Everything below renders inside the persistent shell: Sidebar
+                  and Topbar mount once and survive navigation. */}
+              <Route element={<AppLayout />}>
               <Route path="/ceo/dashboard" element={
                 <RequireAuth roles={['CEO', 'MD']}><CeoDashboard /></RequireAuth>
               } />
@@ -430,9 +436,7 @@ export default function App() {
               <Route path="/om/tasks" element={
                 <RequireOM><OmTasks /></RequireOM>
               } />
-
-              {/* Fallback */}
-              <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
                   </Routes>
                 </Suspense>
               </BrowserRouter>
