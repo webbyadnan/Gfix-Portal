@@ -313,10 +313,21 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
   overflow: hidden;
   cursor: pointer;
 }
+/* Bulletproof centring: grid + place-items handles the only child regardless
+   of any wrapper (Radix Tooltip trigger, hidden fragments, whitespace text
+   nodes) that might interfere with flex justify-content. */
 .sidebar--collapsed .sidebar__link {
+  display: grid;
+  grid-auto-flow: column;
+  place-items: center;
   justify-content: center;
   margin: 2px 8px;
   padding: 10px 0;
+  gap: 0;
+}
+.sidebar--collapsed .sidebar__link > * {
+  grid-column: 1;
+  grid-row: 1;
 }
 .sidebar--collapsed .sidebar__link--active::before {
   display: none;
