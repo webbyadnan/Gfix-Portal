@@ -4,9 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bell, ClipboardList, Megaphone, Star, MessageCircle, CheckCircle2, ChevronLeft, ChevronRight, CheckCheck, Trash2 } from 'lucide-react';
 import { notificationsApi, type AppNotification, type NotificationType } from '../../api/notifications';
 import { useAuth } from '../../hooks/useAuth';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { useToast } from '../../components/ui/Toast';
+import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 import './notifications.css';
 
@@ -127,82 +126,76 @@ export default function NotificationsPage() {
   const meta = data?.meta;
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Notifications" />
-        <main className="page-area">
-          <div className="p6-page" style={{ alignItems: 'center' }}>
-            <div className="p6-header" style={{ maxWidth: 640, width: '100%' }}>
-              <div className="p6-header__left">
-                <h1>Notifications</h1>
-                <p>Stay up to date with your latest activity</p>
-              </div>
-              <div className="notif-page__header-actions">
-                {notifications.some(n => !n.readAt) && (
-                  <button className="notif-page__mark-all" onClick={() => markAllAsReadMutation.mutate()}>
-                    <CheckCheck size={14} />
-                    Mark all read
-                  </button>
-                )}
-                <button onClick={() => clearAllMutation.mutate()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--danger)', background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>
-                  Clear all
-                </button>
-              </div>
-            </div>
-
-            <div className="notif-page__list">
-              {isLoading && (
-                <div className="notif-page__empty">Loading notifications…</div>
-              )}
-              {!isLoading && notifications.length === 0 && (
-                <div className="notif-page__empty">
-                  <CheckCircle2 size={40} style={{ opacity: 0.3, marginBottom: 12 }} />
-                  <p>All caught up!</p>
-                </div>
-              )}
-              {notifications.map((n) => (
-                <button
-                  key={n.id}
-                  className={`notif-page__item${!n.readAt ? ' notif-page__item--unread' : ''}`}
-                  onClick={() => handleNotifClick(n)}
-                >
-                  <span className="notif-page__item-icon"><NotifIcon type={n.type} /></span>
-                  <span className="notif-page__item-text">
-                    <span className="notif-page__item-title">{n.title}</span>
-                    <span className="notif-page__item-body">{n.body}</span>
-                    <span className="notif-page__item-time" title={formatDate(n.createdAt)}>{relativeTime(n.createdAt)}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            {meta && meta.totalPages > 1 && (
-              <div className="notif-page__pagination">
-                <button
-                  className="notif-page__page-btn"
-                  disabled={page <= 1}
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                >
-                  <ChevronLeft size={14} />
-                  Previous
-                </button>
-                <span className="notif-page__page-info">
-                  Page {meta.page} of {meta.totalPages}
-                </span>
-                <button
-                  className="notif-page__page-btn"
-                  disabled={page >= meta.totalPages}
-                  onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))}
-                >
-                  Next
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            )}
+    <PageShell title="Notifications">
+      <div className="p6-page" style={{ alignItems: 'center' }}>
+        <div className="p6-header" style={{ maxWidth: 640, width: '100%' }}>
+          <div className="p6-header__left">
+            <h1>Notifications</h1>
+            <p>Stay up to date with your latest activity</p>
           </div>
-        </main>
+          <div className="notif-page__header-actions">
+            {notifications.some(n => !n.readAt) && (
+              <button className="notif-page__mark-all" onClick={() => markAllAsReadMutation.mutate()}>
+                <CheckCheck size={14} />
+                Mark all read
+              </button>
+            )}
+            <button onClick={() => clearAllMutation.mutate()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--danger)', background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>
+              Clear all
+            </button>
+          </div>
+        </div>
+
+        <div className="notif-page__list">
+          {isLoading && (
+            <div className="notif-page__empty">Loading notifications…</div>
+          )}
+          {!isLoading && notifications.length === 0 && (
+            <div className="notif-page__empty">
+              <CheckCircle2 size={40} style={{ opacity: 0.3, marginBottom: 12 }} />
+              <p>All caught up!</p>
+            </div>
+          )}
+          {notifications.map((n) => (
+            <button
+              key={n.id}
+              className={`notif-page__item${!n.readAt ? ' notif-page__item--unread' : ''}`}
+              onClick={() => handleNotifClick(n)}
+            >
+              <span className="notif-page__item-icon"><NotifIcon type={n.type} /></span>
+              <span className="notif-page__item-text">
+                <span className="notif-page__item-title">{n.title}</span>
+                <span className="notif-page__item-body">{n.body}</span>
+                <span className="notif-page__item-time" title={formatDate(n.createdAt)}>{relativeTime(n.createdAt)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {meta && meta.totalPages > 1 && (
+          <div className="notif-page__pagination">
+            <button
+              className="notif-page__page-btn"
+              disabled={page <= 1}
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+            >
+              <ChevronLeft size={14} />
+              Previous
+            </button>
+            <span className="notif-page__page-info">
+              Page {meta.page} of {meta.totalPages}
+            </span>
+            <button
+              className="notif-page__page-btn"
+              disabled={page >= meta.totalPages}
+              onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))}
+            >
+              Next
+              <ChevronRight size={14} />
+            </button>
+          </div>
+        )}
       </div>
-    </div>
+    </PageShell>
   );
 }

@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor, ShieldCheck, Search, X, Wrench } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { useToast } from '../../components/ui/Toast';
 import { useTheme } from '../../context/ThemeContext';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { apiClient } from '../../api/client';
 import FeatureFlagsPanel from '../../components/settings/FeatureFlagsPanel';
+import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 import '../tasks.css';
 
@@ -181,231 +180,227 @@ export default function CeoSettings() {
   };
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Settings" />
-        <main className="page-area">
-          <div className="p6-page p6-page--wide">
-            <div className="p6-header">
-              <div className="p6-header__left">
-                <h1>Settings</h1>
-                <p>Organisation-wide management and preferences</p>
-              </div>
-            </div>
-
-            <div className="settings-layout">
-              {/* Left nav */}
-              <nav className="settings-nav">
-                <button type="button"
-                  className={`settings-nav__item ${activeTab === 'org' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
-                  style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
-                  onClick={() => setActiveTab('org')}>
-                  <Building2 size={13} /> Organization
-                </button>
-                <button type="button"
-                  className={`settings-nav__item ${activeTab === 'billing' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
-                  style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
-                  onClick={() => setActiveTab('billing')}>
-                  <CreditCard size={13} /> Billing
-                </button>
-                <button type="button"
-                  className={`settings-nav__item ${activeTab === 'integrations' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
-                  style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
-                  onClick={() => setActiveTab('integrations')}>
-                  <Puzzle size={13} /> Integrations
-                </button>
-              </nav>
-
-              {/* Right content */}
-              <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden', padding: 24, flex: 1, display: 'flex', flexDirection: 'column', gap: 32 }}>
-
-                {activeTab === 'org' && (
-                  <>
-                    {/* ── Operations Manager section ─────────────────────── */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <ShieldCheck size={15} style={{ color: 'var(--accent)' }} />
-                        <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-                          Operations Manager
-                        </h3>
-                      </div>
-                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, maxWidth: 480 }}>
-                        The Operations Manager flag grants OM capabilities on top of a user's existing role. Only one OM can be active at a time.
-                      </p>
-
-                      <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
-                        {omLoading ? (
-                          <p style={{ fontSize: 13, color: 'var(--text-tertiary)', margin: 0 }}>Loading…</p>
-                        ) : currentOM ? (
-                          /* Current OM card */
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                            <GAvatar size="lg" name={currentOM.name} src={currentOM.avatarUrl} />
-                            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{currentOM.name}</span>
-                                <RoleBadge role={currentOM.role} />
-                                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)', borderRadius: 4, padding: '1px 6px' }}>OM</span>
-                              </div>
-                              <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{currentOM.email}</span>
-                            </div>
-                            <button
-                              type="button"
-                              className="tasks-btn tasks-btn--ghost"
-                              style={{ height: 30, fontSize: 12, color: 'var(--danger)', borderColor: 'var(--danger)', width: 'auto', padding: '0 14px', flexShrink: 0 }}
-                              onClick={() => setShowConfirmRevoke(true)}
-                            >
-                              Revoke OM Role
-                            </button>
-                          </div>
-                        ) : (
-                          /* No OM empty state */
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                            <div>
-                              <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', margin: '0 0 2px' }}>No Operations Manager assigned</p>
-                              <p style={{ fontSize: 11, color: 'var(--text-tertiary)', margin: 0 }}>Assign a team member to enable OM capabilities.</p>
-                            </div>
-                            <button
-                              type="button"
-                              className="tasks-btn tasks-btn--primary"
-                              style={{ height: 30, fontSize: 12, width: 'auto', padding: '0 16px', flexShrink: 0 }}
-                              onClick={() => setShowAssignModal(true)}
-                            >
-                              Assign OM Role
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* ── Maintenance Mode section ─────────────────────── */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Wrench size={15} style={{ color: 'var(--accent)' }} />
-                        <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-                          System Maintenance Mode
-                        </h3>
-                      </div>
-                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, maxWidth: 480 }}>
-                        Toggling maintenance mode will freeze all write operations for all team members during database migrations. Only CEO and MD users will bypass this block.
-                      </p>
-
-                      <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        {maintenanceLoading ? (
-                          <p style={{ fontSize: 13, color: 'var(--text-tertiary)', margin: 0 }}>Loading…</p>
-                        ) : (
-                          <>
-                            <div>
-                              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <span style={{ width: 8, height: 8, borderRadius: '50%', background: maintenanceEnabled ? 'var(--danger)' : 'var(--success)' }} />
-                                {maintenanceEnabled ? 'Maintenance Active (Locked)' : 'System Operational (Live)'}
-                              </div>
-                              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
-                                {maintenanceEnabled ? 'All non-CEO users are blocked from making changes.' : 'Normal user traffic is permitted.'}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              className={`tasks-btn ${maintenanceEnabled ? 'tasks-btn--primary' : 'tasks-btn--danger'}`}
-                              style={{ width: 'auto', padding: '0 16px', height: 32, flexShrink: 0 }}
-                              onClick={() => setShowConfirmMaintenance(true)}
-                              disabled={maintenanceMutation.isPending}
-                            >
-                              {maintenanceEnabled ? 'Stop Maintenance' : 'Start Maintenance'}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* ── Org details form ───────────────────────────────── */}
-                    <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 480 }}>
-                      <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Organization Details</h3>
-
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        Organization Name
-                        <input type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} required
-                          style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} />
-                      </label>
-
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        Primary Domain
-                        <input type="text" value={domain} onChange={(e) => setDomain(e.target.value)} required
-                          style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} />
-                      </label>
-
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        System Timezone
-                        <select value={timezone} onChange={(e) => setTimezone(e.target.value)}
-                          style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', cursor: 'pointer' }}>
-                          <option value="UTC+5 (Pakistan Standard Time)">UTC+5 (Pakistan Standard Time)</option>
-                          <option value="UTC+0 (GMT)">UTC+0 (GMT)</option>
-                          <option value="UTC-5 (EST)">UTC-5 (EST)</option>
-                        </select>
-                      </label>
-
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        Theme
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          {themeOptions.map(opt => {
-                            const Icon = opt.icon;
-                            const active = theme === opt.value;
-                            return (
-                              <button key={opt.value} type="button" onClick={() => applyTheme(opt.value)} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: active ? 'var(--accent)' : 'var(--bg-surface-2)', color: active ? '#fff' : 'var(--text-primary)', border: active ? '1px solid var(--accent)' : '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, fontWeight: active ? 600 : 500, cursor: 'pointer', transition: 'all 120ms', fontFamily: 'var(--font-sans)' }}>
-                                <Icon size={16} />{opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </label>
-
-                      <button type="submit" disabled={isSaving} className="tasks-btn tasks-btn--primary"
-                        style={{ width: 'fit-content', padding: '0 20px', height: 36, marginTop: 10 }}>
-                        {isSaving ? 'Saving Changes…' : 'Save Changes'}
-                      </button>
-                    </form>
-
-                    {/* ── Feature flags — enterprise kill-switch panel ─── */}
-                    <div style={{ marginTop: 32, paddingTop: 24, borderTop: '1px solid var(--border)' }}>
-                      <FeatureFlagsPanel />
-                    </div>
-                  </>
-                )}
-
-                {activeTab === 'billing' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Billing Overview</h3>
-                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>Your account is currently on the <strong>GFix Enterprise Plan</strong>.</p>
-                    <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
-                      <div>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>Next invoice: July 15, 2026</div>
-                        <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>Auto-renew is active via Visa ending in 4242</div>
-                      </div>
-                      <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 32 }}>Manage Billing</button>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === 'integrations' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Third-Party Integrations</h3>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 10 }}>
-                      {['Slack Connection', 'Google Workspace'].map(name => (
-                        <div key={name} style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)' }} />{name}
-                          </div>
-                          <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 28, fontSize: 11, marginTop: 6 }}>Configure</button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+    <>
+      <PageShell title="Settings">
+        <div className="p6-page p6-page--wide">
+          <div className="p6-header">
+            <div className="p6-header__left">
+              <h1>Settings</h1>
+              <p>Organisation-wide management and preferences</p>
             </div>
           </div>
-        </main>
-      </div>
+
+          <div className="settings-layout">
+            {/* Left nav */}
+            <nav className="settings-nav">
+              <button type="button"
+                className={`settings-nav__item ${activeTab === 'org' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
+                style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
+                onClick={() => setActiveTab('org')}>
+                <Building2 size={13} /> Organization
+              </button>
+              <button type="button"
+                className={`settings-nav__item ${activeTab === 'billing' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
+                style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
+                onClick={() => setActiveTab('billing')}>
+                <CreditCard size={13} /> Billing
+              </button>
+              <button type="button"
+                className={`settings-nav__item ${activeTab === 'integrations' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
+                style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
+                onClick={() => setActiveTab('integrations')}>
+                <Puzzle size={13} /> Integrations
+              </button>
+            </nav>
+
+            {/* Right content */}
+            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden', padding: 24, flex: 1, display: 'flex', flexDirection: 'column', gap: 32 }}>
+
+              {activeTab === 'org' && (
+                <>
+                  {/* ── Operations Manager section ─────────────────────── */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <ShieldCheck size={15} style={{ color: 'var(--accent)' }} />
+                      <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+                        Operations Manager
+                      </h3>
+                    </div>
+                    <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, maxWidth: 480 }}>
+                      The Operations Manager flag grants OM capabilities on top of a user's existing role. Only one OM can be active at a time.
+                    </p>
+
+                    <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
+                      {omLoading ? (
+                        <p style={{ fontSize: 13, color: 'var(--text-tertiary)', margin: 0 }}>Loading…</p>
+                      ) : currentOM ? (
+                        /* Current OM card */
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                          <GAvatar size="lg" name={currentOM.name} src={currentOM.avatarUrl} />
+                          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{currentOM.name}</span>
+                              <RoleBadge role={currentOM.role} />
+                              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)', borderRadius: 4, padding: '1px 6px' }}>OM</span>
+                            </div>
+                            <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{currentOM.email}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="tasks-btn tasks-btn--ghost"
+                            style={{ height: 30, fontSize: 12, color: 'var(--danger)', borderColor: 'var(--danger)', width: 'auto', padding: '0 14px', flexShrink: 0 }}
+                            onClick={() => setShowConfirmRevoke(true)}
+                          >
+                            Revoke OM Role
+                          </button>
+                        </div>
+                      ) : (
+                        /* No OM empty state */
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                          <div>
+                            <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', margin: '0 0 2px' }}>No Operations Manager assigned</p>
+                            <p style={{ fontSize: 11, color: 'var(--text-tertiary)', margin: 0 }}>Assign a team member to enable OM capabilities.</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="tasks-btn tasks-btn--primary"
+                            style={{ height: 30, fontSize: 12, width: 'auto', padding: '0 16px', flexShrink: 0 }}
+                            onClick={() => setShowAssignModal(true)}
+                          >
+                            Assign OM Role
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* ── Maintenance Mode section ─────────────────────── */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Wrench size={15} style={{ color: 'var(--accent)' }} />
+                      <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+                        System Maintenance Mode
+                      </h3>
+                    </div>
+                    <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, maxWidth: 480 }}>
+                      Toggling maintenance mode will freeze all write operations for all team members during database migrations. Only CEO and MD users will bypass this block.
+                    </p>
+
+                    <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      {maintenanceLoading ? (
+                        <p style={{ fontSize: 13, color: 'var(--text-tertiary)', margin: 0 }}>Loading…</p>
+                      ) : (
+                        <>
+                          <div>
+                            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span style={{ width: 8, height: 8, borderRadius: '50%', background: maintenanceEnabled ? 'var(--danger)' : 'var(--success)' }} />
+                              {maintenanceEnabled ? 'Maintenance Active (Locked)' : 'System Operational (Live)'}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
+                              {maintenanceEnabled ? 'All non-CEO users are blocked from making changes.' : 'Normal user traffic is permitted.'}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className={`tasks-btn ${maintenanceEnabled ? 'tasks-btn--primary' : 'tasks-btn--danger'}`}
+                            style={{ width: 'auto', padding: '0 16px', height: 32, flexShrink: 0 }}
+                            onClick={() => setShowConfirmMaintenance(true)}
+                            disabled={maintenanceMutation.isPending}
+                          >
+                            {maintenanceEnabled ? 'Stop Maintenance' : 'Start Maintenance'}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* ── Org details form ───────────────────────────────── */}
+                  <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 480 }}>
+                    <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Organization Details</h3>
+
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Organization Name
+                      <input type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} required
+                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} />
+                    </label>
+
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Primary Domain
+                      <input type="text" value={domain} onChange={(e) => setDomain(e.target.value)} required
+                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} />
+                    </label>
+
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      System Timezone
+                      <select value={timezone} onChange={(e) => setTimezone(e.target.value)}
+                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', cursor: 'pointer' }}>
+                        <option value="UTC+5 (Pakistan Standard Time)">UTC+5 (Pakistan Standard Time)</option>
+                        <option value="UTC+0 (GMT)">UTC+0 (GMT)</option>
+                        <option value="UTC-5 (EST)">UTC-5 (EST)</option>
+                      </select>
+                    </label>
+
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Theme
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {themeOptions.map(opt => {
+                          const Icon = opt.icon;
+                          const active = theme === opt.value;
+                          return (
+                            <button key={opt.value} type="button" onClick={() => applyTheme(opt.value)} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: active ? 'var(--accent)' : 'var(--bg-surface-2)', color: active ? '#fff' : 'var(--text-primary)', border: active ? '1px solid var(--accent)' : '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, fontWeight: active ? 600 : 500, cursor: 'pointer', transition: 'all 120ms', fontFamily: 'var(--font-sans)' }}>
+                              <Icon size={16} />{opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </label>
+
+                    <button type="submit" disabled={isSaving} className="tasks-btn tasks-btn--primary"
+                      style={{ width: 'fit-content', padding: '0 20px', height: 36, marginTop: 10 }}>
+                      {isSaving ? 'Saving Changes…' : 'Save Changes'}
+                    </button>
+                  </form>
+
+                  {/* ── Feature flags — enterprise kill-switch panel ─── */}
+                  <div style={{ marginTop: 32, paddingTop: 24, borderTop: '1px solid var(--border)' }}>
+                    <FeatureFlagsPanel />
+                  </div>
+                </>
+              )}
+
+              {activeTab === 'billing' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Billing Overview</h3>
+                  <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>Your account is currently on the <strong>GFix Enterprise Plan</strong>.</p>
+                  <div style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>Next invoice: July 15, 2026</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>Auto-renew is active via Visa ending in 4242</div>
+                    </div>
+                    <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 32 }}>Manage Billing</button>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'integrations' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Third-Party Integrations</h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 10 }}>
+                    {['Slack Connection', 'Google Workspace'].map(name => (
+                      <div key={name} style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)' }} />{name}
+                        </div>
+                        <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 28, fontSize: 11, marginTop: 6 }}>Configure</button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </PageShell>
 
       {/* ── Assign OM Modal ─────────────────────────────────────────────────── */}
       {showAssignModal && (
@@ -553,6 +548,6 @@ export default function CeoSettings() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

@@ -2,8 +2,6 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Lock, HelpCircle, Send, Loader2, Paperclip, Clock, CheckCircle2 } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { getApiErrorMessage } from '../../lib/apiError';
 import { useToast } from '../../components/ui/Toast';
@@ -23,6 +21,7 @@ import { AttachmentList } from '../../components/tasks/AttachmentList';
 import { leaderApproveApi } from '../../api/leaderApprove';
 import { tasksApi } from '../../api/tasks';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
+import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -260,9 +259,7 @@ export default function LeaderTaskDetail() {
   // ── Loading ──
   if (isLoading) {
     return (
-      <div className="app-shell"><Sidebar /><div className="main-content"><Topbar title="Task Detail" />
-        <main className="page-area"><TaskDetailSkeleton /></main>
-      </div></div>
+      <PageShell title="Task Detail"><TaskDetailSkeleton /></PageShell>
     );
   }
 
@@ -271,266 +268,260 @@ export default function LeaderTaskDetail() {
     const code = (error as any).response?.status;
     const msg  = code === 403 ? 'This task does not belong to your department.' : code === 404 ? 'Task not found.' : 'Failed to load task.';
     return (
-      <div className="app-shell"><Sidebar /><div className="main-content"><Topbar title="Task Detail" />
-        <main className="page-area">
-          <div className="task-detail">
-            <Link to="/leader/tasks" className="task-detail__back"><ArrowLeft size={14} /> Back to tasks</Link>
-            <div className="tasks-empty">
-              <div className="tasks-empty__icon">{code === 403 ? <Lock size={22} /> : <HelpCircle size={22} />}</div>
-              <div className="tasks-empty__title">{msg}</div>
-            </div>
+      <PageShell title="Task Detail">
+        <div className="task-detail">
+          <Link to="/leader/tasks" className="task-detail__back"><ArrowLeft size={14} /> Back to tasks</Link>
+          <div className="tasks-empty">
+            <div className="tasks-empty__icon">{code === 403 ? <Lock size={22} /> : <HelpCircle size={22} />}</div>
+            <div className="tasks-empty__title">{msg}</div>
           </div>
-        </main>
-      </div></div>
+        </div>
+      </PageShell>
     );
   }
 
   const assignableMembers = (members ?? []).filter(m => !m.isPending);
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Task Detail" />
-        <main className="page-area">
-          <div className="task-detail">
-            {/* Back */}
-            <Link to="/leader/tasks" className="task-detail__back"><ArrowLeft size={14} /> Back to tasks</Link>
+    <>
+      <PageShell title="Task Detail">
+        <div className="task-detail">
+          {/* Back */}
+          <Link to="/leader/tasks" className="task-detail__back"><ArrowLeft size={14} /> Back to tasks</Link>
 
-            {/* Title + status */}
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-              <h1 className="tasks-page__title">{task?.title}</h1>
-              <GStatusBadge status={task!.status} />
-            </div>
+          {/* Title + status */}
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <h1 className="tasks-page__title">{task?.title}</h1>
+            <GStatusBadge status={task!.status} />
+          </div>
 
-            {task && task.status === 'PENDING_APPROVAL' && task.assigneeId !== authUser?.id && task.assignee?.role !== 'LEADER' && (
-              <div className="task-banner task-banner--warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 12 }}>
-                <div>
-                  <div className="task-banner__title">Pending Approval</div>
-                  <div className="task-banner__sub">
-                    Submitted by <strong>{task.assignee?.name || 'Assignee'}</strong>. Review this task and choose to approve or request changes.
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    type="button"
-                    className="tasks-btn tasks-btn--primary"
-                    style={{ background: 'var(--success)', borderColor: 'var(--success)' }}
-                    onClick={handleApprove}
-                    disabled={approveMutation.isPending || rejectMutation.isPending}
-                  >
-                    {approveMutation.isPending ? 'Approving…' : 'Approve'}
-                  </button>
-                  <button
-                    type="button"
-                    className="tasks-btn tasks-btn--danger"
-                    onClick={() => setShowRejectDialog(true)}
-                    disabled={approveMutation.isPending || rejectMutation.isPending}
-                  >
-                    Request Changes
-                  </button>
+          {task && task.status === 'PENDING_APPROVAL' && task.assigneeId !== authUser?.id && task.assignee?.role !== 'LEADER' && (
+            <div className="task-banner task-banner--warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 12 }}>
+              <div>
+                <div className="task-banner__title">Pending Approval</div>
+                <div className="task-banner__sub">
+                  Submitted by <strong>{task.assignee?.name || 'Assignee'}</strong>. Review this task and choose to approve or request changes.
                 </div>
               </div>
-            )}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="tasks-btn tasks-btn--primary"
+                  style={{ background: 'var(--success)', borderColor: 'var(--success)' }}
+                  onClick={handleApprove}
+                  disabled={approveMutation.isPending || rejectMutation.isPending}
+                >
+                  {approveMutation.isPending ? 'Approving…' : 'Approve'}
+                </button>
+                <button
+                  type="button"
+                  className="tasks-btn tasks-btn--danger"
+                  onClick={() => setShowRejectDialog(true)}
+                  disabled={approveMutation.isPending || rejectMutation.isPending}
+                >
+                  Request Changes
+                </button>
+              </div>
+            </div>
+          )}
 
-            {/* Status action for tasks assigned to this leader */}
-            {task && task.assigneeId === authUser?.id && (() => {
-              const isSelf = task.createdById === authUser?.id;
-              const action = isSelf ? SELF_NEXT_ACTION[task.status] : NEXT_ACTION[task.status];
-              const isDone = task.status === 'DONE';
+          {/* Status action for tasks assigned to this leader */}
+          {task && task.assigneeId === authUser?.id && (() => {
+            const isSelf = task.createdById === authUser?.id;
+            const action = isSelf ? SELF_NEXT_ACTION[task.status] : NEXT_ACTION[task.status];
+            const isDone = task.status === 'DONE';
 
-              return (
-                <div className="task-card" style={{ marginTop: 12 }}>
-                  <div className="task-card__body">
-                    {isDone ? (
-                      <div className="task-banner task-banner--success">
-                        <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
-                        <div>
-                          <div className="task-banner__title">Task Completed</div>
-                          <div className="task-banner__sub">Finished on {formatDate(task.updatedAt)}</div>
-                        </div>
+            return (
+              <div className="task-card" style={{ marginTop: 12 }}>
+                <div className="task-card__body">
+                  {isDone ? (
+                    <div className="task-banner task-banner--success">
+                      <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
+                      <div>
+                        <div className="task-banner__title">Task Completed</div>
+                        <div className="task-banner__sub">Finished on {formatDate(task.updatedAt)}</div>
                       </div>
-                    ) : (
-                      <div className="task-stepper">
-                        {task.status === 'PENDING_APPROVAL' && (
-                          <div className="task-banner task-banner--warning" style={{ marginBottom: 20 }}>
-                            <div className="task-banner__icon"><Clock size={22} /></div>
-                            <div>
-                              <div className="task-banner__title">Pending Approval</div>
-                              <div className="task-banner__sub">Submitted to the CEO for approval.</div>
-                            </div>
+                    </div>
+                  ) : (
+                    <div className="task-stepper">
+                      {task.status === 'PENDING_APPROVAL' && (
+                        <div className="task-banner task-banner--warning" style={{ marginBottom: 20 }}>
+                          <div className="task-banner__icon"><Clock size={22} /></div>
+                          <div>
+                            <div className="task-banner__title">Pending Approval</div>
+                            <div className="task-banner__sub">Submitted to the CEO for approval.</div>
                           </div>
-                        )}
-                        <div className="task-stepper__track">
-                          <div className="task-stepper__line" />
-                          {STEPS.map((s, i) => {
-                            const curIdx = STEPS.indexOf(task.status === 'OVERDUE' ? 'TODO' : task.status);
-                            const isAct = i === curIdx;
-                            const isPast = i < curIdx;
-                            return (
-                              <div key={s} className="task-stepper__step">
-                                <div className={`task-stepper__dot${isPast ? ' task-stepper__dot--past' : isAct ? ' task-stepper__dot--active' : ''}`}>
-                                  {isPast ? <CheckCircle2 size={14} /> : i + 1}
-                                </div>
-                                <span className={`task-stepper__label${isAct ? ' task-stepper__label--active' : ''}`}>
-                                  {STATUS_LABEL[s]}
-                                </span>
+                        </div>
+                      )}
+                      <div className="task-stepper__track">
+                        <div className="task-stepper__line" />
+                        {STEPS.map((s, i) => {
+                          const curIdx = STEPS.indexOf(task.status === 'OVERDUE' ? 'TODO' : task.status);
+                          const isAct = i === curIdx;
+                          const isPast = i < curIdx;
+                          return (
+                            <div key={s} className="task-stepper__step">
+                              <div className={`task-stepper__dot${isPast ? ' task-stepper__dot--past' : isAct ? ' task-stepper__dot--active' : ''}`}>
+                                {isPast ? <CheckCircle2 size={14} /> : i + 1}
                               </div>
-                            );
-                          })}
-                        </div>
-
-                        {action && (
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                            <button
-                              type="button"
-                              className="tasks-btn tasks-btn--primary"
-                              style={{ minWidth: 240, justifyContent: 'center' }}
-                              onClick={() => {
-                                if (action.next === 'PENDING_APPROVAL' && (!attachments || attachments.length === 0)) {
-                                  toast.info('Please attach a file before submitting for approval.');
-                                  return;
-                                }
-                                statusFlowMutation.mutate(action.next);
-                              }}
-                              disabled={statusFlowMutation.isPending}
-                            >
-                              {statusFlowMutation.isPending ? 'Updating…' : action.label}
-                            </button>
-                          </div>
-                        )}
+                              <span className={`task-stepper__label${isAct ? ' task-stepper__label--active' : ''}`}>
+                                {STATUS_LABEL[s]}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
 
-            {/* Edit form */}
-            <form onSubmit={handleSave}>
-              <div className="task-create-form">
+                      {action && (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="tasks-btn tasks-btn--primary"
+                            style={{ minWidth: 240, justifyContent: 'center' }}
+                            onClick={() => {
+                              if (action.next === 'PENDING_APPROVAL' && (!attachments || attachments.length === 0)) {
+                                toast.info('Please attach a file before submitting for approval.');
+                                return;
+                              }
+                              statusFlowMutation.mutate(action.next);
+                            }}
+                            disabled={statusFlowMutation.isPending}
+                          >
+                            {statusFlowMutation.isPending ? 'Updating…' : action.label}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Edit form */}
+          <form onSubmit={handleSave}>
+            <div className="task-create-form">
+              <div>
+                <div className="task-create-form__label">Title</div>
+                <input id="task-title" type="text" value={title} onChange={(e) => { setTitle(e.target.value); markDirty(); }} required />
+              </div>
+
+              <div>
+                <div className="task-create-form__label">Description</div>
+                <RichTextEditor content={description} onChange={(val) => { setDescription(val); markDirty(); }} placeholder="No description" />
+              </div>
+
+              <div className="task-create-form__row">
                 <div>
-                  <div className="task-create-form__label">Title</div>
-                  <input id="task-title" type="text" value={title} onChange={(e) => { setTitle(e.target.value); markDirty(); }} required />
-                </div>
-
-                <div>
-                  <div className="task-create-form__label">Description</div>
-                  <RichTextEditor content={description} onChange={(val) => { setDescription(val); markDirty(); }} placeholder="No description" />
-                </div>
-
-                <div className="task-create-form__row">
-                  <div>
-                    <div className="task-create-form__label">Status</div>
-                    <select value={status} onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }} disabled={task?.status === 'DONE'}>
-                      {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <div className="task-create-form__label">Priority</div>
-                    <select value={priority} onChange={(e) => { setPriority(e.target.value as Priority); markDirty(); }}>
-                      {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="task-create-form__row">
-                  <div className="w-full">
-                    <GDatePicker
-                      id="task-due"
-                      label="Due Date"
-                      value={dueDate}
-                      onChange={(val) => { setDueDate(val); markDirty(); }}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="task-create-form__label">Assignee</div>
-                  <select value={assigneeId} onChange={(e) => { setAssigneeId(e.target.value); markDirty(); }}>
-                    <option value="none">— Unassigned —</option>
-                    {assignableMembers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  <div className="task-create-form__label">Status</div>
+                  <select value={status} onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }} disabled={task?.status === 'DONE'}>
+                    {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </div>
-
-                {saveError   && <p style={{ fontSize: 12, color: 'var(--danger)' }}>{saveError}</p>}
-                {saveSuccess && !dirty && <p style={{ fontSize: 12, color: 'var(--success)' }}>Changes saved successfully.</p>}
-
-                <div className="task-create-form__footer">
-                  <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => navigate('/leader/tasks')}>Cancel</button>
-                  <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={!dirty || saveMutation.isPending}>
-                    {saveMutation.isPending ? 'Saving…' : 'Save changes'}
-                  </button>
+                <div>
+                  <div className="task-create-form__label">Priority</div>
+                  <select value={priority} onChange={(e) => { setPriority(e.target.value as Priority); markDirty(); }}>
+                    {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
                 </div>
               </div>
-            </form>
 
-            {/* AI Assistant */}
-            <AiAssistant taskId={id!} />
+              <div className="task-create-form__row">
+                <div className="w-full">
+                  <GDatePicker
+                    id="task-due"
+                    label="Due Date"
+                    value={dueDate}
+                    onChange={(val) => { setDueDate(val); markDirty(); }}
+                  />
+                </div>
+              </div>
 
-            {/* Attachments */}
-            <div className="task-panel">
-              <div className="task-panel__head">Attachments</div>
-              <div className="task-panel__body">
-                <AttachmentList
-                  attachments={attachments ?? []}
-                  currentUserId={authUser?.id ?? ''}
-                  onDelete={handleDeleteAttachment}
-                />
-                <input type="file" id="leader-task-file-upload" style={{ display: 'none' }} onChange={handleFileUpload} disabled={isUploading} />
-                <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => document.getElementById('leader-task-file-upload')?.click()} disabled={isUploading}>
-                  {isUploading ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : <><Paperclip size={14} /> Upload file</>}
+              <div>
+                <div className="task-create-form__label">Assignee</div>
+                <select value={assigneeId} onChange={(e) => { setAssigneeId(e.target.value); markDirty(); }}>
+                  <option value="none">— Unassigned —</option>
+                  {assignableMembers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </div>
+
+              {saveError   && <p style={{ fontSize: 12, color: 'var(--danger)' }}>{saveError}</p>}
+              {saveSuccess && !dirty && <p style={{ fontSize: 12, color: 'var(--success)' }}>Changes saved successfully.</p>}
+
+              <div className="task-create-form__footer">
+                <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => navigate('/leader/tasks')}>Cancel</button>
+                <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={!dirty || saveMutation.isPending}>
+                  {saveMutation.isPending ? 'Saving…' : 'Save changes'}
                 </button>
-                <div className="attach-input-row">
-                  <input id="drive-link-name" type="text" placeholder="File name" className="attach-text-input attach-text-input--name" />
-                  <input id="drive-link-url"  type="url"  placeholder="Google Drive link" className="attach-text-input attach-text-input--url" />
-                  <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={handleAddDriveLink}>Add link</button>
-                </div>
               </div>
             </div>
+          </form>
 
-            {/* Comments */}
-            <div className="task-panel">
-              <div className="task-panel__head">Comments</div>
-              <div className="task-panel__body">
-                <CommentThread
-                  comments={comments ?? []}
-                  currentUserId={authUser?.id ?? ''}
-                  isSubmitting={commentMutation.isPending}
-                  onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
-                  onToggleReaction={async (commentId, emoji) => {
-                    await taskCommentsApi.toggleReaction(id!, commentId, emoji);
-                    qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
-                  }}
-                  onEditComment={async (commentId, body) => {
-                    try {
-                      await taskCommentsApi.editComment(id!, commentId, body);
-                      qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
-                      toast.success('Comment updated');
-                    } catch (err) {
-                      toast.error(getApiErrorMessage(err, 'Failed to edit comment'));
-                    }
-                  }}
-                  onDeleteComment={async (commentId) => {
-                    try {
-                      await taskCommentsApi.deleteComment(id!, commentId);
-                      qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
-                      toast.success('Comment deleted');
-                    } catch (err) {
-                      toast.error(getApiErrorMessage(err, 'Failed to delete comment'));
-                    }
-                  }}
-                />
+          {/* AI Assistant */}
+          <AiAssistant taskId={id!} />
+
+          {/* Attachments */}
+          <div className="task-panel">
+            <div className="task-panel__head">Attachments</div>
+            <div className="task-panel__body">
+              <AttachmentList
+                attachments={attachments ?? []}
+                currentUserId={authUser?.id ?? ''}
+                onDelete={handleDeleteAttachment}
+              />
+              <input type="file" id="leader-task-file-upload" style={{ display: 'none' }} onChange={handleFileUpload} disabled={isUploading} />
+              <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => document.getElementById('leader-task-file-upload')?.click()} disabled={isUploading}>
+                {isUploading ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : <><Paperclip size={14} /> Upload file</>}
+              </button>
+              <div className="attach-input-row">
+                <input id="drive-link-name" type="text" placeholder="File name" className="attach-text-input attach-text-input--name" />
+                <input id="drive-link-url"  type="url"  placeholder="Google Drive link" className="attach-text-input attach-text-input--url" />
+                <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={handleAddDriveLink}>Add link</button>
               </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 16, fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
-              <span>Created: {task?.createdAt ? new Date(task.createdAt).toLocaleDateString() : '—'}</span>
-              <span>Updated: {task?.updatedAt ? new Date(task.updatedAt).toLocaleDateString() : '—'}</span>
             </div>
           </div>
-        </main>
-      </div>
+
+          {/* Comments */}
+          <div className="task-panel">
+            <div className="task-panel__head">Comments</div>
+            <div className="task-panel__body">
+              <CommentThread
+                comments={comments ?? []}
+                currentUserId={authUser?.id ?? ''}
+                isSubmitting={commentMutation.isPending}
+                onSubmitComment={(body, replyToId) => commentMutation.mutateAsync({ body, replyToId })}
+                onToggleReaction={async (commentId, emoji) => {
+                  await taskCommentsApi.toggleReaction(id!, commentId, emoji);
+                  qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
+                }}
+                onEditComment={async (commentId, body) => {
+                  try {
+                    await taskCommentsApi.editComment(id!, commentId, body);
+                    qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
+                    toast.success('Comment updated');
+                  } catch (err) {
+                    toast.error(getApiErrorMessage(err, 'Failed to edit comment'));
+                  }
+                }}
+                onDeleteComment={async (commentId) => {
+                  try {
+                    await taskCommentsApi.deleteComment(id!, commentId);
+                    qc.invalidateQueries({ queryKey: ['leader', 'task', 'comments', id] });
+                    toast.success('Comment deleted');
+                  } catch (err) {
+                    toast.error(getApiErrorMessage(err, 'Failed to delete comment'));
+                  }
+                }}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 16, fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+            <span>Created: {task?.createdAt ? new Date(task.createdAt).toLocaleDateString() : '—'}</span>
+            <span>Updated: {task?.updatedAt ? new Date(task.updatedAt).toLocaleDateString() : '—'}</span>
+          </div>
+        </div>
+      </PageShell>
 
       {/* Reject/Request Changes Dialog */}
       <Dialog open={showRejectDialog} onOpenChange={(open) => { if (!open) setShowRejectDialog(false); }}>
@@ -587,6 +578,6 @@ export default function LeaderTaskDetail() {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

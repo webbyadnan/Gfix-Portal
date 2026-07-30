@@ -4,8 +4,7 @@ import { apiClient } from '../../api/client';
 import { Calendar, Clock, Video } from 'lucide-react';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { MeetingDescription } from '../../components/meetings/MeetingDescription';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
+import PageShell from '../../components/layout/PageShell';
 
 interface UserInfo {
   id: string;
@@ -143,61 +142,55 @@ export default function MyMeetings() {
   }, [meetings]);
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="My Meetings" />
-        <main className="page-area">
-          <div className="page-container">
-            <header className="page-header">
-              <div>
-                <h1 className="page-title">My Meetings</h1>
-                <p className="page-subtitle">View and join your upcoming scheduled meetings.</p>
-              </div>
-            </header>
-
-            {isLoading && (
-              <div className="p-8 text-center text-sm text-text-muted">Loading meetings...</div>
-            )}
-
-            {isError && (
-              <div className="p-8 text-center text-sm text-red-500">
-                Failed to load meetings. Please try again.
-              </div>
-            )}
-
-            {!isLoading && !isError && meetings && meetings.length === 0 && (
-              <div className="empty-state">
-                <Calendar className="empty-icon" size={48} />
-                <h3 className="empty-title">No upcoming meetings</h3>
-                <p className="empty-subtitle">You have no scheduled meetings at this time.</p>
-              </div>
-            )}
-
-            {!isLoading && !isError && grouped.length > 0 && (
-              <div className="meeting-sections">
-                {grouped.map((group) => (
-                  <section key={group.key} className="meeting-section">
-                    <h2 className="meeting-section__title">
-                      {group.label}
-                      <span className="meeting-section__count">{group.items.length}</span>
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {group.items.map((meeting) => (
-                        <MeetingCard
-                          key={meeting.id}
-                          meeting={meeting}
-                          live={group.key === 'happeningNow'}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            )}
+    <PageShell title="My Meetings">
+      <div className="page-container">
+        <header className="page-header">
+          <div>
+            <h1 className="page-title">My Meetings</h1>
+            <p className="page-subtitle">View and join your upcoming scheduled meetings.</p>
           </div>
-        </main>
+        </header>
+
+        {isLoading && (
+          <div className="p-8 text-center text-sm text-text-muted">Loading meetings...</div>
+        )}
+
+        {isError && (
+          <div className="p-8 text-center text-sm text-red-500">
+            Failed to load meetings. Please try again.
+          </div>
+        )}
+
+        {!isLoading && !isError && meetings && meetings.length === 0 && (
+          <div className="empty-state">
+            <Calendar className="empty-icon" size={48} />
+            <h3 className="empty-title">No upcoming meetings</h3>
+            <p className="empty-subtitle">You have no scheduled meetings at this time.</p>
+          </div>
+        )}
+
+        {!isLoading && !isError && grouped.length > 0 && (
+          <div className="meeting-sections">
+            {grouped.map((group) => (
+              <section key={group.key} className="meeting-section">
+                <h2 className="meeting-section__title">
+                  {group.label}
+                  <span className="meeting-section__count">{group.items.length}</span>
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {group.items.map((meeting) => (
+                    <MeetingCard
+                      key={meeting.id}
+                      meeting={meeting}
+                      live={group.key === 'happeningNow'}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
       </div>
-    </div>
+    </PageShell>
   );
 }

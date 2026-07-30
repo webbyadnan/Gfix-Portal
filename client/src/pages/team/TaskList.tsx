@@ -2,8 +2,6 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronLeft, ChevronRight, LayoutGrid, List, Trophy, X } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { tasksApi } from '../../api/tasks';
 import type { Task, TaskStatus } from '../../types';
 import { isTaskOverdue } from '../../lib/overdue';
@@ -12,6 +10,7 @@ import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
+import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -185,159 +184,153 @@ export default function TeamTaskList() {
   }, [tasks]);
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="My Tasks" />
-        <main className="page-area">
-          <div className="tasks-page">
+    <PageShell title="My Tasks">
+      <div className="tasks-page">
 
-            {/* Header */}
-            <div className="tasks-page__header">
-              <div className="tasks-page__title-block">
-                <h1 className="tasks-page__title">My Tasks</h1>
-                <p className="tasks-page__count">
-                  {isLoading ? 'Loading…' : `${total} task${total !== 1 ? 's' : ''} total`}
-                </p>
+        {/* Header */}
+        <div className="tasks-page__header">
+          <div className="tasks-page__title-block">
+            <h1 className="tasks-page__title">My Tasks</h1>
+            <p className="tasks-page__count">
+              {isLoading ? 'Loading…' : `${total} task${total !== 1 ? 's' : ''} total`}
+            </p>
+          </div>
+        </div>
+
+        {/* Toolbar */}
+        <div className="tasks-toolbar">
+          <div className="segmented-control" role="tablist" aria-label="Filter tasks">
+            {TABS.map((tab) => (
+              <button
+                key={tab.value}
+                id={`tab-${tab.value.toLowerCase()}`}
+                role="tab"
+                aria-selected={activeTab === tab.value}
+                className={`segmented-control__segment${activeTab === tab.value ? ' segmented-control__segment--active' : ''}`}
+                onClick={() => handleTabChange(tab.value)}
+              >
+                {tab.label}
+                {tab.value === 'DONE' && doneCount > 0 && (
+                  <span className="done-count-badge">{doneCount}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="view-toggle" role="group" aria-label="View mode">
+            <button
+              type="button"
+              className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`}
+              onClick={() => handleViewChange('list')}
+              aria-pressed={view === 'list'}
+              title="List view"
+            >
+              <List size={15} />
+            </button>
+            <button
+              type="button"
+              className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`}
+              onClick={() => handleViewChange('kanban')}
+              aria-pressed={view === 'kanban'}
+              title="Kanban view"
+            >
+              <LayoutGrid size={15} />
+            </button>
+          </div>
+        </div>
+
+        {/* Kanban */}
+        {view === 'kanban' && (
+          <div style={{ height: 'calc(100vh - 280px)', minHeight: 500 }}>
+            <KanbanBoard tasks={tasks} onTaskMove={handleTaskMove} isLoading={isLoading} basePath="/team/tasks" />
+          </div>
+        )}
+
+        {/* List */}
+        {view === 'list' && (
+          <div className="tasks-table-wrap">
+            {isFetching && !isLoading && <div className="tasks-table-wrap__shimmer" />}
+
+            {isLoading ? (
+              <TasksTableSkeleton rows={5} cols={4} />
+            ) : sortedTasks.length === 0 ? (
+              <div className="tasks-empty">
+                <div className="tasks-empty__icon"><Trophy size={22} /></div>
+                <div className="tasks-empty__title">No tasks here</div>
+                <div className="tasks-empty__sub">You've caught up with all your work!</div>
               </div>
-            </div>
-
-            {/* Toolbar */}
-            <div className="tasks-toolbar">
-              <div className="segmented-control" role="tablist" aria-label="Filter tasks">
-                {TABS.map((tab) => (
-                  <button
-                    key={tab.value}
-                    id={`tab-${tab.value.toLowerCase()}`}
-                    role="tab"
-                    aria-selected={activeTab === tab.value}
-                    className={`segmented-control__segment${activeTab === tab.value ? ' segmented-control__segment--active' : ''}`}
-                    onClick={() => handleTabChange(tab.value)}
-                  >
-                    {tab.label}
-                    {tab.value === 'DONE' && doneCount > 0 && (
-                      <span className="done-count-badge">{doneCount}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-              <div className="view-toggle" role="group" aria-label="View mode">
-                <button
-                  type="button"
-                  className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`}
-                  onClick={() => handleViewChange('list')}
-                  aria-pressed={view === 'list'}
-                  title="List view"
-                >
-                  <List size={15} />
-                </button>
-                <button
-                  type="button"
-                  className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`}
-                  onClick={() => handleViewChange('kanban')}
-                  aria-pressed={view === 'kanban'}
-                  title="Kanban view"
-                >
-                  <LayoutGrid size={15} />
-                </button>
-              </div>
-            </div>
-
-            {/* Kanban */}
-            {view === 'kanban' && (
-              <div style={{ height: 'calc(100vh - 280px)', minHeight: 500 }}>
-                <KanbanBoard tasks={tasks} onTaskMove={handleTaskMove} isLoading={isLoading} basePath="/team/tasks" />
-              </div>
-            )}
-
-            {/* List */}
-            {view === 'list' && (
-              <div className="tasks-table-wrap">
-                {isFetching && !isLoading && <div className="tasks-table-wrap__shimmer" />}
-
-                {isLoading ? (
-                  <TasksTableSkeleton rows={5} cols={4} />
-                ) : sortedTasks.length === 0 ? (
-                  <div className="tasks-empty">
-                    <div className="tasks-empty__icon"><Trophy size={22} /></div>
-                    <div className="tasks-empty__title">No tasks here</div>
-                    <div className="tasks-empty__sub">You've caught up with all your work!</div>
+            ) : (
+              <>
+                {/* Bulk action bar — only when at least one task is selected */}
+                {selected.size > 0 && (
+                  <div className="bulk-bar">
+                    <div className="bulk-bar__label">
+                      <CheckCircle2 size={14} /> {selected.size} selected
+                    </div>
+                    <div className="bulk-bar__actions">
+                      <button className="btn btn--ghost" disabled={bulkPending} onClick={() => handleBulk('IN_PROGRESS')}>Move to In Progress</button>
+                      <button className="btn btn--ghost" disabled={bulkPending} onClick={() => handleBulk('PENDING_APPROVAL')}>Submit for Approval</button>
+                      <button className="btn btn--ghost" onClick={() => setSelected(new Set())} title="Clear selection">
+                        <X size={13} />
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  <>
-                    {/* Bulk action bar — only when at least one task is selected */}
-                    {selected.size > 0 && (
-                      <div className="bulk-bar">
-                        <div className="bulk-bar__label">
-                          <CheckCircle2 size={14} /> {selected.size} selected
-                        </div>
-                        <div className="bulk-bar__actions">
-                          <button className="btn btn--ghost" disabled={bulkPending} onClick={() => handleBulk('IN_PROGRESS')}>Move to In Progress</button>
-                          <button className="btn btn--ghost" disabled={bulkPending} onClick={() => handleBulk('PENDING_APPROVAL')}>Submit for Approval</button>
-                          <button className="btn btn--ghost" onClick={() => setSelected(new Set())} title="Clear selection">
-                            <X size={13} />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                    <table className="tasks-table">
-                      <thead>
-                        <tr>
-                          <th style={{ width: 32, paddingRight: 0 }}>
+                )}
+                <table className="tasks-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 32, paddingRight: 0 }}>
+                        <input
+                          type="checkbox"
+                          aria-label="Select all"
+                          checked={tasks.length > 0 && selected.size === tasks.length}
+                          onChange={toggleSelectAll}
+                        />
+                      </th>
+                      <th>Task</th>
+                      <th>Priority</th>
+                      <th>Status</th>
+                      <th>Due Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedTasks.map((task) => {
+                      const overdue = isTaskOverdue(task.dueDate, task.status);
+                      const isSelected = selected.has(task.id);
+                      return (
+                        <tr
+                          key={task.id}
+                          id={`task-row-${task.id}`}
+                          className={isSelected ? 'is-selected' : ''}
+                          onClick={() => navigate(`/team/tasks/${task.id}`)}
+                          tabIndex={0}
+                          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate(`/team/tasks/${task.id}`)}
+                        >
+                          <td onClick={(e) => e.stopPropagation()} style={{ paddingRight: 0 }}>
                             <input
                               type="checkbox"
-                              aria-label="Select all"
-                              checked={tasks.length > 0 && selected.size === tasks.length}
-                              onChange={toggleSelectAll}
+                              aria-label={`Select task ${task.title}`}
+                              checked={isSelected}
+                              onChange={() => toggleSelect(task.id)}
                             />
-                          </th>
-                          <th>Task</th>
-                          <th>Priority</th>
-                          <th>Status</th>
-                          <th>Due Date</th>
+                          </td>
+                          <td>{task.title}</td>
+                          <td><GPriorityBadge priority={task.priority} /></td>
+                          <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
+                          <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {sortedTasks.map((task) => {
-                          const overdue = isTaskOverdue(task.dueDate, task.status);
-                          const isSelected = selected.has(task.id);
-                          return (
-                            <tr
-                              key={task.id}
-                              id={`task-row-${task.id}`}
-                              className={isSelected ? 'is-selected' : ''}
-                              onClick={() => navigate(`/team/tasks/${task.id}`)}
-                              tabIndex={0}
-                              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate(`/team/tasks/${task.id}`)}
-                            >
-                              <td onClick={(e) => e.stopPropagation()} style={{ paddingRight: 0 }}>
-                                <input
-                                  type="checkbox"
-                                  aria-label={`Select task ${task.title}`}
-                                  checked={isSelected}
-                                  onChange={() => toggleSelect(task.id)}
-                                />
-                              </td>
-                              <td>{task.title}</td>
-                              <td><GPriorityBadge priority={task.priority} /></td>
-                              <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
-                              <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </>
-                )}
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </>
+            )}
 
-                {!isLoading && (
-                  <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPrev={() => handlePageChange(p => p - 1)} onNext={() => handlePageChange(p => p + 1)} />
-                )}
-              </div>
+            {!isLoading && (
+              <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPrev={() => handlePageChange(p => p - 1)} onNext={() => handlePageChange(p => p + 1)} />
             )}
           </div>
-        </main>
+        )}
       </div>
-    </div>
+    </PageShell>
   );
 }

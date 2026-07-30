@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Building2, Pencil, Trash2 } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { useToast } from '../../components/ui/Toast';
 import { DeptCardSkeleton } from '../../components/ui/Skeleton';
+import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 import '../tasks.css';
 
@@ -101,75 +100,71 @@ export default function CeoDepartments() {
   };
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Departments" />
-        <main className="page-area">
-          <div className="p6-page p6-page--wide">
+    <>
+      <PageShell title="Departments">
+        <div className="p6-page p6-page--wide">
 
-            {/* Header */}
-            <div className="p6-header">
-              <div className="p6-header__left">
-                <h1>Departments</h1>
-                <p>Manage all departments in the organisation</p>
-              </div>
-              <button
-                id="btn-create-dept"
-                className="tasks-btn tasks-btn--primary"
-                style={{ width: 'auto', height: 34, display: 'flex', alignItems: 'center', gap: 6 }}
-                onClick={() => setIsModalOpen(true)}
-              >
-                <Plus size={14} /> New Department
-              </button>
+          {/* Header */}
+          <div className="p6-header">
+            <div className="p6-header__left">
+              <h1>Departments</h1>
+              <p>Manage all departments in the organisation</p>
             </div>
+            <button
+              id="btn-create-dept"
+              className="tasks-btn tasks-btn--primary"
+              style={{ width: 'auto', height: 34, display: 'flex', alignItems: 'center', gap: 6 }}
+              onClick={() => setIsModalOpen(true)}
+            >
+              <Plus size={14} /> New Department
+            </button>
+          </div>
 
-            {isLoading && <DeptCardSkeleton count={4} />}
-            {error && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load departments.</div>}
+          {isLoading && <DeptCardSkeleton count={4} />}
+          {error && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load departments.</div>}
 
-            {!isLoading && departments?.length === 0 && (
-              <div className="p6-empty">
-                <div className="p6-empty__icon"><Building2 size={36} /></div>
-                <div className="p6-empty__title">No departments yet</div>
-                <div className="p6-empty__sub">Create the first department to get started.</div>
-              </div>
-            )}
+          {!isLoading && departments?.length === 0 && (
+            <div className="p6-empty">
+              <div className="p6-empty__icon"><Building2 size={36} /></div>
+              <div className="p6-empty__title">No departments yet</div>
+              <div className="p6-empty__sub">Create the first department to get started.</div>
+            </div>
+          )}
 
-            {departments && departments.length > 0 && (
-              <div className="dept-grid">
-                {departments.map(dept => (
-                  <div key={dept.id} className="dept-card" id={`dept-card-${dept.id}`} style={{ cursor: 'pointer', background: dept.color ?? 'var(--accent)' }} onClick={() => navigate(`/ceo/departments/${dept.id}`)}>
-                    <div className="dept-card__body">
-                      <div className="dept-card__name">{dept.name}</div>
-                      <div className="dept-card__lead">
-                        {dept.leadName ? (
-                          <span>{dept.leadName}</span>
-                        ) : (
-                          <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Unassigned</span>
-                        )}
-                      </div>
-                      <div className="dept-card__stats">
-                        <span>{dept.memberCount ?? 0} members</span>
-                      </div>
-                      <div className="dept-card__actions">
-                        <button className="dept-card__view-btn" onClick={(e) => { e.stopPropagation(); navigate(`/ceo/departments/${dept.id}`); }}>
-                          View →
-                        </button>
-                        <button className="dept-card__action-btn" onClick={(e) => handleEditOpen(e, dept)} title="Edit">
-                          <Pencil size={13} />
-                        </button>
-                        <button className="dept-card__action-btn dept-card__action-btn--danger" onClick={(e) => handleDeleteOpen(e, dept)} title="Delete">
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
+          {departments && departments.length > 0 && (
+            <div className="dept-grid">
+              {departments.map(dept => (
+                <div key={dept.id} className="dept-card" id={`dept-card-${dept.id}`} style={{ cursor: 'pointer', background: dept.color ?? 'var(--accent)' }} onClick={() => navigate(`/ceo/departments/${dept.id}`)}>
+                  <div className="dept-card__body">
+                    <div className="dept-card__name">{dept.name}</div>
+                    <div className="dept-card__lead">
+                      {dept.leadName ? (
+                        <span>{dept.leadName}</span>
+                      ) : (
+                        <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Unassigned</span>
+                      )}
+                    </div>
+                    <div className="dept-card__stats">
+                      <span>{dept.memberCount ?? 0} members</span>
+                    </div>
+                    <div className="dept-card__actions">
+                      <button className="dept-card__view-btn" onClick={(e) => { e.stopPropagation(); navigate(`/ceo/departments/${dept.id}`); }}>
+                        View →
+                      </button>
+                      <button className="dept-card__action-btn" onClick={(e) => handleEditOpen(e, dept)} title="Edit">
+                        <Pencil size={13} />
+                      </button>
+                      <button className="dept-card__action-btn dept-card__action-btn--danger" onClick={(e) => handleDeleteOpen(e, dept)} title="Delete">
+                        <Trash2 size={13} />
+                      </button>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </main>
-      </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </PageShell>
 
       {/* Create dept modal */}
       {isModalOpen && (
@@ -254,6 +249,6 @@ export default function CeoDepartments() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

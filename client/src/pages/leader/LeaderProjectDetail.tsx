@@ -12,8 +12,6 @@ import {
   AlertCircle,
   CheckCircle
 } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { leaderProjectsApi } from '../../api/leaderProjects';
 import { type Project, type ProjectTask } from '../../api/ceoProjects';
 import { GCard } from '../../components/ui/GCard';
@@ -26,6 +24,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
 import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 import { GModal } from '../../components/ui/GModal';
+import PageShell from '../../components/layout/PageShell';
 
 export default function LeaderProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -171,329 +170,325 @@ export default function LeaderProjectDetail() {
   const doneTasks = project?.tasks.filter((t) => t.status === 'DONE') || [];
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title={project?.title || 'Project Detail'} />
-        <main className="page-area">
-          <div className="flex flex-col gap-6">
-            
-            {/* Breadcrumb / Back Navigation */}
-            <div className="flex items-center gap-2">
-              <button 
-                onClick={() => navigate('/leader/projects')}
-                className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors font-medium"
-              >
-                <ArrowLeft size={14} /> Back to Projects
-              </button>
-            </div>
+    <>
+      <PageShell title={project?.title || 'Project Detail'}>
+        <div className="flex flex-col gap-6">
 
-            {projectLoading ? (
-              <ProjectDetailSkeleton />
-            ) : projectError || !project ? (
-              <div className="p-5 flex flex-col items-center justify-center py-20 bg-red-950/20 text-red-400 border border-red-900/50 rounded-lg text-sm gap-3 max-w-xl mx-auto">
-                <ShieldAlert size={32} className="text-red-500" />
-                <div className="text-center">
-                  <h3 className="font-bold text-sm">Access Denied / Not Found</h3>
-                  <p className="text-xs text-red-400 mt-1">
-                    {(projectError as any)?.response?.data?.message || "You don't have access to this project or it does not exist."}
-                  </p>
-                </div>
+          {/* Breadcrumb / Back Navigation */}
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={() => navigate('/leader/projects')}
+              className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors font-medium"
+            >
+              <ArrowLeft size={14} /> Back to Projects
+            </button>
+          </div>
+
+          {projectLoading ? (
+            <ProjectDetailSkeleton />
+          ) : projectError || !project ? (
+            <div className="p-5 flex flex-col items-center justify-center py-20 bg-red-950/20 text-red-400 border border-red-900/50 rounded-lg text-sm gap-3 max-w-xl mx-auto">
+              <ShieldAlert size={32} className="text-red-500" />
+              <div className="text-center">
+                <h3 className="font-bold text-sm">Access Denied / Not Found</h3>
+                <p className="text-xs text-red-400 mt-1">
+                  {(projectError as any)?.response?.data?.message || "You don't have access to this project or it does not exist."}
+                </p>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-                
-                {/* Left Side: Header Card + Kanban Board */}
-                <div className="lg:col-span-2 flex flex-col gap-6">
-                  
-                  {/* Section 1: Project Header Card */}
-                  <GCard className="flex flex-col gap-5 p-6 relative overflow-hidden">
-                    {/* Background visual gloss */}
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--accent)]/[0.03] rounded-full blur-3xl pointer-events-none" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-center gap-3">
-                          <h1 className="text-xl font-bold text-[var(--text-primary)] leading-tight">
-                            {project.title}
-                          </h1>
-                          <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
-                            {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
-                          </GBadge>
-                        </div>
-                        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                          {project.description ? (
-                            project.description
-                          ) : (
-                            <span className="italic text-[var(--text-tertiary)]">No description provided for this project.</span>
-                          )}
-                        </p>
+              {/* Left Side: Header Card + Kanban Board */}
+              <div className="lg:col-span-2 flex flex-col gap-6">
+
+                {/* Section 1: Project Header Card */}
+                <GCard className="flex flex-col gap-5 p-6 relative overflow-hidden">
+                  {/* Background visual gloss */}
+                  <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--accent)]/[0.03] rounded-full blur-3xl pointer-events-none" />
+
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center gap-3">
+                        <h1 className="text-xl font-bold text-[var(--text-primary)] leading-tight">
+                          {project.title}
+                        </h1>
+                        <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
+                          {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
+                        </GBadge>
                       </div>
-                      {!isArchived && isProjectManager && (
-                        <button
-                          onClick={() => setConfirmCompleteOpen(true)}
-                          className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[var(--bg-surface-3)] hover:bg-[#22c55e]/15 text-[var(--text-secondary)] hover:text-[#22c55e] border border-[var(--border)] hover:border-[#22c55e]/30 rounded-md text-xs font-medium transition-all shrink-0"
-                          title="Mark Project as Complete"
-                        >
-                          <CheckCircle size={14} className="text-[#22c55e]" />
-                          <span>Mark Complete</span>
-                        </button>
-                      )}
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        {project.description ? (
+                          project.description
+                        ) : (
+                          <span className="italic text-[var(--text-tertiary)]">No description provided for this project.</span>
+                        )}
+                      </p>
                     </div>
-
-                    {/* Progress Bar */}
-                    <div className="flex flex-col gap-2 pt-2 border-t border-[var(--border)]">
-                      <div className="flex items-center justify-between text-xs font-semibold">
-                        <span className="text-[var(--text-secondary)]">Overall Progress</span>
-                        <span className="text-[var(--accent)] font-mono">{Math.round(project.progress)}% Complete</span>
-                      </div>
-                      <div className="w-full h-2.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-hover,var(--accent))] rounded-full transition-all duration-300"
-                          style={{ 
-                            width: `${Math.min(100, Math.max(0, project.progress))}%`,
-                            backgroundColor: 'var(--accent)'
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Phases Progress */}
-                    {project.phases && project.phases.length > 0 && (
-                      <div className="flex flex-col gap-3 pt-4 border-t border-[var(--border)]">
-                        <h3 className="text-[11px] font-bold text-[var(--text-primary)] uppercase tracking-wider">Project Phases</h3>
-                        <div className="flex flex-col gap-3">
-                          {project.phases.map((phase, idx) => {
-                            const phaseTasks = project.tasks.filter(t => t.phaseId === phase.id);
-                            const doneTasks = phaseTasks.filter(t => t.status === 'DONE');
-                            const progress = phaseTasks.length > 0 ? Math.round((doneTasks.length / phaseTasks.length) * 100) : 0;
-                            
-                            return (
-                              <div key={phase.id} className="flex flex-col gap-1.5">
-                                <div className="flex items-center justify-between text-[10px]">
-                                  <span className="font-semibold text-[var(--text-primary)]">
-                                    {idx + 1}. {phase.title}
-                                  </span>
-                                  <span className="text-[var(--text-tertiary)] font-mono">{progress}%</span>
-                                </div>
-                                <div className="w-full h-1.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
-                                  <div 
-                                    className="h-full bg-indigo-500 rounded-full transition-all duration-300"
-                                    style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
-                                  />
-                                </div>
-                                <div className="flex items-center justify-between text-[9px] text-[var(--text-tertiary)] font-mono mt-0.5">
-                                  <span>{doneTasks.length} of {phaseTasks.length} tasks</span>
-                                  {phase.startDate && phase.endDate && (
-                                    <span>
-                                      {new Date(phase.startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} 
-                                      {' - '} 
-                                      {new Date(phase.endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
+                    {!isArchived && isProjectManager && (
+                      <button
+                        onClick={() => setConfirmCompleteOpen(true)}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[var(--bg-surface-3)] hover:bg-[#22c55e]/15 text-[var(--text-secondary)] hover:text-[#22c55e] border border-[var(--border)] hover:border-[#22c55e]/30 rounded-md text-xs font-medium transition-all shrink-0"
+                        title="Mark Project as Complete"
+                      >
+                        <CheckCircle size={14} className="text-[#22c55e]" />
+                        <span>Mark Complete</span>
+                      </button>
                     )}
+                  </div>
 
-                    {/* Timeline / Meta Info */}
-                    <div className="flex items-center gap-6 text-[11px] text-[var(--text-tertiary)] font-mono">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar size={13} />
-                        <span>Deadline: {project.deadline ? new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Flexible'}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Clock size={13} />
-                        <span>Created: {new Date(project.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                      </div>
+                  {/* Progress Bar */}
+                  <div className="flex flex-col gap-2 pt-2 border-t border-[var(--border)]">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className="text-[var(--text-secondary)]">Overall Progress</span>
+                      <span className="text-[var(--accent)] font-mono">{Math.round(project.progress)}% Complete</span>
                     </div>
-                  </GCard>
-
-                  {/* Section 3: Kanban Task Board */}
-                  <div className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
-                        Task Board
-                      </h2>
-                      {!isArchived && isProjectManager && (
-                        <button 
-                          onClick={handleOpenCreateTask} 
-                          className="btn btn--primary btn--sm h-8 px-3 text-xs"
-                        >
-                          <Plus size={13} /> Add Task
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Columns */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
-                      
-                      {/* Column: TO DO */}
-                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
-                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">To Do</span>
-                          </div>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                            {todoTasks.length}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                          {todoTasks.length === 0 ? (
-                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                          ) : (
-                            todoTasks.map((t) => (
-                              <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
-                            ))
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Column: IN PROGRESS */}
-                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">In Progress</span>
-                          </div>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                            {inProgressTasks.length}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                          {inProgressTasks.length === 0 ? (
-                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                          ) : (
-                            inProgressTasks.map((t) => (
-                              <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
-                            ))
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Column: PENDING APPROVAL */}
-                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
-                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Pending</span>
-                          </div>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                            {pendingTasks.length}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                          {pendingTasks.length === 0 ? (
-                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                          ) : (
-                            pendingTasks.map((t) => (
-                              <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
-                            ))
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Column: DONE */}
-                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Done</span>
-                          </div>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                            {doneTasks.length}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                          {doneTasks.length === 0 ? (
-                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                          ) : (
-                            doneTasks.map((t) => (
-                              <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
-                            ))
-                          )}
-                        </div>
-                      </div>
-
+                    <div className="w-full h-2.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-hover,var(--accent))] rounded-full transition-all duration-300"
+                        style={{ 
+                          width: `${Math.min(100, Math.max(0, project.progress))}%`,
+                          backgroundColor: 'var(--accent)'
+                        }}
+                      />
                     </div>
                   </div>
 
-                </div>
+                  {/* Phases Progress */}
+                  {project.phases && project.phases.length > 0 && (
+                    <div className="flex flex-col gap-3 pt-4 border-t border-[var(--border)]">
+                      <h3 className="text-[11px] font-bold text-[var(--text-primary)] uppercase tracking-wider">Project Phases</h3>
+                      <div className="flex flex-col gap-3">
+                        {project.phases.map((phase, idx) => {
+                          const phaseTasks = project.tasks.filter(t => t.phaseId === phase.id);
+                          const doneTasks = phaseTasks.filter(t => t.status === 'DONE');
+                          const progress = phaseTasks.length > 0 ? Math.round((doneTasks.length / phaseTasks.length) * 100) : 0;
 
-                {/* Right Side: Members Panel */}
-                <div className="flex flex-col gap-6">
-                  
-                  {/* Section 2: Members Panel */}
-                  <GCard className="p-5 flex flex-col gap-4">
-                    <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
-                      <h2 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
-                        Project Members
-                      </h2>
-                    </div>
-
-                    {/* Member List (Read-only, no remove buttons) */}
-                    <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto pr-1">
-                      {project.members.map((member) => {
-                        const isLeader = project.leaderId === member.userId;
-                        
-                        return (
-                          <div 
-                            key={member.id} 
-                            className="flex items-center justify-between p-2 hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors border border-transparent"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <div className="relative">
-                                <GAvatar size="sm" name={member.user.name} src={member.user.avatarUrl} />
-                                {isLeader && (
-                                  <div className="absolute -top-1 -right-1 bg-amber-500 text-black p-0.5 rounded-full border border-[var(--bg-surface)]">
-                                    <Crown size={8} />
-                                  </div>
-                                )}
+                          return (
+                            <div key={phase.id} className="flex flex-col gap-1.5">
+                              <div className="flex items-center justify-between text-[10px]">
+                                <span className="font-semibold text-[var(--text-primary)]">
+                                  {idx + 1}. {phase.title}
+                                </span>
+                                <span className="text-[var(--text-tertiary)] font-mono">{progress}%</span>
                               </div>
-
-                              <div className="flex flex-col">
-                                <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1">
-                                  {member.user.name}
-                                </span>
-                                <span className="text-[10px] text-[var(--text-tertiary)]">
-                                  {member.user.role}
-                                </span>
-                                {member.user.department && (
-                                  <span 
-                                    className="text-[9px] px-1 py-0.5 rounded font-semibold mt-1 self-start"
-                                    style={{ 
-                                      backgroundColor: `${member.user.department.color}15`, 
-                                      color: member.user.department.color,
-                                      border: `1px solid ${member.user.department.color}30`
-                                    }}
-                                  >
-                                    {member.user.department.name}
+                              <div className="w-full h-1.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
+                                <div 
+                                  className="h-full bg-indigo-500 rounded-full transition-all duration-300"
+                                  style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                                />
+                              </div>
+                              <div className="flex items-center justify-between text-[9px] text-[var(--text-tertiary)] font-mono mt-0.5">
+                                <span>{doneTasks.length} of {phaseTasks.length} tasks</span>
+                                {phase.startDate && phase.endDate && (
+                                  <span>
+                                    {new Date(phase.startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} 
+                                    {' - '} 
+                                    {new Date(phase.endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                                   </span>
                                 )}
                               </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
-                  </GCard>
+                  )}
 
+                  {/* Timeline / Meta Info */}
+                  <div className="flex items-center gap-6 text-[11px] text-[var(--text-tertiary)] font-mono">
+                    <div className="flex items-center gap-1.5">
+                      <Calendar size={13} />
+                      <span>Deadline: {project.deadline ? new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Flexible'}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Clock size={13} />
+                      <span>Created: {new Date(project.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                    </div>
+                  </div>
+                </GCard>
+
+                {/* Section 3: Kanban Task Board */}
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
+                      Task Board
+                    </h2>
+                    {!isArchived && isProjectManager && (
+                      <button 
+                        onClick={handleOpenCreateTask} 
+                        className="btn btn--primary btn--sm h-8 px-3 text-xs"
+                      >
+                        <Plus size={13} /> Add Task
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Columns */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
+
+                    {/* Column: TO DO */}
+                    <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                      <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
+                          <span className="text-xs font-bold text-[var(--text-primary)] uppercase">To Do</span>
+                        </div>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                          {todoTasks.length}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        {todoTasks.length === 0 ? (
+                          <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+                        ) : (
+                          todoTasks.map((t) => (
+                            <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Column: IN PROGRESS */}
+                    <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                      <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                          <span className="text-xs font-bold text-[var(--text-primary)] uppercase">In Progress</span>
+                        </div>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                          {inProgressTasks.length}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        {inProgressTasks.length === 0 ? (
+                          <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+                        ) : (
+                          inProgressTasks.map((t) => (
+                            <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Column: PENDING APPROVAL */}
+                    <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                      <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
+                          <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Pending</span>
+                        </div>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                          {pendingTasks.length}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        {pendingTasks.length === 0 ? (
+                          <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+                        ) : (
+                          pendingTasks.map((t) => (
+                            <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Column: DONE */}
+                    <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                      <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                          <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Done</span>
+                        </div>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                          {doneTasks.length}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        {doneTasks.length === 0 ? (
+                          <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+                        ) : (
+                          doneTasks.map((t) => (
+                            <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                  </div>
                 </div>
 
               </div>
-            )}
 
-          </div>
-        </main>
-      </div>
+              {/* Right Side: Members Panel */}
+              <div className="flex flex-col gap-6">
+
+                {/* Section 2: Members Panel */}
+                <GCard className="p-5 flex flex-col gap-4">
+                  <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+                    <h2 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
+                      Project Members
+                    </h2>
+                  </div>
+
+                  {/* Member List (Read-only, no remove buttons) */}
+                  <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto pr-1">
+                    {project.members.map((member) => {
+                      const isLeader = project.leaderId === member.userId;
+
+                      return (
+                        <div 
+                          key={member.id} 
+                          className="flex items-center justify-between p-2 hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors border border-transparent"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div className="relative">
+                              <GAvatar size="sm" name={member.user.name} src={member.user.avatarUrl} />
+                              {isLeader && (
+                                <div className="absolute -top-1 -right-1 bg-amber-500 text-black p-0.5 rounded-full border border-[var(--bg-surface)]">
+                                  <Crown size={8} />
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-col">
+                              <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1">
+                                {member.user.name}
+                              </span>
+                              <span className="text-[10px] text-[var(--text-tertiary)]">
+                                {member.user.role}
+                              </span>
+                              {member.user.department && (
+                                <span 
+                                  className="text-[9px] px-1 py-0.5 rounded font-semibold mt-1 self-start"
+                                  style={{ 
+                                    backgroundColor: `${member.user.department.color}15`, 
+                                    color: member.user.department.color,
+                                    border: `1px solid ${member.user.department.color}30`
+                                  }}
+                                >
+                                  {member.user.department.name}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </GCard>
+
+              </div>
+
+            </div>
+          )}
+
+        </div>
+      </PageShell>
 
       {/* Slide-over Task Drawer */}
       <AnimatePresence>
@@ -739,7 +734,7 @@ export default function LeaderProjectDetail() {
         </div>
       </GModal>
 
-    </div>
+    </>
   );
 }
 

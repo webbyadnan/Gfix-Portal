@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import Sidebar from '../../components/layout/Sidebar';
-import Topbar from '../../components/layout/Topbar';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { ceoDepartmentDetailApi, type CeoDepartmentMember } from '../../api/ceoDepartmentDetail';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { DepartmentDetailSkeleton } from '../../components/ui/Skeleton';
+import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 import '../tasks.css';
 
@@ -36,77 +35,73 @@ export default function CeoDepartmentDetail() {
   const currentLead = dept?.members.find(m => m.name === dept.leadName);
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <div className="main-content">
-        <Topbar title="Department Detail" />
-        <main className="page-area">
-          <div className="p6-page p6-page--wide">
+    <>
+      <PageShell title="Department Detail">
+        <div className="p6-page p6-page--wide">
 
-            {/* Back */}
-            <button className="ann-detail__back" onClick={() => navigate('/ceo/departments')}
-              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', alignSelf: 'flex-start' }}>
-              <ArrowLeft size={13} /> Back to departments
-            </button>
+          {/* Back */}
+          <button className="ann-detail__back" onClick={() => navigate('/ceo/departments')}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', alignSelf: 'flex-start' }}>
+            <ArrowLeft size={13} /> Back to departments
+          </button>
 
-            {isLoading && <DepartmentDetailSkeleton />}
-            {(error || (!isLoading && !dept)) && (
-              <div style={{ color: 'var(--danger)', fontSize: 13, background: 'rgba(255,92,92,.08)', border: '1px solid rgba(255,92,92,.25)', borderRadius: 8, padding: '12px 16px' }}>
-                Department not found or access denied.
-              </div>
-            )}
+          {isLoading && <DepartmentDetailSkeleton />}
+          {(error || (!isLoading && !dept)) && (
+            <div style={{ color: 'var(--danger)', fontSize: 13, background: 'rgba(255,92,92,.08)', border: '1px solid rgba(255,92,92,.25)', borderRadius: 8, padding: '12px 16px' }}>
+              Department not found or access denied.
+            </div>
+          )}
 
-            {dept && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {dept && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
 
-                {/* Top: dept info card */}
-                <div className="dept-detail-card">
-                  <div className="dept-detail-card__swatch" style={{ background: dept.color ?? 'var(--accent)' }} />
-                  <div className="dept-detail-card__body">
-                    <div className="dept-detail-card__name">{dept.name}</div>
-                    <div className="dept-detail-card__meta">
-                      <span><strong>Lead:</strong> {dept.leadName || 'Unassigned'}</span>
-                      <span>&middot;</span>
-                      <span>{dept.members.length} member{dept.members.length !== 1 ? 's' : ''}</span>
-                    </div>
+              {/* Top: dept info card */}
+              <div className="dept-detail-card">
+                <div className="dept-detail-card__swatch" style={{ background: dept.color ?? 'var(--accent)' }} />
+                <div className="dept-detail-card__body">
+                  <div className="dept-detail-card__name">{dept.name}</div>
+                  <div className="dept-detail-card__meta">
+                    <span><strong>Lead:</strong> {dept.leadName || 'Unassigned'}</span>
+                    <span>&middot;</span>
+                    <span>{dept.members.length} member{dept.members.length !== 1 ? 's' : ''}</span>
                   </div>
                 </div>
+              </div>
 
-                {/* Bottom: member list */}
-                <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
-                  <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)' }}>
-                    Members
-                  </div>
-                  <div className="dept-member-list">
-                    {dept.members.map(m => {
-                      const isLead = m.name === dept.leadName;
-                      return (
-                        <div key={m.id} className={`dept-member-row${isLead ? ' dept-member-row--lead' : ''}`} id={`dept-member-${m.id}`}>
-                          <GAvatar src={m.avatarUrl} name={m.name} size="sm" />
-                          <div className="dept-member-row__info">
-                            <div className="dept-member-row__name">{m.name}</div>
-                            <div className="dept-member-row__role">{isLead ? 'Department Lead' : m.role}</div>
-                          </div>
-                          {m.role === 'TEAM' && !isLead && (
-                            <button
-                              id={`btn-make-lead-${m.id}`}
-                              className="tasks-btn tasks-btn--ghost"
-                              style={{ width: 'auto', height: 26, fontSize: 11, flexShrink: 0 }}
-                              onClick={() => setLeadCandidate(m)}
-                            >
-                              Make Lead
-                            </button>
-                          )}
+              {/* Bottom: member list */}
+              <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
+                <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)' }}>
+                  Members
+                </div>
+                <div className="dept-member-list">
+                  {dept.members.map(m => {
+                    const isLead = m.name === dept.leadName;
+                    return (
+                      <div key={m.id} className={`dept-member-row${isLead ? ' dept-member-row--lead' : ''}`} id={`dept-member-${m.id}`}>
+                        <GAvatar src={m.avatarUrl} name={m.name} size="sm" />
+                        <div className="dept-member-row__info">
+                          <div className="dept-member-row__name">{m.name}</div>
+                          <div className="dept-member-row__role">{isLead ? 'Department Lead' : m.role}</div>
                         </div>
-                      );
-                    })}
-                  </div>
+                        {m.role === 'TEAM' && !isLead && (
+                          <button
+                            id={`btn-make-lead-${m.id}`}
+                            className="tasks-btn tasks-btn--ghost"
+                            style={{ width: 'auto', height: 26, fontSize: 11, flexShrink: 0 }}
+                            onClick={() => setLeadCandidate(m)}
+                          >
+                            Make Lead
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            )}
-          </div>
-        </main>
-      </div>
+            </div>
+          )}
+        </div>
+      </PageShell>
 
       {/* Confirm Make Lead modal */}
       {leadCandidate && (
@@ -131,6 +126,6 @@ export default function CeoDepartmentDetail() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
