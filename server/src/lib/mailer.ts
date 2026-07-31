@@ -226,6 +226,138 @@ export async function sendProjectAssignmentEmail({
 }
 
 /**
+ * Sends an inactivity warning email to a user who has not signed in for 6 days.
+ */
+export async function sendInactivityWarningEmail({
+  toEmail,
+  toName,
+}: {
+  toEmail: string;
+  toName: string;
+}): Promise<void> {
+  const baseUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+
+  const html = buildEmailHtml({
+    title: 'Your account is at risk of suspension',
+    greeting: `Hi ${toName},`,
+    bodyHtml: `
+      <p style="margin:0 0 18px;font-size:16px;line-height:26px;color:#475569;">We noticed you haven't signed in to the <strong>GFix Portal</strong> for the last 6 days.</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:26px;color:#475569;">If you don't sign in within the next 24 hours, your account will be automatically suspended for inactivity.</p>
+      <p style="margin:0;font-size:16px;line-height:26px;color:#475569;">Sign in now to keep your account active.</p>
+    `,
+    ctaText: 'Sign In',
+    ctaUrl: `${baseUrl}/login`,
+    footerNote: 'If you have any questions, contact our support team at gfixdigital@gmail.com.',
+  });
+
+  const from = await getFromAddress();
+  console.log('[mailer/sendInactivityWarningEmail] from=', from, 'to=', toEmail);
+  try {
+    const { error } = await resend.emails.send({
+      from,
+      to: toEmail,
+      subject: 'Action Required: Your account will be suspended for inactivity',
+      html,
+    });
+
+    if (error) {
+      throw new Error(`Failed to send inactivity warning email: ${error.message}`);
+    }
+  } catch (err: any) {
+    console.error('[mailer/sendInactivityWarningEmail]', err);
+    throw new Error(`Failed to send inactivity warning email: ${err.message || err}`);
+  }
+}
+
+/**
+ * Sends a suspension notice to a user whose account was auto-suspended for
+ * more than 7 days of inactivity.
+ */
+export async function sendAccountSuspendedEmail({
+  toEmail,
+  toName,
+}: {
+  toEmail: string;
+  toName: string;
+}): Promise<void> {
+  const html = buildEmailHtml({
+    title: 'Your account has been suspended',
+    greeting: `Hi ${toName},`,
+    bodyHtml: `
+      <p style="margin:0 0 18px;font-size:16px;line-height:26px;color:#475569;">Your <strong>GFix Portal</strong> account has been automatically suspended because you were inactive for more than 7 days.</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:26px;color:#475569;">While suspended, you will not be able to sign in to the portal.</p>
+      <p style="margin:0;font-size:16px;line-height:26px;color:#475569;">To regain access, contact your administrator or the Operations Manager to reactivate your account.</p>
+    `,
+    ctaText: 'Contact Support',
+    ctaUrl: 'mailto:gfixdigital@gmail.com',
+    footerNote: 'If you have any questions, contact our support team at gfixdigital@gmail.com.',
+  });
+
+  const from = await getFromAddress();
+  console.log('[mailer/sendAccountSuspendedEmail] from=', from, 'to=', toEmail);
+  try {
+    const { error } = await resend.emails.send({
+      from,
+      to: toEmail,
+      subject: 'Your account has been suspended due to inactivity',
+      html,
+    });
+
+    if (error) {
+      throw new Error(`Failed to send account suspension email: ${error.message}`);
+    }
+  } catch (err: any) {
+    console.error('[mailer/sendAccountSuspendedEmail]', err);
+    throw new Error(`Failed to send account suspension email: ${err.message || err}`);
+  }
+}
+
+/**
+ * Sends an alert to the CEO and Operations Manager when a user's account is
+ * auto-suspended for inactivity, so they can review and reactivate if needed.
+ */
+export async function sendAccountSuspendedAlertEmail({
+  toEmail,
+  toName,
+  suspendedUserName,
+}: {
+  toEmail: string;
+  toName: string;
+  suspendedUserName: string;
+}): Promise<void> {
+  const baseUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+
+  const html = buildEmailHtml({
+    title: 'Account auto suspended due to inactivity',
+    greeting: `Hi ${toName},`,
+    bodyHtml: `
+      <p style="margin:0 0 18px;font-size:16px;line-height:26px;color:#475569;"><strong>${suspendedUserName}</strong> has been automatically suspended because they were inactive for more than 7 days.</p>
+      <p style="margin:0;font-size:16px;line-height:26px;color:#475569;">You can review and reactivate their account from the People page.</p>
+    `,
+    ctaText: 'View People',
+    ctaUrl: `${baseUrl}/ceo/people`,
+    footerNote: 'This is an automated notification from the GFix Digital Portal.',
+  });
+
+  const from = await getFromAddress();
+  console.log('[mailer/sendAccountSuspendedAlertEmail] from=', from, 'to=', toEmail);
+  try {
+    const { error } = await resend.emails.send({
+      from,
+      to: toEmail,
+      subject: `Account auto suspended: ${suspendedUserName}`,
+      html,
+    });
+
+    if (error) {
+      throw new Error(`Failed to send account suspension alert email: ${error.message}`);
+    }
+  } catch (err: any) {
+    console.error('[mailer/sendAccountSuspendedAlertEmail]', err);
+    throw new Error(`Failed to send account suspension alert email: ${err.message || err}`);
+  }
+}
+/**
  * Sends a task assignment notification email to a team member.
  */
 export async function sendTaskAssignmentEmail({

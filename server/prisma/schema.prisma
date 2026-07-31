@@ -75,6 +75,7 @@ enum NotificationType {
   CHAT_MESSAGE
   CHAT_MENTION
   MEETING_SCHEDULED
+  ACCOUNT_SUSPENDED
 }
 
 // ─────────────────────────────────────────────
@@ -100,6 +101,8 @@ model User {
   resetPasswordToken   String?
   resetPasswordExpires DateTime?
   passwordChangedAt    DateTime?
+  inactivityWarningSentAt DateTime? // set when the 6-day inactivity warning email is sent
+  suspendedAt             DateTime? // set when the account is auto-suspended for inactivity
 
   department   Department?    @relation(fields: [departmentId], references: [id])
   tasksCreated Task[]         @relation("TaskCreator")
@@ -131,6 +134,7 @@ model User {
   meetingsCreated         Meeting[]        @relation("MeetingCreator")
   meetingsInvited         MeetingInvitee[]
   pushSubscriptions       PushSubscription[]
+  generationJobs          GenerationJob[]
 
   @@map("users")
 }
@@ -671,6 +675,39 @@ model AiGenerationLog {
   @@index([userId])
   @@index([createdAt])
   @@map("ai_generation_logs")
+}
+
+// ─────────────────────────────────────────────
+// Creative Studio Models
+// ─────────────────────────────────────────────
+
+model GenerationJob {
+  id                String    @id @default(cuid())
+  userId            String
+  status            String    @default("pending") // pending|running|done|failed
+  rawInput          String
+  jobType           String?
+  enhanceEnabled    Boolean   @default(false)
+  enhancedPrompt    String?
+  negativePrompt    String?
+  aspectRatio       String    @default("1:1")
+  providerId        String?
+  modelId           String?
+  requestedProvider String?
+  outputUrl         String?
+  errorMessage      String?
+  latencyMs         Int?
+  costUnits         Float?
+  isFavorite        Boolean   @default(false)
+  linkedTaskId      String?
+  createdAt         DateTime  @default(now())
+  completedAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("generation_jobs")
 }
 
 // Web Push subscriptions — one row per browser/device a user has enabled push

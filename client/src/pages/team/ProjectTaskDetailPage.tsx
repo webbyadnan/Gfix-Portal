@@ -146,18 +146,23 @@ export default function ProjectTaskDetailPage() {
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0 || !taskId) return;
+    const list = Array.from(files);
+    e.target.value = '';
     setUploading(true);
+    let uploaded = 0;
     try {
-      await projectTasksApi.uploadFile(taskId!, file);
+      for (const file of list) {
+        await projectTasksApi.uploadFile(taskId, file);
+        uploaded++;
+      }
       invalidate();
-      toast.success('File uploaded!');
+      toast.success(`${uploaded} file${uploaded === 1 ? '' : 's'} uploaded!`);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Upload failed.'));
     } finally {
       setUploading(false);
-      e.target.value = '';
     }
   };
 
@@ -357,7 +362,7 @@ export default function ProjectTaskDetailPage() {
               <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
             )}
 
-            <input type="file" style={{ display: 'none' }} id="project-task-file-upload" onChange={handleFileUpload} />
+            <input type="file" style={{ display: 'none' }} id="project-task-file-upload" multiple onChange={handleFileUpload} />
             <button
               className="tasks-btn tasks-btn--ghost"
               style={{ width: 'auto' }}

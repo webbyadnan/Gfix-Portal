@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-export type NotificationType = 'TASK_ASSIGNED' | 'ANNOUNCEMENT' | 'REVIEW' | 'CHAT_MESSAGE';
+export type NotificationType = 'TASK_ASSIGNED' | 'ANNOUNCEMENT' | 'REVIEW' | 'CHAT_MESSAGE' | 'ACCOUNT_SUSPENDED';
 
 export interface AppNotification {
   id: string;

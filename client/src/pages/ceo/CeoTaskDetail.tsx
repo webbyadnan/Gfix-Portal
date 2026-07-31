@@ -215,13 +215,19 @@ export default function CeoTaskDetail() {
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !id) return;
+    const files = e.target.files;
+    if (!files || files.length === 0 || !id) return;
+    const list = Array.from(files);
+    e.target.value = '';
     setUploading(true);
+    let uploaded = 0;
     try {
-      await taskAttachmentsApi.uploadFile(id, file);
+      for (const file of list) {
+        await taskAttachmentsApi.uploadFile(id, file);
+        uploaded++;
+      }
       qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
-      toast.success('File uploaded successfully!');
+      toast.success(`${uploaded} file${uploaded === 1 ? '' : 's'} uploaded successfully!`);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'File upload failed.'));
     } finally {
@@ -462,7 +468,7 @@ export default function CeoTaskDetail() {
                 currentUserId={authUser?.id ?? ''}
                 onDelete={handleDeleteAttachment}
               />
-              <input type="file" id="ceo-task-file-upload" style={{ display: 'none' }} onChange={handleFileUpload} />
+              <input type="file" id="ceo-task-file-upload" style={{ display: 'none' }} multiple onChange={handleFileUpload} />
               <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} disabled={uploading} onClick={() => document.getElementById('ceo-task-file-upload')?.click()}>
                 {uploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />} Upload file
               </button>

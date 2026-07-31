@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
 import helmet from 'helmet';
@@ -37,7 +37,9 @@ import flagsRoutes           from './routes/featureFlags.routes';
 import pushRoutes            from './routes/push.routes';
 import presenceRoutes        from './routes/presence.routes';
 import departmentsRoutes     from './routes/departments.routes';
+import creativeRoutes        from './routes/creative.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
+import { runInactivityCheck } from './jobs/inactivityCheck';
 
 
 const app = express();
@@ -48,7 +50,7 @@ const isProd = process.env.NODE_ENV === 'production';
 // so rate-limit keys off the real client IP instead of the load balancer's.
 if (isProd) app.set('trust proxy', 1);
 
-// ── Middleware ──────────────────────────────────────────────
+// â”€â”€ Middleware â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
   ...(process.env.CORS_ORIGINS?.split(',').map(s => s.trim()) || []),
@@ -56,7 +58,7 @@ const allowedOrigins = [
   .filter(Boolean)
   .map(url => url.replace(/\/$/, '')); // Strip trailing slashes
 
-// Structured request logging — must be first so it captures the full
+// Structured request logging â€” must be first so it captures the full
 // request lifetime including everything below. Each request logs one line
 // with method + url + status + response time; slow ones show up as warnings.
 app.use(pinoHttp({
@@ -69,7 +71,7 @@ app.use(pinoHttp({
     if (rt && rt > 1000) return 'warn';
     return 'info';
   },
-  // Health checks would drown out real signal — drop them to trace.
+  // Health checks would drown out real signal â€” drop them to trace.
   autoLogging: {
     ignore: (req: any) => req.url === '/health',
   },
@@ -79,7 +81,7 @@ app.use(pinoHttp({
   },
 }));
 
-// Security headers. contentSecurityPolicy is off — CSP for the API would
+// Security headers. contentSecurityPolicy is off â€” CSP for the API would
 // interfere with the browser client, and it's the client (Vercel) that should
 // set CSP for the app shell anyway. HSTS + noSniff + frameguard are the wins.
 app.use(helmet({
@@ -87,7 +89,7 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 
-// gzip responses > 512B. Massive win on JSON API responses — the conversation
+// gzip responses > 512B. Massive win on JSON API responses â€” the conversation
 // list, task lists, and dashboards routinely compress 4-7x. Threshold left
 // small because we know from the payload sizes that most responses are
 // worth compressing.
@@ -112,7 +114,7 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(maintenanceMiddleware);
 
-// ── Routes ──────────────────────────────────────────────────
+// â”€â”€ Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.use('/api/auth',        authRoutes);
 app.use('/api/tasks',       tasksRoutes);
 app.use('/api/points',      pointsRoutes);
@@ -141,6 +143,7 @@ app.use('/api/flags',         flagsRoutes);
 app.use('/api/push',          pushRoutes);
 app.use('/api/presence',          presenceRoutes);
 app.use('/api/departments',      departmentsRoutes);
+app.use('/api/creative',         creativeRoutes);
 
 import http from 'http';
 // import { initSocket } from './socket';
@@ -148,14 +151,31 @@ import http from 'http';
 const server = http.createServer(app);
 // initSocket(server); // Disabled in favor of Supabase Realtime
 
-// ── Health check (after socket init so it's registered) ────
+// â”€â”€ Health check (after socket init so it's registered) â”€â”€â”€â”€
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// ── Start ───────────────────────────────────────────────────
+// â”€â”€ Start â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 server.listen(PORT, () => {
   logger.info({ port: PORT, env: isProd ? 'production' : 'development' }, 'GFix Portal API started');
 });
 
+// ── Scheduled jobs ─────────────────────────────────────────
+// Inactivity sweep: runs once on boot, then every 24h. `.unref()` means a
+// single-job process can still exit cleanly during shutdown. Safe to run from
+// multiple instances — the job claims users with guarded UPDATEs.
+const INACTIVITY_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+function scheduleInactivityCheck(): void {
+  const run = () => {
+    runInactivityCheck().catch((err) => logger.error({ err }, '[inactivity] daily check failed'));
+  };
+  run();
+  setInterval(run, INACTIVITY_CHECK_INTERVAL_MS).unref();
+}
+
+scheduleInactivityCheck();
+
 export default app;
+

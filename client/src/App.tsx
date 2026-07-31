@@ -72,6 +72,9 @@ const TeamProjects = lazy(() => import('./pages/team/TeamProjects'));
 const TeamProjectDetail = lazy(() => import('./pages/team/TeamProjectDetail'));
 const ProjectTaskDetailPage = lazy(() => import('./pages/team/ProjectTaskDetailPage'));
 
+// Creative Studio — accessible by all roles
+const CreativeStudio = lazy(() => import('./pages/creative/CreativeStudio'));
+
 // Shared Pages
 const MyMeetings = lazy(() => import('./pages/meetings/MyMeetings'));
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
@@ -399,6 +402,11 @@ export default function App() {
                 <RequireAuth roles={['TEAM', 'LEADER']}><ProjectTaskDetailPage /></RequireAuth>
               } />
               {/* More Team routes added per page sprint */}
+
+              {/* Creative Studio — all authenticated roles */}
+              <Route path="/creative/studio" element={
+                <RequireAuth><CreativeStudio /></RequireAuth>
+              } />
 
               {/* Shared */}
               <Route path="/leaderboard" element={

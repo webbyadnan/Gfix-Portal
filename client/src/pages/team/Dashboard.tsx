@@ -39,6 +39,16 @@ function isOverdue(task: Task): boolean {
   return isTaskOverdue(task.dueDate, task.status);
 }
 
+function getStatusColor(status: string): string {
+  switch (status) {
+    case 'IN_PROGRESS': return 'text-blue-400 bg-blue-500/10 border-blue-500/30';
+    case 'PENDING_APPROVAL': return 'text-amber-400 bg-amber-500/10 border-amber-500/30';
+    case 'DONE': return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30';
+    case 'OVERDUE': return 'text-red-400 bg-red-500/10 border-red-500/30';
+    default: return 'text-slate-400 bg-slate-500/10 border-slate-500/30';
+  }
+}
+
 // ── Animation Variants ───────────────────────────────────────────────────────
 
 const containerVariants = {
@@ -135,7 +145,7 @@ function TaskRow({ task, onClick }: { task: Task; onClick: () => void }) {
                 {getPriorityText(task.priority)}
               </span>
             )}
-            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-medium border ${overdue ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-[var(--text-secondary)] bg-[var(--bg-surface-3)] border-[var(--border)]'}`}>
+            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-medium border ${getStatusColor(overdue ? 'OVERDUE' : task.status)}`}>
               {task.status.replace('_', ' ')}
             </span>
           </div>
@@ -217,9 +227,6 @@ export default function TeamDashboard() {
                   <div className="text-[var(--text-primary)] font-mono font-bold text-lg tracking-tight">
                     <LiveClock />
                   </div>
-                  <span className="text-[10px] text-[var(--text-tertiary)] uppercase font-semibold tracking-wider">
-                    {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-                  </span>
                 </div>
               </div>
             </motion.div>

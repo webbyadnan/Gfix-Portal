@@ -336,7 +336,10 @@
 /* mobile padding compensation for bottom bar */
 @media (max-width: 768px) {
   .topbar {
-    z-index: 10;
+    /* Sits above page content (which uses z-10..z-50) so its dropdowns render
+       over the page, but below the floating hamburger (z-60) and the mobile
+       sidebar drawer (z-90/100). */
+    z-index: 55;
     padding: 0 12px 0 56px !important; /* leave room for hamburger */
     min-height: 56px;
     gap: 8px;
