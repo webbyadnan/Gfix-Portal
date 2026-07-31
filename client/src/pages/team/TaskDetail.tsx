@@ -157,13 +157,19 @@ export default function TeamTaskDetail() {
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !id) return;
+    const files = e.target.files;
+    if (!files || files.length === 0 || !id) return;
+    const list = Array.from(files);
+    e.target.value = '';
     setUploading(true);
+    let uploaded = 0;
     try {
-      await taskAttachmentsApi.uploadFile(id, file);
+      for (const file of list) {
+        await taskAttachmentsApi.uploadFile(id, file);
+        uploaded++;
+      }
       qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
-      toast.success('File uploaded successfully!');
+      toast.success(`${uploaded} file${uploaded === 1 ? '' : 's'} uploaded successfully!`);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'File upload failed.'));
     } finally { setUploading(false); }
@@ -357,7 +363,7 @@ export default function TeamTaskDetail() {
               onDelete={handleDeleteAttachment}
             />
 
-            <input type="file" className="hidden" id="task-file-upload" onChange={handleFileUpload} style={{ display: 'none' }} />
+            <input type="file" className="hidden" id="task-file-upload" multiple onChange={handleFileUpload} style={{ display: 'none' }} />
             <button
               className="tasks-btn tasks-btn--ghost"
               style={{ width: 'auto' }}

@@ -25,12 +25,20 @@ const TABS: { label: string; value: StatusFilter }[] = [
 const PAGE_SIZE = 20;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const STATUS_PRIORITY: Record<TaskStatus, number> = {
-  TODO: 0,
-  IN_PROGRESS: 1,
-  OVERDUE: 2,
-  PENDING_APPROVAL: 3,
-  DONE: 4,
+const GROUP_ORDER: { status: TaskStatus; label: string }[] = [
+  { status: 'TODO',            label: 'To Do' },
+  { status: 'IN_PROGRESS',     label: 'In Progress' },
+  { status: 'OVERDUE',         label: 'Overdue' },
+  { status: 'PENDING_APPROVAL', label: 'Pending Approval' },
+  { status: 'DONE',            label: 'Done' },
+];
+
+const STATUS_DOT: Record<string, string> = {
+  TODO: 'bg-slate-400',
+  IN_PROGRESS: 'bg-blue-500',
+  OVERDUE: 'bg-red-500',
+  PENDING_APPROVAL: 'bg-amber-500',
+  DONE: 'bg-emerald-500',
 };
 
 function formatDue(iso: string | null | undefined): string {
@@ -222,18 +230,15 @@ export default function TeamTaskList() {
     }
   };
 
-  const sortedTasks = useMemo(() => {
-    return [...tasks].sort((a, b) => {
-      if (a.status === 'DONE' || b.status === 'DONE') {
-        if (a.status === 'DONE' && b.status === 'DONE') {
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        }
-        return a.status === 'DONE' ? -1 : 1;
-      }
-      const oa = STATUS_PRIORITY[a.status] ?? 5;
-      const ob = STATUS_PRIORITY[b.status] ?? 5;
-      return oa - ob;
-    });
+  const groupedTasks = useMemo(() => {
+    return GROUP_ORDER
+      .map((group) => ({
+        ...group,
+        tasks: tasks
+          .filter((t) => t.status === group.status)
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+      }))
+      .filter((group) => group.tasks.length > 0);
   }, [tasks]);
 
   return (
@@ -338,7 +343,7 @@ export default function TeamTaskList() {
                   <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border)] p-4">
                     <TasksTableSkeleton rows={5} cols={4} />
                   </div>
-                ) : sortedTasks.length === 0 ? (
+                ) : tasks.length === 0 ? (
                   <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border)] p-12">
                     <GEmptyState
                       icon={Trophy}
@@ -369,79 +374,94 @@ export default function TeamTaskList() {
                       <div className="w-32 text-right hidden sm:block pr-4">Due Date</div>
                     </div>
 
-                    {sortedTasks.map((task) => {
-                      const overdue = isTaskOverdue(task.dueDate, task.status);
-                      const isSelected = selected.has(task.id);
-                      
-                      return (
-                        <motion.div
-                          variants={itemVariants}
-                          key={task.id}
-                          onClick={() => navigate(`/team/tasks/${task.id}`)}
-                          className={`group relative flex items-center p-4 rounded-xl border transition-all cursor-pointer ${
-                            isSelected 
-                              ? 'bg-[var(--accent)]/5 border-[var(--accent)] shadow-sm'
-                              : overdue 
-                                ? 'bg-red-500/5 border-red-500/20 hover:border-red-500/40' 
-                                : 'bg-[var(--bg-surface)] border-[var(--border)] hover:border-[var(--accent)] hover:shadow-md'
-                          }`}
-                        >
-                          <div className="absolute left-4 z-10" onClick={(e) => toggleSelect(task.id, e)}>
-                            <input
-                              type="checkbox"
-                              className={`w-4 h-4 rounded border-[var(--border-strong)] text-[var(--accent)] focus:ring-[var(--accent)] transition-all cursor-pointer ${
-                                isSelected ? 'border-[var(--accent)] bg-[var(--accent)]' : ''
-                              }`}
-                              checked={isSelected}
-                              readOnly
-                            />
-                          </div>
+                    {groupedTasks.map((group) => (
+                      <div key={group.status} className="flex flex-col gap-2">
+                        {/* Status group header */}
+                        <div className="flex items-center gap-2 pt-3 pb-1">
+                          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${STATUS_DOT[group.status] ?? 'bg-slate-400'}`} />
+                          <span className="text-[12px] font-black uppercase tracking-wider text-[var(--text-primary)]">
+                            {group.label}
+                          </span>
+                          <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                            {group.tasks.length}
+                          </span>
+                        </div>
 
-                          <div className="flex-1 flex items-center gap-3 pl-[36px]">
-                            <div className={`p-2 rounded-lg shrink-0 ${overdue ? 'bg-red-500/20 text-red-500' : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] group-hover:text-[var(--accent)] group-hover:bg-[var(--accent)]/10 transition-colors'}`}>
-                              {overdue ? <AlertCircle size={18} /> : <CheckSquare size={18} />}
-                            </div>
-                            <div className="flex flex-col">
-                              <span className={`text-[15px] font-bold line-clamp-1 ${overdue ? 'text-red-400' : 'text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors'}`}>
-                                {task.title}
-                              </span>
-                              {/* Mobile Only Metadata */}
-                              <div className="flex items-center gap-2 mt-1.5 md:hidden">
+                        {group.tasks.map((task) => {
+                          const overdue = isTaskOverdue(task.dueDate, task.status);
+                          const isSelected = selected.has(task.id);
+                          
+                          return (
+                            <motion.div
+                              variants={itemVariants}
+                              key={task.id}
+                              onClick={() => navigate(`/team/tasks/${task.id}`)}
+                              className={`group relative flex items-center p-4 rounded-xl border transition-all cursor-pointer ${
+                                isSelected 
+                                  ? 'bg-[var(--accent)]/5 border-[var(--accent)] shadow-sm'
+                                  : overdue 
+                                    ? 'bg-red-500/5 border-red-500/20 hover:border-red-500/40' 
+                                    : 'bg-[var(--bg-surface)] border-[var(--border)] hover:border-[var(--accent)] hover:shadow-md'
+                              }`}
+                            >
+                              <div className="absolute left-4 z-10" onClick={(e) => toggleSelect(task.id, e)}>
+                                <input
+                                  type="checkbox"
+                                  className={`w-4 h-4 rounded border-[var(--border-strong)] text-[var(--accent)] focus:ring-[var(--accent)] transition-all cursor-pointer ${
+                                    isSelected ? 'border-[var(--accent)] bg-[var(--accent)]' : ''
+                                  }`}
+                                  checked={isSelected}
+                                  readOnly
+                                />
+                              </div>
+
+                              <div className="flex-1 flex items-center gap-3 pl-[36px]">
+                                <div className={`p-2 rounded-lg shrink-0 ${overdue ? 'bg-red-500/20 text-red-500' : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] group-hover:text-[var(--accent)] group-hover:bg-[var(--accent)]/10 transition-colors'}`}>
+                                  {overdue ? <AlertCircle size={18} /> : <CheckSquare size={18} />}
+                                </div>
+                                <div className="flex flex-col">
+                                  <span className={`text-[15px] font-bold line-clamp-1 ${overdue ? 'text-red-400' : 'text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors'}`}>
+                                    {task.title}
+                                  </span>
+                                  {/* Mobile Only Metadata */}
+                                  <div className="flex items-center gap-2 mt-1.5 md:hidden">
+                                    {task.priority !== undefined && task.priority !== null && (
+                                      <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getPriorityColor(task.priority)}`}>
+                                        {getPriorityText(task.priority)}
+                                      </span>
+                                    )}
+                                    <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getStatusColor(overdue ? 'OVERDUE' : task.status)}`}>
+                                      {task.status.replace(/_/g, ' ')}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="w-32 hidden md:block">
                                 {task.priority !== undefined && task.priority !== null && (
-                                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getPriorityColor(task.priority)}`}>
+                                  <span className={`text-[10px] px-2 py-1 rounded-md font-bold uppercase border tracking-wider ${getPriorityColor(task.priority)}`}>
                                     {getPriorityText(task.priority)}
                                   </span>
                                 )}
-                                <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getStatusColor(overdue ? 'OVERDUE' : task.status)}`}>
+                              </div>
+
+                              <div className="w-32 hidden md:block">
+                                <span className={`text-[10px] font-mono px-2 py-1 rounded-md font-bold uppercase tracking-wider border ${getStatusColor(overdue ? 'OVERDUE' : task.status)}`}>
                                   {task.status.replace(/_/g, ' ')}
                                 </span>
                               </div>
-                            </div>
-                          </div>
 
-                          <div className="w-32 hidden md:block">
-                            {task.priority !== undefined && task.priority !== null && (
-                              <span className={`text-[10px] px-2 py-1 rounded-md font-bold uppercase border tracking-wider ${getPriorityColor(task.priority)}`}>
-                                {getPriorityText(task.priority)}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="w-32 hidden md:block">
-                            <span className={`text-[10px] font-mono px-2 py-1 rounded-md font-bold uppercase tracking-wider border ${getStatusColor(overdue ? 'OVERDUE' : task.status)}`}>
-                              {task.status.replace(/_/g, ' ')}
-                            </span>
-                          </div>
-
-                          <div className="w-32 text-right hidden sm:block">
-                            <span className={`inline-flex items-center gap-1.5 text-[12px] font-mono font-semibold px-2.5 py-1.5 rounded-lg border ${overdue ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-[var(--text-tertiary)] bg-[var(--bg-surface-2)] border-[var(--border-subtle)]'}`}>
-                              <Calendar size={13} />
-                              {formatDue(task.dueDate)}
-                            </span>
-                          </div>
-                        </motion.div>
-                      );
-                    })}
+                              <div className="w-32 text-right hidden sm:block">
+                                <span className={`inline-flex items-center gap-1.5 text-[12px] font-mono font-semibold px-2.5 py-1.5 rounded-lg border ${overdue ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-[var(--text-tertiary)] bg-[var(--bg-surface-2)] border-[var(--border-subtle)]'}`}>
+                                  <Calendar size={13} />
+                                  {formatDue(task.dueDate)}
+                                </span>
+                              </div>
+                            </motion.div>
+                          );
+                        })}
+                      </div>
+                    ))}
 
                     {!isLoading && (
                       <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPrev={() => handlePageChange(p => p - 1)} onNext={() => handlePageChange(p => p + 1)} />

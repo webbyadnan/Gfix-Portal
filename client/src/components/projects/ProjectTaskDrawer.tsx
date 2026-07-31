@@ -148,18 +148,23 @@ export function ProjectTaskDrawer({
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const list = Array.from(files);
+    e.target.value = '';
     setUploading(true);
+    let uploaded = 0;
     try {
-      await projectTasksApi.uploadFile(taskId, file);
+      for (const file of list) {
+        await projectTasksApi.uploadFile(taskId, file);
+        uploaded++;
+      }
       invalidate();
-      toast.success('File uploaded!');
+      toast.success(`${uploaded} file${uploaded === 1 ? '' : 's'} uploaded!`);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Upload failed.'));
     } finally {
       setUploading(false);
-      e.target.value = '';
     }
   };
 
@@ -379,6 +384,7 @@ export function ProjectTaskDrawer({
                     type="file"
                     id={`pt-file-upload-${taskId}`}
                     style={{ display: 'none' }}
+                    multiple
                     onChange={handleFileUpload}
                   />
                   <button
