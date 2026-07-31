@@ -624,7 +624,8 @@ model Meeting {
   id           String           @id @default(cuid())
   title        String
   description  String?          @db.Text
-  meetUrl      String
+  // Optional: some meetings are in person, or the link is shared later.
+  meetUrl      String?
   scheduledAt  DateTime
   createdById  String
   createdAt    DateTime         @default(now())

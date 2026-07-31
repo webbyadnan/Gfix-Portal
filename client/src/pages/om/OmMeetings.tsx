@@ -20,7 +20,8 @@ interface Meeting {
   id: string;
   title: string;
   description?: string;
-  meetUrl: string;
+  /** Absent for in-person meetings. */
+  meetUrl?: string | null;
   scheduledAt: string;
   invitees: { user: UserInfo }[];
 }
@@ -90,7 +91,9 @@ export default function OmMeetings() {
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !meetUrl || !date || !time) {
+    // meetUrl is optional — in-person meetings have no link, and sometimes the
+    // link is shared after scheduling.
+    if (!title || !date || !time) {
       toast.error('Please fill in all required fields.');
       return;
     }
@@ -105,7 +108,8 @@ export default function OmMeetings() {
     createMutation.mutate({
       title,
       description,
-      meetUrl,
+      // Send undefined rather than '' so the optional url() validation passes.
+      meetUrl: meetUrl.trim() || undefined,
       scheduledAt,
       recipientType,
       userIds: recipientType === 'USER' ? selectedUserIds : undefined
@@ -156,22 +160,24 @@ export default function OmMeetings() {
                 </div>
                 <div className="flex flex-col">
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="task-create-form__label m-0 flex items-center gap-1.5"><LinkIcon size={14} /> Google Meet URL *</label>
-                    <a 
-                      href="https://meet.google.com/new" 
-                      target="_blank" 
+                    <label className="task-create-form__label m-0 flex items-center gap-1.5">
+                      <LinkIcon size={14} /> Google Meet URL
+                      <span className="font-normal text-[var(--text-tertiary)]">(optional)</span>
+                    </label>
+                    <a
+                      href="https://meet.google.com/new"
+                      target="_blank"
                       rel="noreferrer"
                       className="text-xs text-accent hover:underline flex items-center gap-1 font-semibold"
                     >
                       <Video size={12} /> Create Meet Link
                     </a>
                   </div>
-                  <input 
-                    type="url" 
-                    value={meetUrl} 
-                    onChange={e => setMeetUrl(e.target.value)} 
-                    placeholder="https://meet.google.com/..."
-                    required
+                  <input
+                    type="url"
+                    value={meetUrl}
+                    onChange={e => setMeetUrl(e.target.value)}
+                    placeholder="Leave empty for an in-person meeting"
                   />
                 </div>
               </div>
@@ -333,15 +339,22 @@ export default function OmMeetings() {
                     </div>
 
                     <div className="card-footer mt-4 pt-4 border-t border-border flex items-center justify-between gap-4">
-                      <a 
-                        href={meeting.meetUrl} 
-                        target="_blank" 
-                        rel="noreferrer"
-                        className="btn btn-secondary flex-1 flex items-center justify-center gap-2 hover:bg-bg-surface-hover"
-                      >
-                        <Video size={16} />
-                        Open Meet Room
-                      </a>
+                      {meeting.meetUrl ? (
+                        <a
+                          href={meeting.meetUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-secondary flex-1 flex items-center justify-center gap-2 hover:bg-bg-surface-hover"
+                        >
+                          <Video size={16} />
+                          Open Meet Room
+                        </a>
+                      ) : (
+                        /* No link — say so rather than rendering a dead button. */
+                        <span className="flex-1 text-center text-xs text-[var(--text-tertiary)] py-2">
+                          In person · no link
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

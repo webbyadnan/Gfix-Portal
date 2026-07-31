@@ -3,7 +3,8 @@ export interface MeetingEmailTemplateOptions {
   title: string;
   description: string;
   dateString: string;
-  meetUrl: string;
+  /** Absent for in-person meetings, or when the link is shared later. */
+  meetUrl?: string | null;
   memberName: string;
 }
 
@@ -68,7 +69,9 @@ export function buildMeetingEmailHtmlV1(opts: MeetingEmailTemplateOptions): stri
               </div>
             </div>
             <div class="btn-container">
-              <a href="${opts.meetUrl}" class="btn" target="_blank">Join Google Meet</a>
+              ${opts.meetUrl
+                ? `<a href="${opts.meetUrl}" class="btn" target="_blank">Join Google Meet</a>`
+                : `<div style="font-size:14px;color:#64748b;">No meeting link — details will follow.</div>`}
             </div>
           </div>
           <div class="footer">
@@ -130,7 +133,9 @@ export function buildMeetingEmailHtmlV2(opts: MeetingEmailTemplateOptions): stri
             </div>` : ''}
           </div>
 
-          <a href="${opts.meetUrl}" class="btn" target="_blank">Join Meeting</a>
+          ${opts.meetUrl
+            ? `<a href="${opts.meetUrl}" class="btn" target="_blank">Join Meeting</a>`
+            : `<div style="font-size:14px;color:#64748b;padding:8px 0;">No meeting link — details will follow.</div>`}
 
           <div class="footer">
             <p>Sent securely from the GFix Portal</p>
@@ -189,7 +194,9 @@ export function buildMeetingEmailHtmlV3(opts: MeetingEmailTemplateOptions): stri
                 <div class="col-val" style="font-weight: 400; color: #cbd5e1;">${opts.description || 'No agenda provided.'}</div>
               </div>
             </div>
-            <a href="${opts.meetUrl}" class="btn" target="_blank">Launch Google Meet</a>
+            ${opts.meetUrl
+              ? `<a href="${opts.meetUrl}" class="btn" target="_blank">Launch Google Meet</a>`
+              : `<div style="font-size:14px;color:#94a3b8;padding:8px 0;">No meeting link — details will follow.</div>`}
           </div>
           <div class="footer">
             GFix Digital Internal Network &copy; ${new Date().getFullYear()}

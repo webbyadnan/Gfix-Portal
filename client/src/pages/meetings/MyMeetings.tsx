@@ -17,7 +17,8 @@ interface Meeting {
   id: string;
   title: string;
   description?: string;
-  meetUrl: string;
+  /** Absent for in-person meetings. */
+  meetUrl?: string | null;
   scheduledAt: string;
   createdBy: UserInfo;
 }
@@ -106,15 +107,22 @@ function MeetingCard({ meeting, live, onDetails }: { meeting: Meeting; live: boo
           <Info size={16} />
           Details
         </button>
-        <a
-          href={meeting.meetUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-2"
-        >
-          <Video size={16} />
-          Join
-        </a>
+        {meeting.meetUrl ? (
+          <a
+            href={meeting.meetUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-2"
+          >
+            <Video size={16} />
+            Join
+          </a>
+        ) : (
+          /* In-person meeting — a disabled-looking Join button would be a lie. */
+          <span className="flex-1 text-center text-xs text-[var(--text-tertiary)] py-2 self-center">
+            In person · no link
+          </span>
+        )}
       </div>
     </div>
   );
@@ -258,15 +266,21 @@ export default function MyMeetings() {
             </div>
 
             <div className="mt-4 pt-4 border-t border-border flex justify-end">
-              <a
-                href={selectedMeeting.meetUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-primary flex items-center justify-center gap-2"
-              >
-                <Video size={18} />
-                Join Google Meet
-              </a>
+              {selectedMeeting.meetUrl ? (
+                <a
+                  href={selectedMeeting.meetUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-primary flex items-center justify-center gap-2"
+                >
+                  <Video size={18} />
+                  Join Google Meet
+                </a>
+              ) : (
+                <span className="text-sm text-text-secondary">
+                  This meeting has no link — it is in person, or the link will be shared separately.
+                </span>
+              )}
             </div>
           </div>
         )}

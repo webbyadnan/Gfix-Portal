@@ -15,7 +15,13 @@ router.use(verifyToken);
 const createMeetingSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
-  meetUrl: z.string().url(),
+  // Optional — an in-person meeting has no link, and sometimes the link is
+  // shared later. An empty string from the form is normalised to undefined so
+  // it does not fail the url() check.
+  meetUrl: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().url().optional(),
+  ),
   scheduledAt: z.string().datetime(), // ISO string
   recipientType: z.enum(['ALL', 'DEPARTMENT', 'USER']),
   targetId: z.string().optional(),
