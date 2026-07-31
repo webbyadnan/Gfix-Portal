@@ -386,12 +386,30 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
 
 
   // ── Derived data ──────────────────────────────────────────────
-  // convListRes is an AxiosResponse — .data is the array
-  const convArr: Conversation[] = convListRes?.data ?? [];
+  // convListRes is an AxiosResponse — .data is the array. Guard with an
+  // Array check rather than `?? []`: an optimistic cache write can leave a
+  // bare array here instead of the response envelope, and `.data` on an array
+  // is undefined, which silently emptied the list.
+  const convArr: Conversation[] = Array.isArray(convListRes)
+    ? (convListRes as Conversation[])
+    : convListRes?.data ?? [];
   // membersRaw: chatApi.getMessageableUsers already unwraps .data inside the fn
   const memberArr: MessageableUser[] = Array.isArray(membersRaw) ? membersRaw : [];
 
-  const activeConv = useMemo(() => convArr.find(c => c.id === convId), [convArr, convId]);
+  const convInList = useMemo(() => convArr.find(c => c.id === convId), [convArr, convId]);
+
+  // Fallback fetch for a conversation that isn't in the list: just created, or
+  // deep-linked, or hidden from the list by `deletedBy`. GET /:id is not
+  // filtered the way the list is, so this always resolves an identity and the
+  // header never has to render a placeholder name.
+  const { data: convDirect } = useQuery({
+    queryKey: ['conversation', convId],
+    queryFn: () => conversationsApi.getById(convId!).then(r => r.data),
+    enabled: !!convId && !convInList,
+    staleTime: 30_000,
+  });
+
+  const activeConv = convInList ?? (convDirect?.id === convId ? convDirect : undefined);
 
   // msgsRes is an AxiosResponse — .data.messages is the array
   const serverMsgs: MessageData[] = msgsRes?.data?.messages ?? [];
@@ -806,11 +824,19 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     try {
       const res = await conversationsApi.createOrGet(pid);
       const conv = res.data;
+      // Seed the single-conversation cache too, so the header resolves an
+      // identity immediately even if the list write below is superseded by an
+      // in-flight refetch.
+      qc.setQueryData(['conversation', conv.id], conv);
+
       qc.setQueryData(['conversations'], (old: any) => {
-        const list: Conversation[] = old?.data ?? (Array.isArray(old) ? old : []);
+        const list: Conversation[] = Array.isArray(old) ? old : old?.data ?? [];
         if (list.find(c => c.id === conv.id)) return old;
         const updated = [conv, ...list];
-        return old?.data ? { ...old, data: updated } : updated;
+        // Always preserve the response envelope. Returning a bare array when
+        // the cache was empty meant the reader's `.data` was undefined, which
+        // emptied the list and left the header with no conversation at all.
+        return old && !Array.isArray(old) ? { ...old, data: updated } : { data: updated };
       });
       setShowContacts(false);
       nav(`${basePath}/${conv.id}`);
