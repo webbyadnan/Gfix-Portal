@@ -224,6 +224,12 @@ export default function TeamTaskList() {
 
   const sortedTasks = useMemo(() => {
     return [...tasks].sort((a, b) => {
+      if (a.status === 'DONE' || b.status === 'DONE') {
+        if (a.status === 'DONE' && b.status === 'DONE') {
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        }
+        return a.status === 'DONE' ? -1 : 1;
+      }
       const oa = STATUS_PRIORITY[a.status] ?? 5;
       const ob = STATUS_PRIORITY[b.status] ?? 5;
       return oa - ob;

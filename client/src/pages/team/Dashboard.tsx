@@ -227,9 +227,6 @@ export default function TeamDashboard() {
                   <div className="text-[var(--text-primary)] font-mono font-bold text-lg tracking-tight">
                     <LiveClock />
                   </div>
-                  <span className="text-[10px] text-[var(--text-tertiary)] uppercase font-semibold tracking-wider">
-                    {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-                  </span>
                 </div>
               </div>
             </motion.div>
