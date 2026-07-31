@@ -15,6 +15,9 @@ import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 import '../tasks.css';
 
+/** Bucket label for people who have no department set. */
+const UNASSIGNED = 'Unassigned';
+
 function StatusDot({ status }: { status: UserListItem['status'] }) {
   const cls = status === 'ACTIVE' ? 'people-card__status-dot--active' : status === 'INVITED' ? 'people-card__status-dot--invited' : 'people-card__status-dot--suspended';
   return <span className={`people-card__status-dot ${cls}`} />;
@@ -131,6 +134,43 @@ export default function CeoPeople() {
     return q ? people.filter(p => (p.name ?? '').toLowerCase().includes(q) || (p.email ?? '').toLowerCase().includes(q)) : people;
   }, [people, search]);
 
+  /**
+   * People grouped into one section per department.
+   *
+   * Ordering is deliberate: departments follow the order returned by the
+   * departments query (so it matches every other department list in the app),
+   * any department present on a person but missing from that list is appended,
+   * and people with no department land in a trailing "Unassigned" group rather
+   * than being dropped.
+   */
+  const grouped = useMemo(() => {
+    const byDept = new Map<string, UserListItem[]>();
+    for (const p of filtered) {
+      const key = p.departmentName ?? UNASSIGNED;
+      const list = byDept.get(key);
+      if (list) list.push(p);
+      else byDept.set(key, [p]);
+    }
+
+    const ordered: { name: string; color?: string; people: UserListItem[] }[] = [];
+    for (const d of departments ?? []) {
+      const list = byDept.get(d.name);
+      if (list) {
+        ordered.push({ name: d.name, color: d.color, people: list });
+        byDept.delete(d.name);
+      }
+    }
+    // Anything left: departments not in the list, then Unassigned last.
+    for (const [name, list] of byDept) {
+      if (name !== UNASSIGNED) ordered.push({ name, people: list });
+    }
+    const unassigned = byDept.get(UNASSIGNED);
+    if (unassigned) ordered.push({ name: UNASSIGNED, people: unassigned });
+
+    for (const g of ordered) g.people.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
+    return ordered;
+  }, [filtered, departments]);
+
   const handleInviteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteName.trim() || !inviteEmail.trim() || !inviteDept) { setInviteError('All fields are required.'); return; }
@@ -225,38 +265,54 @@ export default function CeoPeople() {
           )}
 
           {filtered.length > 0 && (
-            <div className="people-grid">
-              {filtered.map((p: UserListItem) => (
-                <div
-                  key={p.id}
-                  className={`people-card${p.status === 'SUSPENDED' ? ' people-card--suspended' : ''}`}
-                  id={`people-card-${p.id}`}
-                  onClick={() => handleCardClick(p)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <div className="people-card__avatar-wrap">
-                    <GAvatar src={p.avatarUrl} name={p.name} size="xl" />
-                    <StatusDot status={p.status} />
+            <div className="dept-sections">
+              {grouped.map((group) => (
+                <section key={group.name} className="dept-section">
+                  <header className="dept-section__head">
+                    <span
+                      className="dept-section__swatch"
+                      style={{ background: group.color ?? 'var(--text-tertiary)' }}
+                    />
+                    <h2 className="dept-section__title">{group.name}</h2>
+                    <span className="dept-section__count">{group.people.length}</span>
+                  </header>
+
+                  <div className="people-grid">
+                    {group.people.map((p: UserListItem) => (
+                      <div
+                        key={p.id}
+                        className={`people-card${p.status === 'SUSPENDED' ? ' people-card--suspended' : ''}`}
+                        id={`people-card-${p.id}`}
+                        onClick={() => handleCardClick(p)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <div className="people-card__avatar-wrap">
+                          <GAvatar src={p.avatarUrl} name={p.name} size="xl" />
+                          <StatusDot status={p.status} />
+                        </div>
+                        <div className="people-card__name">{p.name}</div>
+                        <div className="people-card__email">{p.email}</div>
+                        <div className="people-card__badges">
+                          <span className="people-card__badge people-card__badge--role">{p.role}</span>
+                          {/* Department badge is redundant inside a department
+                              section — the heading already says it. */}
+                          {p.status === 'SUSPENDED' && <span className="people-card__badge people-card__badge--susp">Suspended</span>}
+                        </div>
+                        {p.id !== user?.id && (
+                          <button
+                            className="people-card__view-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openDm.mutate(p.id);
+                            }}
+                          >
+                            Message →
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  <div className="people-card__name">{p.name}</div>
-                  <div className="people-card__email">{p.email}</div>
-                  <div className="people-card__badges">
-                    <span className="people-card__badge people-card__badge--role">{p.role}</span>
-                    {p.departmentName && <span className="people-card__badge people-card__badge--dept">{p.departmentName}</span>}
-                    {p.status === 'SUSPENDED' && <span className="people-card__badge people-card__badge--susp">Suspended</span>}
-                  </div>
-                  {p.id !== user?.id && (
-                    <button
-                      className="people-card__view-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openDm.mutate(p.id);
-                      }}
-                    >
-                      Message →
-                    </button>
-                  )}
-                </div>
+                </section>
               ))}
             </div>
           )}
