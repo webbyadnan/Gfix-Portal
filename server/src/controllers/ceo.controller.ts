@@ -503,7 +503,9 @@ export async function updateUserStatus(req: AuthRequest, res: Response): Promise
       where: { id: targetUserId },
       data: {
         isActive: status === 'ACTIVE',
-        ...(status === 'ACTIVE' ? { deletedAt: null } : {}),
+        ...(status === 'ACTIVE'
+          ? { deletedAt: null, suspendedAt: null, inactivityWarningSentAt: null }
+          : {}),
       },
     });
 

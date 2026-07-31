@@ -75,6 +75,7 @@ enum NotificationType {
   CHAT_MESSAGE
   CHAT_MENTION
   MEETING_SCHEDULED
+  ACCOUNT_SUSPENDED
 }
 
 // ─────────────────────────────────────────────
@@ -100,6 +101,8 @@ model User {
   resetPasswordToken   String?
   resetPasswordExpires DateTime?
   passwordChangedAt    DateTime?
+  inactivityWarningSentAt DateTime? // set when the 6-day inactivity warning email is sent
+  suspendedAt             DateTime? // set when the account is auto-suspended for inactivity
 
   department   Department?    @relation(fields: [departmentId], references: [id])
   tasksCreated Task[]         @relation("TaskCreator")

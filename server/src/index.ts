@@ -38,6 +38,7 @@ import pushRoutes            from './routes/push.routes';
 import presenceRoutes        from './routes/presence.routes';
 import departmentsRoutes     from './routes/departments.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
+import { runInactivityCheck } from './jobs/inactivityCheck';
 
 
 const app = express();
@@ -157,5 +158,21 @@ app.get('/health', (_req, res) => {
 server.listen(PORT, () => {
   logger.info({ port: PORT, env: isProd ? 'production' : 'development' }, 'GFix Portal API started');
 });
+
+// ── Scheduled jobs ─────────────────────────────────────────
+// Inactivity sweep: runs once on boot, then every 24h. `.unref()` means a
+// single-job process can still exit cleanly during shutdown. Safe to run from
+// multiple instances — the job claims users with guarded UPDATEs.
+const INACTIVITY_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+function scheduleInactivityCheck(): void {
+  const run = () => {
+    runInactivityCheck().catch((err) => logger.error({ err }, '[inactivity] daily check failed'));
+  };
+  run();
+  setInterval(run, INACTIVITY_CHECK_INTERVAL_MS).unref();
+}
+
+scheduleInactivityCheck();
 
 export default app;

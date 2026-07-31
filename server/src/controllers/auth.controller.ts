@@ -31,6 +31,12 @@ export async function login(req: Request, res: Response): Promise<void> {
       return;
     }
 
+    // Record the login timestamp — drives the inactivity check job.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastSeenAt: new Date() },
+    });
+
     const token = jwt.sign(
       { userId: user.id, role: user.role },
       JWT_SECRET,
@@ -84,6 +90,7 @@ export async function acceptInvite(req: Request, res: Response): Promise<void> {
             departmentId: invite.departmentId,
             isActive: true,
             deletedAt: null,
+            lastSeenAt: new Date(),
             agreedToTerms: true,
           },
         })
@@ -95,6 +102,7 @@ export async function acceptInvite(req: Request, res: Response): Promise<void> {
             role: invite.role,
             departmentId: invite.departmentId,
             agreedToTerms: true,
+            lastSeenAt: new Date(),
           },
         });
 
