@@ -144,6 +144,7 @@ export interface TaskCounts {
   all: number;
   todo: number;
   inProgress: number;
+  pendingApproval: number;
   done: number;
   overdue: number;
 }
