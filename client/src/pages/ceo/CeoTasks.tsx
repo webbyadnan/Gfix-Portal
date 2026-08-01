@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Fragment } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2 } from 'lucide-react';
@@ -20,19 +20,27 @@ import '../tasks.css';
 // ── Constants ─────────────────────────────────────────────────────────────────
 const STATUS_FILTERS = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE'] as const;
 type StatusFilter = typeof STATUS_FILTERS[number];
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 200;
 
 const LABEL: Record<StatusFilter, string> = {
   ALL: 'All', TODO: 'To Do', IN_PROGRESS: 'In Progress',
   PENDING_APPROVAL: 'Pending Approval', DONE: 'Done', OVERDUE: 'Overdue',
 };
 
-const STATUS_PRIORITY: Record<string, number> = {
-  TODO: 0,
-  IN_PROGRESS: 1,
-  OVERDUE: 2,
-  PENDING_APPROVAL: 3,
-  DONE: 4,
+const GROUP_ORDER: { status: string; label: string }[] = [
+  { status: 'TODO',             label: 'To Do' },
+  { status: 'IN_PROGRESS',      label: 'In Progress' },
+  { status: 'OVERDUE',          label: 'Overdue' },
+  { status: 'PENDING_APPROVAL', label: 'Pending Approval' },
+  { status: 'DONE',             label: 'Done' },
+];
+
+const STATUS_DOT: Record<string, string> = {
+  TODO: '#94a3b8',
+  IN_PROGRESS: '#3b82f6',
+  OVERDUE: '#ef4444',
+  PENDING_APPROVAL: '#f59e0b',
+  DONE: '#10b981',
 };
 
 export default function CeoTasks() {
@@ -102,15 +110,35 @@ export default function CeoTasks() {
   const tasks          = tasksResp?.data         ?? [];
   const total          = tasksResp?.total        ?? 0;
   const completedCount = tasksResp?.completedCount;
-  const doneCount      = tasksResp?.doneCount    ?? 0;
+  const counts         = tasksResp?.counts;
 
-  const sortedTasks = useMemo(() => {
-    return [...tasks].sort((a, b) => {
-      const oa = STATUS_PRIORITY[a.status] ?? 5;
-      const ob = STATUS_PRIORITY[b.status] ?? 5;
-      return oa - ob;
-    });
-  }, [tasks]);
+  const tabCount = (s: StatusFilter): number => {
+    if (!counts) return 0;
+    switch (s) {
+      case 'ALL':            return counts.all;
+      case 'TODO':           return counts.todo;
+      case 'IN_PROGRESS':    return counts.inProgress;
+      case 'PENDING_APPROVAL': return counts.pendingApproval;
+      case 'DONE':           return counts.done;
+      case 'OVERDUE':        return counts.overdue;
+    }
+    return 0;
+  };
+
+  const groupedTasks = useMemo(() => {
+    return GROUP_ORDER
+      .map((group) => ({
+        ...group,
+        tasks: tasks.filter((t) => {
+          if (filterStatus === 'OVERDUE') return group.status === 'OVERDUE';
+          if (filterStatus === 'ALL') {
+            return (isTaskOverdue(t.dueDate, t.status) ? 'OVERDUE' : t.status) === group.status;
+          }
+          return t.status === group.status;
+        }),
+      }))
+      .filter((group) => group.tasks.length > 0);
+  }, [tasks, filterStatus]);
 
   return (
     <>
@@ -169,8 +197,8 @@ export default function CeoTasks() {
                   onClick={() => handleStatusClick(s)}
                 >
                   {LABEL[s]}
-                  {s === 'DONE' && doneCount > 0 && (
-                    <span className="done-count-badge">{doneCount}</span>
+                  {tabCount(s) > 0 && (
+                    <span className="tab-count-badge">{tabCount(s)}</span>
                   )}
                 </button>
               ))}
@@ -202,7 +230,7 @@ export default function CeoTasks() {
           {view === 'kanban' && (
             <div style={{ height: 'calc(100vh - 300px)', minHeight: 500 }}>
               <KanbanBoard
-                tasks={sortedTasks as any}
+                tasks={tasks as any}
                 isLoading={isLoading}
                 basePath="/ceo/tasks"
                 onTaskMove={() => toast.info('CEO view is read-only — task owners can move their own tasks.')}
@@ -237,9 +265,20 @@ export default function CeoTasks() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedTasks.map((task) => {
-                    const overdue = isTaskOverdue(task.dueDate, task.status);
-                    return (
+                  {groupedTasks.map((group) => (
+                    <Fragment key={group.status}>
+                      <tr className="task-group-head">
+                        <td colSpan={7}>
+                          <div className="task-group-head__inner">
+                            <span className="task-group-head__dot" style={{ background: STATUS_DOT[group.status] ?? '#94a3b8' }} />
+                            <span className="task-group-head__label">{group.label}</span>
+                            <span className="task-group-head__count">{group.tasks.length}</span>
+                          </div>
+                        </td>
+                      </tr>
+                      {group.tasks.map((task) => {
+                        const overdue = isTaskOverdue(task.dueDate, task.status);
+                        return (
                       <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/ceo/tasks/${task.id}`)}>
                         <td style={{ maxWidth: 260 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.title}</span></td>
                         <td><GPriorityBadge priority={(task as any).priority} /></td>
@@ -270,8 +309,10 @@ export default function CeoTasks() {
                           </button>
                         </td>
                       </tr>
-                    );
-                  })}
+                        );
+                      })}
+                    </Fragment>
+                  ))}
                 </tbody>
               </table>
             )}

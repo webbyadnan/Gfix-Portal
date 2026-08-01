@@ -1,5 +1,6 @@
 import { apiClient } from './client';
 import type { Task } from '../types';
+import type { TaskCounts } from '../types';
 
 export interface CeoTaskItem {
   id: string;
@@ -25,6 +26,7 @@ export interface CeoTasksResponse {
   pageSize: number;
   completedCount?: number;
   doneCount?: number;
+  counts?: TaskCounts;
 }
 
 export type CeoTaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';

@@ -722,12 +722,16 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
     });
 
     // All-time done count for the current scope.
-    const doneCountWhere: Record<string, unknown> = { status: TaskStatus.DONE };
-    if (departmentId) doneCountWhere.departmentId = departmentId;
-    if (assigneeId)   doneCountWhere.assigneeId   = assigneeId;
-    const doneCount = await prisma.task.count({ where: doneCountWhere });
+    const doneCount = result.counts.done;
 
-    res.json({ data: result.tasks, total: result.total, page: result.page, pageSize: result.pageSize, doneCount });
+    res.json({
+      data: result.tasks,
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+      doneCount,
+      counts: result.counts,
+    });
   } catch (err) {
     console.error('[ceo/getTasks]', err);
     res.status(500).json({ message: 'Internal server error' });

@@ -539,34 +539,69 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
   try {
     const { departmentId, status, assigneeId, page: pageStr, pageSize: pageSizeStr } = req.query as Record<string, string | undefined>;
     const page = Math.max(1, parseInt(pageStr ?? '1', 10));
-    const pageSize = Math.min(50, parseInt(pageSizeStr ?? '20', 10));
+    const pageSize = Math.min(200, parseInt(pageSizeStr ?? '20', 10));
     const skip = (page - 1) * pageSize;
 
-    const where: any = {};
-    if (departmentId) where.departmentId = departmentId;
-    if (status && status !== 'ALL') where.status = status;
-    if (assigneeId) where.assigneeId = assigneeId;
+    const tzOffsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
+    const now = new Date();
+    const todayLocal = new Date(now.getTime() - tzOffsetMinutes * 60000);
+    const todayStr = todayLocal.toISOString().split('T')[0];
+    const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
 
-    const [tasks, total] = await prisma.$transaction([
-      prisma.task.findMany({
-        where,
-        orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
-        skip,
-        take: pageSize,
-        include: {
-          assignee: {
-            select: {
-              id: true, name: true, avatarUrl: true, role: true,
-              department: { select: { id: true, name: true } },
+    // Counts ignore the status dimension so the stat cards stay stable.
+    const baseWhere: any = {};
+    if (departmentId) baseWhere.departmentId = departmentId;
+    if (assigneeId) baseWhere.assigneeId = assigneeId;
+
+    const where: any = { ...baseWhere };
+    if (status && status !== 'ALL' && status !== 'OVERDUE') where.status = status;
+
+    const overdueWhere: any = {
+      ...baseWhere,
+      dueDate: { lt: todayStart },
+      status: { notIn: ['DONE', 'PENDING_APPROVAL'] },
+    };
+
+    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount] =
+      await prisma.$transaction([
+        prisma.task.findMany({
+          where,
+          orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+          skip,
+          take: pageSize,
+          include: {
+            assignee: {
+              select: {
+                id: true, name: true, avatarUrl: true, role: true,
+                department: { select: { id: true, name: true } },
+              },
             },
+            createdBy: { select: { id: true, name: true } },
           },
-          createdBy: { select: { id: true, name: true } },
-        },
-      }),
-      prisma.task.count({ where }),
-    ]);
+        }),
+        prisma.task.count({ where }),
+        prisma.task.count({ where: baseWhere }),
+        prisma.task.count({ where: { ...baseWhere, status: 'TODO' } }),
+        prisma.task.count({ where: { ...baseWhere, status: 'IN_PROGRESS' } }),
+        prisma.task.count({ where: { ...baseWhere, status: 'PENDING_APPROVAL' } }),
+        prisma.task.count({ where: { ...baseWhere, status: 'DONE' } }),
+        prisma.task.count({ where: overdueWhere }),
+      ]);
 
-    res.json({ data: tasks, total, page, pageSize });
+    res.json({
+      data: tasks,
+      total,
+      page,
+      pageSize,
+      counts: {
+        all: allCount,
+        todo: todoCount,
+        inProgress: inProgressCount,
+        pendingApproval: pendingApprovalCount,
+        done: doneCount,
+        overdue: overdueCount,
+      },
+    });
   } catch (err) { next(err); }
 });
 

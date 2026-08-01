@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Fragment } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { GCard } from '../../components/ui/GCard';
@@ -11,6 +11,22 @@ import { CheckSquare, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import PageShell from '../../components/layout/PageShell';
 
 const STATUSES = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE'] as const;
+
+const GROUP_ORDER: { status: string; label: string }[] = [
+  { status: 'TODO',             label: 'To Do' },
+  { status: 'IN_PROGRESS',      label: 'In Progress' },
+  { status: 'OVERDUE',          label: 'Overdue' },
+  { status: 'PENDING_APPROVAL', label: 'Pending Approval' },
+  { status: 'DONE',             label: 'Done' },
+];
+
+const STATUS_DOT: Record<string, string> = {
+  TODO: '#94a3b8',
+  IN_PROGRESS: '#3b82f6',
+  OVERDUE: '#ef4444',
+  PENDING_APPROVAL: '#f59e0b',
+  DONE: '#10b981',
+};
 
 const STATUS_COLORS: Record<string, string> = {
   DONE: 'text-emerald-400 bg-emerald-950/20',
@@ -54,7 +70,7 @@ export default function OmTasks() {
   const page = parseInt(searchParams.get('page') || '1', 10);
   const [sortBy, setSortBy] = useState<'dueDate' | 'status' | 'priority'>('dueDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const PAGE_SIZE = 20;
+  const PAGE_SIZE = 200;
 
   const { data: departments = [] } = useQuery({
     queryKey: ['om', 'tasks', 'departments'],
@@ -75,7 +91,13 @@ export default function OmTasks() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['om', 'tasks', 'list', selectedDept, selectedStatus, selectedAssignee, page],
     queryFn: async () => {
-      const { data } = await apiClient.get<{ data: OmTask[]; total: number; page: number; pageSize: number }>('/api/om/tasks', {
+      const { data } = await apiClient.get<{
+        data: OmTask[];
+        total: number;
+        page: number;
+        pageSize: number;
+        counts?: { all: number; todo: number; inProgress: number; pendingApproval: number; done: number; overdue: number };
+      }>('/api/om/tasks', {
         params: {
           departmentId: selectedDept || undefined,
           status: selectedStatus !== 'ALL' ? selectedStatus : undefined,
@@ -90,6 +112,7 @@ export default function OmTasks() {
 
   const tasks = data?.data ?? [];
   const total = data?.total ?? 0;
+  const counts = data?.counts;
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   const filteredUsers = useMemo(() => {
@@ -113,6 +136,21 @@ export default function OmTasks() {
       return 0;
     });
   }, [tasks, sortBy, sortDir]);
+
+  const groupedTasks = useMemo(() => {
+    return GROUP_ORDER
+      .map((group) => ({
+        ...group,
+        tasks: sortedTasks.filter((t) => {
+          if (selectedStatus === 'OVERDUE') return group.status === 'OVERDUE';
+          if (selectedStatus === 'ALL') {
+            return (isTaskOverdue(t.dueDate, t.status) ? 'OVERDUE' : t.status) === group.status;
+          }
+          return t.status === group.status;
+        }),
+      }))
+      .filter((group) => group.tasks.length > 0);
+  }, [sortedTasks, selectedStatus]);
 
   const toggleSort = (col: typeof sortBy) => {
     if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -145,10 +183,6 @@ export default function OmTasks() {
     });
   };
 
-  const doneCount = tasks.filter((t) => t.status === 'DONE').length;
-  const overdueCount = tasks.filter((t) => t.status === 'OVERDUE').length;
-  const inProgressCount = tasks.filter((t) => t.status === 'IN_PROGRESS').length;
-
   return (
     <PageShell title="OM Task Tracker">
       <div className="flex flex-col gap-6 max-w-6xl mx-auto w-full">
@@ -166,14 +200,16 @@ export default function OmTasks() {
           </div>
         </div>
 
-        {/* Stats row */}
-        {!isLoading && tasks.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {/* Stats row — full-filter counts from the API, not just the current page */}
+        {!isLoading && counts && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Total (Page)', value: tasks.length },
-              { label: 'Done', value: doneCount, color: 'text-emerald-400' },
-              { label: 'In Progress', value: inProgressCount, color: 'text-blue-400' },
-              { label: 'Overdue', value: overdueCount, color: 'text-red-400' },
+              { label: 'Total', value: counts.all },
+              { label: 'To Do', value: counts.todo, color: 'text-slate-400' },
+              { label: 'In Progress', value: counts.inProgress, color: 'text-blue-400' },
+              { label: 'Pending', value: counts.pendingApproval, color: 'text-amber-400' },
+              { label: 'Done', value: counts.done, color: 'text-emerald-400' },
+              { label: 'Overdue', value: counts.overdue, color: 'text-red-400' },
             ].map((s) => (
               <GCard key={s.label} className="p-3 flex flex-col gap-0.5">
                 <span className={`text-2xl font-extrabold ${s.color ?? 'text-[var(--text-primary)]'}`}>{s.value}</span>
@@ -239,9 +275,20 @@ export default function OmTasks() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedTasks.map((task) => {
-                      const isOverdue = isTaskOverdue(task.dueDate, task.status);
-                      return (
+                    {groupedTasks.map((group) => (
+                      <Fragment key={group.status}>
+                        <tr className="task-group-head">
+                          <td colSpan={7}>
+                            <div className="task-group-head__inner">
+                              <span className="task-group-head__dot" style={{ background: STATUS_DOT[group.status] ?? '#94a3b8' }} />
+                              <span className="task-group-head__label">{group.label}</span>
+                              <span className="task-group-head__count">{group.tasks.length}</span>
+                            </div>
+                          </td>
+                        </tr>
+                        {group.tasks.map((task) => {
+                          const isOverdue = isTaskOverdue(task.dueDate, task.status);
+                          return (
                         <tr key={task.id} className="border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--bg-surface-2)]/50 transition">
                           <td className="px-4 py-3">
                             {task.assignee ? (
@@ -282,8 +329,10 @@ export default function OmTasks() {
                           </td>
                           <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{task.createdBy?.name}</td>
                         </tr>
-                      );
-                    })}
+                          );
+                        })}
+                      </Fragment>
+                    ))}
                   </tbody>
                 </table>
               </div>

@@ -18,20 +18,25 @@ export async function fetchTaskList({
 }) {
   const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
 
-  const where: Prisma.TaskWhereInput = {
+  const now = new Date();
+  const todayLocal = new Date(now.getTime() - tzOffsetMinutes * 60000);
+  const todayStr = todayLocal.toISOString().split('T')[0];
+  const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
+
+  // Counts are computed against the filters WITHOUT the status dimension, so the
+  // tab badges stay stable no matter which tab is active.
+  const baseWhere: Prisma.TaskWhereInput = {
     ...(departmentId && departmentId !== 'all' ? { departmentId } : {}),
     ...(assigneeId ? { assigneeId } : {}),
   };
+
+  const where: Prisma.TaskWhereInput = { ...baseWhere };
 
   if (status === 'OVERDUE') {
     // Overdue = the due day has already passed (flips at the viewer's local
     // midnight), and the task isn't finished or awaiting approval. These tasks
     // still carry their real status (TODO / IN_PROGRESS), so we must filter by
     // dueDate — filtering by a literal OVERDUE status returned nothing.
-    const now = new Date();
-    const todayLocal = new Date(now.getTime() - tzOffsetMinutes * 60000);
-    const todayStr = todayLocal.toISOString().split('T')[0];
-    const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
     where.dueDate = { lt: todayStart };
     where.status = { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] };
   } else if (status && VALID_STATUSES.includes(status as TaskStatus)) {
@@ -49,16 +54,29 @@ export async function fetchTaskList({
     department:  { select: { name: true, color: true } },
   };
 
-  const [tasks, total] = await prisma.$transaction([
-    prisma.task.findMany({
-      where,
-      select,
-      orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
-      skip:  (page - 1) * pageSize,
-      take:  pageSize,
-    }),
-    prisma.task.count({ where }),
-  ]);
+  const overdueWhere: Prisma.TaskWhereInput = {
+    ...baseWhere,
+    dueDate: { lt: todayStart },
+    status:  { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] },
+  };
+
+  const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount] =
+    await prisma.$transaction([
+      prisma.task.findMany({
+        where,
+        select,
+        orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+        skip:  (page - 1) * pageSize,
+        take:  pageSize,
+      }),
+      prisma.task.count({ where }),
+      prisma.task.count({ where: baseWhere }),
+      prisma.task.count({ where: { ...baseWhere, status: TaskStatus.TODO } }),
+      prisma.task.count({ where: { ...baseWhere, status: TaskStatus.IN_PROGRESS } }),
+      prisma.task.count({ where: { ...baseWhere, status: TaskStatus.PENDING_APPROVAL } }),
+      prisma.task.count({ where: { ...baseWhere, status: TaskStatus.DONE } }),
+      prisma.task.count({ where: overdueWhere }),
+    ]);
 
   return {
     tasks,
@@ -66,5 +84,13 @@ export async function fetchTaskList({
     page,
     pageSize,
     totalPages: Math.ceil(total / pageSize),
+    counts: {
+      all: allCount,
+      todo: todoCount,
+      inProgress: inProgressCount,
+      pendingApproval: pendingApprovalCount,
+      done: doneCount,
+      overdue: overdueCount,
+    },
   };
 }

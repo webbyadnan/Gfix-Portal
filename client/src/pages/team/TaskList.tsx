@@ -22,7 +22,7 @@ const TABS: { label: string; value: StatusFilter }[] = [
   { label: 'Done',             value: 'DONE'             },
   { label: 'Overdue',          value: 'OVERDUE'          },
 ];
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 200;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const GROUP_ORDER: { status: TaskStatus; label: string }[] = [
@@ -246,11 +246,17 @@ export default function TeamTaskList() {
       .map((group) => ({
         ...group,
         tasks: tasks
-          .filter((t) => t.status === group.status)
+          .filter((t) => {
+            if (activeTab === 'OVERDUE') return group.status === 'OVERDUE';
+            if (activeTab === 'ALL') {
+              return (isTaskOverdue(t.dueDate, t.status) ? 'OVERDUE' : t.status) === group.status;
+            }
+            return t.status === group.status;
+          })
           .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
       }))
       .filter((group) => group.tasks.length > 0);
-  }, [tasks]);
+  }, [tasks, activeTab]);
 
   return (
     <PageShell title="My Tasks" mainClassName="overflow-x-hidden pb-32">

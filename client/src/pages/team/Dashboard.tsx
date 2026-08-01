@@ -215,7 +215,7 @@ export default function TeamDashboard() {
                   Overview
                 </span>
                 <h1 className="text-3xl sm:text-4xl font-black text-[var(--text-primary)] tracking-tight">
-                  Good {getTimeOfDay()}, <span className="text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent)] to-purple-400">{user?.name?.split(' ')[0]}</span>
+                  Good {getTimeOfDay()}, <span className="text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent)] to-purple-400">{user?.name}</span>
                 </h1>
                 <p className="text-sm text-[var(--text-secondary)] mt-1 font-medium">
                   Here is what is happening with your projects and tasks today.

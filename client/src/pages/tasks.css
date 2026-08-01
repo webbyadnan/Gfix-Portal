@@ -98,6 +98,59 @@
   line-height: 1;
 }
 
+/* Neutral count badge for every status tab */
+.tab-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 5px;
+  line-height: 1;
+  background: rgba(100, 116, 139, 0.18);
+  color: var(--text-tertiary);
+}
+.segmented-control__segment--active .tab-count-badge {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+/* Status-group header row inside the tasks table */
+.task-group-head td {
+  padding: 16px 12px 6px !important;
+}
+.task-group-head__inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.task-group-head__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+.task-group-head__label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+}
+.task-group-head__count {
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9999px;
+  padding: 1px 7px;
+}
+
 /* View-mode toggle (list | kanban) */
 .view-toggle {
   display: flex;

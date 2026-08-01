@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Fragment } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2 } from 'lucide-react';
@@ -24,14 +24,22 @@ const STATUS_TABS = [
   { label: 'Overdue',          value: 'OVERDUE' },
 ] as const;
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 200;
 
-const STATUS_PRIORITY: Record<string, number> = {
-  TODO: 0,
-  IN_PROGRESS: 1,
-  OVERDUE: 2,
-  PENDING_APPROVAL: 3,
-  DONE: 4,
+const GROUP_ORDER: { status: string; label: string }[] = [
+  { status: 'TODO',             label: 'To Do' },
+  { status: 'IN_PROGRESS',      label: 'In Progress' },
+  { status: 'OVERDUE',          label: 'Overdue' },
+  { status: 'PENDING_APPROVAL', label: 'Pending Approval' },
+  { status: 'DONE',             label: 'Done' },
+];
+
+const STATUS_DOT: Record<string, string> = {
+  TODO: '#94a3b8',
+  IN_PROGRESS: '#3b82f6',
+  OVERDUE: '#ef4444',
+  PENDING_APPROVAL: '#f59e0b',
+  DONE: '#10b981',
 };
 
 function formatDue(iso: string | null): string {
@@ -90,7 +98,20 @@ export default function LeaderTaskList() {
   });
 
   const completedCount = data?.completedCount;
-  const doneCount      = data?.doneCount ?? 0;
+  const counts         = data?.counts;
+
+  const tabCount = (val: string): number => {
+    if (!counts) return 0;
+    switch (val) {
+      case '':                 return counts.all;
+      case 'TODO':             return counts.todo;
+      case 'IN_PROGRESS':      return counts.inProgress;
+      case 'PENDING_APPROVAL': return counts.pendingApproval;
+      case 'DONE':             return counts.done;
+      case 'OVERDUE':          return counts.overdue;
+    }
+    return 0;
+  };
 
   function handleTabChange(val: string) { 
     setSearchParams(prev => {
@@ -143,13 +164,20 @@ export default function LeaderTaskList() {
   const tasks = data?.data  ?? [];
   const total = data?.total ?? 0;
 
-  const sortedTasks = useMemo(() => {
-    return [...tasks].sort((a, b) => {
-      const oa = STATUS_PRIORITY[a.status] ?? 5;
-      const ob = STATUS_PRIORITY[b.status] ?? 5;
-      return oa - ob;
-    });
-  }, [tasks]);
+  const groupedTasks = useMemo(() => {
+    return GROUP_ORDER
+      .map((group) => ({
+        ...group,
+        tasks: tasks.filter((t) => {
+          if (activeStatus === 'OVERDUE') return group.status === 'OVERDUE';
+          if (activeStatus === '') {
+            return (isOverdue(t) ? 'OVERDUE' : t.status) === group.status;
+          }
+          return t.status === group.status;
+        }),
+      }))
+      .filter((group) => group.tasks.length > 0);
+  }, [tasks, activeStatus]);
 
   return (
     <>
@@ -191,8 +219,8 @@ export default function LeaderTaskList() {
                   onClick={() => handleTabChange(tab.value)}
                 >
                   {tab.label}
-                  {tab.value === 'DONE' && doneCount > 0 && (
-                    <span className="done-count-badge">{doneCount}</span>
+                  {tabCount(tab.value) > 0 && (
+                    <span className="tab-count-badge">{tabCount(tab.value)}</span>
                   )}
                 </button>
               ))}
@@ -241,9 +269,20 @@ export default function LeaderTaskList() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedTasks.map((task) => {
-                      const overdue = isOverdue(task);
-                      return (
+                    {groupedTasks.map((group) => (
+                      <Fragment key={group.status}>
+                        <tr className="task-group-head">
+                          <td colSpan={7}>
+                            <div className="task-group-head__inner">
+                              <span className="task-group-head__dot" style={{ background: STATUS_DOT[group.status] ?? '#94a3b8' }} />
+                              <span className="task-group-head__label">{group.label}</span>
+                              <span className="task-group-head__count">{group.tasks.length}</span>
+                            </div>
+                          </td>
+                        </tr>
+                        {group.tasks.map((task) => {
+                          const overdue = isOverdue(task);
+                          return (
                         <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/leader/tasks/${task.id}`)}>
                           <td style={{ maxWidth: 280 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.title}</span></td>
                           <td><GPriorityBadge priority={task.priority} /></td>
@@ -267,8 +306,10 @@ export default function LeaderTaskList() {
                             </button>
                           </td>
                         </tr>
-                      );
-                    })}
+                          );
+                        })}
+                      </Fragment>
+                    ))}
                   </tbody>
                 </table>
               )}
