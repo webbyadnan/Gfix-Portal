@@ -60,13 +60,40 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
       points: true, dueDate: true, createdAt: true,
     };
 
-    const [tasks, total, doneCount] = await prisma.$transaction([
-      prisma.task.findMany({ where, orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }], select, skip, take: pageSize }),
-      prisma.task.count({ where }),
-      prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.DONE } }),
-    ]);
+    // Counts for every task-page tab, computed against the full "assigned to me"
+    // set (not the active status filter) so badges are stable across tabs.
+    const overdueWhere: Record<string, unknown> = {
+      assigneeId: userId,
+      dueDate: { lt: todayStart },
+      status: { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] },
+    };
 
-    res.json({ data: tasks, total, page, pageSize, doneCount });
+    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount] =
+      await prisma.$transaction([
+        prisma.task.findMany({ where, orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }], select, skip, take: pageSize }),
+        prisma.task.count({ where }),
+        prisma.task.count({ where: { assigneeId: userId } }),
+        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.TODO } }),
+        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.IN_PROGRESS } }),
+        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.PENDING_APPROVAL } }),
+        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.DONE } }),
+        prisma.task.count({ where: overdueWhere }),
+      ]);
+
+    res.json({
+      data: tasks,
+      total,
+      page,
+      pageSize,
+      doneCount,
+      counts: {
+        all: allCount,
+        todo: todoCount,
+        inProgress: inProgressCount,
+        done: doneCount,
+        overdue: overdueCount,
+      },
+    });
   } catch (err) {
     console.error('[tasks/getMyTasks]', err);
     res.status(500).json({ message: 'Internal server error' });
@@ -162,6 +189,16 @@ export async function updateTaskStatus(req: AuthRequest, res: Response): Promise
         return;
       }
       effectiveNext = newStatus as TaskStatus;
+    }
+
+    // Submitting for approval requires at least one attachment uploaded by the
+    // submitter (files shared by others don't count).
+    if (effectiveNext === TaskStatus.PENDING_APPROVAL) {
+      const ownAttachments = await prisma.taskAttachment.count({ where: { taskId: id, uploadedById: userId } });
+      if (ownAttachments === 0) {
+        res.status(400).json({ message: 'Upload your own file before submitting for approval.' });
+        return;
+      }
     }
 
     const updated = await prisma.$transaction(async (tx) => {

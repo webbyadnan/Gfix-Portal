@@ -384,8 +384,8 @@ export default function LeaderTaskDetail() {
                             className="tasks-btn tasks-btn--primary"
                             style={{ minWidth: 240, justifyContent: 'center' }}
                             onClick={() => {
-                              if (action.next === 'PENDING_APPROVAL' && (!attachments || attachments.length === 0)) {
-                                toast.info('Please attach a file before submitting for approval.');
+                              if (action.next === 'PENDING_APPROVAL' && (!attachments || !attachments.some((a) => a.uploadedById === authUser?.id))) {
+                                toast.info('Upload your own file before submitting for approval.');
                                 return;
                               }
                               statusFlowMutation.mutate(action.next);

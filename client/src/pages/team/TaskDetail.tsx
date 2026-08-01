@@ -330,8 +330,8 @@ export default function TeamTaskDetail() {
                       className="tasks-btn tasks-btn--primary"
                       style={{ minWidth: 240, justifyContent: 'center' }}
                       onClick={() => {
-                        if (nextAction.next === 'PENDING_APPROVAL' && (!task.attachments || task.attachments.length === 0)) {
-                          toast.info('Please attach a file before submitting for approval.');
+                        if (nextAction.next === 'PENDING_APPROVAL' && (!task.attachments || !task.attachments.some((a) => a.uploadedById === authUser?.id))) {
+                          toast.info('Upload your own file before submitting for approval.');
                           return;
                         }
                         statusMutation.mutate(nextAction.next);

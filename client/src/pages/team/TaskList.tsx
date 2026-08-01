@@ -189,7 +189,18 @@ export default function TeamTaskList() {
 
   const tasks     = data?.data      ?? [];
   const total     = data?.total     ?? 0;
-  const doneCount = data?.doneCount ?? 0;
+  const counts    = data?.counts;
+
+  const tabCount = (tab: StatusFilter): number => {
+    if (!counts) return 0;
+    switch (tab) {
+      case 'ALL':        return counts.all;
+      case 'TODO':       return counts.todo;
+      case 'IN_PROGRESS': return counts.inProgress;
+      case 'DONE':       return counts.done;
+      case 'OVERDUE':    return counts.overdue;
+    }
+  };
 
   useEffect(() => { setSelected(new Set()); }, [activeTab, page]);
 
@@ -293,9 +304,9 @@ export default function TeamTaskList() {
                       )}
                       <span className="relative z-10 flex items-center gap-2">
                         {tab.label}
-                        {tab.value === 'DONE' && doneCount > 0 && (
+                        {tabCount(tab.value) > 0 && (
                           <span className={`px-1.5 py-0.5 text-[10px] rounded-full ${isActive ? 'bg-[var(--accent)]/20 text-[var(--accent)]' : 'bg-[var(--bg-surface-3)] text-[var(--text-tertiary)]'}`}>
-                            {doneCount}
+                            {tabCount(tab.value)}
                           </span>
                         )}
                       </span>

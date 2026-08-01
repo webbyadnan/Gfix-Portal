@@ -223,6 +223,16 @@ export async function updateTeamProjectTaskStatus(req: AuthRequest, res: Respons
       }
     }
 
+    // Submitting for approval requires at least one attachment uploaded by the
+    // submitter (files shared by others don't count).
+    if (newStatus === 'PENDING_APPROVAL') {
+      const ownAttachments = await prisma.projectTaskAttachment.count({ where: { taskId, uploadedById: userId } });
+      if (ownAttachments === 0) {
+        res.status(400).json({ message: 'Upload your own file before submitting for approval.' });
+        return;
+      }
+    }
+
     const updatedTask = await prisma.$transaction(async (tx) => {
       const updated = await tx.projectTask.update({
         where: { id: taskId },

@@ -140,10 +140,19 @@ export interface ApiError {
 }
 
 // Pagination
+export interface TaskCounts {
+  all: number;
+  todo: number;
+  inProgress: number;
+  done: number;
+  overdue: number;
+}
+
 export interface Paginated<T> {
   data: T[];
   total: number;
   page: number;
   pageSize: number;
   doneCount?: number;
+  counts?: TaskCounts;
 }
