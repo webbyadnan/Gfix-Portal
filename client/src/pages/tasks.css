@@ -70,10 +70,29 @@
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: background 150ms, color 150ms, border-color 150ms;
+  transition: background 150ms, color 150ms, border-color 150ms,
+              transform var(--dur-fast) var(--ease-out);
   white-space: nowrap;
+  position: relative;
 }
-.segmented-control__segment:hover { color: var(--text-primary); }
+.segmented-control__segment:hover {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  transform: translateY(-1px);
+}
+/* Press dips the segment. Faster in than out, so it feels responsive going
+   down and settles coming back up. */
+.segmented-control__segment:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 60ms;
+}
+.segmented-control__segment--active:hover { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .segmented-control__segment { transition: background 150ms, color 150ms; }
+  .segmented-control__segment:hover,
+  .segmented-control__segment:active { transform: none; }
+}
 .segmented-control__segment--active {
   background: var(--bg-surface-3);
   color: var(--accent);

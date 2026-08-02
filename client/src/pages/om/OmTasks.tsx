@@ -8,6 +8,7 @@ import { GEmptyState } from '../../components/ui/GEmptyState';
 import { apiClient } from '../../api/client';
 import { isTaskOverdue } from '../../lib/overdue';
 import { formatSubmittedAt } from '../../lib/taskDates';
+import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { CheckSquare, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import PageShell from '../../components/layout/PageShell';
 
@@ -262,7 +263,7 @@ export default function OmTasks() {
           ) : sortedTasks.length === 0 ? (
             <GEmptyState icon={CheckSquare} title="No tasks found" description="Try adjusting your filters to see tasks." />
           ) : (
-            <>
+            <SectionTransition sectionKey={selectedStatus} order={STATUSES}>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
@@ -357,7 +358,7 @@ export default function OmTasks() {
                   </div>
                 </div>
               )}
-            </>
+            </SectionTransition>
           )}
         </GCard>
 

@@ -6,6 +6,7 @@ import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leader
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { isTaskOverdue } from '../../lib/overdue';
 import { formatSubmittedAt } from '../../lib/taskDates';
+import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -24,6 +25,9 @@ const STATUS_TABS = [
   { label: 'Done',             value: 'DONE'  },
   { label: 'Overdue',          value: 'OVERDUE' },
 ] as const;
+
+// Drives the slide direction — must stay in the same order as STATUS_TABS.
+const STATUS_TAB_ORDER = STATUS_TABS.map(t => t.value);
 
 const PAGE_SIZE = 200;
 
@@ -242,7 +246,8 @@ export default function LeaderTaskList() {
           {/* List */}
           {view === 'list' && (
             <div className="tasks-table-wrap">
-              {isLoading && <TasksTableSkeleton rows={5} cols={7} />}
+              <SectionTransition sectionKey={activeStatus} order={STATUS_TAB_ORDER}>
+              {isLoading && <TasksTableSkeleton rows={5} cols={8} />}
 
               {isError && (
                 <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>
@@ -318,6 +323,7 @@ export default function LeaderTaskList() {
               )}
 
               {!isLoading && <Pagination page={page} total={total} onPrev={() => setPage(p => p - 1)} onNext={() => setPage(p => p + 1)} />}
+              </SectionTransition>
             </div>
           )}
         </div>
