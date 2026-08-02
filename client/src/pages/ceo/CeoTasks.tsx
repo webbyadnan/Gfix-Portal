@@ -7,6 +7,7 @@ import { GModal } from '../../components/ui/GModal';
 import { ceoTasksApi, type CeoTaskItem } from '../../api/ceoTasks';
 import { isTaskOverdue } from '../../lib/overdue';
 import { formatSubmittedAt } from '../../lib/taskDates';
+import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { ceoPeopleApi } from '../../api/ceoPeople';
 import { TasksTableSkeleton } from '../../components/ui/Skeleton';
@@ -241,7 +242,8 @@ export default function CeoTasks() {
 
           {/* Table */}
           {view === 'list' && <div className="tasks-table-wrap">
-            {isLoading && <TasksTableSkeleton rows={5} cols={7} />}
+            <SectionTransition sectionKey={filterStatus} order={STATUS_FILTERS}>
+            {isLoading && <TasksTableSkeleton rows={5} cols={8} />}
             {error    && <div style={{ padding: 20, color: 'var(--danger)', fontSize: 13 }}>Failed to load tasks.</div>}
 
             {!isLoading && !error && tasks.length === 0 && (
@@ -330,6 +332,7 @@ export default function CeoTasks() {
                 </div>
               </div>
             )}
+            </SectionTransition>
           </div>}
 
         </div>
