@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { createAndSendInvite } from '../lib/inviteHelper';
-import { fetchTaskList } from '../lib/taskQuery';
+import { fetchTaskList, buildOverdueWhere } from '../lib/taskQuery';
 
 import { aggregateRanks } from '../lib/rankHelper';
 import { TaskStatus } from '@prisma/client';
@@ -36,7 +36,9 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
     });
 
     // ── 2. Task breakdown for department ──────────────────────────────────────
-    const now = new Date();
+    // Overdue uses the shared definition so this card and the task page it
+    // links to always report the same number.
+    const tzOffsetMinutes = parseInt((req.headers['x-timezone-offset'] as string) || '0', 10);
     const [activeTasks, todoTasks, inProgressTasks, pendingApprovalTasks, doneTasks, overdueTasks] = await Promise.all([
       // "Active" = currently being worked on. Matches the IN_PROGRESS filter the
       // dashboard card links to, so the count and the list always agree.
@@ -45,9 +47,7 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
       prisma.task.count({ where: { departmentId, status: 'IN_PROGRESS' } }),
       prisma.task.count({ where: { departmentId, status: 'PENDING_APPROVAL' } }),
       prisma.task.count({ where: { departmentId, status: 'DONE' } }),
-      prisma.task.count({
-        where: { departmentId, status: { not: 'DONE' }, dueDate: { lt: now, not: null } },
-      }),
+      prisma.task.count({ where: buildOverdueWhere({ departmentId }, tzOffsetMinutes) }),
     ]);
 
     // ── 3. Top 5 performers in department ─────────────────────────────────────

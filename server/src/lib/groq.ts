@@ -1,7 +1,7 @@
 // Shared Groq client. Reuses the same API key + model the rest of the app uses
 // so we never spin up a second AI client.
-const GROQ_API_KEY =
-  process.env.GROQ_API_KEY || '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';
+// No inline fallback key — a literal here ships the secret to anyone with repo
+// access and silently masks a missing environment variable.
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 export const GROQ_DEFAULT_MODEL = 'llama-3.3-70b-versatile';
 
@@ -20,11 +20,16 @@ export interface GroqOptions {
 // Call Groq chat completions and return the raw message content string.
 // Throws on transport / non-2xx errors so callers can handle/retry.
 export async function callGroq(messages: GroqMessage[], opts: GroqOptions = {}): Promise<string> {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY is not set on the server');
+  }
+
   const res = await fetch(GROQ_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${GROQ_API_KEY}`,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
       model: opts.model ?? GROQ_DEFAULT_MODEL,

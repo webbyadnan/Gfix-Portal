@@ -294,16 +294,24 @@ export default function CreativeStudio() {
     setIsEnhanced(false);
 
     try {
-      const result = await creativeApi.enhance({ rawInput: prompt.trim(), jobType: jobType ?? undefined });
-      if (!result.was_enhanced) {
+      const result = await creativeApi.enhance({
+        rawInput:    prompt.trim(),
+        jobType:     jobType ?? undefined,
+        targetModel: modelId,
+      });
+
+      // The enhancer degrades to a pass-through rather than failing, so an
+      // unenhanced spec is a normal outcome, not an error.
+      if (!result.spec?.was_enhanced || !result.compiled?.prompt) {
         setEnhanceNotice('Enhancement unavailable — prompt unchanged.');
         return;
       }
-      setPrompt(result.enhanced_prompt);
+
+      setPrompt(result.compiled.prompt);
       setEnhancerResult(result);
       setIsEnhanced(true);
-      if (result.aspect_ratio) setAspectRatio(result.aspect_ratio);
-      setEnhanceNotice(null);
+      if (result.spec.aspect_ratio) setAspectRatio(result.spec.aspect_ratio);
+      setEnhanceNotice(result.spec.count_warning || result.spec.text_warning || null);
     } catch {
       setEnhanceNotice('Enhancement unavailable — prompt unchanged.');
     } finally {
@@ -332,7 +340,7 @@ export default function CreativeStudio() {
       const { jobId } = await creativeApi.generate({
         rawInput:       isEnhancedGen ? originalPromptRef.current : prompt.trim(),
         enhancedPrompt: isEnhancedGen ? prompt.trim() : undefined,
-        negativePrompt: enhancerResult?.negative_prompt ?? undefined,
+        negativePrompt: enhancerResult?.compiled.negativePrompt ?? undefined,
         aspectRatio,
         jobType:           jobType ?? undefined,
         requestedProvider: `cloudflare:${modelId}`,
@@ -377,9 +385,12 @@ export default function CreativeStudio() {
   }
 
   // ── Derived ───────────────────────────────────────────────────────────
+  // Coerced because an unexpected API shape setting `prompt` to undefined
+  // would otherwise throw on every subsequent render and blank the page.
+  const promptText   = prompt ?? '';
   const isWorking    = phase === 'generating' || enhancing;
-  const canGenerate  = !!prompt.trim() && !isWorking && phase !== 'enhancing';
-  const canEnhance   = !!prompt.trim() && !enhancing && !isWorking;
+  const canGenerate  = !!promptText.trim() && !isWorking && phase !== 'enhancing';
+  const canEnhance   = !!promptText.trim() && !enhancing && !isWorking;
 
   // ── Render ────────────────────────────────────────────────────────────
   return (
@@ -422,13 +433,13 @@ export default function CreativeStudio() {
                 </label>
                 <span style={{
                   fontSize: 11,
-                  color: prompt.length > MAX_CHARS * 0.9 ? 'var(--danger)' : 'var(--text-tertiary)',
+                  color: promptText.length > MAX_CHARS * 0.9 ? 'var(--danger)' : 'var(--text-tertiary)',
                 }}>
-                  {prompt.length} / {MAX_CHARS}
+                  {promptText.length} / {MAX_CHARS}
                 </span>
               </div>
               <textarea
-                value={prompt}
+                value={promptText}
                 onChange={e => {
                   setPrompt(e.target.value.slice(0, MAX_CHARS));
                   if (isEnhanced) { setIsEnhanced(false); setEnhancerResult(null); }
@@ -517,14 +528,14 @@ export default function CreativeStudio() {
               </div>
 
               {/* Negative prompt notice (if enhancer added one) */}
-              {isEnhanced && enhancerResult?.negative_prompt && (
+              {isEnhanced && enhancerResult?.compiled.negativePrompt && (
                 <div style={{
                   marginTop: 8, padding: '6px 10px', borderRadius: 'var(--radius-sm)',
                   background: 'var(--bg-surface-2)', border: '1px solid var(--border)',
                   fontSize: 11, color: 'var(--text-tertiary)',
                 }}>
                   <strong style={{ color: 'var(--text-secondary)' }}>Negative:</strong>{' '}
-                  {enhancerResult.negative_prompt}
+                  {enhancerResult.compiled.negativePrompt}
                 </div>
               )}
             </div>

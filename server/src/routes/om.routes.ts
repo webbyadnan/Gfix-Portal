@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { AuthRequest } from '../middleware/auth';
 import { cached } from '../lib/cache';
 import { setPrivateCache } from '../lib/httpCache';
+import { buildOverdueWhere } from '../lib/taskQuery';
 
 const router = Router();
 
@@ -543,24 +544,20 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
     const skip = (page - 1) * pageSize;
 
     const tzOffsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
-    const now = new Date();
-    const todayLocal = new Date(now.getTime() - tzOffsetMinutes * 60000);
-    const todayStr = todayLocal.toISOString().split('T')[0];
-    const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
 
     // Counts ignore the status dimension so the stat cards stay stable.
     const baseWhere: any = {};
     if (departmentId) baseWhere.departmentId = departmentId;
     if (assigneeId) baseWhere.assigneeId = assigneeId;
 
-    const where: any = { ...baseWhere };
-    if (status && status !== 'ALL' && status !== 'OVERDUE') where.status = status;
+    const overdueWhere: any = buildOverdueWhere(baseWhere, tzOffsetMinutes);
 
-    const overdueWhere: any = {
-      ...baseWhere,
-      dueDate: { lt: todayStart },
-      status: { notIn: ['DONE', 'PENDING_APPROVAL'] },
-    };
+    // The Overdue tab has to filter the list too — it previously only skipped
+    // setting `status`, so the tab listed every task while the badge counted
+    // the real overdue ones.
+    const where: any = status === 'OVERDUE'
+      ? overdueWhere
+      : { ...baseWhere, ...(status && status !== 'ALL' ? { status } : {}) };
 
     const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount] =
       await prisma.$transaction([
