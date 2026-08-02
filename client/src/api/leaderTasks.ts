@@ -8,6 +8,7 @@ export interface DeptTask {
   title: string;
   status: TaskStatus;
   dueDate: string | null;
+  submittedAt: string | null;
   points: number;
   priority: 1 | 2 | 3;
   assignee: {

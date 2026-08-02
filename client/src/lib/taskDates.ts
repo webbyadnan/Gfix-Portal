@@ -14,6 +14,18 @@ export function formatTaskDue(iso: string | null | undefined): string {
   return `${dateStr} · ${timeStr}`;
 }
 
+// When the assignee submitted the task — set on the move to PENDING_APPROVAL,
+// or to DONE for self-assigned tasks that skip approval. Null for anything
+// submitted before the field existed, which renders as an em dash.
+export function formatSubmittedAt(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  // Time matters here — it's what tells you whether work landed before the
+  // deadline on the due day itself.
+  return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+}
+
 // True when the task has an explicit due time (used to show a clock accent, etc.).
 export function taskHasDueTime(iso: string | null | undefined): boolean {
   if (!iso) return false;

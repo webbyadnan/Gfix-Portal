@@ -7,6 +7,7 @@ import PageShell from '../../components/layout/PageShell';
 import { tasksApi } from '../../api/tasks';
 import type { Task, TaskStatus } from '../../types';
 import { isTaskOverdue } from '../../lib/overdue';
+import { formatSubmittedAt } from '../../lib/taskDates';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { useToast } from '../../components/ui/Toast';
@@ -44,17 +45,6 @@ const STATUS_DOT: Record<string, string> = {
 function formatDue(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-// Submission time is the useful detail here — "Mar 4" alone doesn't tell you
-// whether a task landed before its deadline.
-function formatSubmitted(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    + ' · '
-    + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
 const getPriorityColor = (p: number) => {
@@ -501,7 +491,7 @@ export default function TeamTaskList() {
                                 <div className="w-32 text-right hidden lg:block">
                                   <span className="inline-flex items-center gap-1.5 text-[12px] font-mono font-semibold px-2.5 py-1.5 rounded-lg border text-[var(--text-tertiary)] bg-[var(--bg-surface-2)] border-[var(--border-subtle)]">
                                     <CheckCircle2 size={13} />
-                                    {formatSubmitted(task.submittedAt)}
+                                    {formatSubmittedAt(task.submittedAt)}
                                   </span>
                                 </div>
                               )}
