@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronLeft, ChevronRight, LayoutGrid, List, Trophy, X, Clock, Calendar, CheckSquare, AlertCircle } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import PageShell from '../../components/layout/PageShell';
 import { tasksApi } from '../../api/tasks';
 import type { Task, TaskStatus } from '../../types';
@@ -93,6 +93,39 @@ const itemVariants: any = {
   }
 };
 
+// Section swap. `custom` carries the direction: +1 when moving right along the
+// tab strip, -1 when moving left, so the outgoing section leaves toward the tab
+// you came from and the new one arrives from the tab you picked. Without the
+// direction both swaps look identical and the movement reads as decorative.
+//
+// Transform + opacity only — a filter/blur here would repaint the whole list
+// every frame on a 200-row page.
+// dir === 0 means reduced motion: cross-fade only, no travel.
+const slide = (dir: number) => (dir === 0 ? 0 : dir > 0 ? 42 : -42);
+
+const sectionVariants: any = {
+  hidden: (dir: number) => ({ opacity: 0, x: slide(dir), scale: dir === 0 ? 1 : 0.985 }),
+  visible: {
+    opacity: 1,
+    x: 0,
+    scale: 1,
+    transition: {
+      type: 'spring',
+      stiffness: 260,
+      damping: 26,
+      staggerChildren: 0.035,
+      delayChildren: 0.04,
+    },
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: -slide(dir),
+    scale: dir === 0 ? 1 : 0.985,
+    // Leaving is quicker than arriving — a slow exit feels like lag.
+    transition: { duration: 0.15, ease: [0.4, 0, 1, 1] },
+  }),
+};
+
 // ── Pagination ────────────────────────────────────────────────────────────────
 function Pagination({ page, pageSize, total, onPrev, onNext }: {
   page: number; pageSize: number; total: number; onPrev: () => void; onNext: () => void;
@@ -140,6 +173,12 @@ export default function TeamTaskList() {
   const page = parseInt(searchParams.get('page') || '1', 10);
   const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
 
+  const reducedMotion = useReducedMotion();
+  const [direction, setDirection] = useState(0);
+  // Collapses the slide to a plain cross-fade when the user asks for less
+  // motion. Framer drives transforms from JS, so the global CSS
+  // prefers-reduced-motion block does not reach it.
+  const slideDir = reducedMotion ? 0 : direction;
   const [selected, setSelected]   = useState<Set<string>>(() => new Set());
   const [bulkPending, setBulkPending] = useState(false);
 
@@ -151,6 +190,11 @@ export default function TeamTaskList() {
 
   function handleTabChange(tab: StatusFilter) {
     if (tab === activeTab) return;
+    // Direction is derived from position in the tab strip, so the slide matches
+    // the way the eye just travelled.
+    setDirection(
+      TABS.findIndex(t => t.value === tab) > TABS.findIndex(t => t.value === activeTab) ? 1 : -1,
+    );
     setSearchParams(prev => {
       prev.set('tab', tab);
       prev.set('page', '1');
@@ -361,6 +405,18 @@ export default function TeamTaskList() {
                   <div className="absolute inset-0 bg-[var(--bg-surface)]/30 backdrop-blur-[1px] z-10 rounded-xl" />
                 )}
 
+                {/* mode="wait" so the outgoing section clears before the new one
+                    arrives — overlapping them cross-fades into mush on a long
+                    list. initial={false} keeps the first paint from sliding. */}
+                <AnimatePresence mode="wait" custom={slideDir} initial={false}>
+                  <motion.div
+                    key={activeTab}
+                    custom={slideDir}
+                    variants={sectionVariants}
+                    initial="hidden"
+                    animate="visible"
+                    exit="exit"
+                  >
                 {isLoading ? (
                   <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border)] p-4">
                     <TasksTableSkeleton rows={5} cols={4} />
@@ -375,10 +431,6 @@ export default function TeamTaskList() {
                   </div>
                 ) : (
                   <motion.div
-                    // Re-keying on the tab replays the stagger, so switching
-                    // sections reads as new content arriving rather than rows
-                    // silently swapping in place.
-                    key={activeTab}
                     variants={containerVariants}
                     initial="hidden"
                     animate="visible"
@@ -506,6 +558,8 @@ export default function TeamTaskList() {
                     )}
                   </motion.div>
                 )}
+                  </motion.div>
+                </AnimatePresence>
               </div>
             )}
           </div>
