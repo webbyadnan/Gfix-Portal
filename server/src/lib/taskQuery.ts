@@ -1,6 +1,34 @@
 import { prisma } from './prisma';
 import { TaskStatus, Prisma } from '@prisma/client';
 
+/** Start of the viewer's local day, expressed as a UTC instant. */
+export function localDayStart(tzOffsetMinutes = 0): Date {
+  const todayLocal = new Date(Date.now() - tzOffsetMinutes * 60000);
+  const todayStr = todayLocal.toISOString().split('T')[0];
+  return new Date(`${todayStr}T00:00:00.000Z`);
+}
+
+/**
+ * The single definition of "overdue": the due day has already passed at the
+ * viewer's local midnight, and the task is neither finished nor awaiting
+ * approval.
+ *
+ * Every count and every list must build its filter from here. The leader
+ * dashboard used to carry its own variant — it counted PENDING_APPROVAL tasks
+ * and cut off at `now` rather than local midnight — so it reported a higher
+ * number than the task page it linked to.
+ */
+export function buildOverdueWhere(
+  base: Prisma.TaskWhereInput,
+  tzOffsetMinutes = 0,
+): Prisma.TaskWhereInput {
+  return {
+    ...base,
+    dueDate: { lt: localDayStart(tzOffsetMinutes) },
+    status:  { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] },
+  };
+}
+
 export async function fetchTaskList({
   departmentId,
   status,
@@ -18,10 +46,7 @@ export async function fetchTaskList({
 }) {
   const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
 
-  const now = new Date();
-  const todayLocal = new Date(now.getTime() - tzOffsetMinutes * 60000);
-  const todayStr = todayLocal.toISOString().split('T')[0];
-  const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
+  const todayStart = localDayStart(tzOffsetMinutes);
 
   // Counts are computed against the filters WITHOUT the status dimension, so the
   // tab badges stay stable no matter which tab is active.
@@ -54,11 +79,7 @@ export async function fetchTaskList({
     department:  { select: { name: true, color: true } },
   };
 
-  const overdueWhere: Prisma.TaskWhereInput = {
-    ...baseWhere,
-    dueDate: { lt: todayStart },
-    status:  { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] },
-  };
+  const overdueWhere = buildOverdueWhere(baseWhere, tzOffsetMinutes);
 
   const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount] =
     await prisma.$transaction([

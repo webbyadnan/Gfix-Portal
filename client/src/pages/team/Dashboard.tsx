@@ -14,15 +14,9 @@ import ActivityFeed from '../../components/shared/ActivityFeed';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { LiveClock } from '../../components/shared/LiveClock';
+import { getTimeOfDay } from '../../lib/greeting';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-function getTimeOfDay(): string {
-  const h = new Date().getHours();
-  if (h < 12) return 'morning';
-  if (h < 17) return 'afternoon';
-  return 'evening';
-}
 
 function formatDueDate(iso: string | null | undefined): string {
   if (!iso) return '—';

@@ -21,6 +21,7 @@ import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
+import { AssigneePicker } from '../../components/tasks/AssigneePicker';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
@@ -405,17 +406,11 @@ export default function CeoTaskDetail() {
               <div className="task-create-form__row">
                 <div>
                   <div className="task-create-form__label">Assignee</div>
-                  <select
+                  <AssigneePicker
                     value={assigneeId}
-                    onChange={(e) => { setAssigneeId(e.target.value); markDirty(); }}
-                  >
-                    <option value="none">— Unassigned —</option>
-                    {activeUsers.map(u => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.role}{u.department ? ` - ${u.department.name}` : ''})
-                      </option>
-                    ))}
-                  </select>
+                    options={activeUsers}
+                    onChange={(id) => { setAssigneeId(id); markDirty(); }}
+                  />
                 </div>
 
                 <div>

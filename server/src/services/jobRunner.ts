@@ -1,6 +1,6 @@
 import { prisma } from '../lib/prisma';
-import { imagekit } from '../lib/imagekit';
 import { logger } from '../lib/logger';
+import { putImage } from './imageStore';
 import { getProvider, getDefaultProvider } from './imageProviders/registry';
 import type { CanonicalJob } from './imageProviders/types';
 
@@ -41,17 +41,14 @@ export async function processJob(jobId: string): Promise<void> {
 
     const result = await provider.generate(canonicalJob);
 
-    const upload = await imagekit.upload({
-      file:     result.imageBuffer,
-      fileName: `gen-${jobId}.png`,
-      folder:   '/creative/generated',
-    });
+    // Held in memory and served as a data URI on the next poll — generated
+    // images are view-once, so they are never uploaded or persisted.
+    putImage(jobId, result.imageBuffer, result.mimeType);
 
     await prisma.generationJob.update({
       where: { id: jobId },
       data: {
         status:      'done',
-        outputUrl:   upload.url,
         providerId:  result.providerId,
         modelId:     result.modelId,
         latencyMs:   result.latencyMs,

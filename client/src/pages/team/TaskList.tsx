@@ -46,6 +46,17 @@ function formatDue(iso: string | null | undefined): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+// Submission time is the useful detail here — "Mar 4" alone doesn't tell you
+// whether a task landed before its deadline.
+function formatSubmitted(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    + ' · '
+    + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
 const getPriorityColor = (p: number) => {
   switch (p) {
     case 4:
@@ -132,6 +143,10 @@ export default function TeamTaskList() {
   const toast = useToast();
   
   const activeTab = (searchParams.get('tab') as StatusFilter) || 'ALL';
+
+  // Only the All and Done tabs carry submitted work; on To-do or Overdue the
+  // column would be an empty dash on every row.
+  const showSubmitted = activeTab === 'ALL' || activeTab === 'DONE';
   const page = parseInt(searchParams.get('page') || '1', 10);
   const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
 
@@ -298,7 +313,7 @@ export default function TeamTaskList() {
                     <button
                       key={tab.value}
                       onClick={() => handleTabChange(tab.value)}
-                      className="relative px-4 py-2 text-[13px] font-bold rounded-lg transition-colors overflow-hidden"
+                      className={`tasks-tab relative px-4 py-2 text-[13px] font-bold rounded-lg transition-colors overflow-hidden ${isActive ? 'is-active' : ''}`}
                       style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)' }}
                     >
                       {isActive && (
@@ -369,7 +384,11 @@ export default function TeamTaskList() {
                     />
                   </div>
                 ) : (
-                  <motion.div 
+                  <motion.div
+                    // Re-keying on the tab replays the stagger, so switching
+                    // sections reads as new content arriving rather than rows
+                    // silently swapping in place.
+                    key={activeTab}
                     variants={containerVariants}
                     initial="hidden"
                     animate="visible"
@@ -389,6 +408,9 @@ export default function TeamTaskList() {
                       <div className="w-32 hidden md:block">Priority</div>
                       <div className="w-32 hidden md:block">Status</div>
                       <div className="w-32 text-right hidden sm:block pr-4">Due Date</div>
+                      {showSubmitted && (
+                        <div className="w-32 text-right hidden lg:block pr-4">Submitted</div>
+                      )}
                     </div>
 
                     {groupedTasks.map((group) => (
@@ -396,7 +418,7 @@ export default function TeamTaskList() {
                         {/* Status group header */}
                         <div className="flex items-center gap-2 pt-3 pb-1">
                           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${STATUS_DOT[group.status] ?? 'bg-slate-400'}`} />
-                          <span className="text-[12px] font-black uppercase tracking-wider text-[var(--text-primary)]">
+                          <span className="tasks-section-title text-[12px] font-black uppercase tracking-wider text-[var(--text-primary)]">
                             {group.label}
                           </span>
                           <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
@@ -474,6 +496,15 @@ export default function TeamTaskList() {
                                   {formatDue(task.dueDate)}
                                 </span>
                               </div>
+
+                              {showSubmitted && (
+                                <div className="w-32 text-right hidden lg:block">
+                                  <span className="inline-flex items-center gap-1.5 text-[12px] font-mono font-semibold px-2.5 py-1.5 rounded-lg border text-[var(--text-tertiary)] bg-[var(--bg-surface-2)] border-[var(--border-subtle)]">
+                                    <CheckCircle2 size={13} />
+                                    {formatSubmitted(task.submittedAt)}
+                                  </span>
+                                </div>
+                              )}
                             </motion.div>
                           );
                         })}

@@ -346,6 +346,55 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
   color: var(--text-primary);
 }
 
+/* Hover rail — the same 3px inset rail the active row uses, wiped in from the
+   vertical centre. Sharing the shape means hover reads as a preview of "this
+   would become active", rather than a second unrelated affordance. */
+.sidebar__link::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  background: var(--accent);
+  border-radius: 0 3px 3px 0;
+  transform: scaleY(0);
+  transform-origin: center;
+  opacity: 0;
+  transition: transform var(--dur-med) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-out);
+}
+.sidebar__link:hover::before {
+  transform: scaleY(1);
+  opacity: 0.55;
+}
+
+/* Icon leads the motion by a hair; the label follows. Staggering the two by
+   40ms is what makes the row feel like one object moving rather than two. */
+.sidebar__icon,
+.sidebar__label {
+  transition: transform var(--dur-med) var(--ease-out);
+}
+.sidebar__link:hover .sidebar__icon { transform: translateX(2px); }
+.sidebar__link:hover .sidebar__label {
+  transform: translateX(2px);
+  transition-delay: 40ms;
+}
+
+/* Collapsed rail has no room for a slide — scale the icon instead. */
+.sidebar--collapsed .sidebar__link:hover .sidebar__icon {
+  transform: scale(1.12);
+}
+.sidebar--collapsed .sidebar__link:hover::before { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar__link::before,
+  .sidebar__icon,
+  .sidebar__label { transition: none; }
+  .sidebar__link:hover .sidebar__icon,
+  .sidebar__link:hover .sidebar__label { transform: none; }
+}
+
 /* Active: subtle surface tint (not saturated accent-muted), with the icon
    picking up the brand colour. Reads as calm and premium; the old solid
    accent-muted fill looked like a highlighter. */
@@ -366,15 +415,11 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
 
 /* Inset accent rail — 3px wide, rounded, doesn't touch the top/bottom edges of
    the row. This is the Linear/Vercel signature move. */
-.sidebar__link--active::before {
-  content: '';
-  position: absolute;
-  left: -6px;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  background: var(--accent);
-  border-radius: 0 3px 3px 0;
+/* Wins over the hover rail above, which starts collapsed and transparent. */
+.sidebar__link--active::before,
+.sidebar__link--active:hover::before {
+  transform: scaleY(1);
+  opacity: 1;
 }
 
 .sidebar__icon {

@@ -5,6 +5,7 @@ import { TaskStatus } from '@prisma/client';
 import { awardTaskPoints } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
+import { buildOverdueWhere } from '../lib/taskQuery';
 
 // Legal status transitions — forward only, no skipping
 // TEAM users: TODO -> IN_PROGRESS -> PENDING_APPROVAL
@@ -57,16 +58,12 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
 
     const select = {
       id: true, title: true, status: true, priority: true,
-      points: true, dueDate: true, createdAt: true,
+      points: true, dueDate: true, createdAt: true, submittedAt: true,
     };
 
     // Counts for every task-page tab, computed against the full "assigned to me"
     // set (not the active status filter) so badges are stable across tabs.
-    const overdueWhere: Record<string, unknown> = {
-      assigneeId: userId,
-      dueDate: { lt: todayStart },
-      status: { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] },
-    };
+    const overdueWhere = buildOverdueWhere({ assigneeId: userId }, offsetMinutes);
 
     const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount] =
       await prisma.$transaction([

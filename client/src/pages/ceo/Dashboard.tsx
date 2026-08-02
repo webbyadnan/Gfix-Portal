@@ -13,15 +13,9 @@ import {
   Tooltip as RechartsTooltip, ResponsiveContainer, Legend,
 } from 'recharts';
 import PageShell from '../../components/layout/PageShell';
+import { getTimeOfDay } from '../../lib/greeting';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-function getTimeOfDay(): string {
-  const h = new Date().getHours();
-  if (h < 12) return 'morning';
-  if (h < 17) return 'afternoon';
-  return 'evening';
-}
 
 // ── Animation Variants ───────────────────────────────────────────────────────
 

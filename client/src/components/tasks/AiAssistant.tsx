@@ -4,6 +4,7 @@ import { Sparkles, Loader2, MessageSquare, Send } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { aiApi } from '../../api/ai';
+import { getApiErrorMessage } from '../../lib/apiError';
 import './aiAssistant.css';
 
 interface AiAssistantProps {
@@ -213,7 +214,7 @@ export function AiAssistant({ taskId }: AiAssistantProps) {
                 </div>
               ) : summaryError ? (
                 <div className="text-red-500 dark:text-red-400 py-2 text-sm">
-                  Failed to generate summary. Please try again.
+                  {getApiErrorMessage(summaryError, 'Failed to generate summary. Please try again.')}
                 </div>
               ) : summaryData?.summary ? (
                 <div className="flex flex-col items-center">

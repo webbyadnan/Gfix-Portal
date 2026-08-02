@@ -3,8 +3,9 @@ import { apiClient } from './client';
 // ── Request types ─────────────────────────────────────────────────────────
 
 export interface EnhanceRequest {
-  rawInput: string;
-  jobType?: string;
+  rawInput:     string;
+  jobType?:     string;
+  targetModel?: string;
 }
 
 export interface GenerateRequest {
@@ -19,16 +20,40 @@ export interface GenerateRequest {
 
 // ── Response types ────────────────────────────────────────────────────────
 
+/**
+ * The enhancer returns structured fields, never a finished prompt string — the
+ * server compiles those fields into whatever shape the target model wants.
+ */
+export interface CanonicalSpec {
+  subject:               string;
+  subject_details:       string[];
+  action_pose:           string;
+  environment:           string;
+  composition:           string;
+  lighting:              string;
+  color_palette:         string[];
+  medium:                string;
+  style_modifiers:       string[];
+  mood:                  string;
+  aspect_ratio:          '1:1' | '16:9' | '9:16' | '4:5' | '3:2';
+  avoid:                 string[];
+  reference_instruction: string;
+  suggested_model:       string;
+  was_enhanced:          boolean;
+  count_warning:         string;
+  text_warning:          string;
+  needs_clarification:   string;
+  notes:                 string;
+}
+
+export interface CompiledPrompt {
+  prompt:          string;
+  negativePrompt?: string;
+}
+
 export interface EnhancerResult {
-  enhanced_prompt:     string;
-  negative_prompt:     string | null | undefined;
-  aspect_ratio:        '1:1' | '16:9' | '9:16' | '4:5' | '3:2' | null | undefined;
-  style_tags:          string[];
-  suggested_provider:  string | null | undefined;
-  suggested_model:     string | null | undefined;
-  was_enhanced:        boolean;
-  text_warning:        string | null | undefined;
-  needs_clarification: string | null | undefined;
+  spec:     CanonicalSpec;
+  compiled: CompiledPrompt;
 }
 
 export interface GenerationJob {
