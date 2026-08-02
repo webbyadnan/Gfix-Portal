@@ -313,7 +313,7 @@ export default function TeamTaskList() {
                     <button
                       key={tab.value}
                       onClick={() => handleTabChange(tab.value)}
-                      className="relative px-4 py-2 text-[13px] font-bold rounded-lg transition-colors overflow-hidden"
+                      className={`tasks-tab relative px-4 py-2 text-[13px] font-bold rounded-lg transition-colors overflow-hidden ${isActive ? 'is-active' : ''}`}
                       style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)' }}
                     >
                       {isActive && (
@@ -384,7 +384,11 @@ export default function TeamTaskList() {
                     />
                   </div>
                 ) : (
-                  <motion.div 
+                  <motion.div
+                    // Re-keying on the tab replays the stagger, so switching
+                    // sections reads as new content arriving rather than rows
+                    // silently swapping in place.
+                    key={activeTab}
                     variants={containerVariants}
                     initial="hidden"
                     animate="visible"
@@ -414,7 +418,7 @@ export default function TeamTaskList() {
                         {/* Status group header */}
                         <div className="flex items-center gap-2 pt-3 pb-1">
                           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${STATUS_DOT[group.status] ?? 'bg-slate-400'}`} />
-                          <span className="text-[12px] font-black uppercase tracking-wider text-[var(--text-primary)]">
+                          <span className="tasks-section-title text-[12px] font-black uppercase tracking-wider text-[var(--text-primary)]">
                             {group.label}
                           </span>
                           <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">

@@ -17,6 +17,7 @@ import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
+import { AssigneePicker } from '../../components/tasks/AssigneePicker';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
 import { leaderApproveApi } from '../../api/leaderApprove';
 import { tasksApi } from '../../api/tasks';
@@ -444,10 +445,11 @@ export default function LeaderTaskDetail() {
 
               <div>
                 <div className="task-create-form__label">Assignee</div>
-                <select value={assigneeId} onChange={(e) => { setAssigneeId(e.target.value); markDirty(); }}>
-                  <option value="none">— Unassigned —</option>
-                  {assignableMembers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-                </select>
+                <AssigneePicker
+                  value={assigneeId}
+                  options={assignableMembers}
+                  onChange={(id) => { setAssigneeId(id); markDirty(); }}
+                />
               </div>
 
               {saveError   && <p style={{ fontSize: 12, color: 'var(--danger)' }}>{saveError}</p>}
