@@ -7,6 +7,7 @@ import { OmTasksSkeleton } from '../../components/ui/Skeleton';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { apiClient } from '../../api/client';
 import { isTaskOverdue } from '../../lib/overdue';
+import { formatSubmittedAt } from '../../lib/taskDates';
 import { CheckSquare, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import PageShell from '../../components/layout/PageShell';
 
@@ -51,6 +52,7 @@ interface OmTask {
   priority: number;
   points: number;
   dueDate: string | null;
+  submittedAt: string | null;
   createdAt: string;
   assignee: {
     id: string;
@@ -271,6 +273,7 @@ export default function OmTasks() {
                       <th className="px-4 py-3 font-semibold">Priority <button onClick={() => toggleSort('priority')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button><SortIcon col="priority" /></th>
                       <th className="px-4 py-3 font-semibold text-center">Pts</th>
                       <th className="px-4 py-3 font-semibold">Due Date <button onClick={() => toggleSort('dueDate')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button><SortIcon col="dueDate" /></th>
+                      <th className="px-4 py-3 font-semibold">Submitted</th>
                       <th className="px-4 py-3 font-semibold">Created By</th>
                     </tr>
                   </thead>
@@ -278,7 +281,7 @@ export default function OmTasks() {
                     {groupedTasks.map((group) => (
                       <Fragment key={group.status}>
                         <tr className="task-group-head">
-                          <td colSpan={7}>
+                          <td colSpan={8}>
                             <div className="task-group-head__inner">
                               <span className="task-group-head__dot" style={{ background: STATUS_DOT[group.status] ?? '#94a3b8' }} />
                               <span className="task-group-head__label">{group.label}</span>
@@ -327,6 +330,7 @@ export default function OmTasks() {
                               <span className="text-[var(--text-tertiary)] text-xs">—</span>
                             )}
                           </td>
+                          <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{formatSubmittedAt(task.submittedAt)}</td>
                           <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{task.createdBy?.name}</td>
                         </tr>
                           );

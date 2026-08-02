@@ -5,6 +5,7 @@ import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Penci
 import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leaderTasks';
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { isTaskOverdue } from '../../lib/overdue';
+import { formatSubmittedAt } from '../../lib/taskDates';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -264,6 +265,7 @@ export default function LeaderTaskList() {
                       <th>Assignee</th>
                       <th>Status</th>
                       <th>Due Date</th>
+                      <th>Submitted</th>
                       <th>Points</th>
                       <th style={{ width: 44, textAlign: 'center' }}></th>
                     </tr>
@@ -272,7 +274,7 @@ export default function LeaderTaskList() {
                     {groupedTasks.map((group) => (
                       <Fragment key={group.status}>
                         <tr className="task-group-head">
-                          <td colSpan={7}>
+                          <td colSpan={8}>
                             <div className="task-group-head__inner">
                               <span className="task-group-head__dot" style={{ background: STATUS_DOT[group.status] ?? '#94a3b8' }} />
                               <span className="task-group-head__label">{group.label}</span>
@@ -294,6 +296,7 @@ export default function LeaderTaskList() {
                           </td>
                           <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
                           <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
+                          <td className="td-due">{formatSubmittedAt(task.submittedAt)}</td>
                           <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
                           <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                             <button

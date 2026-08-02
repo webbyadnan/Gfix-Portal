@@ -203,7 +203,14 @@ export async function updateTaskStatus(req: AuthRequest, res: Response): Promise
         where: { id },
         data: {
           status: effectiveNext,
-          ...(effectiveNext === TaskStatus.PENDING_APPROVAL ? { submittedAt: new Date() } : {}),
+          // Self-assigned leader tasks go IN_PROGRESS -> DONE and never pass
+          // through PENDING_APPROVAL, so stamp on DONE too or they'd show no
+          // submission date at all. Never overwrite an existing stamp — the
+          // first submission is the one worth reporting.
+          ...(effectiveNext === TaskStatus.PENDING_APPROVAL ||
+              (effectiveNext === TaskStatus.DONE && !task.submittedAt)
+            ? { submittedAt: new Date() }
+            : {}),
         },
         select: { id: true, status: true, updatedAt: true, submittedAt: true },
       });

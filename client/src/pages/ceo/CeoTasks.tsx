@@ -6,6 +6,7 @@ import { format } from 'date-fns';
 import { GModal } from '../../components/ui/GModal';
 import { ceoTasksApi, type CeoTaskItem } from '../../api/ceoTasks';
 import { isTaskOverdue } from '../../lib/overdue';
+import { formatSubmittedAt } from '../../lib/taskDates';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { ceoPeopleApi } from '../../api/ceoPeople';
 import { TasksTableSkeleton } from '../../components/ui/Skeleton';
@@ -261,6 +262,7 @@ export default function CeoTasks() {
                     <th>Assignee</th>
                     <th>Status</th>
                     <th>Due Date</th>
+                    <th>Submitted</th>
                     <th style={{ width: 44, textAlign: 'center' }}></th>
                   </tr>
                 </thead>
@@ -268,7 +270,7 @@ export default function CeoTasks() {
                   {groupedTasks.map((group) => (
                     <Fragment key={group.status}>
                       <tr className="task-group-head">
-                        <td colSpan={7}>
+                        <td colSpan={8}>
                           <div className="task-group-head__inner">
                             <span className="task-group-head__dot" style={{ background: STATUS_DOT[group.status] ?? '#94a3b8' }} />
                             <span className="task-group-head__label">{group.label}</span>
@@ -298,6 +300,7 @@ export default function CeoTasks() {
                         </td>
                         <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
                         <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{task.dueDate ? format(new Date(task.dueDate), 'MMM d, yyyy') : '—'}</td>
+                        <td className="td-due">{formatSubmittedAt((task as any).submittedAt)}</td>
                         <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                           <button
                             className="td-delete-btn"
