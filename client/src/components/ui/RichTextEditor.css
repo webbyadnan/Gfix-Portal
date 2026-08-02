@@ -28,8 +28,13 @@
   border-bottom: 1px solid var(--border);
   background-color: var(--secondary, rgba(241, 245, 249, 0.5));
   border-radius: var(--radius) var(--radius) 0 0;
-  position: sticky;
-  top: 0;
+  /* Deliberately NOT sticky. The editor body scrolls inside its own 400px box
+     (.tiptap-editor-content), so the toolbar is always visible at the top of
+     the editor without help. Sticky positioning resolved against the page
+     instead — the toolbar detached from the editor's top edge on page scroll
+     and floated over the text. `relative` is only here so z-index applies and
+     the style-picker dropdown paints above the content below. */
+  position: relative;
   z-index: 10;
 }
 
