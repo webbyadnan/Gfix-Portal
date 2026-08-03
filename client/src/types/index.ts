@@ -125,6 +125,7 @@ export interface AuthUser {
   departmentId?: string;
   avatarUrl?: string;
   isOM?: boolean;
+  isSubOM?: boolean;
   notificationsEnabled?: boolean;
 }
 

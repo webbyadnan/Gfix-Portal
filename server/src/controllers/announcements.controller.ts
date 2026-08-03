@@ -10,6 +10,7 @@ import { createNotification, createNotifications, roleBasePath } from '../lib/no
  * to only those the given user is allowed to see (ORG-wide or their department).
  */
 async function getVisibilityWhere(userId: string, role?: string, isOM?: boolean) {
+  // isOM here means "operations" — callers pass isOM || isSubOM.
   if (role === 'CEO' || role === 'MD' || isOM) {
     return {}; // CEO, MD, and OM see all announcements
   }
@@ -39,7 +40,7 @@ export async function getMyAnnouncements(req: AuthRequest, res: Response): Promi
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const pageSize = Math.max(1, parseInt(req.query.pageSize as string) || 20);
 
-    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM);
+    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM || req.isSubOM);
 
     const [total, data] = await Promise.all([
       prisma.announcement.count({ where: { ...visibilityWhere, NOT: { clearedBy: { has: userId } } } }),
@@ -80,7 +81,7 @@ export async function getAnnouncementById(req: AuthRequest, res: Response): Prom
     const userId = req.userId!;
     const { id } = req.params as { id: string };
 
-    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM);
+    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM || req.isSubOM);
 
     // Apply the exact same visibility rule as the list endpoint
     const announcement = await prisma.announcement.findFirst({
@@ -140,13 +141,13 @@ export async function createAnnouncement(req: AuthRequest, res: Response): Promi
       return;
     }
 
-    if (user.role !== 'LEADER' && user.role !== 'CEO' && user.role !== 'MD' && !req.isOM) {
+    if (user.role !== 'LEADER' && user.role !== 'CEO' && user.role !== 'MD' && !req.isOM && !req.isSubOM) {
       res.status(403).json({ message: 'Only Leaders, MDs, CEO, and the Operations Manager can create announcements.' });
       return;
     }
 
     let finalDepartmentId: string | null = null;
-    const isOM = req.isOM || user.isOM;
+    const isOM = req.isOM || user.isOM || req.isSubOM;
 
     if (user.role === 'LEADER' && !isOM) {
       // Leaders must have a department to post a department announcement
@@ -254,7 +255,7 @@ export async function deleteAnnouncement(req: AuthRequest, res: Response): Promi
 export async function markAllAsRead(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
-    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM);
+    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM || req.isSubOM);
 
     await prisma.announcement.updateMany({
       where: {
@@ -275,7 +276,7 @@ export async function markAllAsRead(req: AuthRequest, res: Response): Promise<vo
 export async function clearAll(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
-    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM);
+    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM || req.isSubOM);
 
     await prisma.announcement.updateMany({
       where: {
@@ -297,7 +298,7 @@ export async function togglePinAnnouncement(req: AuthRequest, res: Response): Pr
   try {
     const { id } = req.params as { id: string };
     const role = req.userRole;
-    const isOM = req.isOM;
+    const isOM = req.isOM || req.isSubOM;
 
     if (role !== 'CEO' && role !== 'MD' && !isOM) {
       res.status(403).json({ message: 'Only the CEO, MD, and Operations Manager can pin/unpin announcements.' });

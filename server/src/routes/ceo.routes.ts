@@ -39,6 +39,9 @@ import {
   getCurrentOM,
   assignOM,
   revokeOM,
+  listSubOMs,
+  assignSubOM,
+  revokeSubOM,
   getMaintenanceStatus,
   setMaintenanceStatus,
   deleteProject,
@@ -55,7 +58,7 @@ router.get('/dashboard', requireRole(['CEO', 'MD']), getCeoDashboard);
 // The rest of the routes are accessible to CEO and MD
 const execAuth = requireRole(['CEO', 'MD']);
 const execOrOM = (req: any, res: any, next: any) => {
-  if (req.userRole === 'CEO' || req.userRole === 'MD' || req.isOM) {
+  if (req.userRole === 'CEO' || req.userRole === 'MD' || req.isOM || req.isSubOM) {
     next();
   } else {
     res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
@@ -148,6 +151,9 @@ const ceoOnly = requireRole(['CEO']);
 router.get('/om/current',   ceoOnly, getCurrentOM);
 router.patch('/om/assign',  ceoOnly, assignOM);
 router.patch('/om/revoke',  ceoOnly, revokeOM);
+router.get('/sub-om/list',     ceoOnly, listSubOMs);
+router.patch('/sub-om/assign', ceoOnly, assignSubOM);
+router.patch('/sub-om/revoke', ceoOnly, revokeSubOM);
 
 // ─── Settings / Maintenance ─────────────────────────────────────────────────
 router.get('/settings/maintenance', execAuth, getMaintenanceStatus);

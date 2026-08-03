@@ -396,9 +396,14 @@ export async function getMessageableUsers(req: AuthRequest, res: Response): Prom
   try {
     const userId = req.userId!;
     const userRole = req.userRole!;
+    // OM and Sub-OM run operations across the whole company, so they message
+    // anyone. Both are flags stacked on a base role — an OM whose base role is
+    // TEAM or LEADER was being narrowed to their own department below, which is
+    // why the operations inbox could not reach most of the org.
+    const isOperations = req.isOM === true || req.isSubOM === true;
 
     const users = await cached(
-      `chat:users:${userId}:${userRole}`,
+      `chat:users:${userId}:${userRole}:${isOperations ? 'ops' : 'std'}`,
       30_000,
       async () => {
         const me = await prisma.user.findUnique({
@@ -411,7 +416,7 @@ export async function getMessageableUsers(req: AuthRequest, res: Response): Prom
           isActive: true,
           id: { not: userId },
         };
-        if (userRole === 'TEAM' || userRole === 'LEADER') {
+        if (!isOperations && (userRole === 'TEAM' || userRole === 'LEADER')) {
           if (!me.departmentId) return [];
           where = { ...where, departmentId: me.departmentId };
         }

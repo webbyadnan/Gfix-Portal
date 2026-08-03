@@ -83,6 +83,16 @@ const omSections: NavSection[] = [
   }
 ];
 
+// Sub-OM: the same Operations menu without Leave Requests. Derived from
+// omSections rather than duplicated so a new OM item can't silently go missing
+// here — only the deliberate exclusion is listed.
+const SUB_OM_EXCLUDED = ['/om/leave'];
+
+const subOmSections: NavSection[] = omSections.map((section) => ({
+  ...section,
+  items: section.items.filter((item) => !SUB_OM_EXCLUDED.includes(item.to)),
+}));
+
 const sectionsMap: Record<Role, NavSection[]> = {
   CEO: ceoSections, MD: ceoSections, LEADER: leaderSections, TEAM: teamSections,
 };
@@ -137,11 +147,11 @@ export default function Sidebar() {
 
   // Auto-switch to Operations when navigating to any /om/ path
   useEffect(() => {
-    if (user?.isOM && location.pathname.startsWith('/om/') && omView !== 'operations') {
+    if ((user?.isOM || user?.isSubOM) && location.pathname.startsWith('/om/') && omView !== 'operations') {
       setOmView('operations');
       localStorage.setItem('gfix-om-view', 'operations');
     }
-  }, [location.pathname, user?.isOM]);
+  }, [location.pathname, user?.isOM, user?.isSubOM]);
 
   // Close mobile menu & dropdown on navigation
   useEffect(() => {
@@ -203,9 +213,10 @@ export default function Sidebar() {
     });
   }
 
-  // If user is OM and toggled to Operations view, overwrite sections with OM links
-  if (user.isOM && omView === 'operations') {
-    activeSections = omSections;
+  // If user is OM or Sub-OM and toggled to Operations view, overwrite sections
+  // with the operations links they're entitled to.
+  if ((user.isOM || user.isSubOM) && omView === 'operations') {
+    activeSections = user.isOM ? omSections : subOmSections;
   }
 
   const settingsPath = user.role === 'CEO' || user.role === 'MD' ? '/ceo/settings' : null;
@@ -274,7 +285,7 @@ export default function Sidebar() {
       </div>
 
       {/* ── Section 2.5: OM View Switcher ── */}
-      {user.isOM && (
+      {(user.isOM || user.isSubOM) && (
         <div className="sidebar__view-switcher">
           {!isCollapsed ? (
             <>

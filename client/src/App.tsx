@@ -118,9 +118,10 @@ function RequireAuth({ children, roles }: { children: ReactElement; roles?: Role
   if (isLoading) return <div className="loading-screen">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role)) {
-    // Operations Manager has permission to view and post announcements under CEO scope
+    // OM and Sub-OM both carry Announcements in their Operations menu, which
+    // lives under the CEO scope.
     const isAnnouncementPath = window.location.pathname.startsWith('/ceo/announcements');
-    if (!(user.isOM && isAnnouncementPath)) {
+    if (!((user.isOM || user.isSubOM) && isAnnouncementPath)) {
       return <Navigate to="/login" replace />;
     }
   }
@@ -142,17 +143,26 @@ function RoleRedirect() {
 }
 
 // OM guard — redirects non-OM users back to their role home
+const ROLE_HOME: Record<Role, string> = {
+  CEO: '/ceo/dashboard', MD: '/ceo/dashboard',
+  LEADER: '/leader/dashboard', TEAM: '/team/dashboard',
+};
+
+/** Full OM only — for the parts of Operations a Sub-OM must not reach. */
 function RequireOM({ children }: { children: ReactElement }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return <div className="loading-screen">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (!user.isOM) {
-    const home: Record<Role, string> = {
-      CEO: '/ceo/dashboard', MD: '/ceo/dashboard',
-      LEADER: '/leader/dashboard', TEAM: '/team/dashboard',
-    };
-    return <Navigate to={home[user.role]} replace />;
-  }
+  if (!user.isOM) return <Navigate to={ROLE_HOME[user.role]} replace />;
+  return children;
+}
+
+/** OM or Sub-OM — the shared Operations section. */
+function RequireOperations({ children }: { children: ReactElement }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <div className="loading-screen">Loading…</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!user.isOM && !user.isSubOM) return <Navigate to={ROLE_HOME[user.role]} replace />;
   return children;
 }
 
@@ -421,28 +431,28 @@ export default function App() {
 
               {/* ── Operations Manager panel ── */}
               <Route path="/om/dashboard" element={
-                <RequireOM><OmDashboard /></RequireOM>
+                <RequireOperations><OmDashboard /></RequireOperations>
               } />
               <Route path="/om/chat" element={
-                <RequireOM><OmChatRedirect /></RequireOM>
+                <RequireOperations><OmChatRedirect /></RequireOperations>
               } />
               <Route path="/om/reports" element={
-                <RequireOM><OmReports /></RequireOM>
+                <RequireOperations><OmReports /></RequireOperations>
               } />
               <Route path="/om/leave" element={
                 <RequireOM><OmLeave /></RequireOM>
               } />
               <Route path="/om/notifications" element={
-                <RequireOM><OmNotifications /></RequireOM>
+                <RequireOperations><OmNotifications /></RequireOperations>
               } />
               <Route path="/om/email" element={
-                <RequireOM><OmEmail /></RequireOM>
+                <RequireOperations><OmEmail /></RequireOperations>
               } />
               <Route path="/om/meetings" element={
-                <RequireOM><OmMeetings /></RequireOM>
+                <RequireOperations><OmMeetings /></RequireOperations>
               } />
               <Route path="/om/tasks" element={
-                <RequireOM><OmTasks /></RequireOM>
+                <RequireOperations><OmTasks /></RequireOperations>
               } />
               </Route>
                   </Routes>

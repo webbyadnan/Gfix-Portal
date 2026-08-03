@@ -2315,6 +2315,89 @@ export async function revokeOM(req: AuthRequest, res: Response): Promise<void> {
   }
 }
 
+// ─── Sub-OM ────────────────────────────────────────────────────────────────
+// Same Operations section as the OM minus Leave Requests. Unlike the OM there
+// is no single-holder rule — the CEO can appoint several Sub-OMs.
+
+// GET /api/ceo/sub-om/list
+export async function listSubOMs(_req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const subOMs = await prisma.user.findMany({
+      where: { isSubOM: true, isActive: true },
+      select: { id: true, name: true, email: true, role: true, avatarUrl: true },
+      orderBy: { name: 'asc' },
+    });
+    res.json(subOMs);
+  } catch (err) {
+    console.error('[ceo/listSubOMs]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/sub-om/assign — body: { userId }
+export async function assignSubOM(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { userId } = req.body as { userId: string };
+    if (!userId) { res.status(400).json({ message: 'userId is required' }); return; }
+
+    const target = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, role: true, avatarUrl: true, isActive: true, isOM: true },
+    });
+    if (!target || !target.isActive) { res.status(404).json({ message: 'User not found or inactive' }); return; }
+
+    // The full OM already has everything a Sub-OM does; stacking both would
+    // only create an ambiguous state to reason about later.
+    if (target.isOM) {
+      res.status(409).json({ message: 'This user is already the Operations Manager.' });
+      return;
+    }
+
+    await prisma.user.update({ where: { id: userId }, data: { isSubOM: true } });
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.SUB_OM_ASSIGNED,
+      targetType: 'USER',
+      targetId: userId,
+      summary: `Appointed ${target.name} as Sub Operations Manager`,
+      metadata: { targetName: target.name },
+    });
+
+    res.json({ ...target, isSubOM: true });
+  } catch (err) {
+    console.error('[ceo/assignSubOM]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/sub-om/revoke — body: { userId }
+export async function revokeSubOM(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { userId } = req.body as { userId: string };
+    if (!userId) { res.status(400).json({ message: 'userId is required' }); return; }
+
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
+    if (!target) { res.status(404).json({ message: 'User not found' }); return; }
+
+    await prisma.user.update({ where: { id: userId }, data: { isSubOM: false } });
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.SUB_OM_REVOKED,
+      targetType: 'USER',
+      targetId: userId,
+      summary: `Revoked Sub Operations Manager role from ${target.name}`,
+      metadata: { targetName: target.name },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[ceo/revokeSubOM]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 // POST /api/ceo/tasks
 export async function createCeoTask(req: AuthRequest, res: Response): Promise<void> {
   try {
