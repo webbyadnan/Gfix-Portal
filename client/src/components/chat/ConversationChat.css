@@ -972,6 +972,7 @@
   .wc__composer {
     padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   }
+  .wc-bubble { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 }
 
 /* ── Reactions ──────────────────────────────────────────────── */

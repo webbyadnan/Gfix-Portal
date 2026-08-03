@@ -10,7 +10,8 @@ import DepartmentIcon from '../../components/ui/GDepartmentIcon';
 import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 
-function scoreClass(s: number) {
+function scoreClass(s?: number | null) {
+  if (s == null) return 'review-card__score review-card__score--low';
   if (s >= 4) return 'review-card__score review-card__score--high';
   if (s >= 3) return 'review-card__score review-card__score--mid';
   return 'review-card__score review-card__score--low';
@@ -99,7 +100,7 @@ export default function CeoReviews() {
                     </td>
                     <td className="muted">{r.reviewer.name}</td>
                     <td style={{ fontWeight: 500 }}>{r.period}</td>
-                    <td><span className={scoreClass(r.overallScore)}>{r.overallScore.toFixed(1)}</span></td>
+                    <td><span className={scoreClass(r.overallScore)}>{typeof r.overallScore === 'number' ? r.overallScore.toFixed(1) : '-'}</span></td>
                   </tr>
                 ))}
               </tbody>
