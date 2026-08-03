@@ -579,7 +579,13 @@
    top-left for received messages, top-right for your own. */
 .wc-hover-bar {
   position: absolute;
-  top: -16px;
+  /* Anchored to the bubble's top edge rather than offset by a fixed amount.
+     `top: -16px` assumed a bar shorter than it is — at ~34px tall it dropped
+     ~18px into the bubble, past the 8px of top padding, so it sat on the first
+     line of text. Overlapping by 4px keeps the tucked look while staying
+     inside the padding. */
+  top: auto;
+  bottom: calc(100% - 4px);
   left: 6px;
   right: auto;
   display: flex;
