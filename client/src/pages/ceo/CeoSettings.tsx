@@ -39,6 +39,23 @@ const omApi = {
   },
 };
 
+// Sub-OMs differ from the OM in one way that matters here: there can be several
+// at once, so this lists rather than fetching a single holder.
+const subOmApi = {
+  list: async (): Promise<OmUser[]> => {
+    const { data } = await apiClient.get<OmUser[]>('/api/ceo/sub-om/list');
+    return data;
+  },
+  assign: async (userId: string) => {
+    const { data } = await apiClient.patch('/api/ceo/sub-om/assign', { userId });
+    return data;
+  },
+  revoke: async (userId: string) => {
+    const { data } = await apiClient.patch('/api/ceo/sub-om/revoke', { userId });
+    return data;
+  },
+};
+
 const maintenanceApi = {
   getStatus: async (): Promise<boolean> => {
     const { data } = await apiClient.get<{ enabled: boolean }>('/api/ceo/settings/maintenance');
@@ -85,6 +102,8 @@ export default function CeoSettings() {
   const [showConfirmAssign, setShowConfirmAssign] = useState(false);
   const [showConfirmRevoke, setShowConfirmRevoke] = useState(false);
   const [showConfirmMaintenance, setShowConfirmMaintenance] = useState(false);
+  const [showSubOmModal, setShowSubOmModal] = useState(false);
+  const [subOmSearch, setSubOmSearch] = useState('');
 
   // OM queries
   const { data: currentOM, isLoading: omLoading } = useQuery({
@@ -94,7 +113,7 @@ export default function CeoSettings() {
   const { data: allUsers = [] } = useQuery({
     queryKey: ['ceo-all-users'],
     queryFn: omApi.getAllUsers,
-    enabled: showAssignModal,
+    enabled: showAssignModal || showSubOmModal,
   });
 
   const { data: maintenanceEnabled = false, isLoading: maintenanceLoading } = useQuery({
@@ -143,6 +162,34 @@ export default function CeoSettings() {
     },
   });
 
+  // ── Sub-OM ───────────────────────────────────────────────────────────────
+  const { data: subOMs = [] } = useQuery({
+    queryKey: ['ceo-sub-oms'],
+    queryFn: subOmApi.list,
+  });
+
+  const assignSubOmMutation = useMutation({
+    mutationFn: (userId: string) => subOmApi.assign(userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo-sub-oms'] });
+      setShowSubOmModal(false);
+      setSubOmSearch('');
+      toast.success('Sub Operations Manager appointed.');
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message ?? 'Failed to appoint Sub-OM.');
+    },
+  });
+
+  const revokeSubOmMutation = useMutation({
+    mutationFn: (userId: string) => subOmApi.revoke(userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo-sub-oms'] });
+      toast.success('Sub Operations Manager role revoked.');
+    },
+    onError: () => toast.error('Failed to revoke Sub-OM role.'),
+  });
+
   // Theme is owned by ThemeProvider — this picker just reads and sets it, so it
   // stays in sync with the Topbar toggle (previously these two drifted apart).
   const applyTheme = setTheme;
@@ -166,6 +213,15 @@ export default function CeoSettings() {
     (u.name ?? '').toLowerCase().includes(search.toLowerCase()) ||
     (u.email ?? '').toLowerCase().includes(search.toLowerCase())
   );
+
+  // Anyone already holding a Sub-OM seat, or the sitting OM, is filtered out —
+  // the server rejects both, so offering them would only produce an error toast.
+  const subOmCandidates = allUsers.filter(u => {
+    if (subOMs.some(s => s.id === u.id)) return false;
+    if (currentOM?.id === u.id) return false;
+    const q = subOmSearch.toLowerCase();
+    return (u.name ?? '').toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q);
+  });
 
   // Overlay style
   const overlayStyle: React.CSSProperties = {
@@ -271,6 +327,66 @@ export default function CeoSettings() {
                           </button>
                         </div>
                       )}
+                    </div>
+                  </div>
+
+                  {/* ── Sub Operations Managers ───────────────────────── */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <ShieldCheck size={16} style={{ color: 'var(--accent)' }} />
+                        <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                          Sub Operations Managers
+                        </h2>
+                      </div>
+                      <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)', margin: '6px 0 0' }}>
+                        A Sub-OM gets the same Operations section as the OM, without Leave Requests.
+                        Unlike the OM, you can appoint more than one.
+                      </p>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {subOMs.length === 0 ? (
+                        <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>
+                          No Sub Operations Managers appointed.
+                        </p>
+                      ) : (
+                        subOMs.map((u) => (
+                          <div
+                            key={u.id}
+                            style={{
+                              display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
+                              background: 'var(--bg-surface-2)', border: '1px solid var(--border)',
+                              borderRadius: 'var(--radius-sm)',
+                            }}
+                          >
+                            <GAvatar size="sm" name={u.name} src={u.avatarUrl} />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{u.name}</span>
+                                <RoleBadge role={u.role} />
+                              </div>
+                              <span style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>{u.email}</span>
+                            </div>
+                            <button
+                              className="tasks-btn tasks-btn--ghost"
+                              style={{ width: 'auto' }}
+                              disabled={revokeSubOmMutation.isPending}
+                              onClick={() => revokeSubOmMutation.mutate(u.id)}
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))
+                      )}
+
+                      <button
+                        className="tasks-btn"
+                        style={{ width: 'auto', alignSelf: 'flex-start' }}
+                        onClick={() => setShowSubOmModal(true)}
+                      >
+                        Appoint Sub-OM
+                      </button>
                     </div>
                   </div>
 
@@ -439,6 +555,59 @@ export default function CeoSettings() {
                   key={u.id}
                   type="button"
                   onClick={() => { setSelectedUser(u); setShowConfirmAssign(true); setShowAssignModal(false); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid transparent', background: 'var(--bg-surface-2)', cursor: 'pointer', textAlign: 'left', transition: 'border-color 100ms' }}
+                  onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                  onMouseLeave={e => (e.currentTarget.style.borderColor = 'transparent')}
+                >
+                  <GAvatar size="sm" name={u.name} src={u.avatarUrl} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>{u.name}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{u.email}</div>
+                  </div>
+                  <RoleBadge role={u.role} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Appoint Sub-OM Modal ────────────────────────────────────────────── */}
+      {showSubOmModal && (
+        <div style={overlayStyle} onClick={() => setShowSubOmModal(false)}>
+          <div style={{ ...modalStyle, maxHeight: '80vh' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Appoint Sub Operations Manager</h3>
+              <button type="button" onClick={() => setShowSubOmModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 4 }}>
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
+              They gain the Operations section without Leave Requests. Takes effect on their next sign-in.
+            </p>
+
+            <div style={{ position: 'relative' }}>
+              <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
+              <input
+                autoFocus
+                type="text"
+                placeholder="Search by name or email…"
+                value={subOmSearch}
+                onChange={e => setSubOmSearch(e.target.value)}
+                style={{ width: '100%', height: 36, paddingLeft: 30, paddingRight: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
+              />
+            </div>
+
+            <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {subOmCandidates.length === 0 && (
+                <p style={{ fontSize: 13, color: 'var(--text-tertiary)', textAlign: 'center', padding: '20px 0', margin: 0 }}>No users found</p>
+              )}
+              {subOmCandidates.map(u => (
+                <button
+                  key={u.id}
+                  type="button"
+                  disabled={assignSubOmMutation.isPending}
+                  onClick={() => assignSubOmMutation.mutate(u.id)}
                   style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid transparent', background: 'var(--bg-surface-2)', cursor: 'pointer', textAlign: 'left', transition: 'border-color 100ms' }}
                   onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--accent)')}
                   onMouseLeave={e => (e.currentTarget.style.borderColor = 'transparent')}

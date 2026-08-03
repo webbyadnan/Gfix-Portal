@@ -6,7 +6,8 @@ import { prisma } from '../lib/prisma';
 export interface AuthRequest extends Request {
   userId?: string;
   userRole?: string;
-  isOM?: boolean; // Operations Manager flag — TODO: include isOM in JWT payload to avoid this per-request DB call
+  isOM?: boolean;    // Operations Manager flag — TODO: include in JWT payload to avoid this per-request DB call
+  isSubOM?: boolean; // Sub-OM: OM operations section minus Leave Requests
 }
 
 export async function verifyToken(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
@@ -30,9 +31,10 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
     // TODO: include isOM in the JWT payload at login/invite to eliminate this call.
     const dbUser = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: { isOM: true },
+      select: { isOM: true, isSubOM: true },
     });
     req.isOM = dbUser?.isOM ?? false;
+    req.isSubOM = dbUser?.isSubOM ?? false;
 
     next();
   } catch (err) {

@@ -53,6 +53,7 @@ export async function login(req: Request, res: Response): Promise<void> {
         departmentId: user.departmentId,
         avatarUrl: user.avatarUrl,
         isOM: user.isOM,
+        isSubOM: user.isSubOM,
         notificationsEnabled: user.notificationsEnabled,
       },
     });

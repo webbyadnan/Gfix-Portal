@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyToken } from '../middleware/auth';
-import { requireOM } from '../middleware/requireOM';
+import { requireOM, requireOperations } from '../middleware/requireOM';
 import { prisma } from '../lib/prisma';
 import { z } from 'zod';
 import type { AuthRequest } from '../middleware/auth';
@@ -12,12 +12,14 @@ const router = Router();
 
 // All OM routes require both a valid token AND isOM=true
 router.use(verifyToken);
-router.use(requireOM);
+// Sub-OMs share the whole Operations section except Leave Requests, which
+// keeps its own requireOM guard on each route below.
+router.use(requireOperations);
 
 // ─── OM Leave endpoints ────────────────────────────────────────────────────────
 
 // GET /api/om/leave?status=PENDING|APPROVED|REJECTED&month=YYYY-MM
-router.get('/leave', async (req: AuthRequest, res, next) => {
+router.get('/leave', requireOM, async (req: AuthRequest, res, next) => {
   try {
     const { status, month } = req.query as { status?: string; month?: string };
 
@@ -48,7 +50,7 @@ router.get('/leave', async (req: AuthRequest, res, next) => {
 });
 
 // PATCH /api/om/leave/:id/approve
-router.patch('/leave/:id/approve', async (req: AuthRequest, res, next) => {
+router.patch('/leave/:id/approve', requireOM, async (req: AuthRequest, res, next) => {
   try {
     const id = req.params.id as string;
     const leave = await prisma.leaveRequest.findUnique({ where: { id } });
@@ -66,7 +68,7 @@ router.patch('/leave/:id/approve', async (req: AuthRequest, res, next) => {
 // PATCH /api/om/leave/:id/reject
 const rejectSchema = z.object({ note: z.string().optional() });
 
-router.patch('/leave/:id/reject', async (req: AuthRequest, res, next) => {
+router.patch('/leave/:id/reject', requireOM, async (req: AuthRequest, res, next) => {
   try {
     const id = req.params.id as string;
     const { note } = rejectSchema.parse(req.body);

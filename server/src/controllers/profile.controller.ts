@@ -17,6 +17,7 @@ export async function getMyProfile(req: AuthRequest, res: Response): Promise<voi
         departmentId: true,
         createdAt: true,
         isOM: true,
+        isSubOM: true,
         notificationsEnabled: true,
       },
     });

@@ -29,6 +29,8 @@ export const ACTIVITY_ACTIONS = {
   USER_ROLE_CHANGED:      'USER_ROLE_CHANGED',
   OM_ASSIGNED:            'OM_ASSIGNED',
   OM_REVOKED:             'OM_REVOKED',
+  SUB_OM_ASSIGNED:        'SUB_OM_ASSIGNED',
+  SUB_OM_REVOKED:         'SUB_OM_REVOKED',
 } as const;
 
 export type ActivityActionType = typeof ACTIVITY_ACTIONS[keyof typeof ACTIVITY_ACTIONS];
@@ -52,6 +54,8 @@ export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
   USER_ROLE_CHANGED:      'User role changed',
   OM_ASSIGNED:            'Operations Manager assigned',
   OM_REVOKED:             'Operations Manager revoked',
+  SUB_OM_ASSIGNED:        'Sub Operations Manager appointed',
+  SUB_OM_REVOKED:         'Sub Operations Manager revoked',
 };
 
 interface ActivityEntry {
