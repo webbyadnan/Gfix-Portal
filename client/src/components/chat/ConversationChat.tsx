@@ -574,6 +574,11 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const contactsWithoutConv = useMemo(() => {
     const linked = new Set<string>();
     for (const c of convArr) {
+      // DMs only. A department conversation carries every member of the
+      // department as a participant, so counting group threads here hid each
+      // of those people's individual contact row — an OM saw the whole company
+      // except their own department.
+      if (c.type !== 'dm') continue;
       for (const ou of c.otherUsers ?? []) linked.add(ou.id);
     }
     return filteredMembers.filter(m => m.id !== user?.id && !linked.has(m.id));
