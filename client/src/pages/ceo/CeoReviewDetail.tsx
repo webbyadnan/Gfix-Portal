@@ -9,7 +9,8 @@ import DepartmentIcon from '../../components/ui/GDepartmentIcon';
 import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 
-function scoreClass(s: number) {
+function scoreClass(s?: number | null) {
+  if (s == null) return 'review-card__score review-card__score--low';
   if (s >= 4) return 'review-card__score review-card__score--high';
   if (s >= 3) return 'review-card__score review-card__score--mid';
   return 'review-card__score review-card__score--low';
@@ -66,7 +67,7 @@ export default function CeoReviewDetail() {
                 <span style={{ fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)' }}>Period</span>
                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>{review.period}</span>
                 <span style={{ marginTop: 4 }} className={scoreClass(review.overallScore)}>
-                  {review.overallScore.toFixed(1)} / 5.0
+                  {typeof review.overallScore === 'number' ? review.overallScore.toFixed(1) : '-'} / 5.0
                 </span>
               </div>
             </div>
