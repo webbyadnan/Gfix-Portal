@@ -110,6 +110,10 @@ export function initSocket(server: HttpServer) {
           data: {
             lastMessage: { content: payload.content, senderId: user.id, createdAt: message.createdAt },
             updatedAt: new Date(),
+            // Mirrors the REST sendMessage path: a new message un-hides the
+            // conversation for anyone who had deleted it, or the inbox would
+            // keep filtering it out and the message would never surface.
+            deletedBy: { set: [] },
           },
         });
 

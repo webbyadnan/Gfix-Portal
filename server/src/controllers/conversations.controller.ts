@@ -383,6 +383,15 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
         lastMessage: { content, senderId: userId, createdAt: message.createdAt },
         unreadCount,
         updatedAt: new Date(),
+        // A new message un-hides the conversation for everyone.
+        //
+        // `deleteForMe` only adds the user to `deletedBy`, and the inbox filters
+        // on `NOT deletedBy has userId`. createOrGetConversation clears the entry
+        // for whoever re-opens the chat, but nothing cleared it for the OTHER
+        // side — so messaging someone who had deleted the thread delivered into
+        // a conversation their inbox refused to show. The message was stored and
+        // counted as unread, but never surfaced.
+        deletedBy: { set: [] },
       },
     });
 
