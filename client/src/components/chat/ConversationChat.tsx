@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, ChevronDown, ChevronUp, Paperclip, Pencil, Download, Mic, Loader2, FileText, SmilePlus, Reply, Ban, Pin } from 'lucide-react';
+import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, Paperclip, Pencil, Download, Mic, Loader2, FileText, SmilePlus, Reply, Ban, Pin } from 'lucide-react';
 import { uploadApi } from '../../api/upload';
 import { conversationsApi, type Conversation, type MessageData } from '../../api/conversations';
 import { chatApi, type MessageableUser } from '../../api/chat';
@@ -309,7 +309,6 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const [replyTo, setReplyTo] = useState<MessageData | null>(null);
   const [editing, setEditing] = useState<MessageData | null>(null);
   const [q, setQ] = useState('');
-  const [showContacts, setShowContacts] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   
   // Search & Pins State
@@ -560,6 +559,25 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const filteredMembers = useMemo(() =>
     memberArr.filter(m => !q || m.name.toLowerCase().includes(q.toLowerCase())),
     [memberArr, q]);
+
+  /**
+   * Everyone you can message who has no conversation row yet.
+   *
+   * The inbox lists people, not just conversations. That removes the "New Chat"
+   * step, and it means a contact can never go missing from the sidebar because
+   * of conversation-level state — which is what made freshly-messaged people
+   * vanish while still being reachable by URL.
+   *
+   * Who appears is decided server-side by /api/chat/users: own department for
+   * TEAM and LEADER, everyone for CEO, MD, OM and Sub-OM.
+   */
+  const contactsWithoutConv = useMemo(() => {
+    const linked = new Set<string>();
+    for (const c of convArr) {
+      for (const ou of c.otherUsers ?? []) linked.add(ou.id);
+    }
+    return filteredMembers.filter(m => m.id !== user?.id && !linked.has(m.id));
+  }, [filteredMembers, convArr, user?.id]);
 
   // ── Scroll ────────────────────────────────────────────────────
   const scrollBot = useCallback((smooth = false) => {
@@ -838,7 +856,6 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
         // emptied the list and left the header with no conversation at all.
         return old && !Array.isArray(old) ? { ...old, data: updated } : { data: updated };
       });
-      setShowContacts(false);
       nav(`${basePath}/${conv.id}`);
     } catch { toast.error('Could not start conversation.'); }
   }, [qc, nav, basePath, toast]);
@@ -915,36 +932,11 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
           </div>
 
           <div className="wc__sidebar-scroll">
-            {/* New Chat button */}
-            <button
-              className="wc__new-chat-btn"
-              onClick={() => setShowContacts(s => !s)}
-            >
-              <span>New Chat</span>
-              {showContacts ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
-
-            {/* Contacts dropdown */}
-            {showContacts && (
-              <div className="wc__contacts">
-                {filteredMembers.length === 0 && <p className="wc__empty">No contacts</p>}
-                {filteredMembers.map(m => (
-                  <button key={m.id} className="wc__contact-row" onClick={() => startDm(m.id)}>
-                    <GAvatar size="sm" name={m.name} src={m.avatarUrl} />
-                    <div className="wc__contact-info">
-                      <span className="wc__contact-name">{m.name}</span>
-                      <span className="wc__contact-role">{m.department?.name ?? m.role}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="wc__divider" />
-
-            {/* Conversation list */}
-            {filteredConvs.length === 0 && (
-              <p className="wc__empty">No recent conversations</p>
+            {/* Conversation list — active threads first, then everyone else
+                you can message. There is no separate "New Chat" step: the
+                sidebar IS the directory. */}
+            {filteredConvs.length === 0 && contactsWithoutConv.length === 0 && (
+              <p className="wc__empty">{q ? 'No matches' : 'No one to message yet'}</p>
             )}
             {filteredConvs.map(conv => {
               const dept = conv.type === 'department';
@@ -993,6 +985,27 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                 </button>
               );
             })}
+
+            {/* Everyone else you can message. Clicking opens (or creates) the
+                conversation — same destination as a listed thread, so the two
+                groups behave identically. */}
+            {contactsWithoutConv.map(m => (
+              <button
+                key={`contact-${m.id}`}
+                className="wc__conv-row"
+                onClick={() => startDm(m.id)}
+              >
+                <GAvatar size="md" name={m.name} src={m.avatarUrl} />
+                <div className="wc__conv-info">
+                  <span className="wc__conv-name">{m.name}</span>
+                  <span className="wc__conv-last">
+                    <span style={{ fontStyle: 'italic', opacity: 0.5 }}>
+                      {m.department?.name ?? m.role}
+                    </span>
+                  </span>
+                </div>
+              </button>
+            ))}
           </div>
         </aside>
 
@@ -1001,7 +1014,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
           <div className="wc__blank">
             <MessageSquare size={56} strokeWidth={1} />
             <h3>Select a conversation</h3>
-            <p>Click "New Chat" to start messaging someone, or pick a recent conversation.</p>
+            <p>Pick someone from the list to start messaging.</p>
           </div>
         ) : (
           <main className="wc__window">
