@@ -643,6 +643,20 @@ export async function markRead(req: AuthRequest, res: Response): Promise<void> {
       data: { unreadCount, readReceipts },
     });
 
+    // Opening a conversation also clears its chat notifications. sendMessage
+    // notifies every recipient unconditionally, so without this the bell kept a
+    // badge for a conversation the user was actively reading — and it never
+    // cleared, because nothing else ties a chat notification to being read.
+    await prisma.notification.updateMany({
+      where: {
+        userId,
+        entityId: conversationId,
+        type: { in: ['CHAT_MESSAGE', 'CHAT_MENTION'] },
+        readAt: null,
+      },
+      data: { readAt: new Date() },
+    });
+
     res.json({ success: true });
   } catch (err) {
     console.error('[conversations/markRead]', err);

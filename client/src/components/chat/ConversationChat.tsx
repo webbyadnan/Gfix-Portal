@@ -343,7 +343,10 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const { data: convListRes } = useQuery({
     queryKey: ['conversations'],
     queryFn: conversationsApi.getList,
-    refetchInterval: 30000,
+    // Realtime patches this cache directly on each message; the poll is only a
+    // safety net for missed events, so it doesn't need to be aggressive.
+    // 30s was the sole update path for the sidebar before that patch existed.
+    refetchInterval: 15000,
     staleTime: 8000,
   });
 
@@ -540,7 +543,15 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       : participants;
     return list.slice(0, 6);
   }, [mentionState, participants]);
-  const isTyping = convId && otherUser?.id ? typingUsers[`${convId}:${otherUser.id}`] : false;
+  // Checks every participant, not just the first. The old version keyed on
+  // otherUser only, so typing never registered in a department conversation
+  // unless the one person it happened to pick was the one typing.
+  const typingParticipant = useMemo(
+    () => (convId ? participants.find((p) => typingUsers[`${convId}:${p.id}`]) : undefined),
+    [convId, participants, typingUsers],
+  );
+  const isTyping = !!typingParticipant;
+  const typingName = typingParticipant?.name;
 
   const filteredConvs = useMemo(() => {
     const filtered = convArr.filter(c => {
@@ -599,7 +610,17 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   }, []);
 
   // ── Mark read ─────────────────────────────────────────────────
-  useEffect(() => { if (convId && activeConv) chatMarkRead(convId); }, [convId, activeConv, chatMarkRead]);
+  // Keyed on the newest message, not just the conversation id. Marking read
+  // only on conversation change meant a message arriving while you were already
+  // sitting in the chat bumped the unread count and never cleared it — the chat
+  // stayed "unread" until you navigated away and back.
+  const newestMsgId = serverMsgs.length ? serverMsgs[serverMsgs.length - 1]?.id : undefined;
+  useEffect(() => {
+    if (!convId || !activeConv) return;
+    // A hidden tab isn't reading anything; leave the badge for when they return.
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    chatMarkRead(convId);
+  }, [convId, activeConv, newestMsgId, chatMarkRead]);
 
   // ── Real-time handler ─────────────────────────────────────────
   useEffect(() => {
@@ -618,6 +639,27 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
           ? prev.map(m => m.id === message.id ? message : m)
           : [...prev, message];
         return { ...old, data: { ...old.data, messages: updated } };
+      });
+
+      // Patch the sidebar in the same tick. Previously only the message cache
+      // was updated, so the row's preview text and ordering waited on the
+      // conversations poll — up to 30s of staleness on an open chat.
+      qc.setQueryData(['conversations'], (old: any) => {
+        const list: Conversation[] = Array.isArray(old) ? old : old?.data ?? [];
+        const idx = list.findIndex(c => c.id === cid);
+        if (idx === -1) return old;
+        const updated = [...list];
+        const [conv] = updated.splice(idx, 1);
+        updated.unshift({
+          ...conv,
+          lastMessage: {
+            content: message.content ?? '',
+            senderId: message.senderId,
+            createdAt: message.createdAt,
+          },
+          updatedAt: message.createdAt,
+        } as Conversation);
+        return old && !Array.isArray(old) ? { ...old, data: updated } : { data: updated };
       });
 
       // Clear matching optimistic messages (matched by content+sender, not tempId)
@@ -1179,6 +1221,21 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                       ))}
                     </div>
                   ))}
+
+                  {/* Typing bubble — sits at the end of the thread like
+                      WhatsApp, so it appears where the incoming message will. */}
+                  {isTyping && (
+                    <div className="wc-row wc-row--typing">
+                      <div className="wc-bubble wc-typing" aria-live="polite">
+                        <span className="wc-typing__label">
+                          {isDept ? `${typingName ?? 'Someone'} is typing` : 'typing'}
+                        </span>
+                        <span className="wc-typing__dots" aria-hidden="true">
+                          <i /><i /><i />
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

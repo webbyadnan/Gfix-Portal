@@ -1217,3 +1217,61 @@
 }
 
 
+
+/* ── Typing indicator ─────────────────────────────────────────────────────── */
+/* Sits at the end of the thread, where the incoming message will land. */
+
+.wc-row--typing {
+  align-self: flex-start;
+  max-width: 65%;
+}
+
+.wc-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  /* Slightly recessed against a real message — it isn't content, it's a hint. */
+  background: var(--bg-surface-2, var(--bg-surface));
+  opacity: 0.92;
+}
+
+.wc-typing__label {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.wc-typing__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.wc-typing__dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  display: inline-block;
+  animation: wc-typing-dot 1.25s ease-in-out infinite;
+}
+
+/* Staggered so the dots read as a travelling wave rather than a single pulse. */
+.wc-typing__dots i:nth-child(2) { animation-delay: 0.16s; }
+.wc-typing__dots i:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes wc-typing-dot {
+  0%, 60%, 100% { transform: translateY(0);     opacity: 0.45; }
+  30%           { transform: translateY(-4px);  opacity: 1;    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wc-typing__dots i {
+    animation: wc-typing-fade 1.4s ease-in-out infinite;
+  }
+  @keyframes wc-typing-fade {
+    0%, 100% { opacity: 0.4; }
+    50%      { opacity: 1; }
+  }
+}
