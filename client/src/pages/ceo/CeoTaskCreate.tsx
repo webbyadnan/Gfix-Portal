@@ -15,6 +15,7 @@ import type { AppliedTaskFields } from '../../lib/ai/taskGenerator';
 
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { GTimePicker } from '../../components/ui/GTimePicker';
+import { AssigneePicker } from '../../components/tasks/AssigneePicker';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
@@ -261,23 +262,13 @@ export default function CeoTaskCreate() {
 
             <div>
               <label className="task-create-form__label" htmlFor="task-assignee">Assignee</label>
-              <select
-                id="task-assignee"
-                name="task-assignee"
-                autoComplete="off"
-                value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
+              {/* This form stores unassigned as '', the picker uses 'none'. */}
+              <AssigneePicker
+                value={assigneeId || 'none'}
+                options={activeUsers.filter(u => u.name && u.name.trim())}
+                onChange={(id) => setAssigneeId(id === 'none' ? '' : id)}
                 disabled={loadingUsers}
-              >
-                <option value="">Unassigned</option>
-                {activeUsers
-                  .filter(u => u.name && u.name.trim())
-                  .map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name} ({u.role}{u.department ? ` – ${u.department.name}` : ''})
-                    </option>
-                  ))}
-              </select>
+              />
             </div>
 
             {/* Attachments */}
