@@ -585,7 +585,10 @@
      line of text. Overlapping by 4px keeps the tucked look while staying
      inside the padding. */
   top: auto;
-  bottom: calc(100% - 4px);
+  /* Fully clear of the bubble — no overlap at all. A 4px tuck still put the
+     bar's lower edge inside the bubble, which read as "hidden in the message"
+     against a dark bubble. */
+  bottom: calc(100% + 3px);
   left: 6px;
   right: auto;
   display: flex;

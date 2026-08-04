@@ -10,6 +10,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { GAvatar } from '../ui/GAvatar';
 import { useToast } from '../ui/Toast';
 import { presenceApi } from '../../api/presence';
+import { linkify } from '../../lib/linkify';
 import { isOnlineFrom, lastSeenLabel } from '../../lib/presence';
 import './ConversationChat.css';
 
@@ -46,7 +47,9 @@ function renderContentWithMentions(text: string, names: Set<string>): React.Reac
   if (!text) return null;
   const parts = text.split(/(@[A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*)?)/g);
   return parts.map((p, i) => {
-    if (!p.startsWith('@')) return p;
+    // Non-mention segments still get URLs linked — a pasted link in a message
+    // was previously plain text you had to select and copy by hand.
+    if (!p.startsWith('@')) return <span key={i}>{linkify(p)}</span>;
     const raw = p.slice(1).toLowerCase();
     // Accept a match on first-name OR full-name
     const isMention = names.has(raw) || Array.from(names).some((n) => n.split(/\s+/)[0] === raw);
@@ -850,6 +853,34 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     }
   };
 
+  /**
+   * Paste images, video or files straight into the composer.
+   *
+   * Screenshots arrive as a clipboard item with no filename, so one is
+   * synthesised from the mime subtype — otherwise the upload lands as
+   * "blob" with no extension and won't preview.
+   */
+  const handlePaste = useCallback(async (e: React.ClipboardEvent) => {
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const fileItems = items.filter((it) => it.kind === 'file');
+    if (fileItems.length === 0) return; // plain text paste — leave it alone
+
+    // Only take over the paste once we know there's a file, so pasting text
+    // into the middle of a draft still behaves normally.
+    e.preventDefault();
+
+    for (const item of fileItems) {
+      const file = item.getAsFile();
+      if (!file) continue;
+      const type = file.type || 'application/octet-stream';
+      const ext = type.split('/')[1]?.split('+')[0] ?? 'bin';
+      const name = file.name && file.name !== 'image.png'
+        ? file.name
+        : `pasted-${Date.now()}.${ext}`;
+      await uploadAndQueue(file, name, type);
+    }
+  }, [uploadAndQueue]);
+
   const removePending = (idx: number) => setPendingAtts((prev) => prev.filter((_, i) => i !== idx));
 
   const startRecording = async () => {
@@ -1326,6 +1357,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                       value={text}
                       onChange={onTextChange}
                       onKeyDown={onKey}
+                      onPaste={handlePaste}
                     />
                   </div>
                   {(text.trim() || replyTo || pendingAtts.length > 0) ? (

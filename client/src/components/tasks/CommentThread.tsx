@@ -1,3 +1,4 @@
+import { linkify } from '../../lib/linkify';
 import React, { useState } from 'react';
 import { Smile, MessageSquare, CornerDownRight, X, Loader2, Send, Edit2, Trash2 } from 'lucide-react';
 
@@ -166,7 +167,7 @@ export function CommentThread({
               </div>
             ) : (
               <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
-                {c.body}
+                {linkify(c.body)}
               </p>
             )}
           </div>
