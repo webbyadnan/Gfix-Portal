@@ -427,6 +427,19 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 56px;
 }
+
+/* `content-visibility: auto` brings paint containment with it, which CLIPS
+   anything drawn outside this box — including the action bar, which sits above
+   the bubble. That clipping is why the bar appeared to be buried inside the
+   message: the only part not clipped was the part overlapping the text.
+   Containment is dropped for the row currently being interacted with, so the
+   bar can escape. Only one row is ever hovered or open, so the scroll-perf win
+   is kept for every other row. */
+.wc-row:hover,
+.wc-row--active,
+.wc-row:focus-within {
+  content-visibility: visible;
+}
 .wc-row--self {
   align-self: flex-end;            /* sent msgs hug right */
   flex-direction: row-reverse;
