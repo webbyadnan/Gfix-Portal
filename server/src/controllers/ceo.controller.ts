@@ -499,24 +499,39 @@ export async function updateUserStatus(req: AuthRequest, res: Response): Promise
       return;
     }
 
+    const activating = status === 'ACTIVE';
+
     await prisma.user.update({
       where: { id: targetUserId },
       data: {
-        isActive: status === 'ACTIVE',
-        ...(status === 'ACTIVE'
+        isActive: activating,
+        ...(activating
           ? { deletedAt: null, suspendedAt: null, inactivityWarningSentAt: null }
-          : {}),
+          : { suspendedAt: new Date() }),
       },
     });
 
     await logActivity({
       actorId: ceoId,
-      action: status === 'ACTIVE' ? ACTIVITY_ACTIONS.USER_ACTIVATED : ACTIVITY_ACTIONS.USER_DEACTIVATED,
+      action: activating ? ACTIVITY_ACTIONS.USER_REACTIVATED : ACTIVITY_ACTIONS.USER_SUSPENDED,
       targetType: 'USER',
       targetId: targetUserId,
-      summary: `${status === 'ACTIVE' ? 'Activated' : 'Deactivated'} user ${targetUser.name}`,
+      summary: `${activating ? 'Reactivated' : 'Suspended'} user ${targetUser.name}`,
       metadata: { targetName: targetUser.name, newStatus: status },
     });
+
+    // Notify the user by email. Fire-and-forget — a mail outage must not fail
+    // the suspension itself, which has already taken effect. verifyToken
+    // rejects their existing token on the next request, so access stops
+    // regardless of whether this email lands.
+    (async () => {
+      const { sendAccountSuspendedEmail, sendAccountReactivatedEmail } = await import('../lib/mailer');
+      if (activating) {
+        await sendAccountReactivatedEmail({ toEmail: targetUser.email, toName: targetUser.name });
+      } else {
+        await sendAccountSuspendedEmail({ toEmail: targetUser.email, toName: targetUser.name });
+      }
+    })().catch((err) => console.error('[ceo/updateUserStatus] email failed:', err));
 
     // Drop caches derived from the users list so filter dropdowns update.
     invalidateCache('chat:users:', true);

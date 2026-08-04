@@ -36,6 +36,12 @@ export const tasksApi = {
     return data;
   },
 
+  // Cancel with a required reason — PATCH /api/tasks/:id/cancel
+  cancel: async (id: string, reason: string): Promise<{ id: string; status: Task['status']; cancelReason: string }> => {
+    const { data } = await apiClient.patch(`/api/tasks/${id}/cancel`, { reason });
+    return data;
+  },
+
   // Bulk status change — PATCH /api/tasks/bulk/status
   // Server returns a per-task result so we can show partial-success cases.
   bulkUpdateStatus: async (

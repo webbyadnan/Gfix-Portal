@@ -1,7 +1,7 @@
 import React from 'react';
 import { GBadge } from './GBadge';
 
-type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE';
+type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE' | 'CANCELLED';
 type AttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT';
 
 const STATUS_MAP: Record<
@@ -13,6 +13,7 @@ const STATUS_MAP: Record<
   PENDING_APPROVAL:  { variant: 'warning', label: 'Pending Approval' },
   DONE:              { variant: 'success', label: 'Done'           },
   OVERDUE:           { variant: 'danger',  label: 'Overdue'        },
+  CANCELLED:         { variant: 'muted',   label: 'Cancelled'      },
 
   PRESENT:           { variant: 'success', label: 'Present'        },
   LATE:              { variant: 'warning', label: 'Late'           },

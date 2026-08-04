@@ -31,6 +31,10 @@ export const ACTIVITY_ACTIONS = {
   OM_REVOKED:             'OM_REVOKED',
   SUB_OM_ASSIGNED:        'SUB_OM_ASSIGNED',
   SUB_OM_REVOKED:         'SUB_OM_REVOKED',
+  TASK_CANCELLED:         'TASK_CANCELLED',
+  USER_SUSPENDED:         'USER_SUSPENDED',
+  USER_REACTIVATED:       'USER_REACTIVATED',
+  USER_LOGIN:             'USER_LOGIN',
 } as const;
 
 export type ActivityActionType = typeof ACTIVITY_ACTIONS[keyof typeof ACTIVITY_ACTIONS];
@@ -56,6 +60,10 @@ export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
   OM_REVOKED:             'Operations Manager revoked',
   SUB_OM_ASSIGNED:        'Sub Operations Manager appointed',
   SUB_OM_REVOKED:         'Sub Operations Manager revoked',
+  TASK_CANCELLED:         'Task cancelled',
+  USER_SUSPENDED:         'User suspended',
+  USER_REACTIVATED:       'User reactivated',
+  USER_LOGIN:             'Signed in',
 };
 
 interface ActivityEntry {

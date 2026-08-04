@@ -158,3 +158,156 @@
     padding: 10px 16px;
   }
 }
+
+/* ── Update modal ─────────────────────────────────────────────────────────── */
+/* Replaces the bottom-right toast. Centred because the changelog is worth
+   reading, not just acknowledging. */
+
+.vc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(3px);
+  animation: vc-fade 0.18s ease both;
+}
+
+.vc-modal {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  max-height: min(78vh, 640px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 12px);
+  box-shadow: 0 20px 56px rgb(0 0 0 / 0.4);
+  animation: vc-rise 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  font-family: var(--font-sans);
+}
+
+@keyframes vc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vc-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+
+.vc-modal__close {
+  position: absolute;
+  top: 12px; right: 12px;
+  width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  border: none; background: none; cursor: pointer;
+  color: var(--text-tertiary);
+  border-radius: 50%;
+  transition: background 120ms, color 120ms;
+}
+.vc-modal__close:hover { background: var(--bg-surface-2); color: var(--text-primary); }
+
+.vc-modal__head {
+  display: flex;
+  gap: 12px;
+  padding: 20px 20px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vc-modal__icon {
+  width: 40px; height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.vc-modal__title { margin: 0; font-size: 16px; font-weight: 700; color: var(--text-primary); }
+.vc-modal__sub   { margin: 3px 0 0; font-size: 12.5px; color: var(--text-secondary); }
+
+/* The list scrolls, not the page — a long changelog must not push the
+   Refresh button off screen. */
+.vc-modal__body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vc-sec__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.vc-sec--added   .vc-sec__label { color: var(--success, #10b981); }
+.vc-sec--fixed   .vc-sec__label { color: var(--accent); }
+.vc-sec--removed .vc-sec__label { color: var(--text-tertiary); }
+
+.vc-sec__list {
+  margin: 0;
+  padding-left: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.vc-sec__list li {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.vc-modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.vc-modal__later,
+.vc-modal__refresh {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm, 8px);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 130ms, border-color 130ms, transform 130ms;
+}
+.vc-modal__later {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.vc-modal__later:hover { background: var(--bg-surface-2); color: var(--text-primary); }
+
+.vc-modal__refresh {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: #fff;
+}
+.vc-modal__refresh:hover { transform: translateY(-1px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-overlay, .vc-modal { animation: none; }
+  .vc-modal__refresh:hover { transform: none; }
+}
+
+@media (max-width: 520px) {
+  .vc-modal { max-width: 100%; }
+  .vc-modal__foot { flex-direction: column-reverse; }
+  .vc-modal__later, .vc-modal__refresh { width: 100%; justify-content: center; }
+}

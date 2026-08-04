@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, CheckCircle2, Clock, Calendar,
-  AlertCircle, Paperclip, Send, Loader2,
+  AlertCircle, Paperclip, Send, Loader2, Ban,
 } from 'lucide-react';
 import DOMPurify from 'dompurify';
 import { useToast } from '../../components/ui/Toast';
@@ -31,6 +31,7 @@ const STATUS_LABEL: Record<Task['status'], string> = {
   PENDING_APPROVAL: 'Pending Approval',
   DONE: 'Done',
   OVERDUE: 'Overdue',
+  CANCELLED: 'Cancelled',
 };
 const NEXT_ACTION: Partial<Record<Task['status'], { label: string; next: Task['status'] }>> = {
   TODO:        { label: 'Start working',        next: 'IN_PROGRESS' },
@@ -231,6 +232,28 @@ export default function TeamTaskDetail() {
           </div>
 
           <div className="task-card__body">
+            {/* Cancellation notice — the reason matters more than the status
+                chip, so it sits above the description rather than in a detail
+                row the assignee has to hunt for. */}
+            {task.status === 'CANCELLED' && (
+              <div className="task-cancelled-note">
+                <div className="task-cancelled-note__head">
+                  <Ban size={14} />
+                  <span>This task was cancelled</span>
+                  {task.cancelledAt && (
+                    <span className="task-cancelled-note__when">
+                      {new Date(task.cancelledAt).toLocaleDateString(undefined, {
+                        month: 'short', day: 'numeric', year: 'numeric',
+                      })}
+                    </span>
+                  )}
+                </div>
+                <p className="task-cancelled-note__reason">
+                  {task.cancelReason?.trim() || 'No reason was given.'}
+                </p>
+              </div>
+            )}
+
             {/* Description */}
             {task.description ? (
               <div

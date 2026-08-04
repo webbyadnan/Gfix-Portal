@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { JWT_SECRET } from '../lib/jwtSecret';
+import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 
 export async function login(req: Request, res: Response): Promise<void> {
   try {
@@ -36,6 +37,20 @@ export async function login(req: Request, res: Response): Promise<void> {
       where: { id: user.id },
       data: { lastSeenAt: new Date() },
     });
+
+    // Access record for the CEO audit log. Fire-and-forget: a logging failure
+    // must never block a valid sign-in.
+    logActivity({
+      actorId: user.id,
+      action: ACTIVITY_ACTIONS.USER_LOGIN,
+      targetType: 'USER',
+      targetId: user.id,
+      summary: `${user.name} signed in`,
+      metadata: {
+        ip: (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ?? req.ip ?? null,
+        userAgent: (req.headers['user-agent'] as string)?.slice(0, 200) ?? null,
+      },
+    }).catch(() => {});
 
     const token = jwt.sign(
       { userId: user.id, role: user.role },

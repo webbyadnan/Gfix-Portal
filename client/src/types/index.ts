@@ -1,7 +1,7 @@
 // Shared TypeScript types — import from here, not from API files.
 
 export type Role = 'CEO' | 'MD' | 'LEADER' | 'TEAM';
-export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE';
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE' | 'CANCELLED';
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY';
 export type ReviewStatus = 'PENDING' | 'COMPLETED';
 
@@ -32,6 +32,8 @@ export interface Task {
   points: number;
   dueDate?: string;
   submittedAt?: string | null;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
   departmentId?: string;
   createdById: string;
   assigneeId?: string;

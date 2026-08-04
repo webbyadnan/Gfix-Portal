@@ -34,7 +34,7 @@ const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: 'OVERDUE', label: 'Overdue' },
 ];
 const STATUS_LABEL: Record<TaskStatus, string> = {
-  TODO: 'To Do', IN_PROGRESS: 'In Progress', PENDING_APPROVAL: 'Pending Approval', DONE: 'Done', OVERDUE: 'Overdue',
+  TODO: 'To Do', IN_PROGRESS: 'In Progress', PENDING_APPROVAL: 'Pending Approval', DONE: 'Done', OVERDUE: 'Overdue', CANCELLED: 'Cancelled',
 };
 const NEXT_ACTION: Partial<Record<TaskStatus, { label: string; next: TaskStatus }>> = {
   TODO:        { label: 'Start Working',        next: 'IN_PROGRESS' },
@@ -80,6 +80,8 @@ export default function LeaderTaskDetail() {
   const [saveSuccess,    setSaveSuccess]    = useState(false);
   const [commentBody,    setCommentBody]    = useState('');
   const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [cancelReason,     setCancelReason]     = useState('');
   const [rejectReason,     setRejectReason]     = useState('');
   const [isUploading,      setIsUploading]      = useState(false);
 
@@ -134,6 +136,20 @@ export default function LeaderTaskDetail() {
       qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
     },
     showErrorToast: false,
+  });
+
+  const cancelMutation = useAppMutation({
+    mutationFn: (reason: string) => tasksApi.cancel(id!, reason),
+    successMessage: 'Task cancelled. The assignee has been notified.',
+    onSuccess: (data: any) => {
+      if (data) qc.setQueryData(['leader', 'task', id], (old: any) => old ? { ...old, ...data } : old);
+      qc.invalidateQueries({ queryKey: ['leader', 'task', id] });
+      qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
+      setShowCancelDialog(false);
+      setCancelReason('');
+    },
+    showErrorToast: false,
+    onError: (err: unknown) => toast.error(getApiErrorMessage(err, 'Could not cancel the task.')),
   });
 
   const commentMutation = useAppMutation({
@@ -456,6 +472,19 @@ export default function LeaderTaskDetail() {
               {saveSuccess && !dirty && <p style={{ fontSize: 12, color: 'var(--success)' }}>Changes saved successfully.</p>}
 
               <div className="task-create-form__footer">
+                {/* Cancelling is terminal, so it's kept out of the status
+                    dropdown and behind a reason prompt. Hidden once the task is
+                    already cancelled or finished — the server rejects both. */}
+                {task && task.status !== 'CANCELLED' && task.status !== 'DONE' && (
+                  <button
+                    type="button"
+                    className="tasks-btn tasks-btn--ghost"
+                    style={{ width: 'auto', marginRight: 'auto', color: 'var(--danger)' }}
+                    onClick={() => setShowCancelDialog(true)}
+                  >
+                    Cancel task
+                  </button>
+                )}
                 <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => navigate('/leader/tasks')}>Cancel</button>
                 <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={!dirty || saveMutation.isPending}>
                   {saveMutation.isPending ? 'Saving…' : 'Save changes'}
@@ -580,6 +609,66 @@ export default function LeaderTaskDetail() {
                 disabled={rejectMutation.isPending || !rejectReason.trim()}
               >
                 {rejectMutation.isPending ? 'Submitting…' : 'Submit'}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancel task — the reason is mandatory because it's what the assignee
+          sees explaining why their work was stopped. */}
+      <Dialog open={showCancelDialog} onOpenChange={(open) => { if (!open) setShowCancelDialog(false); }}>
+        <DialogContent className="sm:max-w-[420px] bg-card text-card-foreground border-border">
+          <form onSubmit={(e) => { e.preventDefault(); cancelMutation.mutate(cancelReason.trim()); }}>
+            <DialogHeader>
+              <DialogTitle className="text-xl">Cancel this task</DialogTitle>
+              <DialogDescription className="text-muted-foreground">
+                {task?.assignee?.name
+                  ? `${task.assignee.name} will be notified with the reason you give here.`
+                  : 'The assignee will be notified with the reason you give here.'}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div style={{ padding: '16px 0 8px' }}>
+              <div className="task-create-form__label">Reason for cancelling</div>
+              <textarea
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. Client pulled the campaign — no longer needed."
+                rows={4}
+                required
+                maxLength={500}
+                style={{
+                  width: '100%',
+                  background: 'var(--bg-surface-2)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '9px 12px',
+                  fontSize: 13,
+                  color: 'var(--text-primary)',
+                  outline: 'none',
+                  resize: 'vertical',
+                }}
+              />
+            </div>
+
+            <DialogFooter className="pt-4">
+              <button
+                type="button"
+                className="tasks-btn tasks-btn--ghost"
+                style={{ width: 'auto' }}
+                onClick={() => { setShowCancelDialog(false); setCancelReason(''); }}
+                disabled={cancelMutation.isPending}
+              >
+                Keep task
+              </button>
+              <button
+                type="submit"
+                className="tasks-btn tasks-btn--primary"
+                style={{ width: 'auto', background: 'var(--danger)', borderColor: 'var(--danger)' }}
+                disabled={cancelMutation.isPending || !cancelReason.trim()}
+              >
+                {cancelMutation.isPending ? 'Cancelling…' : 'Cancel task'}
               </button>
             </DialogFooter>
           </form>
