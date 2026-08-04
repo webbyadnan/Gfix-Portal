@@ -20,13 +20,13 @@ import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-const STATUS_FILTERS = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE'] as const;
+const STATUS_FILTERS = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE', 'CANCELLED'] as const;
 type StatusFilter = typeof STATUS_FILTERS[number];
 const PAGE_SIZE = 200;
 
 const LABEL: Record<StatusFilter, string> = {
   ALL: 'All', TODO: 'To Do', IN_PROGRESS: 'In Progress',
-  PENDING_APPROVAL: 'Pending Approval', DONE: 'Done', OVERDUE: 'Overdue',
+  PENDING_APPROVAL: 'Pending Approval', DONE: 'Done', OVERDUE: 'Overdue', CANCELLED: 'Cancelled',
 };
 
 const GROUP_ORDER: { status: string; label: string }[] = [
@@ -35,6 +35,7 @@ const GROUP_ORDER: { status: string; label: string }[] = [
   { status: 'OVERDUE',          label: 'Overdue' },
   { status: 'PENDING_APPROVAL', label: 'Pending Approval' },
   { status: 'DONE',             label: 'Done' },
+  { status: 'CANCELLED',        label: 'Cancelled' },
 ];
 
 const STATUS_DOT: Record<string, string> = {
@@ -43,6 +44,7 @@ const STATUS_DOT: Record<string, string> = {
   OVERDUE: '#ef4444',
   PENDING_APPROVAL: '#f59e0b',
   DONE: '#10b981',
+  CANCELLED: '#64748b',
 };
 
 export default function CeoTasks() {
@@ -123,6 +125,7 @@ export default function CeoTasks() {
       case 'PENDING_APPROVAL': return counts.pendingApproval;
       case 'DONE':           return counts.done;
       case 'OVERDUE':        return counts.overdue;
+      case 'CANCELLED':      return counts.cancelled ?? 0;
     }
     return 0;
   };
@@ -284,7 +287,7 @@ export default function CeoTasks() {
                         const overdue = isTaskOverdue(task.dueDate, task.status);
                         return (
                       <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/ceo/tasks/${task.id}`)}>
-                        <td style={{ maxWidth: 260 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.title}</span></td>
+                        <td style={{ maxWidth: 260 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: task.status === 'CANCELLED' ? 'line-through' : undefined, color: task.status === 'CANCELLED' ? 'var(--text-tertiary)' : undefined }}>{task.title}</span></td>
                         <td><GPriorityBadge priority={(task as any).priority} /></td>
                         <td>
                           {task.department ? (

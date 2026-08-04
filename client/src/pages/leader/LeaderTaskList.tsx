@@ -24,6 +24,7 @@ const STATUS_TABS = [
   { label: 'Pending Approval', value: 'PENDING_APPROVAL' },
   { label: 'Done',             value: 'DONE'  },
   { label: 'Overdue',          value: 'OVERDUE' },
+  { label: 'Cancelled',        value: 'CANCELLED' },
 ] as const;
 
 // Drives the slide direction — must stay in the same order as STATUS_TABS.
@@ -37,6 +38,7 @@ const GROUP_ORDER: { status: string; label: string }[] = [
   { status: 'OVERDUE',          label: 'Overdue' },
   { status: 'PENDING_APPROVAL', label: 'Pending Approval' },
   { status: 'DONE',             label: 'Done' },
+  { status: 'CANCELLED',        label: 'Cancelled' },
 ];
 
 const STATUS_DOT: Record<string, string> = {
@@ -45,6 +47,7 @@ const STATUS_DOT: Record<string, string> = {
   OVERDUE: '#ef4444',
   PENDING_APPROVAL: '#f59e0b',
   DONE: '#10b981',
+  CANCELLED: '#64748b',
 };
 
 function formatDue(iso: string | null): string {
@@ -114,6 +117,7 @@ export default function LeaderTaskList() {
       case 'PENDING_APPROVAL': return counts.pendingApproval;
       case 'DONE':             return counts.done;
       case 'OVERDUE':          return counts.overdue;
+      case 'CANCELLED':        return counts.cancelled ?? 0;
     }
     return 0;
   };
@@ -291,7 +295,7 @@ export default function LeaderTaskList() {
                           const overdue = isOverdue(task);
                           return (
                         <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/leader/tasks/${task.id}`)}>
-                          <td style={{ maxWidth: 280 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.title}</span></td>
+                          <td style={{ maxWidth: 280 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: task.status === 'CANCELLED' ? 'line-through' : undefined, color: task.status === 'CANCELLED' ? 'var(--text-tertiary)' : undefined }}>{task.title}</span></td>
                           <td><GPriorityBadge priority={task.priority} /></td>
                           <td>
                             <div className="td-assignee">

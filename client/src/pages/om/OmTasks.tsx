@@ -12,7 +12,7 @@ import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { CheckSquare, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import PageShell from '../../components/layout/PageShell';
 
-const STATUSES = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE'] as const;
+const STATUSES = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE', 'CANCELLED'] as const;
 
 const GROUP_ORDER: { status: string; label: string }[] = [
   { status: 'TODO',             label: 'To Do' },
@@ -20,6 +20,7 @@ const GROUP_ORDER: { status: string; label: string }[] = [
   { status: 'OVERDUE',          label: 'Overdue' },
   { status: 'PENDING_APPROVAL', label: 'Pending Approval' },
   { status: 'DONE',             label: 'Done' },
+  { status: 'CANCELLED',        label: 'Cancelled' },
 ];
 
 const STATUS_DOT: Record<string, string> = {
@@ -28,6 +29,7 @@ const STATUS_DOT: Record<string, string> = {
   OVERDUE: '#ef4444',
   PENDING_APPROVAL: '#f59e0b',
   DONE: '#10b981',
+  CANCELLED: '#64748b',
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -36,6 +38,7 @@ const STATUS_COLORS: Record<string, string> = {
   PENDING_APPROVAL: 'text-amber-400 bg-amber-950/20',
   OVERDUE: 'text-red-400 bg-red-950/20',
   TODO: 'text-[var(--text-secondary)] bg-[var(--bg-surface-3)]',
+  CANCELLED: 'text-[var(--text-tertiary)] bg-[var(--bg-surface-3)]',
 };
 
 const PRIORITY_LABEL: Record<number, string> = { 3: 'HIGH', 2: 'MEDIUM', 1: 'LOW' };
@@ -308,7 +311,7 @@ export default function OmTasks() {
                             )}
                           </td>
                           <td className="px-4 py-3 max-w-[200px]">
-                            <span className="font-medium text-[var(--text-primary)] line-clamp-2 text-xs">{task.title}</span>
+                            <span className={`font-medium line-clamp-2 text-xs ${task.status === 'CANCELLED' ? 'line-through text-[var(--text-tertiary)]' : 'text-[var(--text-primary)]'}`}>{task.title}</span>
                           </td>
                           <td className="px-4 py-3">
                             <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${STATUS_COLORS[task.status] ?? ''}`}>

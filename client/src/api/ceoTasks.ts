@@ -5,7 +5,7 @@ import type { TaskCounts } from '../types';
 export interface CeoTaskItem {
   id: string;
   title: string;
-  status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE';
+  status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE' | 'CANCELLED';
   dueDate: string | null;
   points: number;
   assignee: {
