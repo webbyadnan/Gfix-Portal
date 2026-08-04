@@ -10,6 +10,7 @@ import { awardTaskPoints } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { sendTaskAssignmentEmail } from '../lib/mailer';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
+import { rejectIfSuspended } from '../lib/assignGuard';
 
 // GET /api/leader/dashboard
 export async function getLeaderDashboard(req: AuthRequest, res: Response): Promise<void> {
@@ -111,7 +112,9 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
 
     // All TEAM and LEADER-role members in the department
     const members = await prisma.user.findMany({
-      where: { departmentId, role: { in: ['TEAM', 'LEADER'] } },
+      // Suspended members are excluded everywhere except the CEO People page,
+      // which manages them. Leaving them here put them in the assignee picker.
+      where: { departmentId, isActive: true, role: { in: ['TEAM', 'LEADER'] } },
       select: {
         id: true,
         name: true,
@@ -829,6 +832,12 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
       return;
     }
 
+    const suspendedErr = await rejectIfSuspended(assigneeId);
+    if (suspendedErr) {
+      res.status(400).json({ message: suspendedErr });
+      return;
+    }
+
     if (typeof points !== 'number' || points < 0) {
       res.status(400).json({ message: 'Points must be 0 or greater.' });
       return;
@@ -985,6 +994,7 @@ export async function getLeaderReviewsOverview(req: AuthRequest, res: Response):
       where: {
         departmentId: leader.departmentId,
         role: 'TEAM',
+        isActive: true,
       },
       select: {
         id: true,

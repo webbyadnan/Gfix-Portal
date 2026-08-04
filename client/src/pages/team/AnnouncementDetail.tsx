@@ -9,6 +9,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { AnnouncementDetailSkeleton } from '../../components/ui/Skeleton';
+import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 import '../phase6.css';
@@ -19,6 +20,8 @@ function formatFullDate(iso: string) {
 
 export default function AnnouncementDetail() {
   const { id } = useParams<{ id: string }>();
+  // Opening the page counts as reading anything it was announced by.
+  useClearEntityNotifications(id);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const listPath = pathname.split('/').slice(0, -1).join('/');

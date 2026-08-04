@@ -49,21 +49,26 @@
   flex-wrap: wrap;
 }
 
-/* Segmented control (replaces pill tabs) */
+/* Pill track — a fully rounded outer shell with a soft accent pill riding
+   inside it. The hairline border keeps it reading as one control rather than a
+   row of loose buttons. */
 .segmented-control {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  background: var(--bg-surface-2);
+  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 4px;
+  border-radius: 999px;
+  padding: 5px;
   gap: 2px;
   flex-wrap: wrap;
 }
 .segmented-control__segment {
-  padding: 5px 14px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 13px;
   font-weight: 500;
   font-family: var(--font-sans);
   border: 1px solid transparent;
@@ -93,12 +98,16 @@
   .segmented-control__segment:hover,
   .segmented-control__segment:active { transform: none; }
 }
+/* Active pill: a soft accent wash carries it — adding a border on top would
+   double the emphasis and lose the clean shape from the reference. */
 .segmented-control__segment--active {
-  background: var(--bg-surface-3);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--accent);
-  border-color: var(--border-bright);
+  border-color: transparent;
   font-weight: 600;
 }
+.segmented-control__segment svg { flex-shrink: 0; }
+.segmented-control__segment--active svg { color: var(--accent); }
 
 /* Done-count badge inside the segmented control */
 .done-count-badge {

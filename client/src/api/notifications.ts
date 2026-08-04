@@ -47,6 +47,11 @@ export const notificationsApi = {
     await apiClient.post('/api/notifications/read-all');
   },
 
+  // Clears notifications for one entity — called when its page is opened.
+  markEntityRead: async (entityId: string): Promise<void> => {
+    await apiClient.post('/api/notifications/read-entity', { entityId });
+  },
+
   clearAll: async (): Promise<void> => {
     await apiClient.delete('/api/notifications');
   },

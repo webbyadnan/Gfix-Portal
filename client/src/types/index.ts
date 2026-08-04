@@ -150,6 +150,7 @@ export interface TaskCounts {
   pendingApproval: number;
   done: number;
   overdue: number;
+  cancelled?: number;
 }
 
 export interface Paginated<T> {
