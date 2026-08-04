@@ -44,7 +44,7 @@ export async function fetchTaskList({
   pageSize?: number;
   tzOffsetMinutes?: number;
 }) {
-  const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
+  const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'CANCELLED'];
 
   const todayStart = localDayStart(tzOffsetMinutes);
 
@@ -82,7 +82,7 @@ export async function fetchTaskList({
 
   const overdueWhere = buildOverdueWhere(baseWhere, tzOffsetMinutes);
 
-  const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount] =
+  const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount] =
     await prisma.$transaction([
       prisma.task.findMany({
         where,
@@ -98,6 +98,7 @@ export async function fetchTaskList({
       prisma.task.count({ where: { ...baseWhere, status: TaskStatus.PENDING_APPROVAL } }),
       prisma.task.count({ where: { ...baseWhere, status: TaskStatus.DONE } }),
       prisma.task.count({ where: overdueWhere }),
+      prisma.task.count({ where: { ...baseWhere, status: TaskStatus.CANCELLED } }),
     ]);
 
   return {
@@ -113,6 +114,7 @@ export async function fetchTaskList({
       pendingApproval: pendingApprovalCount,
       done: doneCount,
       overdue: overdueCount,
+      cancelled: cancelledCount,
     },
   };
 }

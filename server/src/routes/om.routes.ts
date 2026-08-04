@@ -561,7 +561,7 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
       ? overdueWhere
       : { ...baseWhere, ...(status && status !== 'ALL' ? { status } : {}) };
 
-    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount] =
+    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount] =
       await prisma.$transaction([
         prisma.task.findMany({
           where,
@@ -585,6 +585,7 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
         prisma.task.count({ where: { ...baseWhere, status: 'PENDING_APPROVAL' } }),
         prisma.task.count({ where: { ...baseWhere, status: 'DONE' } }),
         prisma.task.count({ where: overdueWhere }),
+        prisma.task.count({ where: { ...baseWhere, status: 'CANCELLED' } }),
       ]);
 
     res.json({
@@ -599,6 +600,7 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
         pendingApproval: pendingApprovalCount,
         done: doneCount,
         overdue: overdueCount,
+        cancelled: cancelledCount,
       },
     });
   } catch (err) { next(err); }
