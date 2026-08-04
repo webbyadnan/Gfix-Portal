@@ -24,7 +24,13 @@ export default function LoginPage() {
   const [password, setPassword]       = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember]       = useState(false);
-  const [error, setError]             = useState('');
+  // Set when the API forced a logout because the account was suspended, so the
+  // redirect explains itself rather than looking like a dropped session.
+  const [error, setError]             = useState(() =>
+    new URLSearchParams(window.location.search).has('suspended')
+      ? 'Your account has been suspended. Contact your administrator.'
+      : '',
+  );
   const [loading, setLoading]         = useState(false);
   const [shaking, setShaking]         = useState(false);
   const formRef = useRef<HTMLDivElement>(null);

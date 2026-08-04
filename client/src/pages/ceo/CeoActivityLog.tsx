@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { History, ShieldAlert, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { activityApi, type ActivityQuery } from '../../api/activity';
 import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import PageShell from '../../components/layout/PageShell';
+import { ceoPeopleApi } from '../../api/ceoPeople';
+import { useAppMutation } from '../../hooks/useAppMutation';
+import { GModal } from '../../components/ui/GModal';
 
 // Colour each action category so the log scans quickly.
 function actionStyle(action: string): string {
@@ -28,15 +31,22 @@ function fmtDateTime(iso: string) {
 }
 
 export default function CeoActivityLog() {
+  const qc = useQueryClient();
   const [actorId, setActorId] = useState('');
   const [action, setAction] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
 
+  // Access is its own view rather than just another value in the action filter:
+  // sign-ins are high-volume and would drown out everything else in the main
+  // list, and they carry IP/device detail nothing else has.
+  const [view, setView] = useState<'all' | 'access'>('all');
+
   const query: ActivityQuery = {
     actorId: actorId || undefined,
-    action: action || undefined,
+    // The access view pins the action; the dropdown is hidden there.
+    action: view === 'access' ? 'USER_LOGIN' : (action || undefined),
     from: from || undefined,
     to: to || undefined,
     page,
@@ -58,6 +68,40 @@ export default function CeoActivityLog() {
   const actionLabel = (value: string) =>
     filters?.actionTypes.find((a) => a.value === value)?.label ?? value.replace(/_/g, ' ');
 
+  // Sign-in rows carry the IP and user agent in metadata. Only the browser and
+  // OS are worth showing — a full UA string is unreadable in a list row.
+  const accessDetail = (entry: { metadata?: unknown }) => {
+    const meta = entry.metadata as { ip?: string | null; userAgent?: string | null } | undefined;
+    if (!meta) return '';
+    const ua = meta.userAgent ?? '';
+    const browser =
+      /Edg\//.test(ua) ? 'Edge'
+      : /Chrome\//.test(ua) ? 'Chrome'
+      : /Safari\//.test(ua) ? 'Safari'
+      : /Firefox\//.test(ua) ? 'Firefox'
+      : '';
+    const os =
+      /Windows/.test(ua) ? 'Windows'
+      : /Android/.test(ua) ? 'Android'
+      : /iPhone|iPad/.test(ua) ? 'iOS'
+      : /Mac OS/.test(ua) ? 'macOS'
+      : /Linux/.test(ua) ? 'Linux'
+      : '';
+    return [meta.ip, [browser, os].filter(Boolean).join(' · ')].filter(Boolean).join('  •  ');
+  };
+
+  const [suspendTarget, setSuspendTarget] = useState<{ id: string; name: string } | null>(null);
+
+  const statusMutation = useAppMutation({
+    mutationFn: (userId: string) => ceoPeopleApi.updateUserStatus(userId, 'SUSPENDED'),
+    successMessage: 'User suspended. They have been emailed and signed out.',
+    onSuccess: () => {
+      setSuspendTarget(null);
+      qc.invalidateQueries({ queryKey: ['activity'] });
+    },
+    onError: () => setSuspendTarget(null),
+  });
+
   const hasFilters = !!(actorId || action || from || to);
   const resetFilters = () => { setActorId(''); setAction(''); setFrom(''); setTo(''); setPage(1); };
 
@@ -71,7 +115,25 @@ export default function CeoActivityLog() {
         {/* Header */}
         <div>
           <h1 className="page-title flex items-center gap-2"><History size={20} /> Activity Log</h1>
-          <p className="page-subtitle">A record of who did what and when across the portal.</p>
+          <p className="page-subtitle">
+            {view === 'all'
+              ? 'A record of who did what and when across the portal.'
+              : 'Every sign-in, with the device and address it came from.'}
+          </p>
+        </div>
+
+        {/* View switcher */}
+        <div className="segmented-control" style={{ alignSelf: 'flex-start' }}>
+          {([['all', 'All activity'], ['access', 'Access log']] as const).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              className={`segmented-control__segment${view === v ? ' segmented-control__segment--active' : ''}`}
+              onClick={() => { setView(v); setAction(''); setPage(1); }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         {/* Filters */}
@@ -150,7 +212,25 @@ export default function CeoActivityLog() {
                         </span>
                       </div>
                       <span className="text-xs text-[var(--text-secondary)] truncate">{entry.summary}</span>
+                      {view === 'access' && accessDetail(entry) && (
+                        <span className="text-[10px] text-[var(--text-tertiary)] font-mono truncate">
+                          {accessDetail(entry)}
+                        </span>
+                      )}
                     </div>
+
+                    {view === 'access' && entry.actor?.id && (
+                      <button
+                        type="button"
+                        className="btn btn--ghost h-7 px-2 text-[11px] shrink-0"
+                        style={{ color: 'var(--danger)' }}
+                        disabled={statusMutation.isPending}
+                        onClick={() => setSuspendTarget({ id: entry.actor!.id, name: entry.actor!.name ?? 'this user' })}
+                      >
+                        Suspend
+                      </button>
+                    )}
+
                     <span className="text-[10px] text-[var(--text-tertiary)] font-mono whitespace-nowrap shrink-0">
                       {fmtDateTime(entry.createdAt)}
                     </span>
@@ -184,6 +264,25 @@ export default function CeoActivityLog() {
           </>
         )}
       </div>
+      {suspendTarget && (
+        <GModal open onClose={() => setSuspendTarget(null)} title="Suspend user">
+          <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: 0 }}>
+            Suspend <strong style={{ color: "var(--text-primary)" }}>{suspendTarget.name}</strong>? They are
+            emailed immediately and signed out of any active session on their next request.
+          </p>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
+            <button className="btn btn--ghost" onClick={() => setSuspendTarget(null)} disabled={statusMutation.isPending}>Keep active</button>
+            <button
+              className="btn"
+              style={{ background: "var(--danger)", borderColor: "var(--danger)", color: "#fff" }}
+              disabled={statusMutation.isPending}
+              onClick={() => statusMutation.mutate(suspendTarget.id)}
+            >
+              {statusMutation.isPending ? "Suspending…" : "Suspend"}
+            </button>
+          </div>
+        </GModal>
+      )}
     </PageShell>
   );
 }

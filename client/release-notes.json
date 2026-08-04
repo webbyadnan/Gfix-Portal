@@ -1,0 +1,18 @@
+{
+  "title": "What's new",
+  "summary": "Chat, tasks and operations improvements.",
+  "added": [
+    "Cancel a task with a reason — the assignee is told why",
+    "Sub-OM role, appointed by the CEO from Settings",
+    "Access log showing every sign-in, device and address",
+    "Paste images, video and files straight into chat"
+  ],
+  "fixed": [
+    "Messages to a re-opened chat now appear in the inbox",
+    "Unread badge clears while you're reading a conversation",
+    "Links in chat and task comments are clickable"
+  ],
+  "removed": [
+    "The separate New Chat step — the inbox now lists everyone"
+  ]
+}

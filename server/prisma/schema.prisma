@@ -29,6 +29,7 @@ enum TaskStatus {
   PENDING_APPROVAL
   DONE
   OVERDUE
+  CANCELLED
 }
 
 enum AttendanceStatus {
@@ -183,6 +184,9 @@ model Task {
   points       Int        @default(0)
   dueDate      DateTime?
   submittedAt  DateTime?  // set when status moves to PENDING_APPROVAL
+  cancelReason String?    // why the task was cancelled — shown to the assignee
+  cancelledAt  DateTime?
+  cancelledById String?   // who cancelled it (leader, OM or exec)
   departmentId String?
   createdById  String
   assigneeId   String?

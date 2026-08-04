@@ -1077,3 +1077,42 @@
   .tasks-tab:active,
   .tasks-section-title:active { transform: none; }
 }
+
+/* ── Cancellation notice ──────────────────────────────────────────────────── */
+/* Shown to the assignee on a cancelled task. Deliberately prominent: the
+   status chip alone doesn't tell them WHY their work was stopped. */
+
+.task-cancelled-note {
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+
+.task-cancelled-note__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--danger);
+}
+
+.task-cancelled-note__when {
+  margin-left: auto;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-tertiary);
+}
+
+.task-cancelled-note__reason {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}

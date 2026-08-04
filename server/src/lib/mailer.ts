@@ -273,6 +273,45 @@ export async function sendInactivityWarningEmail({
  * Sends a suspension notice to a user whose account was auto-suspended for
  * more than 7 days of inactivity.
  */
+/**
+ * Sent when an administrator restores a suspended account.
+ */
+export async function sendAccountReactivatedEmail({
+  toEmail,
+  toName,
+}: {
+  toEmail: string;
+  toName: string;
+}): Promise<void> {
+  const baseUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+
+  const html = buildEmailHtml({
+    title: 'Your account has been reactivated',
+    greeting: `Hi ${toName},`,
+    bodyHtml: `
+      <p style="margin:0 0 18px;font-size:16px;line-height:26px;color:#475569;">Your <strong>GFix Portal</strong> account has been reactivated. You can sign in again straight away.</p>
+      <p style="margin:0;font-size:16px;line-height:26px;color:#475569;">Everything is exactly where you left it.</p>
+    `,
+    ctaText: 'Sign In',
+    ctaUrl: `${baseUrl}/login`,
+    footerNote: 'If you have any questions, contact our support team at gfixdigital@gmail.com.',
+  });
+
+  const from = await getFromAddress();
+  try {
+    const { error } = await resend.emails.send({
+      from,
+      to: toEmail,
+      subject: 'Your GFix Portal account has been reactivated',
+      html,
+    });
+    if (error) throw new Error(error.message);
+  } catch (err: any) {
+    console.error('[mailer/sendAccountReactivatedEmail]', err);
+    throw new Error(`Failed to send account reactivation email: ${err.message || err}`);
+  }
+}
+
 export async function sendAccountSuspendedEmail({
   toEmail,
   toName,

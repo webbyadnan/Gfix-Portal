@@ -347,3 +347,98 @@ export async function bulkUpdateTaskStatus(req: AuthRequest, res: Response): Pro
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+// ── PATCH /api/tasks/:id/cancel ─────────────────────────────────────────────
+// Cancelling is not part of the normal status flow: it can happen from any
+// state, requires a reason, and is only available to the people who own the
+// task's delivery — the creator, the department leader, an OM/Sub-OM, or an
+// executive. The assignee cannot cancel their own work.
+export async function cancelTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const id = req.params.id as string;
+    const { reason } = req.body as { reason?: string };
+
+    const trimmed = (reason ?? '').trim();
+    if (!trimmed) {
+      res.status(400).json({ message: 'A cancellation reason is required.' });
+      return;
+    }
+    if (trimmed.length > 500) {
+      res.status(400).json({ message: 'Keep the reason under 500 characters.' });
+      return;
+    }
+
+    const task = await prisma.task.findUnique({
+      where: { id },
+      include: { assignee: { select: { id: true, name: true, role: true } } },
+    });
+    if (!task) {
+      res.status(404).json({ message: 'Task not found' });
+      return;
+    }
+
+    const isExec = userRole === 'CEO' || userRole === 'MD';
+    const isOps = req.isOM === true || req.isSubOM === true;
+    const isCreator = task.createdById === userId;
+    if (!isExec && !isOps && !isCreator && userRole !== 'LEADER') {
+      res.status(403).json({ message: 'You cannot cancel this task.' });
+      return;
+    }
+
+    if (task.status === TaskStatus.CANCELLED) {
+      res.status(400).json({ message: 'This task is already cancelled.' });
+      return;
+    }
+    if (task.status === TaskStatus.DONE) {
+      res.status(400).json({ message: 'A completed task cannot be cancelled.' });
+      return;
+    }
+
+    const updated = await prisma.task.update({
+      where: { id },
+      data: {
+        status: TaskStatus.CANCELLED,
+        cancelReason: trimmed,
+        cancelledAt: new Date(),
+        cancelledById: userId,
+      },
+      select: { id: true, status: true, cancelReason: true, cancelledAt: true, title: true },
+    });
+
+    const actor = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+
+    // The assignee needs to know why, not just that it happened — the reason is
+    // carried in the notification body so it's visible without opening the task.
+    if (task.assigneeId && task.assigneeId !== userId) {
+      await createNotification({
+        userId: task.assigneeId,
+        type: 'TASK_ASSIGNED',
+        title: `Task cancelled: ${task.title}`,
+        body: `${actor?.name ?? 'A manager'} cancelled this task. Reason: ${trimmed}`,
+        linkPath: `${roleBasePath(task.assignee?.role ?? 'TEAM')}/tasks/${id}`,
+        entityId: id,
+      }).catch(() => {});
+    }
+
+    await logActivity({
+      actorId: userId,
+      action: ACTIVITY_ACTIONS.TASK_CANCELLED,
+      targetType: 'TASK',
+      targetId: id,
+      summary: `Cancelled "${task.title}" — ${trimmed}`,
+      metadata: {
+        taskTitle: task.title,
+        reason: trimmed,
+        previousStatus: task.status,
+        assigneeName: task.assignee?.name ?? null,
+      },
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[tasks/cancelTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

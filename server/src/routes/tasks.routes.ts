@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyToken } from '../middleware/auth';
-import { getMyTasks, getTaskById, updateTaskStatus, bulkUpdateTaskStatus } from '../controllers/tasks.controller';
+import { getMyTasks, getTaskById, updateTaskStatus, bulkUpdateTaskStatus, cancelTask } from '../controllers/tasks.controller';
 
 const router = Router();
 
@@ -16,5 +16,8 @@ router.get('/:id',           verifyToken, getTaskById);
 
 // PATCH /api/tasks/:id/status      — move status forward, creates PointsLog if Done
 router.patch('/:id/status',  verifyToken, updateTaskStatus);
+
+// PATCH /api/tasks/:id/cancel     — cancel with a required reason
+router.patch('/:id/cancel',  verifyToken, cancelTask);
 
 export default router;

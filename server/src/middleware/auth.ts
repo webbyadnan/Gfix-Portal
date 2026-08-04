@@ -31,8 +31,23 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
     // TODO: include isOM in the JWT payload at login/invite to eliminate this call.
     const dbUser = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: { isOM: true, isSubOM: true },
+      select: { isOM: true, isSubOM: true, isActive: true },
     });
+
+    // Suspension has to bite immediately. JWTs are stateless, so a suspended
+    // user keeps a structurally valid token until it expires — without this
+    // check they'd keep working for up to 7 days. This turns the very next
+    // request into a 401, and the client's interceptor logs them out.
+    // ACCOUNT_SUSPENDED is a distinct code so the client can show the real
+    // reason instead of a generic "session expired".
+    if (dbUser && !dbUser.isActive) {
+      res.status(401).json({
+        code: 'ACCOUNT_SUSPENDED',
+        message: 'Your account has been suspended. Contact your administrator.',
+      });
+      return;
+    }
+
     req.isOM = dbUser?.isOM ?? false;
     req.isSubOM = dbUser?.isSubOM ?? false;
 

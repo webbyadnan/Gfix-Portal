@@ -26,7 +26,11 @@ apiClient.interceptors.response.use(
     if (err.response?.status === 401 && !isAuthRequest && !onAuthPage) {
       localStorage.removeItem('gfix_token');
       localStorage.removeItem('gfix_user');
-      window.location.href = '/login';
+      // A suspended account gets the real reason. Without this the forced
+      // logout is indistinguishable from an expired session, and the user
+      // just keeps trying to sign back in.
+      const suspended = err.response?.data?.code === 'ACCOUNT_SUSPENDED';
+      window.location.href = suspended ? '/login?suspended=1' : '/login';
     }
 
     if (err.response?.status === 503) {
