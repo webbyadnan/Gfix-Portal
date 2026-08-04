@@ -5,6 +5,7 @@ import {
   getUnreadCount,
   markAsRead,
   markAllAsRead,
+  markEntityRead,
   clearAll,
 } from '../controllers/notification.controller';
 
@@ -14,6 +15,7 @@ router.get('/', verifyToken, getNotifications);
 router.get('/unread-count', verifyToken, getUnreadCount);
 router.patch('/:id/read', verifyToken, markAsRead);
 router.post('/read-all', verifyToken, markAllAsRead);
+router.post('/read-entity', verifyToken, markEntityRead);
 router.delete('/', verifyToken, clearAll);
 
 export default router;

@@ -93,3 +93,32 @@ export async function clearAll(req: AuthRequest, res: Response): Promise<void> {
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+// ── POST /api/notifications/read-entity ─────────────────────────────────────
+// Marks every unread notification pointing at one entity as read.
+//
+// Opening the thing a notification is about IS reading it. Without this the
+// bell kept a badge for a task or announcement the user had already looked at,
+// and the only way to clear it was to find that exact row in the notification
+// list and click it.
+export async function markEntityRead(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { entityId } = req.body as { entityId?: string };
+
+    if (!entityId) {
+      res.status(400).json({ message: 'entityId is required' });
+      return;
+    }
+
+    const { count } = await prisma.notification.updateMany({
+      where: { userId, entityId, readAt: null },
+      data: { readAt: new Date() },
+    });
+
+    res.json({ updated: count });
+  } catch (err) {
+    console.error('[notifications/markEntityRead]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}

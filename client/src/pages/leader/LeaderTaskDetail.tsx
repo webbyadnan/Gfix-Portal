@@ -22,6 +22,7 @@ import { AttachmentList } from '../../components/tasks/AttachmentList';
 import { leaderApproveApi } from '../../api/leaderApprove';
 import { tasksApi } from '../../api/tasks';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
+import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
@@ -65,6 +66,8 @@ function getInitials(name: string) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function LeaderTaskDetail() {
   const { id } = useParams<{ id: string }>();
+  // Opening the page counts as reading anything it was announced by.
+  useClearEntityNotifications(id);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();

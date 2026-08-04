@@ -16,13 +16,14 @@ import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-type StatusFilter = 'ALL' | 'TODO' | 'IN_PROGRESS' | 'DONE' | 'OVERDUE';
+type StatusFilter = 'ALL' | 'TODO' | 'IN_PROGRESS' | 'DONE' | 'OVERDUE' | 'CANCELLED';
 const TABS: { label: string; value: StatusFilter }[] = [
   { label: 'All',              value: 'ALL'              },
   { label: 'To Do',            value: 'TODO'             },
   { label: 'In Progress',      value: 'IN_PROGRESS'      },
   { label: 'Done',             value: 'DONE'             },
   { label: 'Overdue',          value: 'OVERDUE'          },
+  { label: 'Cancelled',        value: 'CANCELLED'        },
 ];
 const PAGE_SIZE = 200;
 
@@ -33,6 +34,7 @@ const GROUP_ORDER: { status: TaskStatus; label: string }[] = [
   { status: 'OVERDUE',         label: 'Overdue' },
   { status: 'PENDING_APPROVAL', label: 'Pending Approval' },
   { status: 'DONE',            label: 'Done' },
+  { status: 'CANCELLED',       label: 'Cancelled' },
 ];
 
 const STATUS_DOT: Record<string, string> = {
@@ -41,6 +43,7 @@ const STATUS_DOT: Record<string, string> = {
   OVERDUE: 'bg-red-500',
   PENDING_APPROVAL: 'bg-amber-500',
   DONE: 'bg-emerald-500',
+  CANCELLED: 'bg-slate-500',
 };
 
 function formatDue(iso: string | null | undefined): string {
@@ -208,6 +211,7 @@ export default function TeamTaskList() {
       case 'IN_PROGRESS': return counts.inProgress;
       case 'DONE':       return counts.done;
       case 'OVERDUE':    return counts.overdue;
+      case 'CANCELLED':  return counts.cancelled ?? 0;
     }
   };
 
@@ -300,20 +304,20 @@ export default function TeamTaskList() {
               className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)]"
             >
               {/* Tabs */}
-              <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-subtle)]">
+              <div className="flex flex-wrap items-center gap-1 p-[5px] bg-[var(--bg-surface)] rounded-full border border-[var(--border)]">
                 {TABS.map((tab) => {
                   const isActive = activeTab === tab.value;
                   return (
                     <button
                       key={tab.value}
                       onClick={() => handleTabChange(tab.value)}
-                      className={`tasks-tab relative px-4 py-2 text-[13px] font-bold rounded-lg transition-colors overflow-hidden ${isActive ? 'is-active' : ''}`}
-                      style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)' }}
+                      className={`tasks-tab relative px-[18px] py-2 text-[13px] font-bold rounded-full transition-colors overflow-hidden ${isActive ? 'is-active' : ''}`}
+                      style={{ color: isActive ? 'var(--accent)' : 'var(--text-secondary)' }}
                     >
                       {isActive && (
                         <motion.div
                           layoutId="active-tab"
-                          className="absolute inset-0 bg-[var(--bg-surface)] rounded-lg shadow-sm border border-[var(--border)]"
+                          className="absolute inset-0 rounded-full bg-[color-mix(in_srgb,var(--accent)_15%,transparent)]"
                           transition={{ type: "spring", stiffness: 400, damping: 30 }}
                         />
                       )}
@@ -450,7 +454,16 @@ export default function TeamTaskList() {
                                   {overdue ? <AlertCircle size={18} /> : <CheckSquare size={18} />}
                                 </div>
                                 <div className="flex flex-col">
-                                  <span className={`text-[15px] font-bold line-clamp-1 ${overdue ? 'text-red-400' : 'text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors'}`}>
+                                  {/* A cancelled task is struck through and
+                                      muted — the row still has to be findable,
+                                      but it should never read as live work. */}
+                                  <span className={`text-[15px] font-bold line-clamp-1 ${
+                                    task.status === 'CANCELLED'
+                                      ? 'line-through text-[var(--text-tertiary)]'
+                                      : overdue
+                                        ? 'text-red-400'
+                                        : 'text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors'
+                                  }`}>
                                     {task.title}
                                   </span>
                                   {/* Mobile Only Metadata */}

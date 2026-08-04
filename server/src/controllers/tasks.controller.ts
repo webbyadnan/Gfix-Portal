@@ -65,7 +65,7 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
     // set (not the active status filter) so badges are stable across tabs.
     const overdueWhere = buildOverdueWhere({ assigneeId: userId }, offsetMinutes);
 
-    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount] =
+    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount] =
       await prisma.$transaction([
         prisma.task.findMany({ where, orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }], select, skip, take: pageSize }),
         prisma.task.count({ where }),
@@ -75,6 +75,7 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
         prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.PENDING_APPROVAL } }),
         prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.DONE } }),
         prisma.task.count({ where: overdueWhere }),
+        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.CANCELLED } }),
       ]);
 
     res.json({
@@ -89,6 +90,7 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
         inProgress: inProgressCount,
         done: doneCount,
         overdue: overdueCount,
+        cancelled: cancelledCount,
       },
     });
   } catch (err) {

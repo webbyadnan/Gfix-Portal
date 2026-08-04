@@ -12,6 +12,7 @@ import { createNotification, roleBasePath } from '../lib/notifications';
 import { sendProjectAssignmentEmail, sendTaskAssignmentEmail } from '../lib/mailer';
 import { awardTaskPoints } from '../lib/taskPoints';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
+import { rejectIfSuspended } from '../lib/assignGuard';
 import { invalidate as invalidateCache } from '../lib/cache';
 
 
@@ -2434,6 +2435,12 @@ export async function createCeoTask(req: AuthRequest, res: Response): Promise<vo
 
     if (typeof points !== 'number' || points < 0) {
       res.status(400).json({ message: 'Points must be 0 or greater.' });
+      return;
+    }
+
+    const suspendedErr = await rejectIfSuspended(assigneeId);
+    if (suspendedErr) {
+      res.status(400).json({ message: suspendedErr });
       return;
     }
     

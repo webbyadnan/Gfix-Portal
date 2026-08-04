@@ -23,6 +23,7 @@ import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AssigneePicker } from '../../components/tasks/AssigneePicker';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
+import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
@@ -58,6 +59,8 @@ function NotFound() {
 
 export default function CeoTaskDetail() {
   const { id } = useParams<{ id: string }>();
+  // Opening the page counts as reading anything it was announced by.
+  useClearEntityNotifications(id);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();

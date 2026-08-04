@@ -89,6 +89,10 @@ const OmEmail = lazy(() => import('./pages/om/OmEmail'));
 const OmMeetings = lazy(() => import('./pages/om/OmMeetings'));
 const OmTasks = lazy(() => import('./pages/om/OmTasks'));
 
+// Creative Studio is unfinished and hidden from the team for now. One flag
+// gates both the route and the sidebar entry so they can't drift apart.
+export const CREATIVE_STUDIO_ENABLED = false;
+
 // ── Query client ────────────────────────────────────────────
 const queryClient = new QueryClient({
   defaultOptions: {
