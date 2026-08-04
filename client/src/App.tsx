@@ -88,6 +88,7 @@ const OmNotifications = lazy(() => import('./pages/om/OmNotifications'));
 const OmEmail = lazy(() => import('./pages/om/OmEmail'));
 const OmMeetings = lazy(() => import('./pages/om/OmMeetings'));
 const OmTasks = lazy(() => import('./pages/om/OmTasks'));
+const OmProjects = lazy(() => import('./pages/om/OmProjects'));
 
 // Creative Studio is unfinished and hidden from the team for now. One flag
 // gates both the route and the sidebar entry so they can't drift apart.
@@ -457,6 +458,9 @@ export default function App() {
               } />
               <Route path="/om/tasks" element={
                 <RequireOperations><OmTasks /></RequireOperations>
+              } />
+              <Route path="/om/projects" element={
+                <RequireOperations><OmProjects /></RequireOperations>
               } />
               </Route>
                   </Routes>

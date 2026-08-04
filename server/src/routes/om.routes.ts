@@ -680,4 +680,126 @@ router.get('/dashboard', async (req: AuthRequest, res, next) => {
 // ── Placeholder routes — will be wired in future sprints ──────────────────────
 router.get('/reports',       (_req, res) => res.json({ message: 'OM Reports — coming soon' }));
 
+// ─── OM Project Overview ───────────────────────────────────────────────────
+
+// GET /api/om/projects — every project with delivery stats and per-member
+// contribution. Operations needs a cross-project view; the CEO and Leader
+// project pages are both scoped to what that person owns.
+router.get('/projects', async (req: AuthRequest, res, next) => {
+  try {
+    const { status, leaderId, q } = req.query as {
+      status?: string; leaderId?: string; q?: string;
+    };
+
+    const where: any = {};
+    if (status && status !== 'ALL') where.status = status;
+    if (leaderId) where.leaderId = leaderId;
+    if (q?.trim()) where.title = { contains: q.trim(), mode: 'insensitive' };
+
+    const projects = await prisma.project.findMany({
+      where,
+      orderBy: [{ status: 'asc' }, { deadline: 'asc' }],
+      include: {
+        leader:  { select: { id: true, name: true, avatarUrl: true } },
+        members: {
+          select: {
+            user: { select: { id: true, name: true, avatarUrl: true, role: true } },
+          },
+        },
+        tasks: {
+          select: { id: true, status: true, assigneeId: true, dueDate: true },
+        },
+        _count: { select: { phases: true } },
+      },
+    });
+
+    const now = new Date();
+
+    const rows = projects.map((p) => {
+      const tasks = p.tasks;
+      const done = tasks.filter((t) => t.status === 'DONE');
+
+      // Overdue counts only unfinished work — a task delivered late is late
+      // history, not an open risk.
+      const overdue = tasks.filter(
+        (t) => t.status !== 'DONE' && t.dueDate && t.dueDate < now,
+      ).length;
+
+      // Contribution is share of COMPLETED work, not share of assigned work.
+      // Assigned share rewards whoever was handed the most tickets; completed
+      // share reflects what actually shipped. With nothing delivered yet the
+      // split is undefined rather than zero, so the UI can say so.
+      const doneByUser = new Map<string, number>();
+      for (const t of done) {
+        if (!t.assigneeId) continue;
+        doneByUser.set(t.assigneeId, (doneByUser.get(t.assigneeId) ?? 0) + 1);
+      }
+      const assignedByUser = new Map<string, number>();
+      for (const t of tasks) {
+        if (!t.assigneeId) continue;
+        assignedByUser.set(t.assigneeId, (assignedByUser.get(t.assigneeId) ?? 0) + 1);
+      }
+
+      const contributors = p.members
+        .map((m) => {
+          const completed = doneByUser.get(m.user.id) ?? 0;
+          return {
+            id: m.user.id,
+            name: m.user.name,
+            avatarUrl: m.user.avatarUrl,
+            role: m.user.role,
+            assigned: assignedByUser.get(m.user.id) ?? 0,
+            completed,
+            // null (not 0) when the project has delivered nothing yet.
+            contributionPct: done.length > 0
+              ? Math.round((completed / done.length) * 1000) / 10
+              : null,
+          };
+        })
+        .sort((a, b) => b.completed - a.completed || a.name.localeCompare(b.name));
+
+      // Work done by someone who is no longer a project member still counts
+      // toward the total, so percentages would silently not sum to 100 without
+      // surfacing it.
+      const memberIds = new Set(p.members.map((m) => m.user.id));
+      const unattributed = done.filter(
+        (t) => !t.assigneeId || !memberIds.has(t.assigneeId),
+      ).length;
+
+      return {
+        id: p.id,
+        title: p.title,
+        status: p.status,
+        deadline: p.deadline,
+        progress: p.progress,
+        createdAt: p.createdAt,
+        leader: p.leader,
+        phaseCount: p._count.phases,
+        memberCount: p.members.length,
+        taskCounts: {
+          total: tasks.length,
+          todo: tasks.filter((t) => t.status === 'TODO').length,
+          inProgress: tasks.filter((t) => t.status === 'IN_PROGRESS').length,
+          pendingApproval: tasks.filter((t) => t.status === 'PENDING_APPROVAL').length,
+          done: done.length,
+          overdue,
+        },
+        contributors,
+        unattributedCompleted: unattributed,
+      };
+    });
+
+    res.json({
+      projects: rows,
+      totals: {
+        projects: rows.length,
+        active: rows.filter((r) => r.status === 'ACTIVE').length,
+        completed: rows.filter((r) => r.status === 'COMPLETED').length,
+        archived: rows.filter((r) => r.status === 'ARCHIVED').length,
+        overdueTasks: rows.reduce((n, r) => n + r.taskCounts.overdue, 0),
+      },
+    });
+  } catch (err) { next(err); }
+});
+
 export default router;
