@@ -70,6 +70,7 @@ const omSections: NavSection[] = [
       { label: 'Dashboard',      to: '/om/dashboard',      icon: LayoutDashboard },
       { label: 'Inbox',          to: '/om/chat',           icon: MessageSquare },
       { label: 'Tasks',          to: '/om/tasks',          icon: CheckSquare },
+      { label: 'Projects',       to: '/om/projects',       icon: FolderKanban },
       { label: 'Reports',        to: '/om/reports',        icon: FileBarChart },
       { label: 'Leave Requests', to: '/om/leave',          icon: CalendarCheck },
       { label: 'Meetings',       to: '/om/meetings',       icon: Calendar },
