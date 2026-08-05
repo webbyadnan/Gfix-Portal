@@ -24,6 +24,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
 import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 import { GModal } from '../../components/ui/GModal';
+import { ContributionPanel } from '../../components/projects/ContributionPanel';
 import PageShell from '../../components/layout/PageShell';
 
 export default function LeaderProjectDetail() {
@@ -426,6 +427,12 @@ export default function LeaderProjectDetail() {
 
               {/* Right Side: Members Panel */}
               <div className="flex flex-col gap-6">
+
+                {/* Contribution — only present for the project leader; the API
+                    omits it for everyone else. */}
+                {project.contribution && (
+                  <ContributionPanel contribution={project.contribution} />
+                )}
 
                 {/* Section 2: Members Panel */}
                 <GCard className="p-5 flex flex-col gap-4">
