@@ -7,6 +7,7 @@ import type { AuthRequest } from '../middleware/auth';
 import { cached } from '../lib/cache';
 import { setPrivateCache } from '../lib/httpCache';
 import { buildOverdueWhere } from '../lib/taskQuery';
+import { computeContributions } from '../lib/projectContribution';
 
 const router = Router();
 
@@ -727,46 +728,15 @@ router.get('/projects', async (req: AuthRequest, res, next) => {
         (t) => t.status !== 'DONE' && t.dueDate && t.dueDate < now,
       ).length;
 
-      // Contribution is share of COMPLETED work, not share of assigned work.
-      // Assigned share rewards whoever was handed the most tickets; completed
-      // share reflects what actually shipped. With nothing delivered yet the
-      // split is undefined rather than zero, so the UI can say so.
-      const doneByUser = new Map<string, number>();
-      for (const t of done) {
-        if (!t.assigneeId) continue;
-        doneByUser.set(t.assigneeId, (doneByUser.get(t.assigneeId) ?? 0) + 1);
-      }
-      const assignedByUser = new Map<string, number>();
-      for (const t of tasks) {
-        if (!t.assigneeId) continue;
-        assignedByUser.set(t.assigneeId, (assignedByUser.get(t.assigneeId) ?? 0) + 1);
-      }
+      // Shared with the leader project page so one project can never report
+      // two different splits.
+      const { contributors, unattributedCompleted: unattributed } = computeContributions(
+        tasks,
+        p.members.map((m) => ({
+          id: m.user.id, name: m.user.name, avatarUrl: m.user.avatarUrl, role: m.user.role,
+        })),
+      );
 
-      const contributors = p.members
-        .map((m) => {
-          const completed = doneByUser.get(m.user.id) ?? 0;
-          return {
-            id: m.user.id,
-            name: m.user.name,
-            avatarUrl: m.user.avatarUrl,
-            role: m.user.role,
-            assigned: assignedByUser.get(m.user.id) ?? 0,
-            completed,
-            // null (not 0) when the project has delivered nothing yet.
-            contributionPct: done.length > 0
-              ? Math.round((completed / done.length) * 1000) / 10
-              : null,
-          };
-        })
-        .sort((a, b) => b.completed - a.completed || a.name.localeCompare(b.name));
-
-      // Work done by someone who is no longer a project member still counts
-      // toward the total, so percentages would silently not sum to 100 without
-      // surfacing it.
-      const memberIds = new Set(p.members.map((m) => m.user.id));
-      const unattributed = done.filter(
-        (t) => !t.assigneeId || !memberIds.has(t.assigneeId),
-      ).length;
 
       return {
         id: p.id,

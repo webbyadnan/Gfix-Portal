@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth';
 import { sendTaskAssignmentEmail } from '../lib/mailer';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
+import { computeContributions } from '../lib/projectContribution';
 
 // Helper to compute and update project progress
 async function recomputeProjectProgress(tx: any, projectId: string): Promise<number> {
@@ -140,12 +141,30 @@ export async function getLeaderProjectDetail(req: AuthRequest, res: Response): P
       return;
     }
 
+    // Contribution is computed from the FULL task list, before the privacy
+    // filter below trims it — otherwise a non-leader's view would divide by
+    // their own tasks alone and every share would read 100%.
+    const contribution = computeContributions(
+      project.tasks,
+      project.members.map((m) => ({
+        id: m.user.id,
+        name: m.user.name,
+        avatarUrl: m.user.avatarUrl,
+        role: m.user.role,
+      })),
+    );
+
     // Task Privacy Rule: If not the project manager, only show their own tasks
     if (project.leaderId !== leaderId) {
       project.tasks = project.tasks.filter(task => task.assigneeId === leaderId);
     }
 
-    res.json(project);
+    // Only the project leader gets the breakdown. It is performance data about
+    // other people, and this page already hides their tasks from non-leaders —
+    // handing over the same information as percentages would undo that.
+    const isProjectLeader = project.leaderId === leaderId;
+
+    res.json({ ...project, contribution: isProjectLeader ? contribution : null });
   } catch (err) {
     console.error('[leader/getLeaderProjectDetail]', err);
     res.status(500).json({ message: 'Internal server error' });

@@ -64,6 +64,29 @@ export interface Project {
   members: ProjectMember[];
   phases?: ProjectPhase[];
   tasks: ProjectTask[];
+  /**
+   * Per-member share of delivered work. Only sent to the project leader — it's
+   * performance data about other people, and the API already hides other
+   * members' tasks from non-leaders.
+   */
+  contribution?: ProjectContribution | null;
+}
+
+export interface ProjectContributor {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  role: string;
+  assigned: number;
+  completed: number;
+  /** null — not 0 — when the project has delivered nothing yet. */
+  contributionPct: number | null;
+}
+
+export interface ProjectContribution {
+  contributors: ProjectContributor[];
+  totalCompleted: number;
+  unattributedCompleted: number;
 }
 
 export interface ProjectUser {

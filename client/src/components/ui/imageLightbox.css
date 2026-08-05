@@ -1,0 +1,164 @@
+/* Image lightbox — used by chat attachments and task attachments. */
+
+.glb {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.glb__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 100%);
+  max-height: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 28px 80px rgb(0 0 0 / 0.5);
+  overflow: hidden;
+}
+
+/* ── Header ───────────────────────────────────────────────────────────────── */
+
+.glb__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.glb__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glb__actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+
+.glb__btn {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  border-radius: 9px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 130ms, color 130ms, transform 130ms;
+}
+.glb__btn:hover:not(:disabled) {
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  transform: translateY(-1px);
+}
+.glb__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.glb__btn--close:hover { color: var(--danger); }
+
+/* ── Stage ────────────────────────────────────────────────────────────────── */
+
+.glb__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--bg-base);
+  /* Zooming must not push the panel wider — the image scales inside a fixed
+     stage and the excess is clipped. */
+  overflow: hidden;
+}
+
+.glb__img {
+  max-width: 100%;
+  max-height: min(68vh, 620px);
+  object-fit: contain;
+  border-radius: 8px;
+  user-select: none;
+  /* Transform-only so zoom and pan stay on the compositor. */
+  transition: transform 200ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+  will-change: transform;
+}
+.glb__img--zoomed  { cursor: grab; }
+/* No transition while dragging, or the image lags behind the pointer. */
+.glb__img--panning { cursor: grabbing; transition: none; }
+
+.glb__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 130ms, transform 130ms;
+  z-index: 2;
+}
+.glb__nav:hover { background: var(--bg-surface-2); }
+.glb__nav--prev { left: 14px; }
+.glb__nav--next { right: 14px; }
+.glb__nav--prev:hover { transform: translateY(-50%) translateX(-2px); }
+.glb__nav--next:hover { transform: translateY(-50%) translateX(2px); }
+
+/* ── Thumbnails ───────────────────────────────────────────────────────────── */
+
+.glb__strip {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-subtle);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.glb__thumb {
+  width: 56px;
+  height: 42px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-surface-2);
+  cursor: pointer;
+  transition: border-color 130ms, transform 130ms;
+}
+.glb__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.glb__thumb:hover { transform: translateY(-2px); }
+.glb__thumb--active { border-color: var(--accent); }
+
+@media (max-width: 600px) {
+  .glb { padding: 0; }
+  .glb__panel { border-radius: 0; height: 100%; width: 100%; }
+  .glb__img { max-height: 60vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glb__img, .glb__btn, .glb__nav, .glb__thumb { transition: none; }
+  .glb__btn:hover:not(:disabled),
+  .glb__thumb:hover { transform: none; }
+  .glb__nav--prev:hover { transform: translateY(-50%); }
+  .glb__nav--next:hover { transform: translateY(-50%); }
+}

@@ -11,6 +11,7 @@ import { GAvatar } from '../ui/GAvatar';
 import { useToast } from '../ui/Toast';
 import { presenceApi } from '../../api/presence';
 import { linkify } from '../../lib/linkify';
+import { ImageLightbox } from '../ui/ImageLightbox';
 import { isOnlineFrom, lastSeenLabel } from '../../lib/presence';
 import './ConversationChat.css';
 
@@ -434,6 +435,21 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   }, [serverMsgs, optMsgs]);
 
   const groups = useMemo(() => sortAndGroupByDay(allMsgs), [allMsgs]);
+
+  // Every image in the thread, oldest first, so the viewer's arrows and
+  // thumbnail strip can move through them rather than showing one in isolation.
+  const threadImages = useMemo(
+    () =>
+      allMsgs
+        .flatMap((m) => m.attachments ?? [])
+        .filter((a) => a.type?.startsWith('image/'))
+        .map((a) => ({ url: a.url, name: a.name })),
+    [allMsgs],
+  );
+  const lightboxIndex = useMemo(
+    () => (lightbox ? threadImages.findIndex((i) => i.url === lightbox) : -1),
+    [lightbox, threadImages],
+  );
 
   const isDept = activeConv?.type === 'department';
   const otherUser = !isDept ? activeConv?.otherUsers?.[0] : undefined;
@@ -1377,23 +1393,14 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       </div>
 
       {/* In-chat image viewer */}
-      {lightbox && (
-        <div className="wc-lightbox" onClick={() => setLightbox(null)}>
-          <button className="wc-lightbox__close" onClick={() => setLightbox(null)} aria-label="Close"><X size={22} /></button>
-          <img src={lightbox} alt="" className="wc-lightbox__img" onClick={(e) => e.stopPropagation()} />
-          <a
-            href={lightbox}
-            download
-            target="_blank"
-            rel="noopener noreferrer"
-            className="wc-lightbox__dl"
-            onClick={(e) => e.stopPropagation()}
-            title="Download"
-          >
-            <Download size={18} /> Download
-          </a>
-        </div>
-      )}
+      {/* All images in the thread are passed so the arrows and thumbnail
+          strip can move between them, opened at whichever one was clicked. */}
+      <ImageLightbox
+        images={threadImages}
+        index={lightboxIndex >= 0 ? lightboxIndex : null}
+        onClose={() => setLightbox(null)}
+        onIndexChange={(i) => setLightbox(threadImages[i]?.url ?? null)}
+      />
     </>
   );
 }
