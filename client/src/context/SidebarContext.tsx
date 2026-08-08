@@ -52,7 +52,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
   // Ctrl/Cmd+B, matching the ⌘K convention already used by CommandPalette.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'b' && (e.metaKey || e.ctrlKey)) {
+      if (e.key?.toLowerCase() === 'b' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         toggle();
       }
