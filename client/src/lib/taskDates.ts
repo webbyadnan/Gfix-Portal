@@ -21,9 +21,9 @@ export function formatSubmittedAt(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  // Time matters here — it's what tells you whether work landed before the
-  // deadline on the due day itself.
-  return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  // Matches formatTaskDue so the two columns line up: same date shape, plus
+  // the time that tells you whether work landed before the deadline.
+  return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
 }
 
 // True when the task has an explicit due time (used to show a clock accent, etc.).

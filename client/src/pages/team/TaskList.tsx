@@ -7,7 +7,7 @@ import PageShell from '../../components/layout/PageShell';
 import { tasksApi } from '../../api/tasks';
 import type { Task, TaskStatus } from '../../types';
 import { isTaskOverdue } from '../../lib/overdue';
-import { formatSubmittedAt } from '../../lib/taskDates';
+import { formatTaskDue } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GEmptyState } from '../../components/ui/GEmptyState';
@@ -45,11 +45,6 @@ const STATUS_DOT: Record<string, string> = {
   DONE: 'bg-emerald-500',
   CANCELLED: 'bg-slate-500',
 };
-
-function formatDue(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
 
 const getPriorityColor = (p: number) => {
   switch (p) {
@@ -304,7 +299,7 @@ export default function TeamTaskList() {
               className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)]"
             >
               {/* Tabs */}
-              <div className="flex flex-wrap items-center gap-1 p-[5px] bg-[var(--bg-surface)] rounded-full border border-[var(--border)]">
+              <div className="tasks-tab-track min-w-0 flex-1">
                 {TABS.map((tab) => {
                   const isActive = activeTab === tab.value;
                   return (
@@ -497,7 +492,7 @@ export default function TeamTaskList() {
                               <div className="w-32 text-right hidden sm:block">
                                 <span className={`inline-flex items-center gap-1.5 text-[12px] font-mono font-semibold px-2.5 py-1.5 rounded-lg border ${overdue ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-[var(--text-tertiary)] bg-[var(--bg-surface-2)] border-[var(--border-subtle)]'}`}>
                                   <Calendar size={13} />
-                                  {formatDue(task.dueDate)}
+                                  {formatTaskDue(task.dueDate)}
                                 </span>
                               </div>
 
@@ -505,7 +500,7 @@ export default function TeamTaskList() {
                                 <div className="w-32 text-right hidden lg:block">
                                   <span className="inline-flex items-center gap-1.5 text-[12px] font-mono font-semibold px-2.5 py-1.5 rounded-lg border text-[var(--text-tertiary)] bg-[var(--bg-surface-2)] border-[var(--border-subtle)]">
                                     <CheckCircle2 size={13} />
-                                    {formatSubmittedAt(task.submittedAt)}
+                                    {task.submittedAt ? new Date(task.submittedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
                                   </span>
                                 </div>
                               )}

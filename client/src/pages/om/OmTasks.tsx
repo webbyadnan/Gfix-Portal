@@ -7,10 +7,11 @@ import { OmTasksSkeleton } from '../../components/ui/Skeleton';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { apiClient } from '../../api/client';
 import { isTaskOverdue } from '../../lib/overdue';
-import { formatSubmittedAt } from '../../lib/taskDates';
+import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { CheckSquare, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import PageShell from '../../components/layout/PageShell';
+import '../tasks.css';
 
 const STATUSES = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE', 'CANCELLED'] as const;
 
@@ -120,6 +121,19 @@ export default function OmTasks() {
   const total = data?.total ?? 0;
   const counts = data?.counts;
   const totalPages = Math.ceil(total / PAGE_SIZE);
+
+  const tabCount = (s: string): number => {
+    if (!counts) return 0;
+    switch (s) {
+      case 'ALL':              return counts.all;
+      case 'TODO':             return counts.todo;
+      case 'IN_PROGRESS':      return counts.inProgress;
+      case 'PENDING_APPROVAL': return counts.pendingApproval;
+      case 'DONE':             return counts.done;
+      case 'OVERDUE':          return counts.overdue;
+      default:                 return 0;
+    }
+  };
 
   const filteredUsers = useMemo(() => {
     if (!selectedDept) return users;
@@ -233,7 +247,7 @@ export default function OmTasks() {
               <RefreshCw size={11} /> Reset
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
               <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Department</label>
               <select value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
@@ -248,11 +262,22 @@ export default function OmTasks() {
                 {filteredUsers.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>
             </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Status</label>
-              <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
-                {STATUSES.map((s) => <option key={s} value={s}>{s === 'ALL' ? 'All Statuses' : s.replace(/_/g, ' ')}</option>)}
-              </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Status</label>
+            <div className="segmented-control self-start max-w-full">
+              {STATUSES.map((s) => (
+                <button
+                  key={s}
+                  className={`segmented-control__segment${selectedStatus === s ? ' segmented-control__segment--active' : ''}`}
+                  onClick={() => setSelectedStatus(s)}
+                >
+                  {s === 'ALL' ? 'All' : s.replace(/_/g, ' ')}
+                  {tabCount(s) > 0 && (
+                    <span className="tab-count-badge">{tabCount(s)}</span>
+                  )}
+                </button>
+              ))}
             </div>
           </div>
         </GCard>
@@ -327,7 +352,7 @@ export default function OmTasks() {
                           <td className="px-4 py-3">
                             {task.dueDate ? (
                               <span className={`text-xs ${isOverdue ? 'text-red-400 font-semibold' : 'text-[var(--text-secondary)]'}`}>
-                                {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                                {formatTaskDue(task.dueDate)}
                                 {isOverdue && ' ⚠'}
                               </span>
                             ) : (
