@@ -137,6 +137,11 @@ model User {
   meetingsInvited         MeetingInvitee[]
   pushSubscriptions       PushSubscription[]
   generationJobs          GenerationJob[]
+  supportTickets          SupportTicket[]  @relation("SupportTicketUser")
+  supportTicketsHandled   SupportTicket[]  @relation("SupportTicketAgent")
+  supportMessages         SupportMessage[]
+  supportRatingsGiven     SupportRating[]  @relation("SupportRatingUser")
+  supportRatingsReceived  SupportRating[]  @relation("SupportRatingAgent")
 
   @@map("users")
 }
@@ -733,3 +738,88 @@ model PushSubscription {
   @@map("push_subscriptions")
 }
 
+
+// ─────────────────────────────────────────────
+// Support & Ticket System
+// ─────────────────────────────────────────────
+
+enum SupportTicketStatus {
+  WAITING
+  IN_PROGRESS
+  CLOSED
+  CANCELLED
+}
+
+enum SupportCategory {
+  PORTAL_ISSUE
+  TASK
+  ATTENDANCE
+  PERFORMANCE
+  GENERAL
+  OTHER
+}
+
+// A support request raised from the floating widget. Handled by whichever
+// OM / Sub-OM claims it first.
+model SupportTicket {
+  id           String              @id @default(cuid())
+  // Autoincrement rather than a formatted string: two people submitting at the
+  // same moment would otherwise race on "read max, add one". The display form
+  // (TKT-0042) is derived from this in the API layer.
+  number       Int                 @unique @default(autoincrement())
+  userId       String
+  subject      String
+  category     SupportCategory     @default(GENERAL)
+  description  String
+  status       SupportTicketStatus @default(WAITING)
+  aiChatContext String?            // AI transcript, set when escalated from Ask AI
+  assignedToId String?
+  createdAt    DateTime            @default(now())
+  acceptedAt   DateTime?
+  closedAt     DateTime?
+  closedById   String?             // whoever pressed Close — user or agent
+
+  user         User                @relation("SupportTicketUser",  fields: [userId],       references: [id], onDelete: Cascade)
+  assignedTo   User?               @relation("SupportTicketAgent", fields: [assignedToId], references: [id])
+  messages     SupportMessage[]
+  rating       SupportRating?
+
+  // Drives both the shared queue (status + oldest first) and "my tickets".
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id         String        @id @default(cuid())
+  ticketId   String
+  senderId   String
+  senderRole String        // "user" | "support"
+  message    String
+  createdAt  DateTime      @default(now())
+
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender     User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+// One rating per ticket — enforced by the unique ticketId, not just by the
+// API check, so a double-submit can't create a second row.
+model SupportRating {
+  id             String        @id @default(cuid())
+  ticketId       String        @unique
+  userId         String
+  supportAgentId String
+  stars          Int
+  note           String?
+  createdAt      DateTime      @default(now())
+
+  ticket         SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user           User          @relation("SupportRatingUser",  fields: [userId],         references: [id], onDelete: Cascade)
+  supportAgent   User          @relation("SupportRatingAgent", fields: [supportAgentId], references: [id], onDelete: Cascade)
+
+  @@index([supportAgentId, createdAt])
+  @@map("support_ratings")
+}
