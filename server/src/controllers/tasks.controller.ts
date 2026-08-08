@@ -5,7 +5,7 @@ import { TaskStatus } from '@prisma/client';
 import { awardTaskPoints } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
-import { buildOverdueWhere } from '../lib/taskQuery';
+import { buildOverdueWhere, NOT_OVERDUE_STATUSES } from '../lib/taskQuery';
 
 // Legal status transitions — forward only, no skipping
 // TEAM users: TODO -> IN_PROGRESS -> PENDING_APPROVAL
@@ -44,14 +44,14 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
 
     if (dueToday === 'true') {
       where.dueDate = { lte: todayEnd };
-      where.status  = { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] };
+      where.status  = { notIn: NOT_OVERDUE_STATUSES };
     } else if (status === 'OVERDUE') {
       // Overdue = the due day has already passed (flips at local midnight), and
       // the task isn't finished or awaiting approval. Overdue-by-date tasks keep
       // their real status (TODO / IN_PROGRESS), so we filter by dueDate — NOT by
       // a literal OVERDUE status, which is why this tab was returning nothing.
       where.dueDate = { lt: todayStart };
-      where.status  = { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] };
+      where.status  = { notIn: NOT_OVERDUE_STATUSES };
     } else if (status && status !== 'ALL') {
       where.status = status as TaskStatus;
     }
