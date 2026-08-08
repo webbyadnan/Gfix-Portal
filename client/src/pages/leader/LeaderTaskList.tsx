@@ -5,7 +5,7 @@ import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Penci
 import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leaderTasks';
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { isTaskOverdue } from '../../lib/overdue';
-import { formatSubmittedAt } from '../../lib/taskDates';
+import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
@@ -50,10 +50,6 @@ const STATUS_DOT: Record<string, string> = {
   CANCELLED: '#64748b',
 };
 
-function formatDue(iso: string | null): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
 function isOverdue(task: DeptTask): boolean {
   return isTaskOverdue(task.dueDate, task.status);
 }
@@ -304,7 +300,7 @@ export default function LeaderTaskList() {
                             </div>
                           </td>
                           <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
-                          <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatDue(task.dueDate)}</td>
+                          <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatTaskDue(task.dueDate)}</td>
                           <td className="td-due">{formatSubmittedAt(task.submittedAt)}</td>
                           <td>{task.points > 0 ? <span className="td-pts">+{task.points}p</span> : '—'}</td>
                           <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>

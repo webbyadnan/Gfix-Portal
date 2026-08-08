@@ -51,7 +51,9 @@
 
 /* Pill track — a fully rounded outer shell with a soft accent pill riding
    inside it. The hairline border keeps it reading as one control rather than a
-   row of loose buttons. */
+   row of loose buttons. Stays a single row at every width: on narrow screens
+   the track scrolls horizontally instead of wrapping (wrapped rows break the
+   pill border), so the shell never looks cut off. */
 .segmented-control {
   display: inline-flex;
   align-items: center;
@@ -60,8 +62,13 @@
   border-radius: 999px;
   padding: 5px;
   gap: 2px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.segmented-control::-webkit-scrollbar { display: none; }
 .segmented-control__segment {
   display: inline-flex;
   align-items: center;
@@ -79,6 +86,7 @@
               transform var(--dur-fast) var(--ease-out);
   white-space: nowrap;
   position: relative;
+  flex-shrink: 0;
 }
 .segmented-control__segment:hover {
   color: var(--text-primary);
@@ -205,6 +213,20 @@
 }
 .view-toggle__btn:hover { color: var(--text-primary); }
 .view-toggle__btn--active { background: var(--bg-surface-3); color: var(--accent); }
+
+/* ── Mobile: full-width scrollable tab row ─────────────────────────────────── */
+@media (max-width: 640px) {
+  .tasks-toolbar { gap: 8px; }
+  .segmented-control {
+    width: 100%;
+    border-radius: 999px;
+  }
+  .segmented-control__segment {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+  .tasks-toolbar .view-toggle { margin-left: auto; }
+}
 
 /* ── Table ────────────────────────────────────────────── */
 .tasks-table-wrap {
@@ -1009,7 +1031,25 @@
    These rules cover the states motion doesn't: hover on inactive tabs, and the
    press feedback that makes a tab feel like a physical button. */
 
+/* Scrollable single-row track — same idea as .segmented-control: the pills
+   never wrap, they scroll horizontally on narrow screens instead. */
+.tasks-tab-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.tasks-tab-track::-webkit-scrollbar { display: none; }
+
 .tasks-tab {
+  flex-shrink: 0;
   transition: color var(--dur-fast) var(--ease-out),
               transform var(--dur-fast) var(--ease-out);
 }

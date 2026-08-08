@@ -2,11 +2,10 @@ import { useState, useMemo, Fragment } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2 } from 'lucide-react';
-import { format } from 'date-fns';
 import { GModal } from '../../components/ui/GModal';
 import { ceoTasksApi, type CeoTaskItem } from '../../api/ceoTasks';
 import { isTaskOverdue } from '../../lib/overdue';
-import { formatSubmittedAt } from '../../lib/taskDates';
+import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { ceoPeopleApi } from '../../api/ceoPeople';
@@ -304,7 +303,7 @@ export default function CeoTasks() {
                           </div>
                         </td>
                         <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
-                        <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{task.dueDate ? format(new Date(task.dueDate), 'MMM d, yyyy') : '—'}</td>
+                        <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatTaskDue(task.dueDate)}</td>
                         <td className="td-due">{formatSubmittedAt((task as any).submittedAt)}</td>
                         <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                           <button
