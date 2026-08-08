@@ -9,8 +9,9 @@ import { apiClient } from '../../api/client';
 import { isTaskOverdue } from '../../lib/overdue';
 import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
-import { CheckSquare, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
+import { Building2, CheckSquare, RefreshCw, ChevronDown, ChevronUp, Users } from 'lucide-react';
 import PageShell from '../../components/layout/PageShell';
+import { FilterPicker } from '../../components/tasks/FilterPicker';
 import '../tasks.css';
 
 const STATUSES = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE', 'CANCELLED'] as const;
@@ -250,17 +251,31 @@ export default function OmTasks() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
               <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Department</label>
-              <select value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
-                <option value="">All Departments</option>
-                {departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
+              <FilterPicker
+                value={selectedDept}
+                allValue=""
+                allLabel="All Departments"
+                allIcon={Building2}
+                allVariant="tinted"
+                fill
+                searchable={false}
+                options={departments.map((d: any) => ({ id: d.id, name: d.name }))}
+                onChange={setSelectedDept}
+              />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Member</label>
-              <select value={selectedAssignee} onChange={(e) => setSelectedAssignee(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
-                <option value="">All Members</option>
-                {filteredUsers.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}
-              </select>
+              <FilterPicker
+                value={selectedAssignee}
+                allValue=""
+                allLabel="All Members"
+                allIcon={Users}
+                allVariant="tinted"
+                fill
+                searchable={false}
+                options={filteredUsers.map((u: any) => ({ id: u.id, name: u.name, avatarUrl: u.avatarUrl, role: u.role }))}
+                onChange={setSelectedAssignee}
+              />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">

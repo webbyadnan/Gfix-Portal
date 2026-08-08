@@ -1170,7 +1170,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search in conversation..."
-                    className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md py-1.5 pl-8 pr-3 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                    className="w-full bg-white dark:bg-slate-950 rounded-md py-1.5 pl-8 pr-3 text-sm focus:outline-none transition-all"
                   />
                   <button onClick={() => setShowSearch(false)} className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded"><X size={14} /></button>
                 </div>

@@ -1,7 +1,7 @@
 import { useState, useMemo, Fragment } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2 } from 'lucide-react';
+import { Building2, ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2, Users } from 'lucide-react';
 import { GModal } from '../../components/ui/GModal';
 import { ceoTasksApi, type CeoTaskItem } from '../../api/ceoTasks';
 import { isTaskOverdue } from '../../lib/overdue';
@@ -16,6 +16,7 @@ import DepartmentIcon from '../../components/ui/GDepartmentIcon';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { useToast } from '../../components/ui/Toast';
 import PageShell from '../../components/layout/PageShell';
+import { FilterPicker } from '../../components/tasks/FilterPicker';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -161,24 +162,28 @@ export default function CeoTasks() {
             </div>
             <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               {/* Dept filter */}
-              <select
-                style={{ height: 32, padding: '0 28px 0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer', appearance: 'none' }}
+              <FilterPicker
                 value={filterDept}
-                onChange={(e) => handleDeptChange(e.target.value)}
-              >
-                <option value="all">All Departments</option>
-                {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
+                allValue="all"
+                allLabel="All Departments"
+                allIcon={Building2}
+                allVariant="tinted"
+                searchable={false}
+                options={(departments ?? []).map(d => ({ id: d.id, name: d.name }))}
+                onChange={handleDeptChange}
+              />
 
               {/* Assignee (user) filter */}
-              <select
-                style={{ height: 32, padding: '0 28px 0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer', appearance: 'none' }}
+              <FilterPicker
                 value={filterAssignee}
-                onChange={(e) => handleAssigneeChange(e.target.value)}
-              >
-                <option value="all">All Users</option>
-                {people?.filter(u => u.status === 'ACTIVE').map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-              </select>
+                allValue="all"
+                allLabel="All Users"
+                allIcon={Users}
+                allVariant="tinted"
+                searchable={false}
+                options={(people ?? []).filter(u => u.status === 'ACTIVE').map(u => ({ id: u.id, name: u.name, avatarUrl: u.avatarUrl, role: u.role }))}
+                onChange={handleAssigneeChange}
+              />
 
               <button
                 className="tasks-btn tasks-btn--primary"

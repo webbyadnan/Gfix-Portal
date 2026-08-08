@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { Mail, Lock, AlertTriangle, Eye, EyeOff, ArrowRight, Shield } from 'lucide-react';
 import { authApi } from '../../api/auth';
 import { useAuth } from '../../hooks/useAuth';
@@ -14,14 +14,14 @@ export function AuthRightPanel() {
 }
 
 // ── Stagger container variants ─────────────────────────────────
-const containerVariants = {
+const containerVariants: Variants = {
   hidden: {},
   visible: {
     transition: { staggerChildren: 0.07, delayChildren: 0.15 },
   },
 };
 
-const itemVariants = {
+const itemVariants: Variants = {
   hidden: { opacity: 0, y: 16 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } },
 };
