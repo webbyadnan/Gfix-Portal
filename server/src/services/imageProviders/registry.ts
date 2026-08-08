@@ -1,30 +1,32 @@
 import type { ImageProvider } from './types';
 import { cloudflareProvider } from './cloudflare';
-import { logger } from '../../lib/logger';
 
-const ALL_PROVIDERS: ImageProvider[] = [cloudflareProvider];
+/** All registered image providers. Add new providers here. */
+const providers: ImageProvider[] = [
+  cloudflareProvider,
+];
 
-// Boot check — warn for any provider that lacks its required env vars
-for (const p of ALL_PROVIDERS) {
-  if (!p.isConfigured()) {
-    logger.warn(`[imageProviders] ${p.displayName} (${p.id}) is missing config — marked disabled`);
-  }
-}
-
-export function getProvider(id: string): ImageProvider | undefined {
-  return ALL_PROVIDERS.find(p => p.id === id && p.isConfigured());
-}
-
-export function getDefaultProvider(): ImageProvider | undefined {
-  return ALL_PROVIDERS.find(p => p.isConfigured());
-}
-
-export function listProviders() {
-  return ALL_PROVIDERS.map(p => ({
-    id:           p.id,
-    displayName:  p.displayName,
-    capabilities: p.capabilities,
-    quota:        p.quota,
-    configured:   p.isConfigured(),
+/**
+ * Returns the list of all known providers, with a `configured` flag
+ * indicating whether the required env vars are present.
+ */
+export function listProviders(): Array<ImageProvider & { configured: boolean }> {
+  return providers.map((p) => ({
+    ...p,
+    configured: p.isConfigured(),
   }));
+}
+
+/**
+ * Finds a provider by its id. Returns null if not found.
+ */
+export function getProvider(id: string): ImageProvider | null {
+  return providers.find((p) => p.id === id) ?? null;
+}
+
+/**
+ * Returns the first provider that is fully configured, or null if none are.
+ */
+export function getDefaultProvider(): ImageProvider | null {
+  return providers.find((p) => p.isConfigured()) ?? null;
 }
