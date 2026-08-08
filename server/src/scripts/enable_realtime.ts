@@ -21,7 +21,11 @@ async function run() {
     'chat_members',
     'notifications',
     'conversation',
-    'messages'
+    'messages',
+    // Support & Ticket system — the widget and the OM dashboard both read the
+    // queue and the live chat straight off postgres_changes.
+    'support_tickets',
+    'support_messages'
   ];
 
   for (const tableRow of tablesResult) {
@@ -36,7 +40,20 @@ async function run() {
         );
         console.log(`Successfully enabled Realtime for "${tableName}"`);
       } catch (err: any) {
-        if (err.message && (err.message.includes('already exists') || err.message.includes('duplicate'))) {
+        // This script is meant to be re-run — re-adding a table is the normal
+        // case, not a failure. Postgres reports it as SQLSTATE 42710
+        // "is already member of publication", which the older text match on
+        // 'already exists' / 'duplicate' missed, so every previously-registered
+        // table was logged as an error.
+        const msg: string = err?.message ?? '';
+        const alreadyRegistered =
+          err?.code === '42710' ||
+          err?.meta?.code === '42710' ||
+          msg.includes('already member of publication') ||
+          msg.includes('already exists') ||
+          msg.includes('duplicate');
+
+        if (alreadyRegistered) {
           console.log(`Table "${tableName}" is already registered for Realtime.`);
         } else {
           console.error(`Error enabling Realtime for "${tableName}":`, err.message || err);

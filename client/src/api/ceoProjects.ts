@@ -79,6 +79,8 @@ export interface ProjectContributor {
   role: string;
   assigned: number;
   completed: number;
+  /** Still to do — excludes DONE and cancelled. Drives the workload read. */
+  open: number;
   /** null — not 0 — when the project has delivered nothing yet. */
   contributionPct: number | null;
 }
@@ -86,6 +88,7 @@ export interface ProjectContributor {
 export interface ProjectContribution {
   contributors: ProjectContributor[];
   totalCompleted: number;
+  totalOpen: number;
   unattributedCompleted: number;
 }
 

@@ -14,7 +14,7 @@ import {
   Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
   Settings, LogOut, User as UserIcon, Sun, Menu, X, FolderKanban,
   FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers, History,
-  PanelLeftClose, PanelLeftOpen
+  PanelLeftClose, PanelLeftOpen, LifeBuoy
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { prefetchPath, prefetchRoleRoutes } from '../../lib/routePrefetch';
@@ -77,6 +77,7 @@ const omSections: NavSection[] = [
       { label: 'Announcements',  to: '/ceo/announcements', icon: Megaphone },
       { label: 'Broadcast',      to: '/om/notifications',  icon: BellRing },
       { label: 'Email Compose',  to: '/om/email',          icon: Mail },
+      { label: 'Support',        to: '/support-dashboard', icon: LifeBuoy },
     ]
   }
 ];

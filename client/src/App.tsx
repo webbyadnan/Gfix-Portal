@@ -90,6 +90,10 @@ const OmMeetings = lazy(() => import('./pages/om/OmMeetings'));
 const OmTasks = lazy(() => import('./pages/om/OmTasks'));
 const OmProjects = lazy(() => import('./pages/om/OmProjects'));
 
+// Support Dashboard — OM / Sub-OM only. The floating widget that feeds it is
+// mounted by AppLayout and is available to every role.
+const SupportDashboard = lazy(() => import('./pages/support/SupportDashboard'));
+
 // Creative Studio is unfinished and hidden from the team for now. One flag
 // gates both the route and the sidebar entry so they can't drift apart.
 export const CREATIVE_STUDIO_ENABLED = false;
@@ -461,6 +465,9 @@ export default function App() {
               } />
               <Route path="/om/projects" element={
                 <RequireOperations><OmProjects /></RequireOperations>
+              } />
+              <Route path="/support-dashboard" element={
+                <RequireOperations><SupportDashboard /></RequireOperations>
               } />
               </Route>
                   </Routes>

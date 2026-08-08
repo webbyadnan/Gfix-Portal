@@ -25,6 +25,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 import { GModal } from '../../components/ui/GModal';
 import { ContributionPanel } from '../../components/projects/ContributionPanel';
+import { TeamStatus } from '../../components/projects/TeamStatus';
 import PageShell from '../../components/layout/PageShell';
 
 export default function LeaderProjectDetail() {
@@ -169,6 +170,16 @@ export default function LeaderProjectDetail() {
   const inProgressTasks = project?.tasks.filter((t) => t.status === 'IN_PROGRESS') || [];
   const pendingTasks = project?.tasks.filter((t) => t.status === 'PENDING_APPROVAL') || [];
   const doneTasks = project?.tasks.filter((t) => t.status === 'DONE') || [];
+
+  // Open tasks whose due date has passed. Cancelled and done work is excluded —
+  // a missed date on abandoned work isn't a problem anyone can act on.
+  const overdueTaskCount = (project?.tasks ?? []).filter(
+    (t) =>
+      t.status !== 'DONE' &&
+      (t.status as string) !== 'CANCELLED' &&
+      t.dueDate &&
+      new Date(t.dueDate).getTime() < Date.now(),
+  ).length;
 
   return (
     <>
@@ -428,10 +439,19 @@ export default function LeaderProjectDetail() {
               {/* Right Side: Members Panel */}
               <div className="flex flex-col gap-6">
 
-                {/* Contribution — only present for the project leader; the API
-                    omits it for everyone else. */}
+                {/* Both are leader-only — the API omits contribution for
+                    everyone else, and these read from it. */}
                 {project.contribution && (
-                  <ContributionPanel contribution={project.contribution} />
+                  <>
+                    <TeamStatus
+                      deadline={project.deadline}
+                      createdAt={project.createdAt}
+                      progress={project.progress}
+                      overdueCount={overdueTaskCount}
+                      contribution={project.contribution}
+                    />
+                    <ContributionPanel contribution={project.contribution} />
+                  </>
                 )}
 
                 {/* Section 2: Members Panel */}

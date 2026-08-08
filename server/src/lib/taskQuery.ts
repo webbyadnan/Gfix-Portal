@@ -1,6 +1,19 @@
 import { prisma } from './prisma';
 import { TaskStatus, Prisma } from '@prisma/client';
 
+/**
+ * Statuses that can never be overdue.
+ *
+ * DONE and PENDING_APPROVAL mean the assignee has finished their part.
+ * CANCELLED means the work was called off — chasing someone about a deadline
+ * on a task nobody wants delivered is worse than not chasing at all.
+ */
+export const NOT_OVERDUE_STATUSES: TaskStatus[] = [
+  TaskStatus.DONE,
+  TaskStatus.PENDING_APPROVAL,
+  TaskStatus.CANCELLED,
+];
+
 /** Start of the viewer's local day, expressed as a UTC instant. */
 export function localDayStart(tzOffsetMinutes = 0): Date {
   const todayLocal = new Date(Date.now() - tzOffsetMinutes * 60000);
@@ -25,7 +38,7 @@ export function buildOverdueWhere(
   return {
     ...base,
     dueDate: { lt: localDayStart(tzOffsetMinutes) },
-    status:  { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] },
+    status:  { notIn: NOT_OVERDUE_STATUSES },
   };
 }
 
@@ -63,7 +76,7 @@ export async function fetchTaskList({
     // still carry their real status (TODO / IN_PROGRESS), so we must filter by
     // dueDate — filtering by a literal OVERDUE status returned nothing.
     where.dueDate = { lt: todayStart };
-    where.status = { notIn: [TaskStatus.DONE, TaskStatus.PENDING_APPROVAL] };
+    where.status = { notIn: NOT_OVERDUE_STATUSES };
   } else if (status && VALID_STATUSES.includes(status as TaskStatus)) {
     where.status = status as TaskStatus;
   }

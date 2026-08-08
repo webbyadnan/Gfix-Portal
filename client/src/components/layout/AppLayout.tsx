@@ -2,6 +2,7 @@ import { Suspense, createContext, useLayoutEffect, useMemo, useRef, useState } f
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+import SupportWidget from '../SupportWidget/SupportWidget';
 
 export interface PageMeta {
   title: string;
@@ -106,6 +107,10 @@ export default function AppLayout() {
             </Suspense>
           </main>
         </div>
+        {/* Outside <main> so it floats over the page and, like the rest of the
+            shell, never unmounts on navigation — an open support chat survives
+            the user moving between pages. */}
+        <SupportWidget />
       </div>
     </PageMetaContext.Provider>
   );

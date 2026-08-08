@@ -1,0 +1,65 @@
+import { Router, RequestHandler, Response, NextFunction } from 'express';
+import { verifyToken, AuthRequest } from '../middleware/auth';
+import { requireOperations } from '../middleware/requireOM';
+import {
+  askAi,
+  createTicket,
+  myTickets,
+  activeTicket,
+  getTicket,
+  cancelTicket,
+  getQueue,
+  getQueueHistory,
+  acceptTicket,
+  sendMessage,
+  closeTicket,
+  rateTicket,
+  myAgentRatings,
+} from '../controllers/support.controller';
+
+const router = Router();
+
+/**
+ * Express 4 does not catch rejected promises from async handlers — an
+ * unexpected throw would leave the request hanging until the client times out.
+ * Every route below is wrapped so failures become a normal 500 instead.
+ */
+function wrap(handler: (req: AuthRequest, res: Response) => Promise<void>): RequestHandler {
+  return (req, res, next: NextFunction) => {
+    handler(req as AuthRequest, res).catch((err) => {
+      console.error(`[support] ${req.method} ${req.originalUrl} failed:`, err);
+      if (!res.headersSent) res.status(500).json({ message: 'Something went wrong.' });
+      else next(err);
+    });
+  };
+}
+
+// The widget ships to every role, so only a valid session is required here.
+router.use(verifyToken);
+
+// ── AI assistant ────────────────────────────────────────────
+router.post('/ai/ask', wrap(askAi));
+
+// ── User side ───────────────────────────────────────────────
+router.post('/tickets', wrap(createTicket));
+// Static segments before '/tickets/:id' — otherwise "mine" and "active" would
+// be captured as an id.
+router.get('/tickets/mine', wrap(myTickets));
+router.get('/tickets/active', wrap(activeTicket));
+router.get('/tickets/:id', wrap(getTicket));
+router.post('/tickets/:id/cancel', wrap(cancelTicket));
+
+// ── Shared by both sides (the controller checks owner vs assigned agent) ──
+router.post('/tickets/:id/messages', wrap(sendMessage));
+router.post('/tickets/:id/close', wrap(closeTicket));
+
+// ── Rating: owner only, enforced in the controller ──────────
+router.post('/tickets/:id/rating', wrap(rateTicket));
+
+// ── OM / Sub-OM only ────────────────────────────────────────
+router.get('/queue', requireOperations, wrap(getQueue));
+router.get('/queue/history', requireOperations, wrap(getQueueHistory));
+router.post('/tickets/:id/accept', requireOperations, wrap(acceptTicket));
+router.get('/agents/me/ratings', requireOperations, wrap(myAgentRatings));
+
+export { router as supportRoutes };

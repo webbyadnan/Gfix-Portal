@@ -4,14 +4,20 @@
 // local midnight (a task due "today" is never overdue today). Urgent tasks that
 // carry an exact time become overdue right after that time instead.
 //
-// Tasks that are DONE or awaiting approval (PENDING_APPROVAL) are never overdue —
-// the owner has already done their part.
+// DONE and PENDING_APPROVAL are never overdue — the owner has already done
+// their part. Neither is CANCELLED: the work was called off, so flagging it as
+// a missed deadline reports a problem that no longer exists.
+//
+// Mirrors NOT_OVERDUE_STATUSES on the server. The two must agree, or a task is
+// counted in the Overdue badge but missing from the list under it.
+const NEVER_OVERDUE = new Set(['DONE', 'PENDING_APPROVAL', 'CANCELLED']);
+
 export function isTaskOverdue(
   dueDate: string | Date | null | undefined,
   status?: string | null,
 ): boolean {
   if (!dueDate) return false;
-  if (status === 'DONE' || status === 'PENDING_APPROVAL') return false;
+  if (status && NEVER_OVERDUE.has(status)) return false;
   const due = new Date(dueDate);
   if (Number.isNaN(due.getTime())) return false;
 

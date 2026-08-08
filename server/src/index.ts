@@ -38,6 +38,7 @@ import pushRoutes            from './routes/push.routes';
 import presenceRoutes        from './routes/presence.routes';
 import departmentsRoutes     from './routes/departments.routes';
 import creativeRoutes        from './routes/creative.routes';
+import { supportRoutes }     from './routes/support.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
 
@@ -144,6 +145,7 @@ app.use('/api/push',          pushRoutes);
 app.use('/api/presence',          presenceRoutes);
 app.use('/api/departments',      departmentsRoutes);
 app.use('/api/creative',         creativeRoutes);
+app.use('/api/support',          supportRoutes);
 
 import http from 'http';
 // import { initSocket } from './socket';

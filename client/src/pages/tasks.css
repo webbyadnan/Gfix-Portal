@@ -1246,3 +1246,64 @@
 @media (prefers-reduced-motion: reduce) {
   .contrib__fill { transition: none; }
 }
+
+/* ── Team status strip (project page) ─────────────────────────────────────── */
+/* Two reads a leader wants at a glance: are we going to make it, and is the
+   load fairly spread. Tone carries the answer; the detail line says why. */
+
+.tstat {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tstat__card {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+
+.tstat__icon {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tstat__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.tstat__label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.tstat__detail {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  line-height: 1.35;
+}
+
+/* Tone is applied to the border and icon only — a full colour wash on two
+   cards side by side reads as an alert bar rather than a status. */
+.tstat__card--good    { border-color: color-mix(in srgb, var(--success, #10b981) 42%, transparent); }
+.tstat__card--good    .tstat__icon { background: color-mix(in srgb, var(--success, #10b981) 15%, transparent); color: var(--success, #10b981); }
+
+.tstat__card--warn    { border-color: color-mix(in srgb, var(--warning, #f59e0b) 45%, transparent); }
+.tstat__card--warn    .tstat__icon { background: color-mix(in srgb, var(--warning, #f59e0b) 16%, transparent); color: var(--warning, #f59e0b); }
+
+.tstat__card--bad     { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.tstat__card--bad     .tstat__icon { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+
+.tstat__card--neutral .tstat__icon { background: var(--bg-surface-2); color: var(--text-tertiary); }
+
+@media (max-width: 640px) {
+  .tstat { grid-template-columns: 1fr; }
+}
