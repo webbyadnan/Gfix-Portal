@@ -20,6 +20,39 @@ interface ChatContextValue {
 
 const ChatContext = createContext<ChatContextValue | null>(null);
 
+
+/**
+ * Supabase Realtime delivers the raw Postgres row. These DateTime columns are
+ * `timestamp without time zone` holding UTC, so the value arrives looking like
+ * "2026-08-05 00:29:13.123" — no zone marker — and `new Date()` parses that as
+ * LOCAL time. The REST API serialises the same instant as "…Z".
+ *
+ * At UTC+5 that made a just-sent message read five hours old: it sorted above
+ * recent messages and jumped up the thread until the next poll replaced it
+ * with the REST version. Reactions hit the same path through the UPDATE event,
+ * which is why reacting moved messages too.
+ */
+const TIMESTAMP_FIELDS = ['createdAt', 'editedAt', 'pinnedAt'] as const;
+
+function toUtcIso(value: unknown): unknown {
+  if (typeof value !== 'string' || !value) return value;
+  // Already carries a zone (…Z or ±HH:MM) — leave it alone.
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) return value;
+  // Postgres uses a space separator; ISO needs T. Appending Z states the
+  // intent explicitly: the stored value is UTC.
+  const d = new Date(`${value.replace(' ', 'T')}Z`);
+  return Number.isNaN(d.getTime()) ? value : d.toISOString();
+}
+
+/** Normalises the timestamp columns on a raw realtime row. */
+function normaliseRow<T extends Record<string, any>>(row: T): T {
+  const out: Record<string, any> = { ...row };
+  for (const field of TIMESTAMP_FIELDS) {
+    if (field in out) out[field] = toUtcIso(out[field]);
+  }
+  return out as T;
+}
+
 export function ChatProvider({ children }: { children: ReactNode }) {
   const { token, user } = useAuth();
   const [connected, setConnected] = useState(false);
@@ -172,7 +205,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'messages' },
         async (payload) => {
-          const newMsg = payload.new;
+          const newMsg = payload.new ? normaliseRow(payload.new) : null;
           if (!newMsg) return;
 
           const sender = resolveSender(newMsg.senderId);
@@ -187,7 +220,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'messages' },
         (payload) => {
-          const m = payload.new;
+          const m = payload.new ? normaliseRow(payload.new) : null;
           if (!m) return;
           const sender = resolveSender(m.senderId);
           window.dispatchEvent(
