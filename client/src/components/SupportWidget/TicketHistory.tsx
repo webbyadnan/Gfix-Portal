@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { categoryLabel } from '../../api/support';
-import { useMyTickets, useSupportTicket } from '../../hooks/useSupport';
+import { useMyTickets, useSupportTicket, useTicker } from '../../hooks/useSupport';
 import { ChatBubble, StatusBadge } from './shared';
 import { clockTime, timeAgo } from './supportFormat';
 import { useAuth } from '../../hooks/useAuth';
@@ -9,6 +9,7 @@ import { useAuth } from '../../hooks/useAuth';
 export default function TicketHistory() {
   const [openId, setOpenId] = useState<string | null>(null);
   const { data: tickets = [], isLoading } = useMyTickets(true);
+  useTicker(30_000);
 
   if (openId) return <TicketDetail id={openId} onBack={() => setOpenId(null)} />;
 

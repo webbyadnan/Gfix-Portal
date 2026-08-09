@@ -77,6 +77,8 @@ enum NotificationType {
   CHAT_MENTION
   MEETING_SCHEDULED
   ACCOUNT_SUSPENDED
+  SUPPORT_TICKET   // raised to OM / Sub-OM when a ticket enters the queue
+  SUPPORT_MESSAGE  // sent to the other party on a new live-chat message
 }
 
 // ─────────────────────────────────────────────
@@ -777,7 +779,11 @@ model SupportTicket {
   createdAt    DateTime            @default(now())
   acceptedAt   DateTime?
   closedAt     DateTime?
-  closedById   String?             // whoever pressed Close — user or agent
+  closedById   String?             // whoever pressed Close — user or agent. Null when auto-closed.
+  closeReason  String?             // "agent" | "user" | "inactivity"
+  // Last time either party spoke. Drives the inactivity sweep without making
+  // it aggregate over every message row on each pass.
+  lastActivityAt DateTime          @default(now())
 
   user         User                @relation("SupportTicketUser",  fields: [userId],       references: [id], onDelete: Cascade)
   assignedTo   User?               @relation("SupportTicketAgent", fields: [assignedToId], references: [id])
@@ -787,6 +793,8 @@ model SupportTicket {
   // Drives both the shared queue (status + oldest first) and "my tickets".
   @@index([status, createdAt])
   @@index([userId, createdAt])
+  // The inactivity sweep: status=IN_PROGRESS AND lastActivityAt < cutoff.
+  @@index([status, lastActivityAt])
   @@map("support_tickets")
 }
 
@@ -797,9 +805,20 @@ model SupportMessage {
   senderRole String        // "user" | "support"
   message    String
   createdAt  DateTime      @default(now())
+  // Set when the *other* party has seen it. Null means delivered-not-read,
+  // which is what drives the single/double tick on each bubble.
+  readAt     DateTime?
+  replyToId  String?
+  // { "👍": ["userId", …] } — same shape as ChatMessage.reactions elsewhere in
+  // this schema, so the UI logic is the same on both surfaces.
+  reactions  Json?
 
-  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  sender     User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  ticket     SupportTicket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender     User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  // SetNull, not Cascade: deleting a quoted message must not delete the
+  // replies that reference it.
+  replyTo    SupportMessage?  @relation("SupportMessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies    SupportMessage[] @relation("SupportMessageReply")
 
   @@index([ticketId, createdAt])
   @@map("support_messages")

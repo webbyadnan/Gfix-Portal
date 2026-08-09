@@ -41,6 +41,7 @@ import creativeRoutes        from './routes/creative.routes';
 import { supportRoutes }     from './routes/support.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
+import { runSupportAutoClose } from './jobs/supportAutoClose';
 
 
 const app = express();
@@ -178,6 +179,22 @@ function scheduleInactivityCheck(): void {
 }
 
 scheduleInactivityCheck();
+
+// Support inactivity sweep. Runs every minute because the threshold is five —
+// a coarser tick would make "closed after 5 minutes" mean anything up to
+// double that. Each close is a guarded UPDATE, so overlapping instances are
+// safe.
+const SUPPORT_AUTO_CLOSE_INTERVAL_MS = 60 * 1000;
+
+function scheduleSupportAutoClose(): void {
+  const run = () => {
+    runSupportAutoClose().catch((err) => logger.error({ err }, '[support] auto-close sweep failed'));
+  };
+  run();
+  setInterval(run, SUPPORT_AUTO_CLOSE_INTERVAL_MS).unref();
+}
+
+scheduleSupportAutoClose();
 
 export default app;
 

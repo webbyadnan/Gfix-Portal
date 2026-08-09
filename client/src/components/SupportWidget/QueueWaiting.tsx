@@ -2,11 +2,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Clock } from 'lucide-react';
 import { Button } from '../ui/GButton';
 import { supportApi, categoryLabel, type SupportTicket } from '../../api/support';
-import { supportKeys } from '../../hooks/useSupport';
+import { supportKeys, useTicker } from '../../hooks/useSupport';
 import { timeAgo } from './supportFormat';
 
 export default function QueueWaiting({ ticket }: { ticket: SupportTicket }) {
   const queryClient = useQueryClient();
+  // Keeps "Submitted just now" advancing to "1m ago" without a refetch.
+  useTicker(30_000);
 
   const cancel = useMutation({
     mutationFn: () => supportApi.cancelTicket(ticket.id),

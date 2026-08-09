@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../ui/GButton';
-import { supportApi, SUPPORT_CATEGORIES, type SupportCategory } from '../../api/support';
+import { supportApi, type SupportCategory } from '../../api/support';
 import { supportKeys } from '../../hooks/useSupport';
+import CategorySelect from './CategorySelect';
 
 export default function TicketForm({
   aiContext,
@@ -78,16 +79,7 @@ export default function TicketForm({
 
       <div className="sw-field">
         <label className="sw-label" htmlFor="sw-category">Category</label>
-        <select
-          id="sw-category"
-          className="sw-select"
-          value={category}
-          onChange={(e) => setCategory(e.target.value as SupportCategory)}
-        >
-          {SUPPORT_CATEGORIES.map((c) => (
-            <option key={c.value} value={c.value}>{c.label}</option>
-          ))}
-        </select>
+        <CategorySelect id="sw-category" value={category} onChange={setCategory} />
       </div>
 
       <div className="sw-field">

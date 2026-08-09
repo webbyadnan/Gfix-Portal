@@ -4,8 +4,10 @@ import { supportApi, type AiChatMessage } from '../../api/support';
 import { ChatBubble, Composer, TypingDots } from './shared';
 import { useScrollToBottom } from './supportFormat';
 
+// No dash punctuation anywhere in support copy: the same house style the
+// server enforces on model output and agent replies.
 const GREETING =
-  "Hi! I'm the GFix portal assistant. Ask me about tasks, attendance, reviews, projects, the leaderboard — anything in the portal.";
+  "Hi! I'm the GFix portal assistant. Ask me about tasks, attendance, reviews, projects, the leaderboard, or anything else in the portal.";
 
 /**
  * Path A. The transcript lives in this component's state only; it is never
@@ -33,7 +35,7 @@ export default function AIChat({
         {
           role: 'assistant',
           content:
-            "I couldn't reach the assistant just now. Try again, or switch to Live Support below and someone from operations will help.",
+            "I couldn't reach the assistant just now. Please try again, or switch to Live Support below and someone from operations will help.",
         },
       ]);
     },
