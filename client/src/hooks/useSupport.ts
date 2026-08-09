@@ -3,6 +3,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
 import { playSupportAlert } from '../lib/supportSound';
+import { setViewingTicket } from '../lib/supportViewing';
 import { supportApi, type SupportTicket, type SupportTicketDetail } from '../api/support';
 
 /**
@@ -283,13 +284,22 @@ export function useIsSupportAgent(): boolean {
 
 // ─── Read receipts, reactions, canned replies ────────────────────────────────
 
+/** Must stay below the server's VIEWING_WINDOW_MS (45s) with room to spare. */
+const VIEWING_PING_MS = 20_000;
+
 /**
- * Marks the other party's messages read whenever new ones arrive and the tab
- * is actually visible.
+ * Marks the other party's messages read, and keeps the "I am looking at this
+ * chat" heartbeat alive.
  *
- * The visibility check is the point: a background tab with the chat open is
- * not someone reading, and showing a read tick for it would make the receipt
- * a lie.
+ * The heartbeat is what stops the server notifying someone about a message
+ * they are watching arrive. It has to tick on a timer rather than only when
+ * unread messages appear: a participant sitting in a quiet chat is still
+ * present, and without a recent ping the next message would notify them.
+ *
+ * The visibility check is load-bearing twice over. A background tab is not
+ * someone reading, so marking messages read there would make the receipt a
+ * lie, and treating it as "watching" would swallow the notification that is
+ * the whole point of a backgrounded tab.
  */
 export function useMarkSupportRead(
   ticketId: string | null | undefined,
@@ -299,20 +309,45 @@ export function useMarkSupportRead(
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!ticketId || !enabled || unreadFromOther === 0) return;
-    if (document.visibilityState !== 'visible') return;
+    if (!ticketId || !enabled) return;
+
+    // Publish immediately, before the first network round trip, so a message
+    // arriving in that window is still recognised as one we are watching.
+    setViewingTicket(ticketId);
 
     let cancelled = false;
-    supportApi
-      .markRead(ticketId)
-      .then(() => {
-        if (!cancelled) queryClient.invalidateQueries({ queryKey: supportKeys.ticket(ticketId) });
-      })
-      .catch(() => {
-        /* A failed receipt is cosmetic; the next message retries it. */
-      });
 
-    return () => { cancelled = true; };
+    const ping = (refetchAfter: boolean) => {
+      if (document.visibilityState !== 'visible') return;
+      supportApi
+        .markRead(ticketId)
+        .then(() => {
+          if (!cancelled && refetchAfter) {
+            queryClient.invalidateQueries({ queryKey: supportKeys.ticket(ticketId) });
+          }
+        })
+        .catch(() => {
+          /* A failed receipt is cosmetic; the next tick retries it. */
+        });
+    };
+
+    // Immediately on open and whenever unread changes, then on a timer to hold
+    // the heartbeat. Only the first refetches — the periodic ping changes
+    // nothing worth re-rendering for.
+    ping(unreadFromOther > 0);
+    const timer = setInterval(() => ping(false), VIEWING_PING_MS);
+
+    // Coming back to the tab should re-establish presence at once rather than
+    // waiting out the interval.
+    const onVisible = () => ping(true);
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      setViewingTicket(null);
+    };
   }, [ticketId, unreadFromOther, enabled, queryClient]);
 }
 

@@ -280,19 +280,24 @@
 .sw-bubble-row { display: flex; }
 .sw-bubble-row--mine { justify-content: flex-end; }
 .sw-bubble {
-  max-width: 82%;
+  /* Width is capped by .sw-msg, which also carries the hover actions. Capping
+     it again here would compound to 82% of 82%. */
+  max-width: 100%;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   font-size: var(--text-base);
   line-height: var(--lh-base);
   white-space: pre-wrap;
   /*
-   * `word-break: break-word` was splitting ordinary words across two lines
-   * mid-word. `overflow-wrap: anywhere` only breaks a word when it genuinely
-   * cannot fit on a line of its own, so normal prose wraps at spaces and only
-   * a long URL or token is ever cut.
+   * Must be `break-word`, NOT `anywhere`.
+   *
+   * The two behave identically once a line is being laid out, but `anywhere`
+   * also counts toward the element's intrinsic min-content width, while
+   * `break-word` does not. In a shrink-to-fit column that lets the bubble
+   * collapse to roughly one character and then break every word to match,
+   * which is exactly what split "hello" across two lines.
    */
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   word-break: normal;
   hyphens: none;
 }

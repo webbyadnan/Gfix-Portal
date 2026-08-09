@@ -1,6 +1,16 @@
 import { apiClient } from './client';
 
-export type NotificationType = 'TASK_ASSIGNED' | 'ANNOUNCEMENT' | 'REVIEW' | 'CHAT_MESSAGE' | 'CHAT_MENTION' | 'ACCOUNT_SUSPENDED';
+// Mirrors the NotificationType enum in server/prisma/schema.prisma.
+export type NotificationType =
+  | 'TASK_ASSIGNED'
+  | 'ANNOUNCEMENT'
+  | 'REVIEW'
+  | 'CHAT_MESSAGE'
+  | 'CHAT_MENTION'
+  | 'MEETING_SCHEDULED'
+  | 'ACCOUNT_SUSPENDED'
+  | 'SUPPORT_TICKET'
+  | 'SUPPORT_MESSAGE';
 
 export interface AppNotification {
   id: string;

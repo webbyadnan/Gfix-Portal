@@ -784,6 +784,12 @@ model SupportTicket {
   // Last time either party spoke. Drives the inactivity sweep without making
   // it aggregate over every message row on each pass.
   lastActivityAt DateTime          @default(now())
+  // Heartbeats from whoever currently has this chat open and focused. A
+  // recipient who is watching the conversation live gets no notification for
+  // it, which is what stops a toast and a push firing for a message already
+  // on their screen.
+  userViewingAt  DateTime?
+  agentViewingAt DateTime?
 
   user         User                @relation("SupportTicketUser",  fields: [userId],       references: [id], onDelete: Cascade)
   assignedTo   User?               @relation("SupportTicketAgent", fields: [assignedToId], references: [id])
