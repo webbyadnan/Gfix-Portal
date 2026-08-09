@@ -1,60 +1,93 @@
 import { GAvatar } from '../ui/GAvatar';
 import type { ProjectContribution } from '../../api/ceoProjects';
+import { Award, CheckCircle2, UserCheck, AlertCircle } from 'lucide-react';
 
 /**
  * Per-member share of a project's delivered work.
- *
- * Shows share of COMPLETED tasks rather than assigned tasks — assigned share
- * only reflects who was handed the most tickets, which measures the person
- * doing the assigning.
+ * Shows share of COMPLETED tasks with sleek visual meters.
  */
 export function ContributionPanel({ contribution }: { contribution: ProjectContribution }) {
   const { contributors, totalCompleted, unattributedCompleted } = contribution;
 
   return (
-    <div className="contrib">
-      <div className="contrib__head">
-        <h3 className="contrib__title">Contribution</h3>
-        <span className="contrib__sub">
-          share of {totalCompleted} completed task{totalCompleted === 1 ? '' : 's'}
+    <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)] relative overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)] mb-4">
+        <div className="flex items-center gap-2">
+          <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
+            <Award size={16} />
+          </div>
+          <div>
+            <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+              Team Contribution
+            </h3>
+            <p className="text-[11px] text-[var(--text-secondary)]">
+              Share of {totalCompleted} completed task{totalCompleted === 1 ? '' : 's'}
+            </p>
+          </div>
+        </div>
+
+        <span className="text-[11px] font-mono font-medium px-2.5 py-1 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+          {contributors.length} Member{contributors.length === 1 ? '' : 's'}
         </span>
       </div>
 
+      {/* Contributor List */}
       {contributors.length === 0 ? (
-        <p className="contrib__note">No members on this project yet.</p>
+        <div className="py-6 text-center text-[12px] text-[var(--text-tertiary)] flex flex-col items-center gap-2">
+          <UserCheck size={24} className="opacity-40" />
+          <span>No members assigned to this project yet.</span>
+        </div>
       ) : (
-        <div className="contrib__rows">
-          {contributors.map((c) => (
-            <div className="contrib__row" key={c.id}>
-              <GAvatar size="xs" name={c.name} src={c.avatarUrl} />
-              <span className="contrib__name">{c.name}</span>
-              <span className="contrib__bar">
-                <span
-                  className="contrib__fill"
-                  style={{ width: `${c.contributionPct ?? 0}%` }}
-                />
-              </span>
-              <span className="contrib__pct">
-                {c.contributionPct === null ? '—' : `${c.contributionPct}%`}
-              </span>
-              <span className="contrib__count">{c.completed}/{c.assigned}</span>
-            </div>
-          ))}
+        <div className="space-y-3.5">
+          {contributors.map((c) => {
+            const pct = c.contributionPct ?? 0;
+            return (
+              <div key={c.id} className="group">
+                <div className="flex items-center justify-between text-[12px] mb-1.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <GAvatar size="xs" name={c.name} src={c.avatarUrl} />
+                    <span className="font-medium text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors duration-150">
+                      {c.name}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="text-[11px] text-[var(--text-tertiary)] font-mono">
+                      {c.completed}/{c.assigned} tasks
+                    </span>
+                    <span className="font-mono text-[12px] font-bold text-[var(--text-primary)] w-9 text-right">
+                      {c.contributionPct === null ? '—' : `${c.contributionPct}%`}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Progress Bar Track */}
+                <div className="h-2 w-full bg-[var(--bg-surface-2)] rounded-full overflow-hidden border border-[var(--border-subtle)] relative">
+                  <div
+                    className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500 ease-out"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* Both of these exist so a reader never has to wonder why the numbers
-          look wrong — an unexplained set of empty bars, or percentages that
-          don't reach 100, reads as a broken feature. */}
+      {/* Explanatory footnotes */}
       {totalCompleted === 0 && contributors.length > 0 && (
-        <p className="contrib__note">
-          Nothing delivered yet — contribution can't be split until tasks are completed.
+        <p className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-tertiary)] flex items-center gap-1.5">
+          <CheckCircle2 size={12} className="text-amber-500 flex-shrink-0" />
+          <span>Nothing delivered yet — contribution splits unlock as tasks are completed.</span>
         </p>
       )}
       {unattributedCompleted > 0 && (
-        <p className="contrib__note">
-          {unattributedCompleted} completed task{unattributedCompleted === 1 ? '' : 's'} unassigned
-          or done by someone no longer on the project, so these won't total 100%.
+        <p className="mt-3 text-[11px] text-[var(--text-tertiary)] flex items-center gap-1.5">
+          <AlertCircle size={12} className="text-blue-500 flex-shrink-0" />
+          <span>
+            {unattributedCompleted} completed task{unattributedCompleted === 1 ? '' : 's'} unassigned or done by previous members.
+          </span>
         </p>
       )}
     </div>
