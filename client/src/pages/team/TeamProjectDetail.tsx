@@ -26,6 +26,9 @@ import { GSpinner } from '../../components/ui/GSpinner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 import PageShell from '../../components/layout/PageShell';
+import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHeader';
+import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
+
 
 export default function TeamProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -187,98 +190,17 @@ export default function TeamProjectDetail() {
               <div className="lg:col-span-2 flex flex-col gap-6">
 
                 {/* Project Header Card */}
-                <GCard className="flex flex-col gap-5 p-6 relative overflow-hidden">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--accent)]/[0.03] rounded-full blur-3xl pointer-events-none" />
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center gap-3">
-                        <h1 className="text-xl font-bold text-[var(--text-primary)] leading-tight">
-                          {project.title}
-                        </h1>
-                        <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
-                          {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
-                        </GBadge>
-                      </div>
-                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                        {project.description ? (
-                          project.description
-                        ) : (
-                          <span className="italic text-[var(--text-tertiary)]">No description provided.</span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
+                <ProjectDetailHeader
+                  title={project.title}
+                  description={project.description}
+                  status={project.status}
+                  progress={project.progress}
+                  deadline={project.deadline}
+                  createdAt={project.createdAt}
+                  phases={project.phases}
+                  tasks={project.tasks}
+                />
 
-                  {/* Progress Bar */}
-                  <div className="flex flex-col gap-2 pt-2 border-t border-[var(--border)]">
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="text-[var(--text-secondary)]">Overall Progress</span>
-                      <span className="text-[var(--accent)] font-mono">{Math.round(project.progress)}% Complete</span>
-                    </div>
-                    <div className="w-full h-2.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
-                      <div 
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{ 
-                          width: `${Math.min(100, Math.max(0, project.progress))}%`,
-                          backgroundColor: 'var(--accent)'
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Phases Progress */}
-                  {project.phases && project.phases.length > 0 && (
-                    <div className="flex flex-col gap-3 pt-4 border-t border-[var(--border)]">
-                      <h3 className="text-[11px] font-bold text-[var(--text-primary)] uppercase tracking-wider">Project Phases</h3>
-                      <div className="flex flex-col gap-3">
-                        {project.phases.map((phase, idx) => {
-                          const phaseTasks = project.tasks.filter(t => t.phaseId === phase.id);
-                          const doneTasks = phaseTasks.filter(t => t.status === 'DONE');
-                          const progress = phaseTasks.length > 0 ? Math.round((doneTasks.length / phaseTasks.length) * 100) : 0;
-
-                          return (
-                            <div key={phase.id} className="flex flex-col gap-1.5">
-                              <div className="flex items-center justify-between text-[10px]">
-                                <span className="font-semibold text-[var(--text-primary)]">
-                                  {idx + 1}. {phase.title}
-                                </span>
-                                <span className="text-[var(--text-tertiary)] font-mono">{progress}%</span>
-                              </div>
-                              <div className="w-full h-1.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
-                                <div 
-                                  className="h-full bg-indigo-500 rounded-full transition-all duration-300"
-                                  style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
-                                />
-                              </div>
-                              <div className="flex items-center justify-between text-[9px] text-[var(--text-tertiary)] font-mono mt-0.5">
-                                <span>{doneTasks.length} of {phaseTasks.length} tasks</span>
-                                {phase.startDate && phase.endDate && (
-                                  <span>
-                                    {new Date(phase.startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} 
-                                    {' - '} 
-                                    {new Date(phase.endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Timeline */}
-                  <div className="flex items-center gap-6 text-[11px] text-[var(--text-tertiary)] font-mono">
-                    <div className="flex items-center gap-1.5">
-                      <Calendar size={13} />
-                      <span>Deadline: {project.deadline ? new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Flexible'}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Clock size={13} />
-                      <span>Created: {new Date(project.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                    </div>
-                  </div>
-                </GCard>
 
                 {/* Kanban Board */}
                 <div className="flex flex-col gap-4">
@@ -301,9 +223,9 @@ export default function TeamProjectDetail() {
                     {/* TO DO */}
                     <KanbanColumn title="To Do" color="bg-slate-500" count={todoTasks.length}>
                       {todoTasks.map((t) => (
-                        <TaskCard 
-                          key={t.id} task={t} myUserId={currentUserId} isProjectManager={isProjectManager}
-                          onViewDetails={() => handleOpenDetails(t.id)}
+                        <ProjectTaskCard 
+                          key={t.id} task={t}
+                          onClick={() => handleOpenDetails(t.id)}
                           onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
                         />
                       ))}
@@ -312,9 +234,9 @@ export default function TeamProjectDetail() {
                     {/* IN PROGRESS */}
                     <KanbanColumn title="In Progress" color="bg-amber-500" count={inProgressTasks.length}>
                       {inProgressTasks.map((t) => (
-                        <TaskCard 
-                          key={t.id} task={t} myUserId={currentUserId} isProjectManager={isProjectManager}
-                          onViewDetails={() => handleOpenDetails(t.id)}
+                        <ProjectTaskCard 
+                          key={t.id} task={t}
+                          onClick={() => handleOpenDetails(t.id)}
                           onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
                         />
                       ))}
@@ -323,9 +245,9 @@ export default function TeamProjectDetail() {
                     {/* PENDING APPROVAL */}
                     <KanbanColumn title="Pending" color="bg-violet-500" count={pendingTasks.length}>
                       {pendingTasks.map((t) => (
-                        <TaskCard 
-                          key={t.id} task={t} myUserId={currentUserId} isProjectManager={isProjectManager}
-                          onViewDetails={() => handleOpenDetails(t.id)}
+                        <ProjectTaskCard 
+                          key={t.id} task={t}
+                          onClick={() => handleOpenDetails(t.id)}
                           onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
                         />
                       ))}
@@ -334,9 +256,9 @@ export default function TeamProjectDetail() {
                     {/* DONE */}
                     <KanbanColumn title="Done" color="bg-emerald-500" count={doneTasks.length}>
                       {doneTasks.map((t) => (
-                        <TaskCard 
-                          key={t.id} task={t} myUserId={currentUserId} isProjectManager={isProjectManager}
-                          onViewDetails={() => handleOpenDetails(t.id)}
+                        <ProjectTaskCard 
+                          key={t.id} task={t}
+                          onClick={() => handleOpenDetails(t.id)}
                           onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
                         />
                       ))}

@@ -33,6 +33,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
 import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 import PageShell from '../../components/layout/PageShell';
+import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHeader';
+import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
+
 
 export default function CeoProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -326,137 +329,54 @@ export default function CeoProjectDetail() {
               <div className="lg:col-span-2 flex flex-col gap-6">
 
                 {/* Section 1: Project Header Card */}
-                <GCard className="flex flex-col gap-5 p-6 relative overflow-hidden">
-                  {/* Background visual gloss */}
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--accent)]/[0.03] rounded-full blur-3xl pointer-events-none" />
+                <ProjectDetailHeader
+                  title={project.title}
+                  description={project.description}
+                  status={project.status}
+                  progress={project.progress}
+                  deadline={project.deadline}
+                  createdAt={project.createdAt}
+                  phases={project.phases}
+                  tasks={project.tasks}
+                  actions={
+                    <>
+                      {!isArchived && (
+                        <>
+                          <button
+                            onClick={() => setConfirmCompleteOpen(true)}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 rounded-xl text-xs font-semibold transition-all shadow-sm"
+                            title="Mark Project as Complete"
+                          >
+                            <CheckCircle size={14} />
+                            <span>Complete</span>
+                          </button>
+                          <button
+                            onClick={handleOpenEdit}
+                            className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] rounded-xl border border-[var(--border-subtle)] transition-all"
+                            title="Edit Project"
+                          >
+                            <Edit3 size={15} />
+                          </button>
+                          <button
+                            onClick={() => setConfirmArchiveOpen(true)}
+                            className="p-2 text-[var(--text-secondary)] hover:text-red-400 bg-[var(--bg-surface-2)] hover:bg-red-500/10 rounded-xl border border-[var(--border-subtle)] hover:border-red-500/20 transition-all"
+                            title="Archive Project"
+                          >
+                            <Archive size={15} />
+                          </button>
+                        </>
+                      )}
+                      <button
+                        onClick={() => setConfirmDeleteOpen(true)}
+                        className="p-2 text-[var(--text-secondary)] hover:text-red-400 bg-[var(--bg-surface-2)] hover:bg-red-500/10 rounded-xl border border-[var(--border-subtle)] hover:border-red-500/20 transition-all"
+                        title="Delete Project Completely"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  }
+                />
 
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center gap-3">
-                        <h1 className="text-xl font-bold text-[var(--text-primary)] leading-tight">
-                          {project.title}
-                        </h1>
-                        <GBadge variant={project.status === 'ACTIVE' ? 'success' : project.status === 'COMPLETED' ? 'accent' : 'muted'}>
-                          {project.status === 'ACTIVE' ? 'Active' : project.status === 'COMPLETED' ? 'Completed' : 'Archived'}
-                        </GBadge>
-                      </div>
-                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                        {project.description ? (
-                          project.description
-                        ) : (
-                          <span className="italic text-[var(--text-tertiary)]">No description provided for this project.</span>
-                        )}
-                      </p>
-                    </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {/* Controls (edit/archive/complete) - active mode only */}
-                        {!isArchived && (
-                          <>
-                            <button
-                              onClick={() => setConfirmCompleteOpen(true)}
-                              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[var(--bg-surface-3)] hover:bg-[#22c55e]/15 text-[var(--text-secondary)] hover:text-[#22c55e] border border-[var(--border)] hover:border-[#22c55e]/30 rounded-md text-xs font-medium transition-all"
-                              title="Mark Project as Complete"
-                            >
-                              <CheckCircle size={14} className="text-[#22c55e]" />
-                              <span>Mark Complete</span>
-                            </button>
-                            <button 
-                              onClick={handleOpenEdit} 
-                              className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-3)]/60 rounded-md transition-all"
-                              title="Edit Project"
-                            >
-                              <Edit3 size={15} />
-                            </button>
-                            <button 
-                              onClick={() => setConfirmArchiveOpen(true)}
-                              className="p-1.5 text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 rounded-md transition-all"
-                              title="Archive Project"
-                            >
-                              <Archive size={15} />
-                            </button>
-                          </>
-                        )}
-                        <button 
-                          onClick={() => setConfirmDeleteOpen(true)}
-                          className="p-1.5 text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 rounded-md transition-all"
-                          title="Delete Project Completely"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                  </div>
-
-                  {/* Progress Bar (Height 10px, Accent Color Fill) */}
-                  <div className="flex flex-col gap-2 pt-2 border-t border-[var(--border)]">
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="text-[var(--text-secondary)]">Overall Progress</span>
-                      <span className="text-[var(--accent)] font-mono">{Math.round(project.progress)}% Complete</span>
-                    </div>
-                    <div className="w-full h-2.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-hover,var(--accent))] rounded-full transition-all duration-300"
-                        style={{ 
-                          width: `${Math.min(100, Math.max(0, project.progress))}%`,
-                          backgroundColor: 'var(--accent)'
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Phases Progress */}
-                  {project.phases && project.phases.length > 0 && (
-                    <div className="flex flex-col gap-3 pt-4 border-t border-[var(--border)]">
-                      <h3 className="text-[11px] font-bold text-[var(--text-primary)] uppercase tracking-wider">Project Phases</h3>
-                      <div className="flex flex-col gap-3">
-                        {project.phases.map((phase, idx) => {
-                          const phaseTasks = project.tasks.filter(t => t.phaseId === phase.id);
-                          const doneTasks = phaseTasks.filter(t => t.status === 'DONE');
-                          const progress = phaseTasks.length > 0 ? Math.round((doneTasks.length / phaseTasks.length) * 100) : 0;
-
-                          return (
-                            <div key={phase.id} className="flex flex-col gap-1.5">
-                              <div className="flex items-center justify-between text-[10px]">
-                                <span className="font-semibold text-[var(--text-primary)]">
-                                  {idx + 1}. {phase.title}
-                                </span>
-                                <span className="text-[var(--text-tertiary)] font-mono">{progress}%</span>
-                              </div>
-                              <div className="w-full h-1.5 bg-[var(--bg-surface-3)] rounded-full overflow-hidden">
-                                <div 
-                                  className="h-full bg-indigo-500 rounded-full transition-all duration-300"
-                                  style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
-                                />
-                              </div>
-                              <div className="flex items-center justify-between text-[9px] text-[var(--text-tertiary)] font-mono mt-0.5">
-                                <span>{doneTasks.length} of {phaseTasks.length} tasks</span>
-                                {phase.startDate && phase.endDate && (
-                                  <span>
-                                    {new Date(phase.startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} 
-                                    {' - '} 
-                                    {new Date(phase.endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Timeline / Meta Info */}
-                  <div className="flex items-center gap-6 text-[11px] text-[var(--text-tertiary)] font-mono">
-                    <div className="flex items-center gap-1.5">
-                      <Calendar size={13} />
-                      <span>Deadline: {project.deadline ? new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Flexible'}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Clock size={13} />
-                      <span>Created: {new Date(project.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                    </div>
-                  </div>
-                </GCard>
 
                 {/* Section 3: Kanban Task Board */}
                 <div className="flex flex-col gap-4">
@@ -494,7 +414,7 @@ export default function CeoProjectDetail() {
                           <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
                         ) : (
                           todoTasks.map((t) => (
-                            <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
+                            <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
                           ))
                         )}
                       </div>
@@ -517,7 +437,7 @@ export default function CeoProjectDetail() {
                           <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
                         ) : (
                           inProgressTasks.map((t) => (
-                            <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
+                            <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
                           ))
                         )}
                       </div>
@@ -540,7 +460,7 @@ export default function CeoProjectDetail() {
                           <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
                         ) : (
                           pendingTasks.map((t) => (
-                            <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
+                            <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
                           ))
                         )}
                       </div>
@@ -563,7 +483,7 @@ export default function CeoProjectDetail() {
                           <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
                         ) : (
                           doneTasks.map((t) => (
-                            <TaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
+                            <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
                           ))
                         )}
                       </div>
