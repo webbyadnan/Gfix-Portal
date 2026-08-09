@@ -142,16 +142,10 @@ export default function Topbar({ title, parent }: TopbarProps) {
 
   return (
     <header className="topbar">
-      {/* ── Left: breadcrumb / title ── */}
+      {/* ── Left: title / breadcrumb area (removed page/module titles) ── */}
       <div className="topbar__title-area">
-        {derivedParent && (
-          <>
-            <span className="topbar__breadcrumb-parent">{derivedParent}</span>
-            <span className="topbar__breadcrumb-sep">/</span>
-          </>
-        )}
-        <h1 className="topbar__title">{title}</h1>
       </div>
+
 
       {/* ── Center: search (no-op) ── */}
       {/* <div className="topbar__search" role="button" tabIndex={0} aria-label="Search (coming soon)">

@@ -1,7 +1,20 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Paperclip, X, Loader2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Paperclip,
+  X,
+  Loader2,
+  CheckCircle2,
+  Search,
+  Calendar,
+  UserCheck,
+  AlertTriangle,
+  FileText,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { getApiErrorMessage } from '../../lib/apiError';
 import { useToast } from '../../components/ui/Toast';
@@ -11,18 +24,18 @@ import { taskAttachmentsApi } from '../../api/taskAttachments';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AITaskGenerator } from '../../components/tasks/AITaskGenerator';
 import type { AppliedTaskFields } from '../../lib/ai/taskGenerator';
-
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { GTimePicker } from '../../components/ui/GTimePicker';
-import { AssigneePicker } from '../../components/tasks/AssigneePicker';
+import { GAvatar } from '../../components/ui/GAvatar';
+import { TaskWizardStepper } from '../../components/tasks/TaskWizardStepper';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
-const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
-  { value: 'LOW',    label: 'Low'    },
-  { value: 'MEDIUM', label: 'Medium' },
-  { value: 'HIGH',   label: 'High'   },
-  { value: 'URGENT', label: '🔴 Urgent' },
+const PRIORITY_OPTIONS: { value: Priority; label: string; color: string }[] = [
+  { value: 'LOW', label: 'Low', color: 'text-blue-500 bg-blue-500/10 border-blue-500/20' },
+  { value: 'MEDIUM', label: 'Medium', color: 'text-sky-500 bg-sky-500/10 border-sky-500/20' },
+  { value: 'HIGH', label: 'High', color: 'text-amber-500 bg-amber-500/10 border-amber-500/20' },
+  { value: 'URGENT', label: 'Urgent (🔴 Red Alert)', color: 'text-red-500 bg-red-500/10 border-red-500/20' },
 ];
 
 const DESCRIPTION_TEMPLATE = `<h3>Overview</h3><p>Briefly describe what this task is about.</p><h3>Objectives</h3><ul><li>Objective 1</li><li>Objective 2</li></ul><h3>Deliverables</h3><ul><li>Expected output or file</li></ul><h3>Notes</h3><p>Any additional context, deadlines, or references.</p>`;
@@ -32,28 +45,20 @@ export default function LeaderTaskCreate() {
   const qc = useQueryClient();
   const toast = useToast();
 
-  const [title,        setTitle]        = useState('');
-  const [description,  setDescription]  = useState('');
-  const [dueDate,      setDueDate]      = useState('');
-  const [dueTime,      setDueTime]      = useState('');
-  const [priority,     setPriority]     = useState<Priority>('MEDIUM');
-  const [assigneeId,   setAssigneeId]   = useState('');
-  const [saveError,    setSaveError]    = useState('');
-  const [generating,   setGenerating]   = useState(false);
+  const [step, setStep] = useState<number>(1);
+  const [maxAccessibleStep, setMaxAccessibleStep] = useState<number>(1);
+
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [dueTime, setDueTime] = useState('');
+  const [priority, setPriority] = useState<Priority>('MEDIUM');
+  const [assigneeId, setAssigneeId] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [generating, setGenerating] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const [isUploading,  setIsUploading]  = useState(false);
-
-  const resetForm = () => { setTitle(''); setDescription(''); setDueDate(''); setDueTime(''); setPriority('MEDIUM'); setAssigneeId(''); setSaveError(''); setPendingFiles([]); };
-
-  // Apply AI-generated fields onto the form (never auto-saves).
-  const handleAiApply = (fields: AppliedTaskFields) => {
-    setTitle(fields.title);
-    setPriority(fields.priority as Priority);
-    setDescription(fields.descriptionHtml);
-    setDueDate(fields.dueDate);
-  };
-  // "Clear & manual" — wipe all AI-filled fields so the user can start manually.
-  const handleAiClear = () => { setTitle(''); setDescription(''); setPriority('MEDIUM'); setDueDate(''); setDueTime(''); };
+  const [isUploading, setIsUploading] = useState(false);
+  const [assigneeSearch, setAssigneeSearch] = useState('');
 
   const { data: members } = useQuery({
     queryKey: ['leader', 'team', 'members'],
@@ -62,190 +67,571 @@ export default function LeaderTaskCreate() {
   });
 
   const assignableMembers = (members ?? []).filter((m) => !m.isPending);
+  const selectedAssignee = assignableMembers.find((m) => m.id === assigneeId);
+
+  const filteredMembers = assignableMembers.filter(
+    (m) =>
+      m.name.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
+      (m.email && m.email.toLowerCase().includes(assigneeSearch.toLowerCase()))
+  );
+
+  const handleAiApply = (fields: AppliedTaskFields) => {
+    setTitle(fields.title);
+    setPriority(fields.priority as Priority);
+    setDescription(fields.descriptionHtml);
+    setDueDate(fields.dueDate);
+    toast.success('AI task fields applied!');
+  };
+
+  const handleAiClear = () => {
+    setTitle('');
+    setDescription('');
+    setPriority('MEDIUM');
+    setDueDate('');
+    setDueTime('');
+  };
 
   const createMutation = useAppMutation({
     mutationFn: (payload: CreateTaskPayload) => leaderTaskDetailApi.createTask(payload),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leader', 'tasks'] }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
+    },
     showErrorToast: false,
-    onError: (err: unknown) => { const msg = getApiErrorMessage(err, 'Failed to create task.'); toast.error(msg); },
+    onError: (err: unknown) => {
+      const msg = getApiErrorMessage(err, 'Failed to create task.');
+      toast.error(msg);
+    },
   });
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const goToNextStep = () => {
+    setSaveError('');
+    if (step === 1) {
+      if (!title.trim()) {
+        setSaveError('Task title is required.');
+        toast.error('Task title is required.');
+        return;
+      }
+      setStep(2);
+      setMaxAccessibleStep((prev) => Math.max(prev, 2));
+    } else if (step === 2) {
+      setStep(3);
+      setMaxAccessibleStep((prev) => Math.max(prev, 3));
+    } else if (step === 3) {
+      if (!dueDate) {
+        setSaveError('Target due date is required.');
+        toast.error('Target due date is required.');
+        return;
+      }
+      if (priority === 'URGENT' && !dueTime) {
+        setSaveError('Due time is required for urgent tasks.');
+        toast.error('Due time is required for urgent tasks.');
+        return;
+      }
+      setStep(4);
+      setMaxAccessibleStep((prev) => Math.max(prev, 4));
+    }
+  };
+
+  const goToPrevStep = () => {
+    setSaveError('');
+    setStep((prev) => Math.max(1, prev - 1));
+  };
+
+  const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaveError('');
-    if (!title.trim()) { setSaveError('Title is required.'); toast.error('Title is required.'); return; }
-    if (!dueDate) { setSaveError('Due date is required.'); toast.error('Due date is required.'); return; }
-    if (priority === 'URGENT' && !dueTime) { setSaveError('Time is required for urgent tasks.'); toast.error('Time is required for urgent tasks.'); return; }
 
-    const finalDueDate = (priority === 'URGENT' && dueTime)
-      ? new Date(`${dueDate}T${dueTime}`).toISOString()
-      : dueDate;
+    if (!title.trim()) {
+      setSaveError('Task title is required.');
+      setStep(1);
+      return;
+    }
+    if (!dueDate) {
+      setSaveError('Target due date is required.');
+      setStep(3);
+      return;
+    }
+
+    const finalDueDate =
+      priority === 'URGENT' && dueTime
+        ? new Date(`${dueDate}T${dueTime}`).toISOString()
+        : dueDate;
 
     try {
       const newTask = await createMutation.mutateAsync({
-        title: title.trim(), description: description.trim() || undefined,
-        dueDate: finalDueDate, points: 10, priority,
+        title: title.trim(),
+        description: description.trim() || undefined,
+        dueDate: finalDueDate,
+        points: 10,
+        priority,
         assigneeId: assigneeId || undefined,
       });
 
       if (pendingFiles.length > 0) {
         setIsUploading(true);
-        await Promise.allSettled(pendingFiles.map((f) => taskAttachmentsApi.uploadFile(newTask.id, f)));
+        await Promise.allSettled(
+          pendingFiles.map((f) => taskAttachmentsApi.uploadFile(newTask.id, f))
+        );
         setIsUploading(false);
       }
 
-      const assigneeName = newTask.assignee?.name ?? assignableMembers.find((m) => m.id === newTask.assigneeId)?.name;
-      toast.success(assigneeName ? `Task assigned to ${assigneeName} successfully!` : 'Task created successfully!');
-      resetForm();
+      const assigneeName =
+        newTask.assignee?.name ?? assignableMembers.find((m) => m.id === newTask.assigneeId)?.name;
+      toast.success(
+        assigneeName
+          ? `Task assigned to ${assigneeName} successfully!`
+          : 'Task created successfully!'
+      );
       navigate('/leader/tasks');
-    } catch {
-      // Error is already shown by the mutation's onError
+    } catch (err: any) {
+      const msg = getApiErrorMessage(err, 'Failed to assign task.');
+      setSaveError(msg);
     }
   };
 
-  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = '';
-    setPendingFiles((prev) => [...prev, ...files]);
-  };
-
   return (
-    <PageShell title="Create Task">
-      <div className="task-detail">
-        {/* Back */}
-        <Link to="/leader/tasks" className="task-detail__back">
-          <ArrowLeft size={14} /> Cancel and go back
-        </Link>
-
-        {/* Header */}
-        <div>
-          <h1 className="tasks-page__title">New Task</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4 }}>Tasks start at "To Do" automatically.</p>
+    <PageShell title="Assign New Task">
+      <div className="max-w-4xl mx-auto flex flex-col gap-6">
+        <div className="flex items-center justify-between">
+          <button
+            onClick={() => navigate('/leader/tasks')}
+            className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+          >
+            <ArrowLeft size={14} /> Back to My Tasks
+          </button>
+          <span className="text-xs text-[var(--text-tertiary)] font-mono">
+            Task Assignment Wizard
+          </span>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleCreate}>
-          <div className="task-create-form">
+        <div>
+          <h1 className="page-title">Task Assignment Wizard</h1>
+          <p className="page-subtitle">
+            Configure task objectives, deadlines, and assign to team members
+          </p>
+        </div>
 
-            <AITaskGenerator
-              assigneeId={assigneeId}
-              current={{ title, description, priority, dueDate }}
-              onGeneratingChange={setGenerating}
-              onApply={handleAiApply}
-              onClear={handleAiClear}
-              disabled={createMutation.isPending}
-            />
+        <TaskWizardStepper
+          currentStep={step}
+          maxAccessibleStep={maxAccessibleStep}
+          onStepClick={(s) => setStep(s)}
+        />
 
-            <div>
-              <label className="task-create-form__label" htmlFor="task-title">Title</label>
-              <input id="task-title" type="text" dir="auto" placeholder="Task title (or generate it above)" value={title} onChange={(e) => setTitle(e.target.value)} required />
-            </div>
-
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <label className="task-create-form__label" style={{ marginBottom: 0 }}>Description</label>
-                <button
-                  type="button"
-                  onClick={() => setDescription(DESCRIPTION_TEMPLATE)}
-                  style={{
-                    fontSize: 11, fontWeight: 600, letterSpacing: '0.04em',
-                    color: 'var(--accent)', background: 'transparent',
-                    border: '1px solid var(--accent)', borderRadius: 'var(--radius-sm)',
-                    padding: '3px 8px', cursor: 'pointer',
-                  }}
+        <div className="p-1 rounded-[22px] bg-gradient-to-b from-[var(--border-bright)]/40 to-[var(--border)]/20 dark:from-white/10 dark:to-white/5 border border-[var(--border-subtle)] shadow-[var(--shadow-md)] relative">
+          <div className="p-6 rounded-[18px] bg-[var(--bg-surface)] flex flex-col gap-6 relative overflow-hidden">
+            <AnimatePresence mode="wait">
+              {step === 1 && (
+                <motion.div
+                  key="step1"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.25 }}
+                  className="flex flex-col gap-6"
                 >
-                  Use template
-                </button>
-              </div>
-              {generating ? (
-                <div className="ai-field-skeleton">
-                  <div className="ai-field-skeleton__bar" style={{ width: '90%' }} />
-                  <div className="ai-field-skeleton__bar" style={{ width: '78%' }} />
-                  <div className="ai-field-skeleton__bar" style={{ width: '85%' }} />
-                  <div className="ai-field-skeleton__bar" style={{ width: '55%' }} />
-                </div>
-              ) : (
-                <RichTextEditor content={description} onChange={setDescription} placeholder="Optional details about this task — or click 'Use template'" disabled={createMutation.isPending} />
+                  <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+                    <div>
+                      <h2 className="text-base font-bold text-[var(--text-primary)]">
+                        Step 1: Task Basics & Priority
+                      </h2>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Define task title and priority urgency level
+                      </p>
+                    </div>
+
+                    <AITaskGenerator
+                      current={{ title, description, priority, dueDate }}
+                      onApply={(fields) => handleAiApply(fields)}
+                      onClear={handleAiClear}
+                      onGeneratingChange={setGenerating}
+                      disabled={generating}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      Task Title <span className="text-red-400">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Implement API Endpoint for Team Reporting"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      className="input bg-[var(--bg-base)] text-sm font-medium h-11"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      Priority Level
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {PRIORITY_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setPriority(opt.value)}
+                          className={`p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
+                            priority === opt.value
+                              ? `${opt.color} ring-2 ring-blue-500/30 shadow-sm scale-[1.02]`
+                              : 'bg-[var(--bg-base)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
               )}
-            </div>
 
-            <div>
-              <label className="task-create-form__label" htmlFor="task-priority">Priority</label>
-              <select
-                id="task-priority"
-                name="task-priority"
-                autoComplete="off"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as Priority)}
-              >
-                {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-            </div>
+              {step === 2 && (
+                <motion.div
+                  key="step2"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.25 }}
+                  className="flex flex-col gap-6"
+                >
+                  <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+                    <div>
+                      <h2 className="text-base font-bold text-[var(--text-primary)]">
+                        Step 2: Objectives & Attachments
+                      </h2>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Provide detailed instructions, deliverables, and reference attachments
+                      </p>
+                    </div>
 
-            <div className="task-create-form__row" style={{ display: 'flex', gap: 12, alignItems: 'flex-end' }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <GDatePicker
-                  id="task-due"
-                  label="Due Date"
-                  value={dueDate}
-                  onChange={setDueDate}
-                  required={true}
-                />
-              </div>
-              {priority === 'URGENT' && (
-                <div style={{ width: 160, flexShrink: 0 }}>
-                  <GTimePicker id="task-due-time" label="Time" required value={dueTime} onChange={setDueTime} />
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setDescription(DESCRIPTION_TEMPLATE)}
+                      className="btn btn--ghost text-xs h-8 px-2.5 border border-[var(--border-subtle)]"
+                    >
+                      <FileText size={13} /> Load Template
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      Task Description & Guidelines
+                    </label>
+                    <div className="min-h-[220px]">
+                      <RichTextEditor
+                        content={description}
+                        onChange={setDescription}
+                        placeholder="Detail expected objectives, acceptance criteria, and notes..."
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
+                      <Paperclip size={13} className="text-blue-500" />
+                      Attached Files ({pendingFiles.length})
+                    </label>
+
+                    <div className="p-4 rounded-xl border border-dashed border-[var(--border-bright)] bg-[var(--bg-base)] flex flex-col items-center justify-center gap-2 text-center relative hover:bg-[var(--bg-surface-2)]/50 transition-colors">
+                      <input
+                        type="file"
+                        multiple
+                        onChange={(e) => {
+                          if (e.target.files) {
+                            setPendingFiles((prev) => [
+                              ...prev,
+                              ...Array.from(e.target.files!),
+                            ]);
+                          }
+                        }}
+                        className="absolute inset-0 opacity-0 cursor-pointer"
+                      />
+                      <Paperclip size={20} className="text-[var(--text-tertiary)]" />
+                      <div className="text-xs font-medium text-[var(--text-primary)]">
+                        Click or drag files here to attach
+                      </div>
+                      <div className="text-[10px] text-[var(--text-tertiary)]">
+                        Supports images, PDFs, spreadsheets, and documents
+                      </div>
+                    </div>
+
+                    {pendingFiles.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {pendingFiles.map((f, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] text-xs"
+                          >
+                            <span className="font-medium text-[var(--text-primary)] truncate max-w-[160px]">
+                              {f.name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingFiles((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="text-[var(--text-tertiary)] hover:text-red-400 p-0.5"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
               )}
-            </div>
 
-            <div>
-              <label className="task-create-form__label" htmlFor="task-assignee">Assignee</label>
-              {/* This form stores unassigned as '', the picker uses 'none'. */}
-              <AssigneePicker
-                value={assigneeId || 'none'}
-                options={assignableMembers.filter(m => m.name && m.name.trim())}
-                onChange={(id) => setAssigneeId(id === 'none' ? '' : id)}
-              />
-            </div>
+              {step === 3 && (
+                <motion.div
+                  key="step3"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.25 }}
+                  className="flex flex-col gap-6"
+                >
+                  <div className="pb-3 border-b border-[var(--border-subtle)]">
+                    <h2 className="text-base font-bold text-[var(--text-primary)]">
+                      Step 3: Assignee & Target Schedule
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Assign to a team member and set target deadline
+                    </p>
+                  </div>
 
-            {/* Attachments */}
-            <div>
-              <label className="task-create-form__label">Attachments <span style={{ fontWeight: 400, color: 'var(--text-tertiary)' }}>(optional)</span></label>
-              <input type="file" id="create-task-file" multiple style={{ display: 'none' }} onChange={handleFilePick} />
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <UserCheck size={13} className="text-emerald-500" />
+                        Select Assignee (Team Members)
+                      </label>
+                      <span className="text-[11px] text-[var(--text-tertiary)] font-mono">
+                        {selectedAssignee ? `Selected: ${selectedAssignee.name}` : 'Unassigned'}
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <Search
+                        size={14}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Search team members by name..."
+                        value={assigneeSearch}
+                        onChange={(e) => setAssigneeSearch(e.target.value)}
+                        className="input pl-9 h-9 text-xs bg-[var(--bg-base)]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-56 overflow-y-auto p-1 pr-2 border border-[var(--border-subtle)] rounded-xl bg-[var(--bg-base)]">
+                      <div
+                        onClick={() => setAssigneeId('')}
+                        className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
+                          assigneeId === ''
+                            ? 'bg-blue-500/10 border-blue-500/30 text-blue-500'
+                            : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:bg-[var(--bg-surface-2)]'
+                        }`}
+                      >
+                        <div className="w-8 h-8 rounded-full bg-[var(--bg-surface-2)] flex items-center justify-center text-[var(--text-tertiary)]">
+                          <UserCheck size={14} />
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold text-[var(--text-primary)]">
+                            Unassigned
+                          </div>
+                          <div className="text-[10px] text-[var(--text-tertiary)]">
+                            Leave open for grabs
+                          </div>
+                        </div>
+                      </div>
+
+                      {filteredMembers.map((m) => {
+                        const isSelected = assigneeId === m.id;
+                        return (
+                          <div
+                            key={m.id}
+                            onClick={() => setAssigneeId(m.id)}
+                            className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
+                              isSelected
+                                ? 'bg-blue-500/10 border-blue-500/40 shadow-sm ring-1 ring-blue-500/30'
+                                : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:bg-[var(--bg-surface-2)]'
+                            }`}
+                          >
+                            <GAvatar size="sm" name={m.name} src={m.avatarUrl} />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                                {m.name}
+                              </div>
+                              <div className="text-[10px] text-[var(--text-tertiary)] truncate">
+                                {m.email}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <GDatePicker
+                      label="Target Due Date *"
+                      value={dueDate}
+                      onChange={(val) => setDueDate(val)}
+                    />
+
+                    <GTimePicker
+                      label={
+                        priority === 'URGENT'
+                          ? 'Due Time * (Urgent Task)'
+                          : 'Due Time (Optional)'
+                      }
+                      value={dueTime}
+                      onChange={(val) => setDueTime(val)}
+                    />
+                  </div>
+                </motion.div>
+              )}
+
+              {step === 4 && (
+                <motion.div
+                  key="step4"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.25 }}
+                  className="flex flex-col gap-6"
+                >
+                  <div className="pb-3 border-b border-[var(--border-subtle)]">
+                    <h2 className="text-base font-bold text-[var(--text-primary)]">
+                      Step 4: Review & Final Confirmation
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Verify task details before officially assigning to team member
+                    </p>
+                  </div>
+
+                  <div className="p-5 rounded-2xl bg-[var(--bg-base)] border border-[var(--border)] shadow-[var(--shadow-sm)] flex flex-col gap-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold tracking-widest text-blue-500">
+                          Task Summary Preview
+                        </span>
+                        <h3 className="text-lg font-bold text-[var(--text-primary)] mt-1">
+                          {title}
+                        </h3>
+                      </div>
+
+                      <span
+                        className={`text-xs px-2.5 py-1 rounded-full font-bold uppercase border ${
+                          PRIORITY_OPTIONS.find((p) => p.value === priority)?.color
+                        }`}
+                      >
+                        {priority} Priority
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--border-subtle)] text-xs">
+                      <div className="flex items-center gap-2">
+                        <UserCheck size={14} className="text-emerald-500" />
+                        <div>
+                          <div className="text-[10px] text-[var(--text-tertiary)]">Assignee</div>
+                          <div className="font-semibold text-[var(--text-primary)]">
+                            {selectedAssignee ? selectedAssignee.name : 'Unassigned'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Calendar size={14} className="text-blue-500" />
+                        <div>
+                          <div className="text-[10px] text-[var(--text-tertiary)]">Target Deadline</div>
+                          <div className="font-semibold text-[var(--text-primary)]">
+                            {dueDate
+                              ? `${new Date(dueDate).toLocaleDateString(undefined, {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                })} ${dueTime ? `@ ${dueTime}` : ''}`
+                              : 'Not set'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {description && (
+                      <div className="pt-3 border-t border-[var(--border-subtle)]">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-tertiary)] mb-1">
+                          Instructions Preview
+                        </div>
+                        <div
+                          className="text-xs text-[var(--text-secondary)] leading-relaxed max-h-24 overflow-y-auto prose prose-sm dark:prose-invert"
+                          dangerouslySetInnerHTML={{ __html: description }}
+                        />
+                      </div>
+                    )}
+
+                    {pendingFiles.length > 0 && (
+                      <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                        <Paperclip size={13} className="text-blue-500" />
+                        <span>
+                          {pendingFiles.length} file{pendingFiles.length === 1 ? '' : 's'} attached
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {saveError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-medium flex items-center gap-2">
+                <AlertTriangle size={15} />
+                <span>{saveError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between pt-4 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
-                className="tasks-btn tasks-btn--ghost"
-                style={{ width: 'auto' }}
-                onClick={() => document.getElementById('create-task-file')?.click()}
+                onClick={goToPrevStep}
+                disabled={step === 1}
+                className="btn btn--ghost text-xs px-4 h-9 disabled:opacity-40"
               >
-                <Paperclip size={14} /> Add files
+                <ArrowLeft size={14} /> Back
               </button>
-              {pendingFiles.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
-                  {pendingFiles.map((f, i) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-secondary)', background: 'var(--bg-surface-2)', borderRadius: 'var(--radius-sm)', padding: '4px 8px' }}>
-                      <Paperclip size={12} />
-                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
-                      <button type="button" onClick={() => setPendingFiles((prev) => prev.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 0 }}>
-                        <X size={12} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+
+              {step < 4 ? (
+                <button
+                  type="button"
+                  onClick={goToNextStep}
+                  className="btn btn--primary text-xs px-5 h-9 font-semibold shadow-sm"
+                >
+                  Continue <ArrowRight size={14} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleFinalSubmit}
+                  disabled={createMutation.isPending || isUploading}
+                  className="btn btn--primary text-xs px-6 h-10 font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md flex items-center gap-2"
+                >
+                  {createMutation.isPending || isUploading ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" /> Assigning Task...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={15} /> Confirm & Assign Task
+                    </>
+                  )}
+                </button>
               )}
             </div>
-
-            {saveError && <p className="task-create-form__error">{saveError}</p>}
-
-            <div className="task-create-form__footer">
-              <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => navigate('/leader/tasks')}>Cancel</button>
-              <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={createMutation.isPending || isUploading}>
-                {isUploading ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : createMutation.isPending ? 'Creating…' : 'Create Task'}
-              </button>
-            </div>
           </div>
-        </form>
+        </div>
       </div>
     </PageShell>
   );
