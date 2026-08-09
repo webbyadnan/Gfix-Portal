@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -9,9 +9,7 @@ import {
   Loader2,
   CheckCircle2,
   Search,
-  Sparkles,
   Calendar,
-  Clock,
   UserCheck,
   Building2,
   AlertTriangle,
@@ -117,7 +115,6 @@ export default function CeoTaskCreate() {
     },
   });
 
-  // Step Validation & Progression
   const goToNextStep = () => {
     setSaveError('');
     if (step === 1) {
@@ -208,7 +205,6 @@ export default function CeoTaskCreate() {
   return (
     <PageShell title="Assign New Task">
       <div className="max-w-4xl mx-auto flex flex-col gap-6">
-        {/* Header Breadcrumb */}
         <div className="flex items-center justify-between">
           <button
             onClick={() => navigate('/ceo/tasks')}
@@ -221,7 +217,6 @@ export default function CeoTaskCreate() {
           </span>
         </div>
 
-        {/* Top Title Banner */}
         <div>
           <h1 className="page-title">Task Assignment Wizard</h1>
           <p className="page-subtitle">
@@ -229,18 +224,15 @@ export default function CeoTaskCreate() {
           </p>
         </div>
 
-        {/* Wizard Stepper Progress Bar */}
         <TaskWizardStepper
           currentStep={step}
           maxAccessibleStep={maxAccessibleStep}
           onStepClick={(s) => setStep(s)}
         />
 
-        {/* Wizard Form Container */}
         <div className="p-1 rounded-[22px] bg-gradient-to-b from-[var(--border-bright)]/40 to-[var(--border)]/20 dark:from-white/10 dark:to-white/5 border border-[var(--border-subtle)] shadow-[var(--shadow-md)] relative">
           <div className="p-6 rounded-[18px] bg-[var(--bg-surface)] flex flex-col gap-6 relative overflow-hidden">
             <AnimatePresence mode="wait">
-              {/* STEP 1: BASICS & SCOPE */}
               {step === 1 && (
                 <motion.div
                   key="step1"
@@ -261,13 +253,14 @@ export default function CeoTaskCreate() {
                     </div>
 
                     <AITaskGenerator
-                      onApply={handleAiApply}
-                      onClearManual={handleAiClear}
+                      current={{ title, description, priority, dueDate }}
+                      onApply={(fields) => handleAiApply(fields)}
+                      onClear={handleAiClear}
+                      onGeneratingChange={setGenerating}
                       disabled={generating}
                     />
                   </div>
 
-                  {/* Task Title */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Task Title <span className="text-red-400">*</span>
@@ -282,7 +275,6 @@ export default function CeoTaskCreate() {
                     />
                   </div>
 
-                  {/* Priority Selector Pills */}
                   <div className="flex flex-col gap-2">
                     <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Priority Level
@@ -305,7 +297,6 @@ export default function CeoTaskCreate() {
                     </div>
                   </div>
 
-                  {/* Department Scope Selector */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
                       <Building2 size={13} className="text-indigo-500" />
@@ -327,7 +318,6 @@ export default function CeoTaskCreate() {
                 </motion.div>
               )}
 
-              {/* STEP 2: INSTRUCTIONS & ATTACHMENTS */}
               {step === 2 && (
                 <motion.div
                   key="step2"
@@ -356,21 +346,19 @@ export default function CeoTaskCreate() {
                     </button>
                   </div>
 
-                  {/* Description Editor */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Task Description & Guidelines
                     </label>
                     <div className="min-h-[220px]">
                       <RichTextEditor
-                        value={description}
+                        content={description}
                         onChange={setDescription}
                         placeholder="Detail expected objectives, acceptance criteria, and notes..."
                       />
                     </div>
                   </div>
 
-                  {/* Attachments Dropzone */}
                   <div className="flex flex-col gap-2">
                     <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
                       <Paperclip size={13} className="text-blue-500" />
@@ -427,7 +415,6 @@ export default function CeoTaskCreate() {
                 </motion.div>
               )}
 
-              {/* STEP 3: ASSIGNEE & SCHEDULE */}
               {step === 3 && (
                 <motion.div
                   key="step3"
@@ -446,7 +433,6 @@ export default function CeoTaskCreate() {
                     </p>
                   </div>
 
-                  {/* Assignee Card Selector */}
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
@@ -472,9 +458,7 @@ export default function CeoTaskCreate() {
                       />
                     </div>
 
-                    {/* Member Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-56 overflow-y-auto p-1 pr-2 border border-[var(--border-subtle)] rounded-xl bg-[var(--bg-base)]">
-                      {/* Unassigned Card option */}
                       <div
                         onClick={() => setAssigneeId('')}
                         className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
@@ -523,7 +507,6 @@ export default function CeoTaskCreate() {
                     </div>
                   </div>
 
-                  {/* Target Due Date & Time */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                     <GDatePicker
                       label="Target Due Date *"
@@ -544,7 +527,6 @@ export default function CeoTaskCreate() {
                 </motion.div>
               )}
 
-              {/* STEP 4: REVIEW & CONFIRM */}
               {step === 4 && (
                 <motion.div
                   key="step4"
@@ -563,7 +545,6 @@ export default function CeoTaskCreate() {
                     </p>
                   </div>
 
-                  {/* Executive Task Summary Preview Card */}
                   <div className="p-5 rounded-2xl bg-[var(--bg-base)] border border-[var(--border)] shadow-[var(--shadow-sm)] flex flex-col gap-4">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -647,7 +628,6 @@ export default function CeoTaskCreate() {
               )}
             </AnimatePresence>
 
-            {/* Save Error Notice */}
             {saveError && (
               <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-medium flex items-center gap-2">
                 <AlertTriangle size={15} />
@@ -655,7 +635,6 @@ export default function CeoTaskCreate() {
               </div>
             )}
 
-            {/* Bottom Wizard Stepper Navigation Controls */}
             <div className="flex items-center justify-between pt-4 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
