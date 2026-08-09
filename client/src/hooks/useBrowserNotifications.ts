@@ -3,6 +3,7 @@ import { useAuth } from './useAuth';
 import { useToast } from '../components/ui/Toast';
 import type { AppNotification } from '../api/notifications';
 import { isPushSupported, subscribeToPush } from '../lib/push';
+import { isViewingTicket } from '../lib/supportViewing';
 
 export function useBrowserNotifications() {
   const { token, user } = useAuth();
@@ -34,7 +35,14 @@ export function useBrowserNotifications() {
         notification.type === 'CHAT_MESSAGE' || notification.type === 'CHAT_MENTION';
       const isOnChatPage = window.location.pathname.includes('/chat');
 
-      if (!document.hidden && !(isOnChatPage && isChatNotif)) {
+      // Same reasoning for support: if this tab has that exact ticket open,
+      // the message is already visible in the transcript. The server suppresses
+      // most of these via the viewing heartbeat; this catches the ones that
+      // were already in flight when the chat was opened.
+      const isWatchedSupportMsg =
+        notification.type === 'SUPPORT_MESSAGE' && isViewingTicket(notification.entityId);
+
+      if (!document.hidden && !(isOnChatPage && isChatNotif) && !isWatchedSupportMsg) {
         info(`${notification.title}: ${notification.body}`);
       }
 

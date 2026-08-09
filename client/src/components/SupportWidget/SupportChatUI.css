@@ -23,7 +23,22 @@
 }
 
 /* ── Message shell ─────────────────────────────────────── */
-.sw-msg { position: relative; display: flex; flex-direction: column; max-width: 82%; }
+/*
+ * `width: fit-content` is load-bearing, not cosmetic.
+ *
+ * As a bare flex item this column was free to shrink toward min-content, and
+ * the short meta line ("21:01") set the floor, squeezing the bubble above it
+ * and forcing short words to wrap. fit-content sizes the column to its widest
+ * child's max-content, still capped by max-width, so the bubble gets the room
+ * its text actually needs.
+ */
+.sw-msg {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: 82%;
+}
 .sw-bubble-row--mine .sw-msg { align-items: flex-end; }
 
 .sw-msg-actions {

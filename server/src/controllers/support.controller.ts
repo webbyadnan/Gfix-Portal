@@ -476,7 +476,18 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
   res.status(201).json(message);
 
   const recipientId = isOwner ? ticket.assignedToId : ticket.userId;
-  if (recipientId) {
+
+  // Skip the notification entirely when the recipient already has this chat
+  // open. They are watching the message land in real time, so a toast, a
+  // desktop popup and a push for the same message is pure noise. No
+  // notification row is written either — there is nothing for them to catch up
+  // on. `ticket` was read before the insert, so these timestamps are the
+  // recipient's state as of the moment the message was sent.
+  const recipientViewingAt = isOwner ? ticket.agentViewingAt : ticket.userViewingAt;
+  const recipientIsWatching =
+    !!recipientViewingAt && Date.now() - recipientViewingAt.getTime() < VIEWING_WINDOW_MS;
+
+  if (recipientId && !recipientIsWatching) {
     createNotification({
       userId: recipientId,
       type: 'SUPPORT_MESSAGE',
@@ -492,18 +503,34 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
 
 // ─── Read receipts + reactions ───────────────────────────────────────────────
 
-// POST /api/support/tickets/:id/read — mark the other party's messages seen
+/**
+ * How recent a viewing heartbeat has to be for us to treat someone as actively
+ * watching. The client pings every 20s, so 45 tolerates one missed beat
+ * without going stale enough to swallow a notification they needed.
+ */
+const VIEWING_WINDOW_MS = 45 * 1000;
+
+// POST /api/support/tickets/:id/read
+// Marks the other party's messages seen AND records that the caller is
+// currently looking at this chat. The client also calls it on a timer with no
+// unread messages, purely to keep the heartbeat alive.
 export async function markRead(req: AuthRequest, res: Response): Promise<void> {
   const ticket = await loadVisibleTicket(req, res);
   if (!ticket) return;
 
   const isOwner = ticket.userId === req.userId;
   // Only the two participants set read state. An observing agent opening the
-  // ticket must not tell the user their message was read.
+  // ticket must not tell the user their message was read, nor suppress the
+  // handling agent's notifications by appearing to be "viewing".
   if (!isOwner && ticket.assignedToId !== req.userId) {
     res.json({ ok: true, updated: 0 });
     return;
   }
+
+  await prisma.supportTicket.update({
+    where: { id: ticket.id },
+    data: isOwner ? { userViewingAt: new Date() } : { agentViewingAt: new Date() },
+  });
 
   const { count } = await prisma.supportMessage.updateMany({
     where: {
