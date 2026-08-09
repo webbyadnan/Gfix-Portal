@@ -12,6 +12,7 @@ import { LiveClock } from '../../components/shared/LiveClock';
 import PageShell from '../../components/layout/PageShell';
 import { useAuth } from '../../hooks/useAuth';
 import { getTimeOfDay } from '../../lib/greeting';
+import SupportLiveCard from '../support/SupportLiveCard';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -132,6 +133,11 @@ export default function OmDashboard() {
             </div>
           </div>
         </motion.div>
+
+        {/* Live support queue. Outside the `data &&` block on purpose — it has
+            its own realtime subscription, and the alert must still fire while
+            the rest of the dashboard is loading or has failed. */}
+        <SupportLiveCard />
 
         {/* Loading / Error */}
         {isLoading && (

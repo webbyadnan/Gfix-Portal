@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
+import { playSupportAlert } from '../lib/supportSound';
 import { supportApi, type SupportTicket, type SupportTicketDetail } from '../api/support';
 
 /**
@@ -134,7 +135,8 @@ export function useSendSupportMessage(ticketId: string | null | undefined) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (message: string) => supportApi.sendMessage(ticketId as string, message),
+    mutationFn: ({ message, replyToId }: { message: string; replyToId?: string }) =>
+      supportApi.sendMessage(ticketId as string, message, replyToId),
     onSuccess: (saved) => {
       if (!ticketId) return;
       queryClient.setQueryData<SupportTicketDetail>(supportKeys.ticket(ticketId), (old) => {
@@ -187,6 +189,76 @@ export function useSupportQueue(enabled: boolean) {
   return query;
 }
 
+/**
+ * Waiting-ticket count for ops, kept live app-wide.
+ *
+ * Separate from useSupportQueue so the dashboard card and sidebar badge can
+ * watch the queue without pulling the full ticket list on every page.
+ */
+export function useSupportWaitingCount(enabled: boolean) {
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
+    queryKey: supportKeys.queue,
+    queryFn: supportApi.getQueue,
+    enabled,
+    staleTime: 0,
+    select: (d) => d.waitingCount,
+  });
+
+  useEffect(() => {
+    if (!enabled) return;
+    const channel = supabase
+      .channel('support-queue-count')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, () =>
+        queryClient.invalidateQueries({ queryKey: supportKeys.queue }),
+      )
+      .subscribe();
+    return () => { channel.unsubscribe(); };
+  }, [enabled, queryClient]);
+
+  return query;
+}
+
+/**
+ * Beeps and raises a desktop/PWA notification when the queue grows.
+ *
+ * Fires on an *increase* only. Reacting to any change would also alert when a
+ * colleague accepts a ticket, which is the queue shrinking and the opposite of
+ * something needing attention.
+ */
+export function useSupportQueueAlerts(waitingCount: number | undefined, enabled: boolean) {
+  const previous = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!enabled || waitingCount == null) return;
+
+    const prev = previous.current;
+    previous.current = waitingCount;
+
+    // First reading establishes the baseline; alerting on it would fire on
+    // every page load whenever the queue happened to be non-empty.
+    if (prev === null || waitingCount <= prev) return;
+
+    playSupportAlert();
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+      const n = new Notification('New support request', {
+        body: `${waitingCount} ${waitingCount === 1 ? 'user is' : 'users are'} waiting in the support queue.`,
+        icon: '/favicon.ico',
+        // Stable tag so a burst of tickets collapses into one entry rather
+        // than stacking a notification per ticket.
+        tag: 'gfix-support-queue',
+      });
+      n.onclick = () => {
+        window.focus();
+        window.location.href = '/support-dashboard';
+        n.close();
+      };
+    }
+  }, [waitingCount, enabled]);
+}
+
 export function useSupportQueueHistory(enabled: boolean) {
   return useQuery<SupportTicket[]>({
     queryKey: supportKeys.history,
@@ -207,4 +279,83 @@ export function useMyAgentRatings(enabled: boolean) {
 export function useIsSupportAgent(): boolean {
   const { user } = useAuth();
   return !!(user?.isOM || user?.isSubOM);
+}
+
+// ─── Read receipts, reactions, canned replies ────────────────────────────────
+
+/**
+ * Marks the other party's messages read whenever new ones arrive and the tab
+ * is actually visible.
+ *
+ * The visibility check is the point: a background tab with the chat open is
+ * not someone reading, and showing a read tick for it would make the receipt
+ * a lie.
+ */
+export function useMarkSupportRead(
+  ticketId: string | null | undefined,
+  unreadFromOther: number,
+  enabled: boolean,
+) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!ticketId || !enabled || unreadFromOther === 0) return;
+    if (document.visibilityState !== 'visible') return;
+
+    let cancelled = false;
+    supportApi
+      .markRead(ticketId)
+      .then(() => {
+        if (!cancelled) queryClient.invalidateQueries({ queryKey: supportKeys.ticket(ticketId) });
+      })
+      .catch(() => {
+        /* A failed receipt is cosmetic; the next message retries it. */
+      });
+
+    return () => { cancelled = true; };
+  }, [ticketId, unreadFromOther, enabled, queryClient]);
+}
+
+export function useReactToSupportMessage(ticketId: string | null | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ messageId, emoji }: { messageId: string; emoji: string }) =>
+      supportApi.react(messageId, emoji),
+    onSuccess: (updated) => {
+      if (!ticketId) return;
+      // Patch just the one message rather than refetching the transcript — a
+      // reaction must not make the whole thread flicker.
+      queryClient.setQueryData<SupportTicketDetail>(supportKeys.ticket(ticketId), (old) =>
+        old
+          ? { ...old, messages: old.messages.map((m) => (m.id === updated.id ? updated : m)) }
+          : old,
+      );
+    },
+  });
+}
+
+export function useCannedReplies(enabled: boolean) {
+  return useQuery({
+    queryKey: ['support', 'canned-replies'],
+    queryFn: supportApi.cannedReplies,
+    enabled,
+    // Static server-side copy; no reason to refetch during a session.
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * Re-renders on an interval so relative timestamps advance on their own.
+ *
+ * Without this a card rendered once reads "just now" until something unrelated
+ * happens to re-render it, which is exactly what made queue entries look stuck.
+ */
+export function useTicker(intervalMs = 30_000): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return tick;
 }

@@ -31,6 +31,25 @@ export interface SupportUser {
   role: string;
   isOM: boolean;
   isSubOM: boolean;
+  /** Heartbeat timestamp; `isOnline` below turns it into a dot. */
+  lastSeenAt: string | null;
+}
+
+/** The heartbeat runs every ~60s, so a 2-minute window tolerates one miss. */
+const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+
+export function isOnline(user?: { lastSeenAt?: string | null } | null): boolean {
+  if (!user?.lastSeenAt) return false;
+  return Date.now() - new Date(user.lastSeenAt).getTime() < ONLINE_WINDOW_MS;
+}
+
+export const SUPPORT_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '🙏'] as const;
+export type SupportReaction = (typeof SUPPORT_REACTIONS)[number];
+
+export interface CannedReply {
+  id: string;
+  label: string;
+  text: string;
 }
 
 export interface SupportAgent extends SupportUser {
@@ -63,7 +82,17 @@ export interface SupportMessage {
   senderRole: 'user' | 'support';
   message: string;
   createdAt: string;
+  /** Null means delivered but unread — the single vs double tick. */
+  readAt: string | null;
+  replyToId: string | null;
+  reactions: Record<string, string[]> | null;
   sender?: SupportUser;
+  replyTo?: {
+    id: string;
+    message: string;
+    senderId: string;
+    sender: { id: string; name: string };
+  } | null;
 }
 
 export interface SupportTicketDetail extends SupportTicket {
@@ -129,8 +158,28 @@ export const supportApi = {
   },
 
   // ── Shared ──────────────────────────────────────────────
-  sendMessage: async (id: string, message: string): Promise<SupportMessage> => {
-    const { data } = await apiClient.post<SupportMessage>(`/api/support/tickets/${id}/messages`, { message });
+  sendMessage: async (id: string, message: string, replyToId?: string): Promise<SupportMessage> => {
+    const { data } = await apiClient.post<SupportMessage>(
+      `/api/support/tickets/${id}/messages`,
+      { message, replyToId },
+    );
+    return data;
+  },
+
+  markRead: async (id: string): Promise<void> => {
+    await apiClient.post(`/api/support/tickets/${id}/read`);
+  },
+
+  react: async (messageId: string, emoji: string): Promise<SupportMessage> => {
+    const { data } = await apiClient.post<SupportMessage>(
+      `/api/support/messages/${messageId}/react`,
+      { emoji },
+    );
+    return data;
+  },
+
+  cannedReplies: async (): Promise<CannedReply[]> => {
+    const { data } = await apiClient.get<CannedReply[]>('/api/support/canned-replies');
     return data;
   },
 

@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { callGroq } from '../lib/groq';
+import { createNotification } from '../lib/notifications';
 import type { AuthRequest } from '../middleware/auth';
 import type { Prisma, SupportCategory, SupportTicketStatus } from '@prisma/client';
 
@@ -14,6 +15,9 @@ const USER_FIELDS = {
   role: true,
   isOM: true,
   isSubOM: true,
+  // Powers the online/offline dot without a second presence round trip. The
+  // heartbeat that maintains it already runs for every signed-in user.
+  lastSeenAt: true,
 } satisfies Prisma.UserSelect;
 
 const TICKET_INCLUDE = {
@@ -90,7 +94,34 @@ async function queuePosition(ticket: { id: string; createdAt: Date; status: Supp
 const SUPPORT_SYSTEM_PROMPT = `You are the AI assistant for GFix Digital's internal portal (portal.gfixdigital.com).
 You help team members understand portal features, their tasks, attendance, performance reviews,
 announcements, projects, the leaderboard, and general team operations.
-Answer clearly and concisely. If you cannot help, suggest the user switches to Live Support.`;
+Answer clearly and concisely. If you cannot help, suggest the user switches to Live Support.
+
+Formatting rules, follow them exactly:
+- Never use dashes as punctuation. No em dash, no en dash, no double hyphen.
+  Use a comma, a full stop, or split the sentence in two instead.
+- Never use a hyphen to join words unless it is part of a real name, such as Sub-OM.
+- Write plain sentences. Do not use markdown bullets or headings.`;
+
+/**
+ * Strips dash punctuation from model output.
+ *
+ * The prompt asks for this, but instructions alone are not reliable — models
+ * reach for em dashes constantly. This is the guarantee. Hyphens *inside* a
+ * word (Sub-OM, e-mail) are deliberately preserved: only dashes acting as
+ * punctuation, which are surrounded by whitespace or doubled, are rewritten.
+ */
+export function stripDashes(text: string): string {
+  return text
+    // " — " / " -- " / " - " used as a break in a sentence becomes a comma.
+    .replace(/\s+[—–]+\s+/g, ', ')
+    .replace(/\s+-{1,2}\s+/g, ', ')
+    // A leading dash on a line is a bullet the prompt asked it not to write.
+    .replace(/^\s*[-—–]\s+/gm, '')
+    // Anything left touching a word ("word—word") becomes a plain space.
+    .replace(/[—–]/g, ' ')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+}
 
 const askSchema = z.object({
   messages: z
@@ -119,7 +150,7 @@ export async function askAi(req: AuthRequest, res: Response): Promise<void> {
       [{ role: 'system', content: SUPPORT_SYSTEM_PROMPT }, ...parsed.data.messages],
       { temperature: 0.4, maxTokens: 600 },
     );
-    res.json({ answer: answer.trim() });
+    res.json({ answer: stripDashes(answer) });
   } catch (err) {
     console.error('[support] Groq call failed:', err);
     // Soft-fail: the widget shows this as an assistant message pointing at
@@ -173,6 +204,39 @@ export async function createTicket(req: AuthRequest, res: Response): Promise<voi
   });
 
   res.status(201).json({ ...serializeTicket(ticket), queuePosition: await queuePosition(ticket) });
+
+  // Alert the whole ops bench after responding — the user should not wait on
+  // a fan-out of push sends to see their queue position.
+  notifyOpsOfNewTicket(ticket).catch((err) =>
+    console.error('[support] failed to notify ops of new ticket:', err),
+  );
+}
+
+/** Pings every OM and Sub-OM that a ticket has entered the shared queue. */
+async function notifyOpsOfNewTicket(ticket: TicketWithRelations): Promise<void> {
+  const agents = await prisma.user.findMany({
+    where: {
+      isActive: true,
+      deletedAt: null,
+      OR: [{ isOM: true }, { isSubOM: true }],
+      // Don't notify the raiser about their own ticket if they are also ops.
+      NOT: { id: ticket.userId },
+    },
+    select: { id: true },
+  });
+
+  await Promise.allSettled(
+    agents.map((a) =>
+      createNotification({
+        userId: a.id,
+        type: 'SUPPORT_TICKET',
+        title: 'New support request',
+        body: `${ticketNumber(ticket.number)} from ${ticket.user.name}: ${ticket.subject}`,
+        linkPath: '/support-dashboard',
+        entityId: ticket.id,
+      }),
+    ),
+  );
 }
 
 // GET /api/support/tickets/mine
@@ -227,7 +291,7 @@ export async function getTicket(req: AuthRequest, res: Response): Promise<void> 
 
   const messages = await prisma.supportMessage.findMany({
     where: { ticketId: ticket.id },
-    include: { sender: { select: USER_FIELDS } },
+    include: MESSAGE_INCLUDE,
     orderBy: { createdAt: 'asc' },
   });
 
@@ -312,11 +376,34 @@ export async function acceptTicket(req: AuthRequest, res: Response): Promise<voi
   }
 
   res.json(serializeTicket(ticket));
+
+  createNotification({
+    userId: ticket.userId,
+    type: 'SUPPORT_TICKET',
+    title: 'An agent joined your chat',
+    body: `${ticket.assignedTo?.name ?? 'Support'} picked up ${ticketNumber(ticket.number)}.`,
+    entityId: ticket.id,
+  }).catch((err) => console.error('[support] accept notification failed:', err));
 }
 
 // ─── Messaging ───────────────────────────────────────────────────────────────
 
-const messageSchema = z.object({ message: z.string().trim().min(1).max(4000) });
+const messageSchema = z.object({
+  message: z.string().trim().min(1).max(4000),
+  replyToId: z.string().optional(),
+});
+
+const MESSAGE_INCLUDE = {
+  sender: { select: USER_FIELDS },
+  replyTo: {
+    select: {
+      id: true,
+      message: true,
+      senderId: true,
+      sender: { select: { id: true, name: true } },
+    },
+  },
+} satisfies Prisma.SupportMessageInclude;
 
 // POST /api/support/tickets/:id/messages
 export async function sendMessage(req: AuthRequest, res: Response): Promise<void> {
@@ -352,17 +439,135 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
     return;
   }
 
-  const message = await prisma.supportMessage.create({
-    data: {
-      ticketId: ticket.id,
-      senderId: req.userId!,
-      senderRole: isOwner ? 'user' : 'support',
-      message: parsed.data.message,
-    },
-    include: { sender: { select: USER_FIELDS } },
-  });
+  // A replyTo from another ticket would leak that ticket's text into this
+  // transcript, so the quoted message must belong to this ticket.
+  let replyToId: string | null = null;
+  if (parsed.data.replyToId) {
+    const quoted = await prisma.supportMessage.findFirst({
+      where: { id: parsed.data.replyToId, ticketId: ticket.id },
+      select: { id: true },
+    });
+    if (!quoted) {
+      res.status(400).json({ message: 'The message you replied to is no longer available.' });
+      return;
+    }
+    replyToId = quoted.id;
+  }
+
+  const [message] = await prisma.$transaction([
+    prisma.supportMessage.create({
+      data: {
+        ticketId: ticket.id,
+        senderId: req.userId!,
+        senderRole: isOwner ? 'user' : 'support',
+        message: isOwner ? parsed.data.message : stripDashes(parsed.data.message),
+        replyToId,
+      },
+      include: MESSAGE_INCLUDE,
+    }),
+    // Same transaction as the insert: if the timestamp lagged, the inactivity
+    // sweep could close a chat that was in fact still being typed in.
+    prisma.supportTicket.update({
+      where: { id: ticket.id },
+      data: { lastActivityAt: new Date() },
+    }),
+  ]);
 
   res.status(201).json(message);
+
+  const recipientId = isOwner ? ticket.assignedToId : ticket.userId;
+  if (recipientId) {
+    createNotification({
+      userId: recipientId,
+      type: 'SUPPORT_MESSAGE',
+      title: `New support message on ${ticketNumber(ticket.number)}`,
+      // The stored text, not the raw input — otherwise the push preview keeps
+      // the dashes that were stripped from the message itself.
+      body: message.message.slice(0, 140),
+      linkPath: isOwner ? '/support-dashboard' : undefined,
+      entityId: ticket.id,
+    }).catch((err) => console.error('[support] message notification failed:', err));
+  }
+}
+
+// ─── Read receipts + reactions ───────────────────────────────────────────────
+
+// POST /api/support/tickets/:id/read — mark the other party's messages seen
+export async function markRead(req: AuthRequest, res: Response): Promise<void> {
+  const ticket = await loadVisibleTicket(req, res);
+  if (!ticket) return;
+
+  const isOwner = ticket.userId === req.userId;
+  // Only the two participants set read state. An observing agent opening the
+  // ticket must not tell the user their message was read.
+  if (!isOwner && ticket.assignedToId !== req.userId) {
+    res.json({ ok: true, updated: 0 });
+    return;
+  }
+
+  const { count } = await prisma.supportMessage.updateMany({
+    where: {
+      ticketId: ticket.id,
+      readAt: null,
+      // Everything from the *other* side. Never your own messages.
+      senderRole: isOwner ? 'support' : 'user',
+    },
+    data: { readAt: new Date() },
+  });
+
+  res.json({ ok: true, updated: count });
+}
+
+const reactionSchema = z.object({
+  // A short allow-list keeps this from becoming a place to store arbitrary text.
+  emoji: z.enum(['👍', '❤️', '😂', '🎉', '😮', '🙏']),
+});
+
+// POST /api/support/messages/:id/react — toggles the caller's reaction
+export async function reactToMessage(req: AuthRequest, res: Response): Promise<void> {
+  const parsed = reactionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: 'Unsupported reaction.' });
+    return;
+  }
+
+  const message = await prisma.supportMessage.findUnique({
+    where: { id: String(req.params.id) },
+    include: { ticket: { select: { userId: true, assignedToId: true } } },
+  });
+  if (!message) {
+    res.status(404).json({ message: 'Message not found' });
+    return;
+  }
+
+  const isParticipant =
+    message.ticket.userId === req.userId || message.ticket.assignedToId === req.userId;
+  if (!isParticipant) {
+    res.status(403).json({ message: 'Not allowed to react in this ticket.' });
+    return;
+  }
+
+  const reactions = (message.reactions as Record<string, string[]> | null) ?? {};
+  const current = reactions[parsed.data.emoji] ?? [];
+  const has = current.includes(req.userId!);
+
+  const nextUsers = has
+    ? current.filter((id) => id !== req.userId)
+    : [...current, req.userId!];
+
+  const next = { ...reactions };
+  // Drop the key entirely when the last person un-reacts, so the payload does
+  // not accumulate empty arrays forever.
+  if (nextUsers.length === 0) delete next[parsed.data.emoji];
+  else next[parsed.data.emoji] = nextUsers;
+
+  const updated = await prisma.supportMessage.update({
+    where: { id: message.id },
+    data: { reactions: next },
+    include: MESSAGE_INCLUDE,
+  });
+
+  res.json(updated);
 }
 
 // ─── Closing + rating ────────────────────────────────────────────────────────
@@ -388,7 +593,12 @@ export async function closeTicket(req: AuthRequest, res: Response): Promise<void
 
   const updated = await prisma.supportTicket.update({
     where: { id: ticket.id },
-    data: { status: 'CLOSED', closedAt: new Date(), closedById: req.userId! },
+    data: {
+      status: 'CLOSED',
+      closedAt: new Date(),
+      closedById: req.userId!,
+      closeReason: isOwner ? 'user' : 'agent',
+    },
     include: TICKET_INCLUDE,
   });
 
@@ -447,6 +657,30 @@ export async function rateTicket(req: AuthRequest, res: Response): Promise<void>
     }
     throw err;
   }
+}
+
+// ─── Canned replies ──────────────────────────────────────────────────────────
+
+/**
+ * Quick replies for agents. Static rather than a table: these are wording
+ * conventions, not data, and shipping them in code means they are reviewed
+ * like any other copy. Deliberately free of dash punctuation to match the
+ * house style enforced on AI output.
+ */
+const CANNED_REPLIES = [
+  { id: 'greet',    label: 'Greeting',      text: "Hi, thanks for reaching out. I'm looking at your request now." },
+  { id: 'looking',  label: 'Investigating', text: "I'm checking this with the team. Give me a couple of minutes." },
+  { id: 'needinfo', label: 'Need info',     text: 'Could you share a screenshot or the exact steps you took? That will help me pin it down.' },
+  { id: 'fixed',    label: 'Resolved',      text: 'This should be sorted now. Could you refresh the page and confirm it looks right on your side?' },
+  { id: 'known',    label: 'Known issue',   text: 'Thanks for flagging. This is a known issue and the team is already working on a fix.' },
+  { id: 'escalate', label: 'Escalating',    text: "I'm passing this to the wider team. You'll get an update in the portal once it moves." },
+  { id: 'anything', label: 'Anything else', text: 'Is there anything else I can help you with before I close this chat?' },
+  { id: 'closing',  label: 'Closing',       text: "Glad that helped. I'll close this chat now, and you can raise a new request any time." },
+] as const;
+
+// GET /api/support/canned-replies
+export async function getCannedReplies(_req: AuthRequest, res: Response): Promise<void> {
+  res.json(CANNED_REPLIES);
 }
 
 // ─── Agent rating history ────────────────────────────────────────────────────

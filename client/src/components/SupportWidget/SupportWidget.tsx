@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion as m, useDragControls } from 'framer-motion';
 import { ChevronLeft, Headset, X } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useMyActiveTicket } from '../../hooks/useSupport';
+import { DUR, EASE_OUT } from '../../lib/motion';
 import type { SupportTicket } from '../../api/support';
 import WelcomeScreen from './WelcomeScreen';
 import AIChat from './AIChat';
@@ -16,6 +19,22 @@ type Tab = 'help' | 'tickets';
 /** Only the screens the user navigates to directly — the rest follow the ticket. */
 type View = 'welcome' | 'ai' | 'form';
 
+/** Where the launcher rests, relative to its bottom-right anchor. */
+const LAUNCHER_POS_KEY = 'gfix-support-launcher-pos';
+
+function loadLauncherPos(): { x: number; y: number } {
+  try {
+    const raw = localStorage.getItem(LAUNCHER_POS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (typeof p?.x === 'number' && typeof p?.y === 'number') return p;
+    }
+  } catch {
+    /* Corrupt value — fall back to the default corner. */
+  }
+  return { x: 0, y: 0 };
+}
+
 /**
  * Floating Support & Help widget, mounted once by AppLayout so it survives
  * navigation.
@@ -26,10 +45,19 @@ type View = 'welcome' | 'ai' | 'form';
  */
 export default function SupportWidget() {
   const { user } = useAuth();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('help');
   const [view, setView] = useState<View>('welcome');
   const [aiContext, setAiContext] = useState<string | undefined>();
+  const [dragging, setDragging] = useState(false);
+
+  // Persisted so the launcher stays where the user parked it. The whole point
+  // of dragging is getting it off something it was covering, and that would be
+  // undone by every reload otherwise.
+  const [pos, setPos] = useState(loadLauncherPos);
+  const dragControls = useDragControls();
+  const constraintsRef = useRef<HTMLDivElement>(null);
 
   // The just-closed ticket awaiting a rating. Held here because the server's
   // "active ticket" endpoint stops returning a ticket the moment it closes.
@@ -46,11 +74,15 @@ export default function SupportWidget() {
     // tickets never had an agent, so there is nothing to rate.
     if (prev && !activeTicket && prev.status === 'IN_PROGRESS' && prev.assignedTo) {
       setPendingRating(prev);
+      setOpen(true); // Surface the rating even if they had closed the panel.
     }
     prevTicket.current = activeTicket ?? null;
   }, [activeTicket]);
 
-  if (!user) return null;
+  // Hidden on the Support Dashboard itself. The floating button sat directly
+  // over the agent's reply box there, and an agent working the queue has no
+  // use for a button that raises a support ticket.
+  if (!user || location.pathname.startsWith('/support-dashboard')) return null;
 
   const showBack = tab === 'help' && (view === 'ai' || view === 'form') && !activeTicket && !pendingRating;
 
@@ -109,50 +141,161 @@ export default function SupportWidget() {
 
   return (
     <>
-      <button
+      {/* Drag bounds. Fixed and non-interactive so it never intercepts clicks;
+          it exists only to stop the launcher being thrown off-screen. */}
+      <div
+        ref={constraintsRef}
+        style={{ position: 'fixed', inset: 12, pointerEvents: 'none', zIndex: 0 }}
+        aria-hidden
+      />
+
+      <m.button
         className="sw-launcher"
-        onClick={() => setOpen((o) => !o)}
+        style={{ right: 24, bottom: 24 }}
+        drag
+        dragControls={dragControls}
+        dragConstraints={constraintsRef}
+        dragMomentum={false}
+        dragElastic={0.08}
+        animate={{ x: pos.x, y: pos.y }}
+        onDragStart={() => setDragging(true)}
+        onDragEnd={(_e, info) => {
+          const next = { x: pos.x + info.offset.x, y: pos.y + info.offset.y };
+          setPos(next);
+          try {
+            localStorage.setItem(LAUNCHER_POS_KEY, JSON.stringify(next));
+          } catch {
+            /* Private mode — position simply won't persist. */
+          }
+          // Cleared on the next tick so the click that ends a drag doesn't also
+          // toggle the panel.
+          setTimeout(() => setDragging(false), 0);
+        }}
+        onClick={() => {
+          if (dragging) return;
+          setOpen((o) => !o);
+        }}
+        whileTap={{ scale: 0.92 }}
+        whileHover={{ scale: 1.06 }}
+        transition={{ duration: DUR.fast, ease: EASE_OUT }}
         aria-label="Support & Help"
-        title="Support & Help"
+        title="Support & Help — drag to move"
         type="button"
       >
-        {open ? <X size={20} /> : <Headset size={20} />}
-        {!open && activeTicket && <span className="sw-launcher-dot" />}
-      </button>
+        {/* Radar sweep: a slow pulse that reads as "listening" without the
+            attention cost of a spinner. */}
+        {!open && (
+          <m.span
+            className="sw-launcher-ring"
+            animate={{ scale: [1, 1.45], opacity: [0.5, 0] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeOut' }}
+          />
+        )}
+        <m.span
+          animate={{ rotate: open ? 90 : 0 }}
+          transition={{ duration: DUR.med, ease: EASE_OUT }}
+          style={{ display: 'inline-flex' }}
+        >
+          {open ? <X size={20} /> : <Headset size={20} />}
+        </m.span>
+        {!open && activeTicket && (
+          <m.span
+            className="sw-launcher-dot"
+            animate={{ scale: [1, 1.2, 1] }}
+            transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        )}
+      </m.button>
 
-      {open && (
-        <div className="sw-panel" role="dialog" aria-label="Support and Help">
-          <div className="sw-header">
-            {showBack && (
-              <button className="sw-iconbtn" onClick={reset} aria-label="Back" type="button">
-                <ChevronLeft size={18} />
-              </button>
-            )}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p className="sw-header-title">{headerTitle()}</p>
-              {activeTicket && tab === 'help' && !pendingRating && (
-                <p className="sw-header-sub">{activeTicket.ticketNumber}</p>
-              )}
-            </div>
-            <button className="sw-iconbtn" onClick={() => setOpen(false)} aria-label="Close" type="button">
-              <X size={18} />
-            </button>
-          </div>
+      <AnimatePresence>
+        {open && (
+          <>
+            {/* Phone-only scrim (CSS-gated). A second way to dismiss, which
+                matters because the panel no longer fills the screen. */}
+            <m.div
+              className="sw-scrim"
+              onClick={() => setOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: DUR.fast }}
+            />
 
-          <div className="sw-tabs">
-            <button className="sw-tab" data-active={tab === 'help'} onClick={() => setTab('help')} type="button">
-              Ask Help
-            </button>
-            <button className="sw-tab" data-active={tab === 'tickets'} onClick={() => setTab('tickets')} type="button">
-              My Tickets
-            </button>
-          </div>
+            <m.div
+              className="sw-panel"
+              role="dialog"
+              aria-label="Support and Help"
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.97 }}
+              transition={{ duration: DUR.slow, ease: EASE_OUT }}
+            >
+              <div className="sw-header">
+                {showBack && (
+                  <button className="sw-iconbtn" onClick={reset} aria-label="Back" type="button">
+                    <ChevronLeft size={18} />
+                  </button>
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p className="sw-header-title">{headerTitle()}</p>
+                  {activeTicket && tab === 'help' && !pendingRating && (
+                    <p className="sw-header-sub sw-mono">{activeTicket.ticketNumber}</p>
+                  )}
+                </div>
+                <button className="sw-iconbtn" onClick={() => setOpen(false)} aria-label="Close" type="button">
+                  <X size={18} />
+                </button>
+              </div>
 
-          <div className={`sw-body${flush ? ' sw-body--flush' : ''}`}>
-            {tab === 'help' ? renderHelp() : <TicketHistory />}
-          </div>
-        </div>
-      )}
+              <div className="sw-tabs">
+                {(['help', 'tickets'] as Tab[]).map((t) => (
+                  <button
+                    key={t}
+                    className="sw-tab"
+                    data-active={tab === t}
+                    onClick={() => setTab(t)}
+                    type="button"
+                    style={{ position: 'relative' }}
+                  >
+                    {t === 'help' ? 'Ask Help' : 'My Tickets'}
+                    {tab === t && (
+                      // Shared layoutId slides the underline between tabs
+                      // instead of it blinking out and back in.
+                      <m.span
+                        layoutId="sw-tab-underline"
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          bottom: -1,
+                          height: 2,
+                          background: 'var(--accent)',
+                        }}
+                        transition={{ duration: DUR.med, ease: EASE_OUT }}
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <div className={`sw-body${flush ? ' sw-body--flush' : ''}`}>
+                <AnimatePresence mode="wait">
+                  <m.div
+                    key={`${tab}-${view}-${activeTicket?.status ?? 'none'}-${pendingRating ? 'rate' : ''}`}
+                    initial={{ opacity: 0, x: 12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -12 }}
+                    transition={{ duration: DUR.med, ease: EASE_OUT }}
+                    style={{ height: '100%' }}
+                  >
+                    {tab === 'help' ? renderHelp() : <TicketHistory />}
+                  </m.div>
+                </AnimatePresence>
+              </div>
+            </m.div>
+          </>
+        )}
+      </AnimatePresence>
     </>
   );
 }

@@ -1,12 +1,33 @@
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence } from 'framer-motion';
 import { Bot, Eye, Headset } from 'lucide-react';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { Button } from '../../components/ui/GButton';
 import { useToast } from '../../components/ui/Toast';
-import { ChatBubble, Composer, StatusBadge } from '../../components/SupportWidget/shared';
+import {
+  Composer,
+  MessageBubble,
+  PresenceBadge,
+  StatusBadge,
+  UnreadDivider,
+} from '../../components/SupportWidget/shared';
 import { clockTime, timeAgo, useScrollToBottom } from '../../components/SupportWidget/supportFormat';
-import { categoryLabel, supportApi, type SupportTicket } from '../../api/support';
-import { supportKeys, useSupportTicket, useSendSupportMessage } from '../../hooks/useSupport';
+import {
+  categoryLabel,
+  isOnline,
+  supportApi,
+  type SupportMessage,
+  type SupportTicket,
+} from '../../api/support';
+import {
+  supportKeys,
+  useSupportTicket,
+  useSendSupportMessage,
+  useReactToSupportMessage,
+  useMarkSupportRead,
+  useCannedReplies,
+} from '../../hooks/useSupport';
 
 /**
  * Right panel — the agent's half of the conversation.
@@ -26,6 +47,8 @@ export default function SupportChat({
   const toast = useToast();
   const { data: detail, isLoading } = useSupportTicket(ticket?.id, !!ticket);
   const send = useSendSupportMessage(ticket?.id);
+  const react = useReactToSupportMessage(ticket?.id);
+  const [replyingTo, setReplyingTo] = useState<SupportMessage | null>(null);
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: supportKeys.queue });
@@ -50,8 +73,20 @@ export default function SupportChat({
     onSettled: invalidateAll,
   });
 
-  const messages = detail?.messages ?? [];
+  const messages = useMemo(() => detail?.messages ?? [], [detail]);
   const scrollRef = useScrollToBottom(messages.length);
+
+  // Only the handling agent has unread state; an observer reading along must
+  // not clear the user's receipts.
+  const isHandling = !!ticket && ticket.assignedTo?.id === currentUserId;
+  const unread = useMemo(
+    () => messages.filter((msg) => msg.senderRole === 'user' && !msg.readAt),
+    [messages],
+  );
+  const firstUnreadId = unread[0]?.id ?? null;
+
+  useMarkSupportRead(ticket?.id, unread.length, isHandling);
+  const { data: canned = [] } = useCannedReplies(isHandling);
 
   if (!ticket) {
     return (
@@ -72,12 +107,17 @@ export default function SupportChat({
   return (
     <section className="sd-panel">
       <div className="sd-panel-head">
-        <GAvatar size="md" name={ticket.user.name} src={ticket.user.avatarUrl} />
+        <GAvatar
+          size="md"
+          name={ticket.user.name}
+          src={ticket.user.avatarUrl}
+          onlineIndicator={isOnline(ticket.user)}
+        />
         <div style={{ flex: 1, minWidth: 0 }}>
           <p className="sd-panel-title">{ticket.subject}</p>
           <p className="sd-panel-sub">
             {ticket.user.name} · {ticket.user.role} · {categoryLabel(ticket.category)} ·{' '}
-            opened {timeAgo(ticket.createdAt)}
+            opened {timeAgo(ticket.createdAt)} · <PresenceBadge user={ticket.user} />
           </p>
         </div>
         <StatusBadge status={ticket.status} />
@@ -122,19 +162,37 @@ export default function SupportChat({
             {isWaiting ? 'Accept this ticket to start the conversation.' : 'No messages yet.'}
           </div>
         )}
-        {messages.map((m) => (
-          <ChatBubble
-            key={m.id}
-            // "Mine" is the agent's own side of the thread, so it sits right.
-            mine={m.senderId === currentUserId}
-            text={m.message}
-            meta={`${m.sender?.name ?? ''} · ${clockTime(m.createdAt)}`}
-          />
-        ))}
+        <AnimatePresence initial={false}>
+          {messages.map((msg) => (
+            <div key={msg.id}>
+              {msg.id === firstUnreadId && isHandling && <UnreadDivider count={unread.length} />}
+              <MessageBubble
+                message={msg}
+                // "Mine" is the agent's own side of the thread, so it sits right.
+                mine={msg.senderId === currentUserId}
+                meta={`${msg.sender?.name ?? ''} · ${clockTime(msg.createdAt)}`}
+                canInteract={isMine && isActive}
+                currentUserId={currentUserId}
+                onReply={setReplyingTo}
+                onReact={(messageId, emoji) => react.mutate({ messageId, emoji })}
+              />
+            </div>
+          ))}
+        </AnimatePresence>
       </div>
 
       {isActive && isMine && (
-        <Composer onSend={(text) => send.mutate(text)} disabled={send.isPending} placeholder="Reply to the user…" />
+        <Composer
+          onSend={(text) => {
+            send.mutate({ message: text, replyToId: replyingTo?.id });
+            setReplyingTo(null);
+          }}
+          disabled={send.isPending}
+          placeholder="Reply to the user…"
+          replyingTo={replyingTo}
+          onCancelReply={() => setReplyingTo(null)}
+          cannedReplies={canned}
+        />
       )}
 
       {observing && (

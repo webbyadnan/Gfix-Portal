@@ -15,6 +15,9 @@ import {
   closeTicket,
   rateTicket,
   myAgentRatings,
+  markRead,
+  reactToMessage,
+  getCannedReplies,
 } from '../controllers/support.controller';
 
 const router = Router();
@@ -40,6 +43,9 @@ router.use(verifyToken);
 // ── AI assistant ────────────────────────────────────────────
 router.post('/ai/ask', wrap(askAi));
 
+// Wording templates, not data — safe for any signed-in user to read.
+router.get('/canned-replies', wrap(getCannedReplies));
+
 // ── User side ───────────────────────────────────────────────
 router.post('/tickets', wrap(createTicket));
 // Static segments before '/tickets/:id' — otherwise "mine" and "active" would
@@ -52,6 +58,8 @@ router.post('/tickets/:id/cancel', wrap(cancelTicket));
 // ── Shared by both sides (the controller checks owner vs assigned agent) ──
 router.post('/tickets/:id/messages', wrap(sendMessage));
 router.post('/tickets/:id/close', wrap(closeTicket));
+router.post('/tickets/:id/read', wrap(markRead));
+router.post('/messages/:id/react', wrap(reactToMessage));
 
 // ── Rating: owner only, enforced in the controller ──────────
 router.post('/tickets/:id/rating', wrap(rateTicket));
