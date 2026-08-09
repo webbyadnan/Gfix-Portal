@@ -31,7 +31,7 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
     // TODO: include isOM in the JWT payload at login/invite to eliminate this call.
     const dbUser = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: { isOM: true, isSubOM: true, isActive: true },
+      select: { isOM: true, isSubOM: true, isActive: true } as any,
     });
 
     // Suspension has to bite immediately. JWTs are stateless, so a suspended
@@ -48,8 +48,9 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
       return;
     }
 
-    req.isOM = dbUser?.isOM ?? false;
-    req.isSubOM = dbUser?.isSubOM ?? false;
+    req.isOM = !!(dbUser?.isOM);
+    req.isSubOM = !!((dbUser as any)?.isSubOM);
+
 
     next();
   } catch (err) {

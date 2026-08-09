@@ -1,6 +1,7 @@
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Megaphone, Pin, PinOff, Plus, CheckCheck, Trash2 } from 'lucide-react';
+import { Megaphone, Pin, PinOff, Plus, CheckCheck, Trash2, Search, X, Bell, Globe, Building2, Sparkles, ArrowRight } from 'lucide-react';
 import { announcementsApi, type Announcement } from '../../api/announcements';
 import { useAuth } from '../../hooks/useAuth';
 import { AnnouncementCardSkeleton } from '../../components/ui/Skeleton';
@@ -30,12 +31,17 @@ function stripHtml(html: string): string {
     .replace(/&#39;/g, "'");
 }
 
+type FilterTab = 'ALL' | 'UNREAD' | 'PINNED' | 'ORG';
+
 export default function AnnouncementsList() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { user } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['announcements', 'list', 1],
@@ -72,122 +78,356 @@ export default function AnnouncementsList() {
   const createPath = (user?.role === 'CEO' || user?.role === 'MD' || user?.isOM) ? '/ceo/announcements/new' : '/leader/announcements/new';
 
   const allAnns = data?.data ?? [];
-  const pinned  = allAnns.filter(a => a.isPinned);
-  const regular = allAnns.filter(a => !a.isPinned);
-  const hasUnread = allAnns.some(a => !a.readBy.includes(user?.id ?? ''));
+  const userId = user?.id ?? '';
+
+  // Stats calculation
+  const totalCount = allAnns.length;
+  const unreadCount = allAnns.filter(a => !a.readBy.includes(userId)).length;
+  const pinnedCount = allAnns.filter(a => a.isPinned).length;
+  const orgCount = allAnns.filter(a => !a.departmentId).length;
+
+  // Filtered announcements
+  const filteredAnns = useMemo(() => {
+    return allAnns.filter(ann => {
+      // Tab filter
+      if (activeTab === 'UNREAD' && ann.readBy.includes(userId)) return false;
+      if (activeTab === 'PINNED' && !ann.isPinned) return false;
+      if (activeTab === 'ORG' && ann.departmentId) return false;
+
+      // Search filter
+      if (searchQuery.trim()) {
+        const query = searchQuery.toLowerCase();
+        const titleMatch = ann.title.toLowerCase().includes(query);
+        const bodyMatch = stripHtml(ann.body).toLowerCase().includes(query);
+        const authorMatch = ann.author.name.toLowerCase().includes(query);
+        return titleMatch || bodyMatch || authorMatch;
+      }
+
+      return true;
+    });
+  }, [allAnns, activeTab, searchQuery, userId]);
+
+  const pinnedFiltered = filteredAnns.filter(a => a.isPinned);
+  const regularFiltered = filteredAnns.filter(a => !a.isPinned);
 
   return (
     <PageShell title="Announcements">
       <div className="p6-page">
+        {/* Page Header */}
         <div className="p6-header">
           <div className="p6-header__left">
             <h1>Announcements</h1>
-            <p>Updates and news from the organisation</p>
+            <p>Official company broadcasts, department news, and organizational updates</p>
           </div>
-          <div className="p6-header__actions" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {hasUnread && (
-              <button
-                onClick={() => markAllReadMutation.mutate()}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--accent)', background: 'var(--accent-muted, rgba(37,99,235,0.08))', border: '1px solid var(--accent)', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
-              >
-                <CheckCheck size={14} />
-                Mark all read
+          {canPost && (
+            <div className="p6-header__actions">
+              <button className="tasks-btn tasks-btn--primary" style={{ width: 'auto', height: 36, padding: '0 16px' }} onClick={() => navigate(createPath)}>
+                <Plus size={15} /> Post Announcement
               </button>
-            )}
-            <button
-              onClick={() => clearAllMutation.mutate()}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--danger)', background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
-            >
-              <Trash2 size={14} />
-              Clear all
-            </button>
-            {canPost && (
-              <button className="tasks-btn tasks-btn--primary" style={{ width: 'auto', height: 34 }} onClick={() => navigate(createPath)}>
-                <Plus size={14} /> Post Announcement
-              </button>
-            )}
+            </div>
+          )}
+        </div>
+
+        {/* Stats Metrics Row */}
+        <div className="ann-stats-grid">
+          <div className="ann-stat-card">
+            <span className="ann-stat-card__label">Total Updates</span>
+            <div className="ann-stat-card__value">
+              <Megaphone size={18} style={{ color: 'var(--accent)' }} />
+              {totalCount}
+            </div>
+            <span className="ann-stat-card__sub">Broadcast feed items</span>
+          </div>
+
+          <div className="ann-stat-card">
+            <span className="ann-stat-card__label">Unread</span>
+            <div className="ann-stat-card__value" style={{ color: unreadCount > 0 ? 'var(--accent)' : 'var(--text-primary)' }}>
+              <Bell size={18} style={{ color: unreadCount > 0 ? 'var(--accent)' : 'var(--text-tertiary)' }} />
+              {unreadCount}
+            </div>
+            <span className="ann-stat-card__sub">{unreadCount === 0 ? 'All caught up' : 'Require review'}</span>
+          </div>
+
+          <div className="ann-stat-card">
+            <span className="ann-stat-card__label">Pinned</span>
+            <div className="ann-stat-card__value">
+              <Pin size={18} style={{ color: '#f59e0b' }} />
+              {pinnedCount}
+            </div>
+            <span className="ann-stat-card__sub">Stuck to top</span>
+          </div>
+
+          <div className="ann-stat-card">
+            <span className="ann-stat-card__label">Scope</span>
+            <div className="ann-stat-card__value">
+              <Globe size={18} style={{ color: 'var(--text-tertiary)' }} />
+              {orgCount}
+            </div>
+            <span className="ann-stat-card__sub">Organization-wide</span>
           </div>
         </div>
 
-        {isLoading && <AnnouncementCardSkeleton count={4} />}
-        {isError   && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load announcements.</div>}
+        {/* Search & Filter Bar */}
+        <div className="ann-controls">
+          <div className="ann-search-box">
+            <Search size={15} className="ann-search-box__icon" />
+            <input
+              type="text"
+              placeholder="Search announcements by title, content, or author..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button className="ann-search-box__clear" onClick={() => setSearchQuery('')} title="Clear search">
+                <X size={14} />
+              </button>
+            )}
+          </div>
 
-        {/* Pinned section */}
-        {pinned.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <div className="ann-feed__section-label" style={{ marginBottom: 8 }}>Pinned</div>
-            <div className="ann-feed">
-              {pinned.map(ann => (
-                <FeedCard
-                  key={ann.id}
-                  ann={ann}
-                  userId={user?.id ?? ''}
-                  canPin={canPin}
-                  onPin={() => pinMutation.mutate(ann.id)}
-                  onClick={() => navigate(`${pathname.replace(/\/$/, '')}/${ann.id}`)}
-                />
-              ))}
+          <div className="ann-filter-tabs">
+            <button
+              className={`ann-filter-btn${activeTab === 'ALL' ? ' ann-filter-btn--active' : ''}`}
+              onClick={() => setActiveTab('ALL')}
+            >
+              All ({totalCount})
+            </button>
+            <button
+              className={`ann-filter-btn${activeTab === 'UNREAD' ? ' ann-filter-btn--active' : ''}`}
+              onClick={() => setActiveTab('UNREAD')}
+            >
+              Unread {unreadCount > 0 && <span className="ann-badge ann-badge--unread">{unreadCount}</span>}
+            </button>
+            <button
+              className={`ann-filter-btn${activeTab === 'PINNED' ? ' ann-filter-btn--active' : ''}`}
+              onClick={() => setActiveTab('PINNED')}
+            >
+              Pinned ({pinnedCount})
+            </button>
+            <button
+              className={`ann-filter-btn${activeTab === 'ORG' ? ' ann-filter-btn--active' : ''}`}
+              onClick={() => setActiveTab('ORG')}
+            >
+              Org-wide
+            </button>
+          </div>
+        </div>
+
+        {/* Asymmetric 2-Column Body */}
+        <div className="ann-layout">
+          {/* Main Feed Column */}
+          <div className="ann-feed-container">
+            {isLoading && <AnnouncementCardSkeleton count={4} />}
+
+            {isError && (
+              <div style={{ padding: 24, textAlign: 'center', background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--danger)', fontSize: 13 }}>
+                Failed to load announcements feed. Please try refreshing.
+              </div>
+            )}
+
+            {!isLoading && !isError && filteredAnns.length === 0 && (
+              <div className="p6-empty" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 8, padding: '40px 20px' }}>
+                <div className="p6-empty__icon"><Megaphone size={32} /></div>
+                <div className="p6-empty__title">{searchQuery ? 'No matching announcements' : 'No announcements yet'}</div>
+                <div className="p6-empty__sub">
+                  {searchQuery ? 'Try tweaking your search keywords or active tab filter.' : 'Broadcasts and important team notices will appear here.'}
+                </div>
+              </div>
+            )}
+
+            {/* Pinned Items Group */}
+            {pinnedFiltered.length > 0 && (
+              <div style={{ marginBottom: 16 }}>
+                <div className="ann-feed__section-label" style={{ marginBottom: 10 }}>
+                  <Pin size={12} style={{ color: '#f59e0b' }} />
+                  Pinned Broadcasts ({pinnedFiltered.length})
+                </div>
+                <div className="ann-feed">
+                  {pinnedFiltered.map(ann => (
+                    <FeedCard
+                      key={ann.id}
+                      ann={ann}
+                      userId={userId}
+                      canPin={canPin}
+                      onPin={() => pinMutation.mutate(ann.id)}
+                      onClick={() => navigate(`${pathname.replace(/\/$/, '')}/${ann.id}`)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Regular Items Group */}
+            {regularFiltered.length > 0 && (
+              <div>
+                {pinnedFiltered.length > 0 && (
+                  <div className="ann-feed__section-label" style={{ marginBottom: 10, marginTop: 12 }}>
+                    Recent Updates ({regularFiltered.length})
+                  </div>
+                )}
+                <div className="ann-feed">
+                  {regularFiltered.map(ann => (
+                    <FeedCard
+                      key={ann.id}
+                      ann={ann}
+                      userId={userId}
+                      canPin={canPin}
+                      onPin={() => pinMutation.mutate(ann.id)}
+                      onClick={() => navigate(`${pathname.replace(/\/$/, '')}/${ann.id}`)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Rail Sidebar */}
+          <div className="ann-sidebar-panel">
+            <div className="ann-sidebar-panel__header">
+              <span>Feed Controls</span>
+              <Sparkles size={13} style={{ color: 'var(--accent)' }} />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {unreadCount > 0 && (
+                <button
+                  onClick={() => markAllReadMutation.mutate()}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    width: '100%',
+                    height: 34,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: 'var(--accent)',
+                    background: 'var(--accent-muted, rgba(37,99,235,0.08))',
+                    border: '1px solid var(--accent)',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontFamily: 'var(--font-sans)',
+                  }}
+                >
+                  <CheckCheck size={14} />
+                  Mark all read ({unreadCount})
+                </button>
+              )}
+
+              {totalCount > 0 && (
+                <button
+                  onClick={() => {
+                    if (window.confirm('Clear all announcements from your view?')) {
+                      clearAllMutation.mutate();
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    width: '100%',
+                    height: 34,
+                    fontSize: 12,
+                    fontWeight: 500,
+                    color: 'var(--danger)',
+                    background: 'transparent',
+                    border: '1px solid var(--border)',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontFamily: 'var(--font-sans)',
+                  }}
+                >
+                  <Trash2 size={14} />
+                  Clear feed
+                </button>
+              )}
+            </div>
+
+            <div className="ann-sidebar-box">
+              <h4>
+                <Globe size={13} style={{ color: 'var(--accent)' }} />
+                Broadcast Reach
+              </h4>
+              Announcements posted here reach all team members across departments in real time. Pinned posts remain stickied at the top of the feed until unpinned.
+            </div>
+
+            <div className="ann-sidebar-box">
+              <h4>
+                <Building2 size={13} style={{ color: 'var(--text-tertiary)' }} />
+                Department Scopes
+              </h4>
+              Department leaders can issue announcements specifically targeted to their members or broadcast organization-wide updates.
             </div>
           </div>
-        )}
-
-        {/* Regular section */}
-        {regular.length > 0 && (
-          <div className="ann-feed">
-            {regular.map(ann => (
-              <FeedCard
-                key={ann.id}
-                ann={ann}
-                userId={user?.id ?? ''}
-                canPin={canPin}
-                onPin={() => pinMutation.mutate(ann.id)}
-                onClick={() => navigate(`${pathname.replace(/\/$/, '')}/${ann.id}`)}
-              />
-            ))}
-          </div>
-        )}
-
-        {!isLoading && data?.data.length === 0 && (
-          <div className="p6-empty">
-            <div className="p6-empty__icon"><Megaphone size={36} /></div>
-            <div className="p6-empty__title">No announcements</div>
-            <div className="p6-empty__sub">Check back later for updates and news.</div>
-          </div>
-        )}
+        </div>
       </div>
     </PageShell>
   );
 }
 
-function FeedCard({ ann, userId, canPin, onPin, onClick }: { ann: Announcement; userId: string; canPin: boolean; onPin: () => void; onClick: () => void }) {
+function FeedCard({
+  ann,
+  userId,
+  canPin,
+  onPin,
+  onClick,
+}: {
+  ann: Announcement;
+  userId: string;
+  canPin: boolean;
+  onPin: () => void;
+  onClick: () => void;
+}) {
   const unread = !ann.readBy.includes(userId);
+  const isOrgWide = !ann.departmentId;
+
   return (
-    <div className={`ann-card${ann.isPinned ? ' ann-card--pinned' : ''}`}>
+    <div
+      className={`ann-card${ann.isPinned ? ' ann-card--pinned' : ''}${unread ? ' ann-card--unread' : ''}`}
+      onClick={onClick}
+    >
       <div className="ann-card__inner">
         <div className="ann-card__header">
-          <GAvatar src={ann.author.avatarUrl} name={ann.author.name} size="xs" />
-          <div className="ann-card__header-meta">
-            <span className="ann-card__author-name">{ann.author.name}</span>
-            <span className="ann-card__timestamp">{relativeTime(ann.createdAt)}</span>
+          <div className="ann-card__author">
+            <GAvatar src={ann.author.avatarUrl} name={ann.author.name} size="xs" />
+            <div className="ann-card__header-meta">
+              <span className="ann-card__author-name">{ann.author.name}</span>
+              <span className="ann-card__timestamp">{relativeTime(ann.createdAt)}</span>
+            </div>
+          </div>
+
+          <div className="ann-card__badges">
+            {unread && <span className="ann-badge ann-badge--unread">NEW</span>}
+            {ann.isPinned && (
+              <span className="ann-badge ann-badge--pinned">
+                <Pin size={10} /> PINNED
+              </span>
+            )}
+            <span className={`ann-badge ${isOrgWide ? 'ann-badge--org' : 'ann-badge--dept'}`}>
+              {isOrgWide ? <Globe size={10} /> : <Building2 size={10} />}
+              {isOrgWide ? 'Org Wide' : 'Department'}
+            </span>
           </div>
         </div>
+
         <div className="ann-card__title">
-          {ann.isPinned && <Pin size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />}
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ann.title}</span>
-          {unread && <span className="ann-card__unread-dot" />}
+          <span>{ann.title}</span>
         </div>
+
         <div className="ann-card__snippet">{stripHtml(ann.body)}</div>
+
         <div className="ann-card__footer">
-          <span className="ann-card__read-link" onClick={onClick} role="button" tabIndex={0} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onClick()}>
-            Read more →
+          <span className="ann-card__read-link">
+            Read announcement <ArrowRight size={12} />
           </span>
-          <div className="ann-card__actions">
+
+          <div className="ann-card__actions" onClick={e => e.stopPropagation()}>
             {canPin && (
               <button
                 type="button"
                 className={`ann-card__pin-btn${ann.isPinned ? ' ann-card__pin-btn--pinned' : ''}`}
-                title={ann.isPinned ? 'Unpin' : 'Pin'}
-                onClick={e => { e.stopPropagation(); onPin(); }}
+                title={ann.isPinned ? 'Unpin announcement' : 'Pin to top'}
+                onClick={onPin}
               >
                 {ann.isPinned ? <PinOff size={14} /> : <Pin size={14} />}
               </button>
@@ -198,3 +438,4 @@ function FeedCard({ ann, userId, canPin, onPin, onClick }: { ann: Announcement; 
     </div>
   );
 }
+
