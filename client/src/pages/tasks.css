@@ -987,6 +987,15 @@
   .task-card__meta-grid { grid-template-columns: 1fr 1fr; }
   .task-create-form__row { grid-template-columns: 1fr; }
   .tasks-page__header { flex-direction: column; align-items: flex-start; }
+  .tasks-page__actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .tasks-page__actions .tasks-btn--primary {
+    flex: 0 0 100%;
+    justify-content: center;
+    max-width: fit-content;
+  }
 }
 
 /* ── Bulk action bar (appears when tasks are selected) ────────────────────── */

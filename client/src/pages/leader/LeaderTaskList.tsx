@@ -1,7 +1,7 @@
 import { useState, useMemo, Fragment } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2 } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2, Users } from 'lucide-react';
 import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leaderTasks';
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { isTaskOverdue } from '../../lib/overdue';
@@ -14,6 +14,7 @@ import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import PageShell from '../../components/layout/PageShell';
+import { FilterPicker } from '../../components/tasks/FilterPicker';
 import '../tasks.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -200,14 +201,16 @@ export default function LeaderTaskList() {
               </p>
             </div>
             <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <select
-                style={{ height: 32, padding: '0 28px 0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer', appearance: 'none' }}
+              <FilterPicker
                 value={assignee}
-                onChange={(e) => handleAssigneeChange(e.target.value)}
-              >
-                <option value="all">All Members</option>
-                {members?.filter(m => !m.isPending).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+                allValue="all"
+                allLabel="All Members"
+                allIcon={Users}
+                allVariant="tinted"
+                searchable={false}
+                options={(members ?? []).filter(m => !m.isPending).map(m => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl }))}
+                onChange={handleAssigneeChange}
+              />
               <button className="tasks-btn tasks-btn--primary" onClick={() => navigate('/leader/tasks/new')}>
                 <Plus size={15} /> Create Task
               </button>

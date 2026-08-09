@@ -27,8 +27,14 @@ export function useBrowserNotifications() {
     const handleNotification = (e: Event) => {
       const notification = (e as CustomEvent).detail as AppNotification;
 
-      // In-app toast when the tab is visible
-      if (!document.hidden) {
+      // In-app toast when the tab is visible. Chat messages are already on
+      // screen when the user is in a chat, so a redundant toast is skipped
+      // (the unread badge and notification list still update).
+      const isChatNotif =
+        notification.type === 'CHAT_MESSAGE' || notification.type === 'CHAT_MENTION';
+      const isOnChatPage = window.location.pathname.includes('/chat');
+
+      if (!document.hidden && !(isOnChatPage && isChatNotif)) {
         info(`${notification.title}: ${notification.body}`);
       }
 
