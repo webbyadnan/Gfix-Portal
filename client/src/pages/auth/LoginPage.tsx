@@ -103,7 +103,6 @@ export default function LoginPage() {
     <div className="auth-shell-v2">
       {/* Left branding panel */}
       <div className="auth-brand-panel" aria-hidden="true">
-        <div className="auth-grid-overlay" />
         <div className="auth-orb auth-orb--1" />
         <div className="auth-orb auth-orb--2" />
         <div className="auth-orb auth-orb--3" />
@@ -166,26 +165,10 @@ export default function LoginPage() {
           initial="hidden"
           animate="visible"
         >
-          {/* Mobile logo */}
-          <motion.div className="auth-mobile-logo" variants={itemVariants}>
-            <img
-              src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png"
-              alt="GFix Digital"
-              className="auth-logo-img auth-logo-img--dark"
-              style={{ height: 52 }}
-            />
-            <img
-              src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670"
-              alt="GFix Digital"
-              className="auth-logo-img auth-logo-img--light"
-              style={{ height: 52 }}
-            />
-          </motion.div>
-
           {/* Heading */}
           <motion.div className="auth-form-header" variants={itemVariants}>
             <h2 className="auth-form-title">Sign in</h2>
-            <p className="auth-form-subtitle">Internal access — authorised personnel only.</p>
+            <p className="auth-form-subtitle">Internal access authorised personnel only.</p>
           </motion.div>
 
           {/* Error banner */}

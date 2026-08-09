@@ -1,0 +1,376 @@
+/* ── GFix Profile — Premium bento redesign ────────────────────────────
+   New namespace (.gfix-profile-*) so legacy .profile-card rules in
+   phase6.css (still consumed by LeaderMemberDetail) stay untouched. */
+
+.gfix-profile {
+  max-width: 1000px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* ── Cover hero ───────────────────────────────────────────── */
+.gfix-profile__hero {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.gfix-profile__cover {
+  position: relative;
+  height: 132px;
+  background: var(--bg-surface-3);
+}
+
+.gfix-profile__cover::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--gfix-cover), transparent 75%);
+  opacity: 0.9;
+}
+
+.gfix-profile__cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 55%, color-mix(in srgb, var(--gfix-cover) 16%, transparent) 100%);
+}
+
+.gfix-profile__identity {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  padding: 0 28px 26px;
+}
+
+.gfix-profile__avatar-wrap {
+  position: relative;
+  margin-top: -48px;
+  flex-shrink: 0;
+}
+
+.gfix-profile__avatar-edit {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 150ms;
+  border: none;
+  color: #fff;
+}
+
+.gfix-profile__avatar-wrap:hover .gfix-profile__avatar-edit,
+.gfix-profile__avatar-edit:focus-visible {
+  opacity: 1;
+}
+
+.gfix-profile__who {
+  flex: 1;
+  min-width: 0;
+  padding-top: 6px;
+}
+
+.gfix-profile__name {
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.15;
+}
+
+.gfix-profile__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.gfix-profile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  letter-spacing: 0.04em;
+}
+
+.gfix-profile-pill--role {
+  background: var(--accent-muted);
+  color: var(--accent);
+  border-color: transparent;
+}
+
+.gfix-profile-pill--dept {
+  background: var(--success-muted);
+  color: var(--success);
+  border-color: transparent;
+}
+
+.gfix-profile-pill--muted {
+  background: transparent;
+}
+
+.gfix-profile__email {
+  font-size: 13px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  margin-top: 8px;
+}
+
+.gfix-profile__since {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  padding-bottom: 10px;
+  flex-shrink: 0;
+}
+
+/* ── Activity stats (bento row) ──────────────────────────── */
+.gfix-profile__stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+/* ── Two-column body ─────────────────────────────────────── */
+.gfix-profile__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.gfix-profile__col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.gfix-profile-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.gfix-profile-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.gfix-profile-card__icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+}
+
+.gfix-profile-card__head h3 {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.gfix-profile-card__body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ── Fields ──────────────────────────────────────────────── */
+.gfix-profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gfix-profile-field__label {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+  font-family: var(--font-sans);
+}
+
+.gfix-profile-field__row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.gfix-profile-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  outline: none;
+  transition: border-color var(--dur-med) var(--ease-out),
+              box-shadow var(--dur-med) var(--ease-out),
+              background var(--dur-med) var(--ease-out);
+}
+
+.gfix-profile-input:hover { border-color: var(--border-bright); }
+
+.gfix-profile-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-muted);
+  background: var(--bg-surface);
+}
+
+.gfix-profile-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.gfix-profile-hint {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ── Notifications switch ────────────────────────────────── */
+.gfix-profile-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gfix-profile-switch__label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gfix-profile-switch__icon { color: var(--accent); flex-shrink: 0; }
+.gfix-profile-switch__icon--off { color: var(--text-tertiary); }
+
+.gfix-profile-switch__text strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.gfix-profile-switch__text span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  margin-top: 1px;
+}
+
+.gfix-profile-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  background: var(--border-bright);
+  transition: background 200ms;
+}
+
+.gfix-profile-switch[data-on='true'] { background: var(--accent); }
+
+.gfix-profile-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 200ms;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.gfix-profile-switch[data-on='true'] .gfix-profile-switch__thumb { left: 22px; }
+
+/* ── App actions ─────────────────────────────────────────── */
+.gfix-profile-app-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Responsive ──────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .gfix-profile__stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .gfix-profile__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gfix-profile__identity {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 0 20px 22px;
+  }
+
+  .gfix-profile__avatar-wrap {
+    margin-top: -44px;
+  }
+
+  .gfix-profile__who {
+    padding-top: 0;
+  }
+
+  .gfix-profile__pills {
+    justify-content: center;
+  }
+
+  .gfix-profile__since {
+    justify-content: center;
+    padding-bottom: 0;
+  }
+
+  .gfix-profile__cover {
+    height: 110px;
+  }
+}

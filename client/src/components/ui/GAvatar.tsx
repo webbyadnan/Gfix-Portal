@@ -3,7 +3,7 @@ import * as AvatarPrimitive from '@radix-ui/react-avatar';
 import { User } from 'lucide-react';
 
 export interface AvatarProps {
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '3xl';
   name?: string;
   src?: string | null;
   onlineIndicator?: boolean;
@@ -11,7 +11,7 @@ export interface AvatarProps {
 }
 
 const sizeMap: Record<string, number> = {
-  xs: 20, sm: 24, md: 32, lg: 40, xl: 56, xxl: 72,
+  xs: 20, sm: 24, md: 32, lg: 40, xl: 56, xxl: 72, '3xl': 96,
 };
 
 // Deterministic color from name
