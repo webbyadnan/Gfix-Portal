@@ -204,6 +204,12 @@ export const supportApi = {
     return data;
   },
 
+  /** Hand a claimed ticket back to the queue without closing it on the user. */
+  releaseTicket: async (id: string): Promise<SupportTicket> => {
+    const { data } = await apiClient.post<SupportTicket>(`/api/support/tickets/${id}/release`);
+    return data;
+  },
+
   acceptTicket: async (id: string): Promise<SupportTicket> => {
     const { data } = await apiClient.post<SupportTicket>(`/api/support/tickets/${id}/accept`);
     return data;

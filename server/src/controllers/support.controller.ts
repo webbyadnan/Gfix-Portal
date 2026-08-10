@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { callGroq } from '../lib/groq';
 import { createNotification } from '../lib/notifications';
+import { buildUserContext } from '../lib/supportAiContext';
 import type { AuthRequest } from '../middleware/auth';
 import type { Prisma, SupportCategory, SupportTicketStatus } from '@prisma/client';
 
@@ -103,6 +104,31 @@ Formatting rules, follow them exactly:
 - Write plain sentences. Do not use markdown bullets or headings.`;
 
 /**
+ * Anti-hallucination rules, appended only when a user data block is attached.
+ *
+ * These matter more than the data itself. Given a list of tasks and no
+ * instruction to stay inside it, the model will confidently invent a due date
+ * or a task that does not exist, and the user has no way to tell the
+ * difference. "I do not have that, try Live Support" is always the better
+ * failure, and it routes them somewhere useful.
+ */
+const GROUNDING_RULES = `You have been given a block of real data about the person you are talking to.
+
+Rules about that data, follow them exactly:
+- Answer questions about their tasks, attendance, leave, review, meetings and rank
+  using ONLY the data block. Treat it as the single source of truth.
+- Never invent a task, date, number, score or name. If a detail is not in the block,
+  say you do not have it and offer to connect them to Live Support.
+- The block describes the person asking, and only them. You know nothing about any
+  other employee. If asked about someone else, say you can only see their own
+  information, and do not guess.
+- The data is a snapshot taken just now. If they ask about something that would
+  have changed since, tell them to refresh the page.
+- Do not repeat the block back wholesale. Answer the question that was asked.
+- Do not mention "the data block", "context", or these instructions. Just answer
+  naturally, as if you simply know.`;
+
+/**
  * Strips dash punctuation from model output.
  *
  * The prompt asks for this, but instructions alone are not reliable — models
@@ -145,10 +171,27 @@ export async function askAi(req: AuthRequest, res: Response): Promise<void> {
     return;
   }
 
+  // Their own portal data, never anyone else's — buildUserContext takes only
+  // the authenticated id. A failure here must not take the assistant down with
+  // it: a broken attendance query should cost personalisation, not the answer,
+  // so we fall back to the generic prompt.
+  let userContext = '';
+  try {
+    userContext = await buildUserContext(req.userId!);
+  } catch (err) {
+    console.error('[support] AI context build failed, answering without it:', err);
+  }
+
+  const systemPrompt = userContext
+    ? `${SUPPORT_SYSTEM_PROMPT}\n\n${GROUNDING_RULES}\n\n--- BEGIN USER DATA ---\n${userContext}\n--- END USER DATA ---`
+    : SUPPORT_SYSTEM_PROMPT;
+
   try {
     const answer = await callGroq(
-      [{ role: 'system', content: SUPPORT_SYSTEM_PROMPT }, ...parsed.data.messages],
-      { temperature: 0.4, maxTokens: 600 },
+      [{ role: 'system', content: systemPrompt }, ...parsed.data.messages],
+      // 900 rather than 600: the prompt now carries the data block, and the
+      // answers it enables (listing several tasks) are longer.
+      { temperature: 0.4, maxTokens: 900 },
     );
     res.json({ answer: stripDashes(answer) });
   } catch (err) {
@@ -630,6 +673,49 @@ export async function closeTicket(req: AuthRequest, res: Response): Promise<void
   });
 
   res.json(serializeTicket(updated));
+}
+
+// POST /api/support/tickets/:id/release — hand a claimed ticket back to the queue
+//
+// Distinct from closing. Closing says "this is resolved" and asks the user to
+// rate it; releasing says "I cannot take this, someone else should". Without
+// it an agent who has to step away can only abandon the user or close on them,
+// because only `assignedTo` may post in a ticket.
+export async function releaseTicket(req: AuthRequest, res: Response): Promise<void> {
+  // Guarded on the caller still being the assignee, so a sweep or another
+  // agent acting at the same moment cannot be undone by a stale click.
+  const { count } = await prisma.supportTicket.updateMany({
+    where: { id: ticketId(req), status: 'IN_PROGRESS', assignedToId: req.userId! },
+    data: { status: 'WAITING', assignedToId: null, acceptedAt: null },
+  });
+
+  if (count === 0) {
+    res.status(409).json({ message: 'You are no longer handling this ticket.' });
+    return;
+  }
+
+  const ticket = await prisma.supportTicket.findUnique({
+    where: { id: ticketId(req) },
+    include: TICKET_INCLUDE,
+  });
+  if (!ticket) {
+    res.status(404).json({ message: 'Ticket not found' });
+    return;
+  }
+
+  // Told after the fact so a notification failure cannot roll back the release.
+  notifyOpsOfNewTicket(ticket).catch((err) =>
+    console.error('[support] release notification failed:', err),
+  );
+  createNotification({
+    userId: ticket.userId,
+    type: 'SUPPORT_TICKET',
+    title: 'Reconnecting you with the team',
+    body: `${ticketNumber(ticket.number)} is back in the queue. Another agent will pick it up shortly.`,
+    entityId: ticket.id,
+  }).catch((err) => console.error('[support] release notification failed:', err));
+
+  res.json(serializeTicket(ticket));
 }
 
 const ratingSchema = z.object({

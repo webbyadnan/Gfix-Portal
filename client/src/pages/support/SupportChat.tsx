@@ -73,6 +73,17 @@ export default function SupportChat({
     onSettled: invalidateAll,
   });
 
+  // Hands the ticket back rather than closing it on someone still waiting.
+  // The queue picks it straight back up, so the agent stepping away does not
+  // have to choose between abandoning the user and dismissing them.
+  const release = useMutation({
+    mutationFn: () => supportApi.releaseTicket(ticket!.id),
+    onSuccess: () => toast.success('Released. The ticket is back in the queue.'),
+    onError: (err: any) =>
+      toast.error(err?.response?.data?.message ?? 'Could not release this ticket.'),
+    onSettled: invalidateAll,
+  });
+
   const messages = useMemo(() => detail?.messages ?? [], [detail]);
   const scrollRef = useScrollToBottom(messages.length);
 
@@ -128,9 +139,19 @@ export default function SupportChat({
           </Button>
         )}
         {isActive && isMine && (
-          <Button size="sm" variant="ghost" onClick={() => close.mutate()} loading={close.isPending}>
-            Close Chat
-          </Button>
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => release.mutate()}
+              loading={release.isPending}
+            >
+              Release
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => close.mutate()} loading={close.isPending}>
+              Close Chat
+            </Button>
+          </>
         )}
       </div>
 
