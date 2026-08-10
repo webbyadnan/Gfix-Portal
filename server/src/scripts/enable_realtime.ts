@@ -26,6 +26,13 @@ async function run() {
     // queue and the live chat straight off postgres_changes.
     'support_tickets',
     'support_messages'
+    //
+    // DO NOT add 'support_notes'. Agent-only notes are kept out of the
+    // publication on purpose: realtime pushes the whole row to every subscriber
+    // on that ticket, including the person who raised it, so publishing the
+    // table would ship private notes to the user's browser even though the UI
+    // never renders them. The absence of that one line is the entire privacy
+    // guarantee. See the SupportNote model in schema.prisma.
   ];
 
   for (const tableRow of tablesResult) {

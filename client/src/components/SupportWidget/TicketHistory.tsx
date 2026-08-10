@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { categoryLabel } from '../../api/support';
 import { useMyTickets, useSupportTicket, useTicker } from '../../hooks/useSupport';
-import { ChatBubble, StatusBadge } from './shared';
+import { AttachmentList, ChatBubble, PriorityBadge, StatusBadge } from './shared';
 import { clockTime, timeAgo } from './supportFormat';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -57,6 +57,7 @@ function TicketDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
           <span className="sw-ticketno">{ticket.ticketNumber}</span>
+          <PriorityBadge priority={ticket.priority} />
           <StatusBadge status={ticket.status} />
         </div>
         <div style={{ fontSize: 'var(--text-md)', fontWeight: 600, color: 'var(--text-primary)', marginTop: 4 }}>
@@ -75,7 +76,10 @@ function TicketDetail({ id, onBack }: { id: string; onBack: () => void }) {
         </div>
       </div>
 
-      <div className="sw-note">{ticket.description}</div>
+      <div className="sw-note">
+        {ticket.description}
+        {ticket.attachments.length > 0 && <AttachmentList items={ticket.attachments} />}
+      </div>
 
       {ticket.aiChatContext && (
         <div>

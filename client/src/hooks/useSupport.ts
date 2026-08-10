@@ -4,7 +4,12 @@ import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
 import { playSupportAlert } from '../lib/supportSound';
 import { setViewingTicket } from '../lib/supportViewing';
-import { supportApi, type SupportTicket, type SupportTicketDetail } from '../api/support';
+import {
+  supportApi,
+  type SupportAttachment,
+  type SupportTicket,
+  type SupportTicketDetail,
+} from '../api/support';
 
 /**
  * Realtime for the support system.
@@ -136,8 +141,15 @@ export function useSendSupportMessage(ticketId: string | null | undefined) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ message, replyToId }: { message: string; replyToId?: string }) =>
-      supportApi.sendMessage(ticketId as string, message, replyToId),
+    mutationFn: ({
+      message,
+      replyToId,
+      attachments,
+    }: {
+      message: string;
+      replyToId?: string;
+      attachments?: SupportAttachment[];
+    }) => supportApi.sendMessage(ticketId as string, message, { replyToId, attachments }),
     onSuccess: (saved) => {
       if (!ticketId) return;
       queryClient.setQueryData<SupportTicketDetail>(supportKeys.ticket(ticketId), (old) => {
@@ -147,6 +159,18 @@ export function useSendSupportMessage(ticketId: string | null | undefined) {
         if (old.messages.some((m) => m.id === saved.id)) return old;
         return { ...old, messages: [...old.messages, saved] };
       });
+    },
+  });
+}
+
+/** Agent-only note. Refetches the ticket so the note appears in the thread. */
+export function useAddSupportNote(ticketId: string | null | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: string) => supportApi.addNote(ticketId as string, body),
+    onSuccess: () => {
+      if (ticketId) queryClient.invalidateQueries({ queryKey: supportKeys.ticket(ticketId) });
     },
   });
 }

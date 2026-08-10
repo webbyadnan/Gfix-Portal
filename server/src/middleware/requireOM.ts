@@ -27,3 +27,21 @@ export function requireOperations(req: AuthRequest, res: Response, next: NextFun
   }
   next();
 }
+
+/**
+ * Operations staff OR an executive.
+ *
+ * Wider than requireOperations on purpose, and only for aggregate reporting.
+ * The CEO needs to see how support is performing without being handed the
+ * queue itself, so this gates rolled-up numbers only. It must never guard a
+ * ticket, a transcript, or anything that would expose what one employee said
+ * to support: those stay on requireOperations.
+ */
+export function requireSupportInsights(req: AuthRequest, res: Response, next: NextFunction): void {
+  const isExec = req.userRole === 'CEO' || req.userRole === 'MD';
+  if (!req.isOM && !req.isSubOM && !isExec) {
+    res.status(403).json({ message: 'Operations or executive access required' });
+    return;
+  }
+  next();
+}

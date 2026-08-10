@@ -6,8 +6,10 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { Button } from '../../components/ui/GButton';
 import { useToast } from '../../components/ui/Toast';
 import {
+  AttachmentList,
   Composer,
   MessageBubble,
+  NoteBubble,
   PresenceBadge,
   StatusBadge,
   UnreadDivider,
@@ -18,13 +20,16 @@ import {
   isOnline,
   supportApi,
   type SupportMessage,
+  type SupportPriority,
   type SupportTicket,
+  SUPPORT_PRIORITIES,
 } from '../../api/support';
 import {
   supportKeys,
   useSupportTicket,
   useSendSupportMessage,
   useReactToSupportMessage,
+  useAddSupportNote,
   useMarkSupportRead,
   useCannedReplies,
 } from '../../hooks/useSupport';
@@ -48,6 +53,7 @@ export default function SupportChat({
   const { data: detail, isLoading } = useSupportTicket(ticket?.id, !!ticket);
   const send = useSendSupportMessage(ticket?.id);
   const react = useReactToSupportMessage(ticket?.id);
+  const addNote = useAddSupportNote(ticket?.id);
   const [replyingTo, setReplyingTo] = useState<SupportMessage | null>(null);
 
   const invalidateAll = () => {
@@ -73,6 +79,13 @@ export default function SupportChat({
     onSettled: invalidateAll,
   });
 
+  const setPriority = useMutation({
+    mutationFn: (p: SupportPriority) => supportApi.setPriority(ticket!.id, p),
+    onError: (err: any) =>
+      toast.error(err?.response?.data?.message ?? 'Could not change the priority.'),
+    onSettled: invalidateAll,
+  });
+
   // Hands the ticket back rather than closing it on someone still waiting.
   // The queue picks it straight back up, so the agent stepping away does not
   // have to choose between abandoning the user and dismissing them.
@@ -85,7 +98,22 @@ export default function SupportChat({
   });
 
   const messages = useMemo(() => detail?.messages ?? [], [detail]);
-  const scrollRef = useScrollToBottom(messages.length);
+  const notes = useMemo(() => detail?.notes ?? [], [detail]);
+
+  // Notes and messages are separate tables but one conversation to read, so
+  // they are interleaved by timestamp. A note filed at 14:02 has to appear
+  // between the 14:01 and 14:05 messages or it loses the context it was
+  // written about.
+  const thread = useMemo(
+    () =>
+      [
+        ...messages.map((m) => ({ kind: 'message' as const, at: m.createdAt, msg: m })),
+        ...notes.map((n) => ({ kind: 'note' as const, at: n.createdAt, note: n })),
+      ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()),
+    [messages, notes],
+  );
+
+  const scrollRef = useScrollToBottom(thread.length);
 
   // Only the handling agent has unread state; an observer reading along must
   // not clear the user's receipts.
@@ -131,6 +159,20 @@ export default function SupportChat({
             opened {timeAgo(ticket.createdAt)} · <PresenceBadge user={ticket.user} />
           </p>
         </div>
+        {/* Retriage in place. Any ops user can do this, so a mislabelled
+            ticket can be corrected by whoever notices rather than only by
+            whoever eventually claims it. */}
+        <select
+          className="sd-prio-select"
+          value={ticket.priority}
+          aria-label="Priority"
+          onChange={(e) => setPriority.mutate(e.target.value as SupportPriority)}
+          disabled={setPriority.isPending}
+        >
+          {SUPPORT_PRIORITIES.map((p) => (
+            <option key={p.value} value={p.value}>{p.label}</option>
+          ))}
+        </select>
         <StatusBadge status={ticket.status} />
 
         {isWaiting && (
@@ -159,6 +201,9 @@ export default function SupportChat({
       <div className="sd-context">
         <div className="sd-context-label">Request</div>
         <div className="sd-context-body">{ticket.description}</div>
+        {/* Screenshots attached when the ticket was raised. Usually the fastest
+            route to understanding a "Portal Issue". */}
+        {ticket.attachments.length > 0 && <AttachmentList items={ticket.attachments} />}
       </div>
 
       {ticket.aiChatContext && (
@@ -184,30 +229,48 @@ export default function SupportChat({
           </div>
         )}
         <AnimatePresence initial={false}>
-          {messages.map((msg) => (
-            <div key={msg.id}>
-              {msg.id === firstUnreadId && isHandling && <UnreadDivider count={unread.length} />}
-              <MessageBubble
-                message={msg}
-                // "Mine" is the agent's own side of the thread, so it sits right.
-                mine={msg.senderId === currentUserId}
-                meta={`${msg.sender?.name ?? ''} · ${clockTime(msg.createdAt)}`}
-                canInteract={isMine && isActive}
-                currentUserId={currentUserId}
-                onReply={setReplyingTo}
-                onReact={(messageId, emoji) => react.mutate({ messageId, emoji })}
+          {thread.map((item) =>
+            item.kind === 'note' ? (
+              <NoteBubble
+                key={`n-${item.note.id}`}
+                note={item.note}
+                meta={clockTime(item.note.createdAt)}
               />
-            </div>
-          ))}
+            ) : (
+              <div key={item.msg.id}>
+                {item.msg.id === firstUnreadId && isHandling && (
+                  <UnreadDivider count={unread.length} />
+                )}
+                <MessageBubble
+                  message={item.msg}
+                  // "Mine" is the agent's own side of the thread, so it sits right.
+                  mine={item.msg.senderId === currentUserId}
+                  meta={`${item.msg.sender?.name ?? ''} · ${clockTime(item.msg.createdAt)}`}
+                  canInteract={isMine && isActive}
+                  currentUserId={currentUserId}
+                  onReply={setReplyingTo}
+                  onReact={(messageId, emoji) => react.mutate({ messageId, emoji })}
+                />
+              </div>
+            ),
+          )}
         </AnimatePresence>
       </div>
 
       {isActive && isMine && (
         <Composer
-          onSend={(text) => {
-            send.mutate({ message: text, replyToId: replyingTo?.id });
+          onSend={(text, opts) => {
+            send.mutate({
+              message: text,
+              replyToId: replyingTo?.id,
+              attachments: opts.attachments,
+            });
             setReplyingTo(null);
           }}
+          // Notes go to their own endpoint and table, never through sendMessage.
+          allowInternal
+          onSendNote={(text) => addNote.mutate(text)}
+          onError={(msg) => toast.error(msg)}
           disabled={send.isPending}
           placeholder="Reply to the user…"
           replyingTo={replyingTo}

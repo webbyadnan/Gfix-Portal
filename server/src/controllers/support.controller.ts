@@ -47,6 +47,9 @@ function serializeTicket(t: TicketWithRelations) {
     category: t.category,
     description: t.description,
     status: t.status,
+    priority: t.priority,
+    attachments: (t.attachments ?? []) as { url: string; type: string; name: string }[],
+    escalatedAt: t.escalatedAt,
     aiChatContext: t.aiChatContext,
     createdAt: t.createdAt,
     acceptedAt: t.acceptedAt,
@@ -60,6 +63,36 @@ function serializeTicket(t: TicketWithRelations) {
       ? { stars: t.rating.stars, note: t.rating.note, createdAt: t.rating.createdAt }
       : null,
   };
+}
+
+/**
+ * Attachment list, as stored on a ticket or message.
+ *
+ * The URL is checked against our own ImageKit endpoint rather than accepted as
+ * any string. These values are rendered back as <img src> and download links to
+ * whoever opens the ticket, so an unchecked URL lets a user point a colleague's
+ * browser at any host they like, which is both a tracking pixel and a phishing
+ * link. The client always uploads through /api/upload first, so a URL from
+ * anywhere else did not come from our flow.
+ */
+const attachmentSchema = z
+  .array(
+    z.object({
+      url: z.string().url().max(600),
+      type: z.string().max(120),
+      name: z.string().max(255),
+    }),
+  )
+  .max(4)
+  .optional();
+
+function assertOwnAttachments(list: { url: string }[] | undefined): boolean {
+  if (!list || list.length === 0) return true;
+  const endpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT;
+  // Without a configured endpoint we cannot prove provenance, so refuse rather
+  // than wave everything through.
+  if (!endpoint) return false;
+  return list.every((a) => a.url.startsWith(endpoint));
 }
 
 function isOps(req: AuthRequest): boolean {
@@ -211,6 +244,8 @@ const createTicketSchema = z.object({
   category: z.enum(['PORTAL_ISSUE', 'TASK', 'ATTENDANCE', 'PERFORMANCE', 'GENERAL', 'OTHER']),
   description: z.string().trim().min(5).max(4000),
   aiChatContext: z.string().max(20000).optional(),
+  priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']).optional(),
+  attachments: attachmentSchema,
 });
 
 // POST /api/support/tickets
@@ -218,6 +253,11 @@ export async function createTicket(req: AuthRequest, res: Response): Promise<voi
   const parsed = createTicketSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: 'Please fill in a subject, category and description.' });
+    return;
+  }
+
+  if (!assertOwnAttachments(parsed.data.attachments)) {
+    res.status(400).json({ message: 'Attachments must be uploaded through the portal.' });
     return;
   }
 
@@ -241,6 +281,8 @@ export async function createTicket(req: AuthRequest, res: Response): Promise<voi
       subject: parsed.data.subject,
       category: parsed.data.category as SupportCategory,
       description: parsed.data.description,
+      priority: parsed.data.priority ?? 'NORMAL',
+      attachments: parsed.data.attachments ?? undefined,
       aiChatContext: parsed.data.aiChatContext || null,
     },
     include: TICKET_INCLUDE,
@@ -332,16 +374,34 @@ export async function getTicket(req: AuthRequest, res: Response): Promise<void> 
   const ticket = await loadVisibleTicket(req, res);
   if (!ticket) return;
 
+  // THE internal-note filter. This is the only endpoint that returns a
+  // transcript, so this one `where` is what keeps agent-only notes away from
+  // the person who raised the ticket. Ops staff, including observers, see
+  // everything: the notes exist for them to coordinate.
+  //
+  // Expressed as "hide internal unless the caller is ops" rather than "show
   const messages = await prisma.supportMessage.findMany({
     where: { ticketId: ticket.id },
     include: MESSAGE_INCLUDE,
     orderBy: { createdAt: 'asc' },
   });
 
+  // Agent-only notes live in their own table and are fetched only for ops.
+  // Nothing filters them out of `messages` because they were never in there:
+  // the separation is the guarantee. See the SupportNote model comment.
+  const notes = isOps(req)
+    ? await prisma.supportNote.findMany({
+        where: { ticketId: ticket.id },
+        include: { author: { select: USER_FIELDS } },
+        orderBy: { createdAt: 'asc' },
+      })
+    : [];
+
   res.json({
     ...serializeTicket(ticket),
     queuePosition: await queuePosition(ticket),
     messages,
+    notes,
   });
 }
 
@@ -368,13 +428,55 @@ export async function getQueue(_req: AuthRequest, res: Response): Promise<void> 
   const tickets = await prisma.supportTicket.findMany({
     where: { status: { in: ['WAITING', 'IN_PROGRESS'] } },
     include: TICKET_INCLUDE,
-    orderBy: { createdAt: 'asc' },
+    // Urgent first, then oldest first within a level. Age is still the
+    // tiebreaker, so a steady trickle of high-priority tickets cannot starve a
+    // normal one forever, and the SLA sweep catches anything that slips.
+    //
+    // The enum is declared LOW → URGENT, so Prisma sorts it in that order and
+    // `desc` puts URGENT on top.
+    orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
   });
 
   res.json({
     tickets: tickets.map(serializeTicket),
     waitingCount: tickets.filter((t) => t.status === 'WAITING').length,
   });
+}
+
+const prioritySchema = z.object({
+  priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']),
+});
+
+// PATCH /api/support/tickets/:id/priority — agent corrects the urgency
+//
+// Users are not good judges of their own urgency, and the honest fix is to let
+// whoever is triaging reset it rather than to distrust the field entirely.
+export async function setPriority(req: AuthRequest, res: Response): Promise<void> {
+  const parsed = prioritySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: 'Invalid priority.' });
+    return;
+  }
+
+  const ticket = await prisma.supportTicket.findUnique({
+    where: { id: ticketId(req) },
+    select: { id: true, status: true },
+  });
+  if (!ticket) {
+    res.status(404).json({ message: 'Ticket not found' });
+    return;
+  }
+  if (ticket.status === 'CLOSED' || ticket.status === 'CANCELLED') {
+    res.status(409).json({ message: 'This ticket is closed.' });
+    return;
+  }
+
+  const updated = await prisma.supportTicket.update({
+    where: { id: ticket.id },
+    data: { priority: parsed.data.priority },
+    include: TICKET_INCLUDE,
+  });
+  res.json(serializeTicket(updated));
 }
 
 // GET /api/support/queue/history — recently closed, for context
@@ -432,8 +534,12 @@ export async function acceptTicket(req: AuthRequest, res: Response): Promise<voi
 // ─── Messaging ───────────────────────────────────────────────────────────────
 
 const messageSchema = z.object({
-  message: z.string().trim().min(1).max(4000),
+  // Empty text is allowed when the message carries an attachment: sending a
+  // screenshot with no caption is normal. The handler enforces "one or the
+  // other" rather than the schema, so the error can say which is missing.
+  message: z.string().trim().max(4000).default(''),
   replyToId: z.string().optional(),
+  attachments: attachmentSchema,
 });
 
 const MESSAGE_INCLUDE = {
@@ -453,6 +559,16 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
   const parsed = messageSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: 'Message cannot be empty.' });
+    return;
+  }
+
+  const attachments = parsed.data.attachments ?? [];
+  if (!parsed.data.message && attachments.length === 0) {
+    res.status(400).json({ message: 'Write a message or attach a file.' });
+    return;
+  }
+  if (!assertOwnAttachments(attachments)) {
+    res.status(400).json({ message: 'Attachments must be uploaded through the portal.' });
     return;
   }
 
@@ -504,6 +620,7 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
         senderId: req.userId!,
         senderRole: isOwner ? 'user' : 'support',
         message: isOwner ? parsed.data.message : stripDashes(parsed.data.message),
+        attachments: attachments.length > 0 ? attachments : undefined,
         replyToId,
       },
       include: MESSAGE_INCLUDE,
@@ -542,6 +659,44 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
       entityId: ticket.id,
     }).catch((err) => console.error('[support] message notification failed:', err));
   }
+}
+
+const noteSchema = z.object({ body: z.string().trim().min(1).max(4000) });
+
+// POST /api/support/tickets/:id/notes — agent-only note on a ticket
+//
+// Any ops user can leave one, not just the assignee: the point is to hand
+// context to whoever picks the ticket up next, which is often somebody else.
+//
+// No notification is sent and no realtime event fires, both deliberately. A
+// note is asynchronous coordination between agents, not a message anyone is
+// waiting on, and staying silent keeps its existence off the user's radar.
+export async function addNote(req: AuthRequest, res: Response): Promise<void> {
+  const parsed = noteSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: 'A note cannot be empty.' });
+    return;
+  }
+
+  const ticket = await prisma.supportTicket.findUnique({
+    where: { id: ticketId(req) },
+    select: { id: true },
+  });
+  if (!ticket) {
+    res.status(404).json({ message: 'Ticket not found' });
+    return;
+  }
+
+  const note = await prisma.supportNote.create({
+    data: {
+      ticketId: ticket.id,
+      authorId: req.userId!,
+      body: stripDashes(parsed.data.body),
+    },
+    include: { author: { select: USER_FIELDS } },
+  });
+
+  res.status(201).json(note);
 }
 
 // ─── Read receipts + reactions ───────────────────────────────────────────────
@@ -797,6 +952,211 @@ export async function getCannedReplies(_req: AuthRequest, res: Response): Promis
 }
 
 // ─── Agent rating history ────────────────────────────────────────────────────
+
+// GET /api/support/agents/online — is anyone there?
+//
+// Available to every role, unlike the rest of the agent endpoints. Someone
+// about to raise a live request needs to know whether a human is actually
+// around; queueing them silently into an empty room at 9pm and leaving them
+// watching a spinner is the worst version of this feature.
+//
+// Returns a count and first names only. Enough to set expectations, without
+// publishing an availability roster of who is at their desk.
+export async function getOnlineAgents(_req: AuthRequest, res: Response): Promise<void> {
+  // Matches the client's isOnline() window. The presence heartbeat runs every
+  // 30s, so two minutes tolerates a couple of missed beats.
+  const since = new Date(Date.now() - 2 * 60 * 1000);
+
+  const agents = await prisma.user.findMany({
+    where: {
+      isActive: true,
+      deletedAt: null,
+      OR: [{ isOM: true }, { isSubOM: true }],
+      lastSeenAt: { gte: since },
+    },
+    select: { name: true },
+  });
+
+  res.json({
+    online: agents.length,
+    names: agents.map((a) => a.name.split(' ')[0]),
+  });
+}
+
+// ─── Analytics ───────────────────────────────────────────────────────────────
+
+/** Mean of a list, or null when there is nothing to average. Returning 0 for
+ *  "no data" would draw a chart line at zero and read as genuinely instant. */
+function mean(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+}
+
+/** Local-time YYYY-MM-DD, so a day bucket matches the reader's calendar. */
+function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// GET /api/support/analytics?days=30 — team-wide rollup
+//
+// Aggregated in JS rather than SQL. Prisma cannot date_trunc without raw SQL,
+// and at this portal's volume (a ~20 person team) the row count over 90 days is
+// trivial, so fetching and folding is both simpler and easier to keep correct
+// than a hand-written query per metric. Revisit if support volume ever grows by
+// an order of magnitude.
+export async function getAnalytics(req: AuthRequest, res: Response): Promise<void> {
+  const parsedDays = Number(req.query.days);
+  // Clamped: an unbounded `days` is a free full-table scan for any caller.
+  const days = Number.isFinite(parsedDays) ? Math.min(Math.max(Math.trunc(parsedDays), 7), 90) : 30;
+
+  const since = new Date();
+  since.setDate(since.getDate() - (days - 1));
+  since.setHours(0, 0, 0, 0);
+
+  const [tickets, ratings, openNow] = await Promise.all([
+    prisma.supportTicket.findMany({
+      where: { createdAt: { gte: since } },
+      select: {
+        id: true,
+        category: true,
+        status: true,
+        createdAt: true,
+        acceptedAt: true,
+        closedAt: true,
+        closeReason: true,
+        aiChatContext: true,
+        assignedToId: true,
+        assignedTo: { select: { id: true, name: true, avatarUrl: true } },
+        // Earliest agent reply, for time-to-first-response.
+        messages: {
+          where: { senderRole: 'support' },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { createdAt: true },
+        },
+      },
+    }),
+    prisma.supportRating.findMany({
+      where: { createdAt: { gte: since } },
+      select: { stars: true, supportAgentId: true },
+    }),
+    // Deliberately NOT date-scoped: "currently open" is a snapshot of now, and
+    // a ticket raised before the window is still open now.
+    prisma.supportTicket.count({ where: { status: { in: ['WAITING', 'IN_PROGRESS'] } } }),
+  ]);
+
+  // ── Durations, in seconds ────────────────────────────────
+  const waits: number[] = [];
+  const firstResponses: number[] = [];
+  const resolutions: number[] = [];
+
+  // ── Buckets ──────────────────────────────────────────────
+  const byDay = new Map<string, { raised: number; closed: number }>();
+  for (let i = 0; i < days; i++) {
+    const d = new Date(since);
+    d.setDate(d.getDate() + i);
+    // Pre-seeded so quiet days render as zero rather than vanishing, which
+    // would compress the x-axis and imply activity that never happened.
+    byDay.set(dayKey(d), { raised: 0, closed: 0 });
+  }
+
+  const byCategory = new Map<string, number>();
+  const byCloseReason = new Map<string, number>();
+  const agentStats = new Map<
+    string,
+    { id: string; name: string; avatarUrl: string | null; handled: number; resolutions: number[] }
+  >();
+
+  let aiEscalated = 0;
+  let closedCount = 0;
+  let cancelledCount = 0;
+
+  for (const t of tickets) {
+    byDay.get(dayKey(t.createdAt))!.raised += 1;
+    byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + 1);
+    if (t.aiChatContext) aiEscalated += 1;
+
+    if (t.acceptedAt) waits.push((t.acceptedAt.getTime() - t.createdAt.getTime()) / 1000);
+
+    const firstReply = t.messages[0];
+    if (firstReply && t.acceptedAt) {
+      firstResponses.push((firstReply.createdAt.getTime() - t.acceptedAt.getTime()) / 1000);
+    }
+
+    if (t.status === 'CANCELLED') cancelledCount += 1;
+
+    if (t.status === 'CLOSED' && t.closedAt) {
+      closedCount += 1;
+      const bucket = byDay.get(dayKey(t.closedAt));
+      // A ticket raised inside the window can close outside it; skip rather
+      // than crash on a missing bucket.
+      if (bucket) bucket.closed += 1;
+
+      byCloseReason.set(t.closeReason ?? 'unknown', (byCloseReason.get(t.closeReason ?? 'unknown') ?? 0) + 1);
+
+      if (t.acceptedAt) {
+        const secs = (t.closedAt.getTime() - t.acceptedAt.getTime()) / 1000;
+        resolutions.push(secs);
+        if (t.assignedTo) {
+          const a =
+            agentStats.get(t.assignedTo.id) ??
+            { ...t.assignedTo, handled: 0, resolutions: [] as number[] };
+          a.handled += 1;
+          a.resolutions.push(secs);
+          agentStats.set(t.assignedTo.id, a);
+        }
+      }
+    }
+  }
+
+  // ── Ratings, overall and per agent ───────────────────────
+  const starsByAgent = new Map<string, number[]>();
+  for (const r of ratings) {
+    const list = starsByAgent.get(r.supportAgentId) ?? [];
+    list.push(r.stars);
+    starsByAgent.set(r.supportAgentId, list);
+  }
+
+  const avgStars = (list: number[] | undefined) =>
+    list && list.length > 0 ? Number((list.reduce((a, b) => a + b, 0) / list.length).toFixed(2)) : null;
+
+  res.json({
+    days,
+    since: since.toISOString(),
+    totals: {
+      raised: tickets.length,
+      closed: closedCount,
+      cancelled: cancelledCount,
+      openNow,
+      aiEscalated,
+    },
+    timings: {
+      avgWaitSeconds: mean(waits),
+      avgFirstResponseSeconds: mean(firstResponses),
+      avgResolutionSeconds: mean(resolutions),
+    },
+    ratings: {
+      count: ratings.length,
+      average: avgStars(ratings.map((r) => r.stars)),
+    },
+    volume: [...byDay.entries()].map(([date, v]) => ({ date, ...v })),
+    categories: [...byCategory.entries()]
+      .map(([category, count]) => ({ category, count }))
+      .sort((a, b) => b.count - a.count),
+    closeReasons: [...byCloseReason.entries()].map(([reason, count]) => ({ reason, count })),
+    agents: [...agentStats.values()]
+      .map((a) => ({
+        id: a.id,
+        name: a.name,
+        avatarUrl: a.avatarUrl,
+        handled: a.handled,
+        avgResolutionSeconds: mean(a.resolutions),
+        ratingCount: starsByAgent.get(a.id)?.length ?? 0,
+        avgStars: avgStars(starsByAgent.get(a.id)),
+      }))
+      .sort((a, b) => b.handled - a.handled),
+  });
+}
 
 // GET /api/support/agents/me/ratings — the signed-in agent's own record
 export async function myAgentRatings(req: AuthRequest, res: Response): Promise<void> {

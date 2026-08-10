@@ -42,6 +42,7 @@ const CeoChat = lazy(() => import('./pages/ceo/CeoChatPage'));
 const CeoSettings = lazy(() => import('./pages/ceo/CeoSettings'));
 const CeoLeavePage = lazy(() => import('./pages/ceo/CeoLeavePage'));
 const CeoActivityLog = lazy(() => import('./pages/ceo/CeoActivityLog'));
+const CeoSupport = lazy(() => import('./pages/ceo/CeoSupport'));
 
 // Leader Pages
 const LeaderDashboard = lazy(() => import('./pages/leader/LeaderDashboard'));
@@ -297,6 +298,11 @@ export default function App() {
               } />
               <Route path="/ceo/activity" element={
                 <RequireAuth roles={['CEO', 'MD']}><CeoActivityLog /></RequireAuth>
+              } />
+              {/* Aggregate support reporting. The queue itself stays at
+                  /support-dashboard, which is ops only. */}
+              <Route path="/ceo/support" element={
+                <RequireAuth roles={['CEO', 'MD']}><CeoSupport /></RequireAuth>
               } />
               <Route path="/ceo/announcements" element={
                 <RequireAuth roles={['CEO', 'MD']}><AnnouncementsList /></RequireAuth>

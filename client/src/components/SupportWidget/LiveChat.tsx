@@ -98,8 +98,12 @@ export default function LiveChat({ ticket }: { ticket: SupportTicket }) {
       </div>
 
       <Composer
-        onSend={(text) => {
-          send.mutate({ message: text, replyToId: replyingTo?.id });
+        onSend={(text, opts) => {
+          send.mutate({
+            message: text,
+            replyToId: replyingTo?.id,
+            attachments: opts.attachments,
+          });
           setReplyingTo(null);
         }}
         disabled={send.isPending}
