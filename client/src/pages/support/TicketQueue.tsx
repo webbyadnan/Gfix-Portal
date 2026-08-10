@@ -1,7 +1,7 @@
 import { AnimatePresence, motion as m } from 'framer-motion';
 import { Inbox } from 'lucide-react';
 import { GAvatar } from '../../components/ui/GAvatar';
-import { StatusBadge } from '../../components/SupportWidget/shared';
+import { PriorityBadge, StatusBadge } from '../../components/SupportWidget/shared';
 import { timeAgo } from '../../components/SupportWidget/supportFormat';
 import { categoryLabel, isOnline, type SupportTicket } from '../../api/support';
 import { useTicker } from '../../hooks/useSupport';
@@ -84,7 +84,10 @@ export default function TicketQueue({
             >
               <div className="sd-card-top">
                 <span className="sd-card-subject">{t.subject}</span>
-                <StatusBadge status={t.status} />
+                <span style={{ display: 'inline-flex', gap: 4, flexShrink: 0 }}>
+                  <PriorityBadge priority={t.priority} />
+                  <StatusBadge status={t.status} />
+                </span>
               </div>
 
               <div className="sd-card-user">

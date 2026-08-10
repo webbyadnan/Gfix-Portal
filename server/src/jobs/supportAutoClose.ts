@@ -24,6 +24,13 @@ const IDLE_MS = 5 * 60 * 1000;
  */
 const AGENT_ABSENT_MS = 3 * 60 * 1000;
 
+/**
+ * How long a ticket may sit unclaimed before the whole ops bench is re-alerted.
+ * Chosen to be well past a plausible "I am just finishing something" gap, so
+ * escalation means genuine neglect rather than ordinary busyness.
+ */
+const SLA_WAIT_MS = 10 * 60 * 1000;
+
 export async function runSupportAutoClose(): Promise<void> {
   const cutoff = new Date(Date.now() - IDLE_MS);
 
@@ -36,6 +43,9 @@ export async function runSupportAutoClose(): Promise<void> {
       number: true,
       subject: true,
       messages: {
+        // Notes are a separate table, so they cannot appear here and cannot be
+        // mistaken for "the agent replied". That is a side benefit of the
+        // split, not the reason for it.
         orderBy: { createdAt: 'desc' },
         take: 1,
         select: { senderRole: true },
@@ -89,6 +99,66 @@ export async function runSupportAutoClose(): Promise<void> {
   }
 
   await releaseAbandonedTickets();
+  await escalateLongWaits();
+}
+
+/**
+ * Flags tickets nobody has picked up.
+ *
+ * The queue counter and the alert beep only fire when a ticket *arrives*. If
+ * every agent was away at that moment, nothing ever raises its voice again and
+ * the request just ages quietly at the top of the list. This is the second
+ * chance.
+ *
+ * `escalatedAt` exists so this notifies once. Without it the sweep would
+ * re-alert the whole bench every 60 seconds until someone clicked Accept,
+ * which trains people to ignore support notifications entirely.
+ */
+async function escalateLongWaits(): Promise<void> {
+  const cutoff = new Date(Date.now() - SLA_WAIT_MS);
+
+  const breaching = await prisma.supportTicket.findMany({
+    where: { status: 'WAITING', escalatedAt: null, createdAt: { lt: cutoff } },
+    select: { id: true, number: true, subject: true, userId: true, priority: true, createdAt: true },
+  });
+
+  for (const ticket of breaching) {
+    // Guarded on escalatedAt still being null, so two overlapping sweeps cannot
+    // both notify.
+    const { count } = await prisma.supportTicket.updateMany({
+      where: { id: ticket.id, status: 'WAITING', escalatedAt: null },
+      data: { escalatedAt: new Date() },
+    });
+    if (count === 0) continue;
+
+    const ticketNo = `TKT-${String(ticket.number).padStart(4, '0')}`;
+    const waitedMins = Math.round((Date.now() - ticket.createdAt.getTime()) / 60000);
+
+    const agents = await prisma.user.findMany({
+      where: {
+        isActive: true,
+        deletedAt: null,
+        OR: [{ isOM: true }, { isSubOM: true }],
+        NOT: { id: ticket.userId },
+      },
+      select: { id: true },
+    });
+
+    await Promise.allSettled(
+      agents.map((a) =>
+        createNotification({
+          userId: a.id,
+          type: 'SUPPORT_TICKET',
+          title: `Still waiting: ${ticketNo}`,
+          body: `${ticket.subject} has been unanswered for ${waitedMins} minutes.`,
+          linkPath: '/support-dashboard',
+          entityId: ticket.id,
+        }),
+      ),
+    );
+
+    logger.warn({ ticketId: ticket.id, waitedMins }, '[support] ticket breached wait SLA');
+  }
 }
 
 /**
@@ -123,6 +193,9 @@ async function releaseAbandonedTickets(): Promise<void> {
       subject: true,
       acceptedAt: true,
       messages: {
+        // Notes are a separate table, so they cannot appear here and cannot be
+        // mistaken for "the agent replied". That is a side benefit of the
+        // split, not the reason for it.
         orderBy: { createdAt: 'desc' },
         take: 1,
         select: { senderRole: true },

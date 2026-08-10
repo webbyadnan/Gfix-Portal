@@ -318,3 +318,257 @@
 @media (prefers-reduced-motion: reduce) {
   .sw-msg-actions { transition: none; }
 }
+
+/* ── Attachments ─────────────────────────────────────────── */
+
+/* Queued but not yet sent. */
+.sw-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) 0;
+}
+.sw-pending-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 180px;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.sw-pending-thumb {
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.sw-pending-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sw-pending-x {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.sw-pending-x:hover { color: var(--danger); }
+
+.sw-attach {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sw-attach:hover:not(:disabled) { background: var(--bg-surface-3); color: var(--text-primary); }
+.sw-attach:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Sent attachments, inside a bubble. */
+.sw-atts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.sw-att-img {
+  display: block;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  line-height: 0;
+  max-width: 200px;
+}
+.sw-att-img img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+.sw-att-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(127, 127, 127, 0.16);
+  color: inherit;
+  text-decoration: none;
+  font-size: var(--text-xs);
+}
+.sw-att-file:hover { background: rgba(127, 127, 127, 0.26); }
+.sw-att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Internal notes ──────────────────────────────────────── */
+
+.sw-internal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-2);
+  font-size: var(--text-xs);
+}
+.sw-internal-bar[data-on='true'] {
+  background: var(--warning-muted);
+}
+.sw-internal-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-weight: 500;
+}
+.sw-internal-bar[data-on='true'] .sw-internal-toggle { color: var(--warning); }
+.sw-internal-hint { color: var(--text-tertiary); }
+.sw-internal-bar[data-on='true'] .sw-internal-hint { color: var(--warning); }
+
+/* Composer takes the warning tint too, so an agent mid-sentence cannot miss
+   that this one is private. */
+.sw-composer[data-internal='true'] {
+  background: var(--warning-muted);
+}
+
+/* A sent internal note stays visually apart from the real conversation. */
+.sw-bubble[data-internal] {
+  background: var(--warning-muted) !important;
+  border: 1px dashed var(--warning) !important;
+  color: var(--text-primary) !important;
+}
+.sw-internal-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--warning);
+  margin-bottom: 4px;
+}
+
+/* ── Priority ────────────────────────────────────────────── */
+
+.sw-prio {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Only the two levels that mean "act sooner" get colour. Painting Low and
+   Normal too would make every card shout and none of them stand out. */
+.sw-prio--URGENT { background: var(--danger-muted);  color: var(--danger); }
+.sw-prio--HIGH   { background: var(--warning-muted); color: var(--warning); }
+.sw-prio--NORMAL { background: var(--bg-surface-3);  color: var(--text-secondary); }
+.sw-prio--LOW    { background: var(--bg-surface-3);  color: var(--text-tertiary); }
+
+/* ── Agent availability notice ───────────────────────────── */
+
+.sw-avail {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+}
+.sw-avail[data-online='true'] {
+  background: var(--success-muted);
+  color: var(--success);
+}
+.sw-avail[data-online='false'] {
+  background: var(--warning-muted);
+  color: var(--warning);
+}
+
+/* ── Urgency picker (ticket form) ────────────────────────── */
+.sw-prio-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.sw-prio-picker button {
+  padding: 7px 4px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.sw-prio-picker button:hover { color: var(--text-primary); }
+.sw-prio-picker button[data-active='true'] {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+/* Selecting the two urgent levels tints the control, so the choice registers
+   as a real escalation rather than an idle radio button. */
+.sw-prio-picker button[data-active='true'][data-level='HIGH']   { color: var(--warning); }
+.sw-prio-picker button[data-active='true'][data-level='URGENT'] { color: var(--danger); }
+
+.sw-attach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 7px var(--space-3);
+  border: 1px dashed var(--border-bright);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.sw-attach-btn:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-muted);
+}
+.sw-attach-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Internal notes in the transcript ────────────────────── */
+.sw-note-row { display: flex; justify-content: center; }
+.sw-note-card {
+  width: 100%;
+  max-width: 92%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-md);
+  background: var(--warning-muted);
+}
+.sw-note-body {
+  font-size: var(--text-base);
+  line-height: var(--lh-base);
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}

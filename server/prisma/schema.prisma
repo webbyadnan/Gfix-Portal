@@ -142,6 +142,7 @@ model User {
   supportTickets          SupportTicket[]  @relation("SupportTicketUser")
   supportTicketsHandled   SupportTicket[]  @relation("SupportTicketAgent")
   supportMessages         SupportMessage[]
+  supportNotes            SupportNote[]
   supportRatingsGiven     SupportRating[]  @relation("SupportRatingUser")
   supportRatingsReceived  SupportRating[]  @relation("SupportRatingAgent")
 
@@ -752,6 +753,15 @@ enum SupportTicketStatus {
   CANCELLED
 }
 
+// User-declared urgency. Set on the form and adjustable by the handling
+// agent, so a mislabelled request can be corrected rather than argued about.
+enum SupportPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
 enum SupportCategory {
   PORTAL_ISSUE
   TASK
@@ -774,6 +784,13 @@ model SupportTicket {
   category     SupportCategory     @default(GENERAL)
   description  String
   status       SupportTicketStatus @default(WAITING)
+  priority     SupportPriority     @default(NORMAL)
+  // [{ url, type, name }] — same shape as Message.attachments elsewhere in this
+  // schema. Screenshots attached when the request was raised.
+  attachments  Json?
+  // Set once the SLA sweep has flagged a long wait, so ops are told once rather
+  // than every 60 seconds until somebody picks the ticket up.
+  escalatedAt  DateTime?
   aiChatContext String?            // AI transcript, set when escalated from Ask AI
   assignedToId String?
   createdAt    DateTime            @default(now())
@@ -794,6 +811,7 @@ model SupportTicket {
   user         User                @relation("SupportTicketUser",  fields: [userId],       references: [id], onDelete: Cascade)
   assignedTo   User?               @relation("SupportTicketAgent", fields: [assignedToId], references: [id])
   messages     SupportMessage[]
+  notes        SupportNote[]
   rating       SupportRating?
 
   // Drives both the shared queue (status + oldest first) and "my tickets".
@@ -818,6 +836,8 @@ model SupportMessage {
   // { "👍": ["userId", …] } — same shape as ChatMessage.reactions elsewhere in
   // this schema, so the UI logic is the same on both surfaces.
   reactions  Json?
+  // [{ url, type, name }] — screenshots and files shared in the chat.
+  attachments Json?
 
   ticket     SupportTicket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   sender     User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
@@ -828,6 +848,35 @@ model SupportMessage {
 
   @@index([ticketId, createdAt])
   @@map("support_messages")
+}
+
+// Agent-only notes on a ticket, invisible to the person who raised it.
+//
+// A SEPARATE TABLE, deliberately, rather than an `isInternal` flag on
+// SupportMessage.
+//
+// `support_messages` is in the `supabase_realtime` publication, so every INSERT
+// is pushed over the websocket to whoever is subscribed to that ticket,
+// including its owner. Filtering the flag out of the REST response would hide
+// the note in the UI while still shipping its full text to the user's browser,
+// where anyone with devtools open could read it. A privacy feature defeated by
+// the network tab is not a privacy feature.
+//
+// This table is NOT registered in scripts/enable_realtime.ts, and must not be.
+// That omission is what makes the guarantee structural rather than a `where`
+// clause somebody can forget.
+model SupportNote {
+  id        String        @id @default(cuid())
+  ticketId  String
+  authorId  String
+  body      String
+  createdAt DateTime      @default(now())
+
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_notes")
 }
 
 // One rating per ticket — enforced by the unique ticketId, not just by the

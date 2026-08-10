@@ -1,14 +1,30 @@
-import { Check, CheckCheck, CornerUpLeft, Send, SmilePlus, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCheck,
+  CornerUpLeft,
+  Lock,
+  Paperclip,
+  Send,
+  SmilePlus,
+  X,
+} from 'lucide-react';
 import { AnimatePresence, motion as m } from 'framer-motion';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import {
+  SUPPORT_PRIORITIES,
   SUPPORT_REACTIONS,
+  isImageAttachment,
   isOnline,
   type CannedReply,
+  type SupportAttachment,
   type SupportMessage,
+  type SupportNote,
+  type SupportPriority,
   type SupportTicketStatus,
   type SupportUser,
 } from '../../api/support';
+import { useAttachmentUpload } from '../../hooks/useAttachmentUpload';
 import { DUR, EASE_OUT } from '../../lib/motion';
 import './SupportChatUI.css';
 
@@ -197,6 +213,9 @@ export function MessageBubble({
             </span>
           )}
           {message.message}
+          {message.attachments && message.attachments.length > 0 && (
+            <AttachmentList items={message.attachments} />
+          )}
         </div>
 
         {entries.length > 0 && (
@@ -254,24 +273,54 @@ export function Composer({
   replyingTo,
   onCancelReply,
   cannedReplies,
+  allowInternal,
+  onSendNote,
+  onError,
 }: {
-  onSend: (text: string) => void;
+  onSend: (text: string, opts: { attachments: SupportAttachment[] }) => void;
+  /** Agent side only. Routed to a different endpoint, never sent as a message. */
+  onSendNote?: (text: string) => void;
   disabled?: boolean;
   placeholder?: string;
   replyingTo?: SupportMessage | null;
   onCancelReply?: () => void;
   /** Agent quick replies. Chips load the text into the box for editing. */
   cannedReplies?: CannedReply[];
+  /** Agent side only: offers the internal-note toggle. */
+  allowInternal?: boolean;
+  onError?: (message: string) => void;
 }) {
   const [value, setValue] = useState('');
+  const [internal, setInternal] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const files = useAttachmentUpload(onError);
+
+  // An attachment with no caption is a perfectly good message, so either one
+  // is enough to send.
+  const canSend = !disabled && !files.uploading && (!!value.trim() || files.attachments.length > 0);
 
   const submit = () => {
+    if (!canSend) return;
     const text = value.trim();
-    if (!text || disabled) return;
-    onSend(text);
+
+    if (internal && onSendNote) {
+      // A different endpoint and a different table, not a flagged message.
+      // Attachments are not offered on notes, so anything queued would be
+      // silently dropped; refusing is clearer than losing it.
+      if (files.attachments.length > 0) {
+        onError?.('Remove the attachments to save this as an internal note.');
+        return;
+      }
+      onSendNote(text);
+    } else {
+      onSend(text, { attachments: files.attachments });
+    }
+
     setValue('');
-    // Reset the auto-grown height along with the text.
+    files.clear();
+    // The toggle deliberately does NOT reset: an agent writing one note usually
+    // writes several, and silently flipping back to public would send the next
+    // one to the user.
     if (ref.current) ref.current.style.height = 'auto';
   };
 
@@ -328,12 +377,71 @@ export function Composer({
         )}
       </AnimatePresence>
 
-      <div className="sw-composer">
+      {/* Queued attachments, removable before sending. */}
+      {files.attachments.length > 0 && (
+        <div className="sw-pending">
+          {files.attachments.map((a) => (
+            <span className="sw-pending-chip" key={a.url}>
+              {isImageAttachment(a) ? (
+                <img src={a.url} alt="" className="sw-pending-thumb" />
+              ) : (
+                <Paperclip size={12} />
+              )}
+              <span className="sw-pending-name">{a.name}</span>
+              <button
+                type="button"
+                onClick={() => files.remove(a.url)}
+                aria-label={`Remove ${a.name}`}
+                className="sw-pending-x"
+              >
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {allowInternal && (
+        <div className="sw-internal-bar" data-on={internal}>
+          <label className="sw-internal-toggle">
+            <input
+              type="checkbox"
+              checked={internal}
+              onChange={(e) => setInternal(e.target.checked)}
+            />
+            <Lock size={12} />
+            Internal note
+          </label>
+          <span className="sw-internal-hint">
+            {internal ? 'Only agents will see this' : 'Visible to the user'}
+          </span>
+        </div>
+      )}
+
+      <div className="sw-composer" data-internal={allowInternal && internal}>
+        <input
+          type="file"
+          multiple
+          hidden
+          ref={files.inputRef}
+          onChange={files.onInputChange}
+        />
+        <button
+          className="sw-attach"
+          type="button"
+          onClick={files.openPicker}
+          disabled={disabled || files.full}
+          aria-label="Attach a file"
+          title={files.full ? 'Attachment limit reached' : 'Attach a file'}
+        >
+          <Paperclip size={16} />
+        </button>
+
         <textarea
           ref={ref}
           value={value}
           rows={1}
-          placeholder={placeholder}
+          placeholder={files.uploading ? 'Uploading…' : placeholder}
           disabled={disabled}
           onChange={(e) => {
             setValue(e.target.value);
@@ -341,11 +449,13 @@ export function Composer({
             e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
           }}
           onKeyDown={onKeyDown}
+          // Pasting a screenshot is how most people will attach one.
+          onPaste={files.handlePaste}
         />
         <m.button
           className="sw-send"
           onClick={submit}
-          disabled={disabled || !value.trim()}
+          disabled={!canSend}
           aria-label="Send message"
           type="button"
           whileTap={{ scale: 0.9 }}
@@ -355,5 +465,85 @@ export function Composer({
         </m.button>
       </div>
     </>
+  );
+}
+
+/**
+ * Priority pill.
+ *
+ * Returns null for NORMAL. Almost every ticket is normal, so badging them all
+ * would add a row of noise to the queue and make the ones that matter harder
+ * to spot, which is the opposite of the point.
+ */
+export function PriorityBadge({ priority }: { priority: SupportPriority }) {
+  if (priority === 'NORMAL') return null;
+  const label = SUPPORT_PRIORITIES.find((p) => p.value === priority)?.label ?? priority;
+  return (
+    <span className={`sw-prio sw-prio--${priority}`}>
+      {priority === 'URGENT' && <AlertTriangle size={10} />}
+      {label}
+    </span>
+  );
+}
+
+/**
+ * An agent-only note in the transcript.
+ *
+ * Styled deliberately unlike a chat bubble, and labelled explicitly. The
+ * expensive mistake here is an agent glancing at the thread and believing a
+ * private note was sent to the user, so the distinction is made loudly rather
+ * than tastefully.
+ */
+export function NoteBubble({ note, meta }: { note: SupportNote; meta?: string }) {
+  return (
+    <m.div
+      className="sw-note-row"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: DUR.med, ease: EASE_OUT }}
+      layout="position"
+    >
+      <div className="sw-note-card">
+        <span className="sw-internal-tag">
+          <Lock size={10} /> Internal note, the user cannot see this
+        </span>
+        <div className="sw-note-body">{note.body}</div>
+        <div className="sw-bubble-meta">
+          {note.author?.name}
+          {meta ? ` · ${meta}` : ''}
+        </div>
+      </div>
+    </m.div>
+  );
+}
+
+/** Attachments as rendered inside a sent message. */
+export function AttachmentList({ items }: { items: SupportAttachment[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="sw-atts">
+      {items.map((a) =>
+        isImageAttachment(a) ? (
+          // Opens full size in a new tab. rel is not optional: without it the
+          // opened page gets a handle on this one via window.opener.
+          <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" className="sw-att-img">
+            <img src={a.url} alt={a.name} loading="lazy" />
+          </a>
+        ) : (
+          <a
+            key={a.url}
+            href={a.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sw-att-file"
+            // download is advisory; the browser decides. Either way it opens.
+            download={a.name}
+          >
+            <Paperclip size={12} />
+            <span className="sw-att-name">{a.name}</span>
+          </a>
+        ),
+      )}
+    </div>
   );
 }

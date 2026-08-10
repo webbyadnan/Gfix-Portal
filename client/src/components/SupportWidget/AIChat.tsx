@@ -111,7 +111,12 @@ export default function AIChat({
         </button>
       </div>
 
-      <Composer onSend={send} disabled={ask.isPending} placeholder="Ask a question…" />
+      {/* The assistant only reads text, so attachments are ignored here. */}
+      <Composer
+        onSend={(text) => send(text)}
+        disabled={ask.isPending}
+        placeholder="Ask a question…"
+      />
     </div>
   );
 }

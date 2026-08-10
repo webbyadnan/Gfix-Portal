@@ -480,3 +480,17 @@
 }
 .sd-tab:hover { color: var(--text-primary); }
 .sd-tab[data-active='true'] { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Inline retriage control in the chat header. */
+.sd-prio-select {
+  padding: 4px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sd-prio-select:focus-visible { outline: none; border-color: var(--accent); }

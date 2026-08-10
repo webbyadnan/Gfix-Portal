@@ -17,6 +17,9 @@ import {
   rateTicket,
   myAgentRatings,
   getAnalytics,
+  getOnlineAgents,
+  setPriority,
+  addNote,
   markRead,
   reactToMessage,
   getCannedReplies,
@@ -49,6 +52,9 @@ router.post('/ai/ask', wrap(askAi));
 router.get('/canned-replies', wrap(getCannedReplies));
 
 // ── User side ───────────────────────────────────────────────
+// Every role: the ticket form needs it to say whether anyone is around.
+router.get('/agents/online', wrap(getOnlineAgents));
+
 router.post('/tickets', wrap(createTicket));
 // Static segments before '/tickets/:id' — otherwise "mine" and "active" would
 // be captured as an id.
@@ -70,6 +76,12 @@ router.post('/tickets/:id/rating', wrap(rateTicket));
 router.get('/queue', requireOperations, wrap(getQueue));
 router.get('/queue/history', requireOperations, wrap(getQueueHistory));
 router.post('/tickets/:id/accept', requireOperations, wrap(acceptTicket));
+// Notes are ops-only at the route, and live in a table that is not published
+// to realtime, so there is no path by which a user receives one.
+router.post('/tickets/:id/notes', requireOperations, wrap(addNote));
+// Any ops user can retriage, not only the assignee: a ticket sitting unclaimed
+// at the wrong urgency is exactly the case that needs fixing.
+router.patch('/tickets/:id/priority', requireOperations, wrap(setPriority));
 // Release is ops-only and additionally scoped to the assignee in the controller.
 router.post('/tickets/:id/release', requireOperations, wrap(releaseTicket));
 router.get('/agents/me/ratings', requireOperations, wrap(myAgentRatings));

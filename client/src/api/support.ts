@@ -57,6 +57,26 @@ export interface SupportAgent extends SupportUser {
   title: string;
 }
 
+export type SupportPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+
+export const SUPPORT_PRIORITIES: { value: SupportPriority; label: string }[] = [
+  { value: 'LOW',    label: 'Low' },
+  { value: 'NORMAL', label: 'Normal' },
+  { value: 'HIGH',   label: 'High' },
+  { value: 'URGENT', label: 'Urgent' },
+];
+
+export interface SupportAttachment {
+  url: string;
+  type: string;
+  name: string;
+}
+
+/** Images render inline; everything else becomes a download chip. */
+export function isImageAttachment(a: SupportAttachment): boolean {
+  return a.type.startsWith('image/');
+}
+
 export interface SupportTicket {
   id: string;
   ticketNumber: string;
@@ -64,6 +84,10 @@ export interface SupportTicket {
   category: SupportCategory;
   description: string;
   status: SupportTicketStatus;
+  priority: SupportPriority;
+  attachments: SupportAttachment[];
+  /** Set once the SLA sweep flagged a long unanswered wait. */
+  escalatedAt: string | null;
   aiChatContext: string | null;
   createdAt: string;
   acceptedAt: string | null;
@@ -86,6 +110,7 @@ export interface SupportMessage {
   readAt: string | null;
   replyToId: string | null;
   reactions: Record<string, string[]> | null;
+  attachments: SupportAttachment[] | null;
   sender?: SupportUser;
   replyTo?: {
     id: string;
@@ -95,8 +120,26 @@ export interface SupportMessage {
   } | null;
 }
 
+/**
+ * Agent-only note, from its own table.
+ *
+ * Never populated for the ticket owner: the server only queries the table for
+ * ops, and the table is deliberately absent from the realtime publication, so
+ * no note ever reaches a user's browser even as a discarded websocket payload.
+ */
+export interface SupportNote {
+  id: string;
+  ticketId: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+  author?: SupportUser;
+}
+
 export interface SupportTicketDetail extends SupportTicket {
   messages: SupportMessage[];
+  /** Always empty for the ticket owner. */
+  notes: SupportNote[];
 }
 
 export interface AgentRatingSummary {
@@ -165,6 +208,8 @@ export const supportApi = {
     category: SupportCategory;
     description: string;
     aiChatContext?: string;
+    priority?: SupportPriority;
+    attachments?: SupportAttachment[];
   }): Promise<SupportTicket> => {
     const { data } = await apiClient.post<SupportTicket>('/api/support/tickets', payload);
     return data;
@@ -191,10 +236,39 @@ export const supportApi = {
   },
 
   // ── Shared ──────────────────────────────────────────────
-  sendMessage: async (id: string, message: string, replyToId?: string): Promise<SupportMessage> => {
+  sendMessage: async (
+    id: string,
+    message: string,
+    opts?: { replyToId?: string; attachments?: SupportAttachment[] },
+  ): Promise<SupportMessage> => {
     const { data } = await apiClient.post<SupportMessage>(
       `/api/support/tickets/${id}/messages`,
-      { message, replyToId },
+      { message, ...opts },
+    );
+    return data;
+  },
+
+  /** Ops only. Leaves an agent-only note the ticket owner never receives. */
+  addNote: async (id: string, body: string): Promise<SupportNote> => {
+    const { data } = await apiClient.post<SupportNote>(
+      `/api/support/tickets/${id}/notes`,
+      { body },
+    );
+    return data;
+  },
+
+  setPriority: async (id: string, priority: SupportPriority): Promise<SupportTicket> => {
+    const { data } = await apiClient.patch<SupportTicket>(
+      `/api/support/tickets/${id}/priority`,
+      { priority },
+    );
+    return data;
+  },
+
+  /** Whether any agent is around, for the ticket form. Every role may call it. */
+  onlineAgents: async (): Promise<{ online: number; names: string[] }> => {
+    const { data } = await apiClient.get<{ online: number; names: string[] }>(
+      '/api/support/agents/online',
     );
     return data;
   },
