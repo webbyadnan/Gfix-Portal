@@ -128,6 +128,8 @@ export interface AuthUser {
   avatarUrl?: string;
   isOM?: boolean;
   isSubOM?: boolean;
+  /** Support queue only. Grants no access to the Operations section. */
+  isSupportAgent?: boolean;
   notificationsEnabled?: boolean;
 }
 

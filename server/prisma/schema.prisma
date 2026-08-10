@@ -93,6 +93,10 @@ model User {
   role         Role     @default(TEAM)
   isOM         Boolean  @default(false) // Operations Manager flag — stacks on top of existing role
   isSubOM      Boolean  @default(false) // Sub-OM: same operations section as OM minus Leave Requests. Appointed by the CEO.
+  // Support Agent: the support queue and nothing else. Appointed by the CEO so
+  // tickets still get answered when the OM and Sub-OM are both off. Deliberately
+  // NOT a weaker Sub-OM — it grants no access to the Operations section at all.
+  isSupportAgent Boolean @default(false)
   avatarUrl    String?
   departmentId String?
   isActive     Boolean  @default(true)

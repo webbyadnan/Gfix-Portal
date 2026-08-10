@@ -176,6 +176,23 @@ function RequireOperations({ children }: { children: ReactElement }) {
   return children;
 }
 
+/**
+ * Support queue access: OM, Sub-OM, or a CEO-appointed Support Agent.
+ *
+ * Separate from RequireOperations on purpose. A Support Agent must reach
+ * /support-dashboard and nothing else in Operations, so the two guards stay
+ * distinct rather than one being a superset of the other.
+ */
+function RequireSupportAgent({ children }: { children: ReactElement }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <div className="loading-screen">Loading…</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!user.isOM && !user.isSubOM && !user.isSupportAgent) {
+    return <Navigate to={ROLE_HOME[user.role]} replace />;
+  }
+  return children;
+}
+
 // OM redirects
 function OmDashboardRedirect() {
   const { user } = useAuth();
@@ -473,7 +490,7 @@ export default function App() {
                 <RequireOperations><OmProjects /></RequireOperations>
               } />
               <Route path="/support-dashboard" element={
-                <RequireOperations><SupportDashboard /></RequireOperations>
+                <RequireSupportAgent><SupportDashboard /></RequireSupportAgent>
               } />
               </Route>
                   </Routes>

@@ -138,7 +138,7 @@ async function escalateLongWaits(): Promise<void> {
       where: {
         isActive: true,
         deletedAt: null,
-        OR: [{ isOM: true }, { isSubOM: true }],
+        OR: [{ isOM: true }, { isSubOM: true }, { isSupportAgent: true }],
         NOT: { id: ticket.userId },
       },
       select: { id: true },
@@ -230,7 +230,7 @@ async function releaseAbandonedTickets(): Promise<void> {
       where: {
         isActive: true,
         deletedAt: null,
-        OR: [{ isOM: true }, { isSubOM: true }],
+        OR: [{ isOM: true }, { isSubOM: true }, { isSupportAgent: true }],
         // The agent who dropped it does not need telling twice, and the user
         // must not be alerted as though they were ops.
         NOT: { OR: [{ id: previousAgentId! }, { id: ticket.userId }] },

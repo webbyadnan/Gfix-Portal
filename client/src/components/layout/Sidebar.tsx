@@ -218,6 +218,17 @@ export default function Sidebar() {
     activeSections = user.isOM ? omSections : subOmSections;
   }
 
+  // A Support Agent keeps their ordinary role menu, so the queue has to be
+  // added into it. They have no Operations view to switch to, which is the
+  // whole point of the role: the queue and nothing else.
+  if (user.isSupportAgent && !user.isOM && !user.isSubOM) {
+    activeSections = activeSections.map((section) =>
+      section.title === 'Communication'
+        ? { ...section, items: [...section.items, { label: 'Support Queue', to: '/support-dashboard', icon: LifeBuoy }] }
+        : section,
+    );
+  }
+
   const settingsPath = user.role === 'CEO' || user.role === 'MD' ? '/ceo/settings' : null;
 
   const handleLogout = () => {

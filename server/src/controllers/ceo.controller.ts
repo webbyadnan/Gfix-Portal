@@ -2414,6 +2414,96 @@ export async function revokeSubOM(req: AuthRequest, res: Response): Promise<void
   }
 }
 
+// ─── Support Agents ────────────────────────────────────────────────────────
+// The support queue only. No Operations section, no leave, no reports. The
+// point is cover: when the OM and Sub-OM are both away, tickets still get
+// answered without handing anyone the rest of Operations.
+//
+// Like Sub-OM there is no single-holder rule, and unlike Sub-OM it stacks
+// with nothing, so any active user can hold it.
+
+// GET /api/ceo/support-agent/list
+export async function listSupportAgents(_req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const agents = await prisma.user.findMany({
+      where: { isSupportAgent: true, isActive: true },
+      select: { id: true, name: true, email: true, role: true, avatarUrl: true },
+      orderBy: { name: 'asc' },
+    });
+    res.json(agents);
+  } catch (err) {
+    console.error('[ceo/listSupportAgents]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/support-agent/assign — body: { userId }
+export async function assignSupportAgent(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { userId } = req.body as { userId: string };
+    if (!userId) { res.status(400).json({ message: 'userId is required' }); return; }
+
+    const target = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, role: true, avatarUrl: true, isActive: true, isOM: true, isSubOM: true },
+    });
+    if (!target || !target.isActive) { res.status(404).json({ message: 'User not found or inactive' }); return; }
+
+    // OM and Sub-OM already reach the support queue through their own
+    // entitlement. Adding this on top would be a flag that changes nothing,
+    // and a confusing one to reason about when it is later revoked.
+    if (target.isOM || target.isSubOM) {
+      res.status(409).json({
+        message: `${target.name} already handles support as ${target.isOM ? 'the Operations Manager' : 'a Sub Operations Manager'}.`,
+      });
+      return;
+    }
+
+    await prisma.user.update({ where: { id: userId }, data: { isSupportAgent: true } });
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.SUPPORT_AGENT_ASSIGNED,
+      targetType: 'USER',
+      targetId: userId,
+      summary: `Appointed ${target.name} as a Support Agent`,
+      metadata: { targetName: target.name },
+    });
+
+    res.json({ ...target, isSupportAgent: true });
+  } catch (err) {
+    console.error('[ceo/assignSupportAgent]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/support-agent/revoke — body: { userId }
+export async function revokeSupportAgent(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { userId } = req.body as { userId: string };
+    if (!userId) { res.status(400).json({ message: 'userId is required' }); return; }
+
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
+    if (!target) { res.status(404).json({ message: 'User not found' }); return; }
+
+    await prisma.user.update({ where: { id: userId }, data: { isSupportAgent: false } });
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.SUPPORT_AGENT_REVOKED,
+      targetType: 'USER',
+      targetId: userId,
+      summary: `Revoked the Support Agent role from ${target.name}`,
+      metadata: { targetName: target.name },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[ceo/revokeSupportAgent]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 // POST /api/ceo/tasks
 export async function createCeoTask(req: AuthRequest, res: Response): Promise<void> {
   try {

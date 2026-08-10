@@ -69,6 +69,7 @@ export async function login(req: Request, res: Response): Promise<void> {
         avatarUrl: user.avatarUrl,
         isOM: user.isOM,
         isSubOM: (user as any).isSubOM ?? false,
+        isSupportAgent: (user as any).isSupportAgent ?? false,
         notificationsEnabled: user.notificationsEnabled,
       },
     });
