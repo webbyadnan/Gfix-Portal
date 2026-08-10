@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor, ShieldCheck, Search, X, Wrench } from 'lucide-react';
+import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor, ShieldCheck, Search, X, Wrench, LifeBuoy } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../components/ui/Toast';
 import { useTheme } from '../../context/ThemeContext';
@@ -56,6 +56,24 @@ const subOmApi = {
   },
 };
 
+// Support Agents work the support queue and nothing else. Same shape as the
+// Sub-OM API because the appointment flow is identical; the difference is
+// entirely in what the flag grants.
+const supportAgentApi = {
+  list: async (): Promise<OmUser[]> => {
+    const { data } = await apiClient.get<OmUser[]>('/api/ceo/support-agent/list');
+    return data;
+  },
+  assign: async (userId: string) => {
+    const { data } = await apiClient.patch('/api/ceo/support-agent/assign', { userId });
+    return data;
+  },
+  revoke: async (userId: string) => {
+    const { data } = await apiClient.patch('/api/ceo/support-agent/revoke', { userId });
+    return data;
+  },
+};
+
 const maintenanceApi = {
   getStatus: async (): Promise<boolean> => {
     const { data } = await apiClient.get<{ enabled: boolean }>('/api/ceo/settings/maintenance');
@@ -104,6 +122,8 @@ export default function CeoSettings() {
   const [showConfirmMaintenance, setShowConfirmMaintenance] = useState(false);
   const [showSubOmModal, setShowSubOmModal] = useState(false);
   const [subOmSearch, setSubOmSearch] = useState('');
+  const [showAgentModal, setShowAgentModal] = useState(false);
+  const [agentSearch, setAgentSearch] = useState('');
 
   // OM queries
   const { data: currentOM, isLoading: omLoading } = useQuery({
@@ -113,7 +133,7 @@ export default function CeoSettings() {
   const { data: allUsers = [] } = useQuery({
     queryKey: ['ceo-all-users'],
     queryFn: omApi.getAllUsers,
-    enabled: showAssignModal || showSubOmModal,
+    enabled: showAssignModal || showSubOmModal || showAgentModal,
   });
 
   const { data: maintenanceEnabled = false, isLoading: maintenanceLoading } = useQuery({
@@ -188,6 +208,44 @@ export default function CeoSettings() {
       toast.success('Sub Operations Manager role revoked.');
     },
     onError: () => toast.error('Failed to revoke Sub-OM role.'),
+  });
+
+  // ── Support Agents ───────────────────────────────────────────────────────
+  const { data: supportAgents = [] } = useQuery({
+    queryKey: ['ceo-support-agents'],
+    queryFn: supportAgentApi.list,
+  });
+
+  const assignAgentMutation = useMutation({
+    mutationFn: (userId: string) => supportAgentApi.assign(userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo-support-agents'] });
+      setShowAgentModal(false);
+      setAgentSearch('');
+      toast.success('Support Agent appointed.');
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message ?? 'Failed to appoint Support Agent.');
+    },
+  });
+
+  const revokeAgentMutation = useMutation({
+    mutationFn: (userId: string) => supportAgentApi.revoke(userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo-support-agents'] });
+      toast.success('Support Agent role revoked.');
+    },
+    onError: () => toast.error('Failed to revoke Support Agent role.'),
+  });
+
+  // OM and Sub-OM already reach the queue, and the server rejects both, so
+  // offering them here would only produce an error toast.
+  const agentCandidates = allUsers.filter((u) => {
+    if (supportAgents.some((a) => a.id === u.id)) return false;
+    if (subOMs.some((s) => s.id === u.id)) return false;
+    if (currentOM?.id === u.id) return false;
+    const q = agentSearch.toLowerCase();
+    return (u.name ?? '').toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q);
   });
 
   // Theme is owned by ThemeProvider — this picker just reads and sets it, so it
@@ -386,6 +444,67 @@ export default function CeoSettings() {
                         onClick={() => setShowSubOmModal(true)}
                       >
                         Appoint Sub-OM
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* ── Support Agents ────────────────────────────────── */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <LifeBuoy size={16} style={{ color: 'var(--accent)' }} />
+                        <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                          Support Agents
+                        </h2>
+                      </div>
+                      <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)', margin: '6px 0 0' }}>
+                        A Support Agent gets the support queue and nothing else, no Operations
+                        section, no leave, no reports. Appoint one so tickets are still answered
+                        when the OM and Sub-OM are both away.
+                      </p>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {supportAgents.length === 0 ? (
+                        <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>
+                          No Support Agents appointed.
+                        </p>
+                      ) : (
+                        supportAgents.map((u) => (
+                          <div
+                            key={u.id}
+                            style={{
+                              display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
+                              background: 'var(--bg-surface-2)', border: '1px solid var(--border)',
+                              borderRadius: 'var(--radius-sm)',
+                            }}
+                          >
+                            <GAvatar size="sm" name={u.name} src={u.avatarUrl} />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{u.name}</span>
+                                <RoleBadge role={u.role} />
+                              </div>
+                              <span style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>{u.email}</span>
+                            </div>
+                            <button
+                              className="tasks-btn tasks-btn--ghost"
+                              style={{ width: 'auto' }}
+                              disabled={revokeAgentMutation.isPending}
+                              onClick={() => revokeAgentMutation.mutate(u.id)}
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))
+                      )}
+
+                      <button
+                        className="tasks-btn"
+                        style={{ width: 'auto', alignSelf: 'flex-start' }}
+                        onClick={() => setShowAgentModal(true)}
+                      >
+                        Appoint Support Agent
                       </button>
                     </div>
                   </div>
@@ -608,6 +727,59 @@ export default function CeoSettings() {
                   type="button"
                   disabled={assignSubOmMutation.isPending}
                   onClick={() => assignSubOmMutation.mutate(u.id)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid transparent', background: 'var(--bg-surface-2)', cursor: 'pointer', textAlign: 'left', transition: 'border-color 100ms' }}
+                  onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                  onMouseLeave={e => (e.currentTarget.style.borderColor = 'transparent')}
+                >
+                  <GAvatar size="sm" name={u.name} src={u.avatarUrl} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>{u.name}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{u.email}</div>
+                  </div>
+                  <RoleBadge role={u.role} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Appoint Support Agent modal ─────────────────────────────────────── */}
+      {showAgentModal && (
+        <div style={overlayStyle} onClick={() => setShowAgentModal(false)}>
+          <div style={{ ...modalStyle, maxHeight: '80vh' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Appoint Support Agent</h3>
+              <button type="button" onClick={() => setShowAgentModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 4 }}>
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
+              They gain the support queue only. Takes effect on their next sign-in.
+            </p>
+
+            <div style={{ position: 'relative' }}>
+              <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
+              <input
+                autoFocus
+                type="text"
+                placeholder="Search by name or email…"
+                value={agentSearch}
+                onChange={e => setAgentSearch(e.target.value)}
+                style={{ width: '100%', height: 36, paddingLeft: 30, paddingRight: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
+              />
+            </div>
+
+            <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {agentCandidates.length === 0 && (
+                <p style={{ fontSize: 13, color: 'var(--text-tertiary)', textAlign: 'center', padding: '20px 0', margin: 0 }}>No users found</p>
+              )}
+              {agentCandidates.map(u => (
+                <button
+                  key={u.id}
+                  type="button"
+                  disabled={assignAgentMutation.isPending}
+                  onClick={() => assignAgentMutation.mutate(u.id)}
                   style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid transparent', background: 'var(--bg-surface-2)', cursor: 'pointer', textAlign: 'left', transition: 'border-color 100ms' }}
                   onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--accent)')}
                   onMouseLeave={e => (e.currentTarget.style.borderColor = 'transparent')}

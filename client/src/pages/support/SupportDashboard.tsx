@@ -6,6 +6,7 @@ import {
   useSupportQueue,
   useSupportQueueHistory,
   useIsSupportAgent,
+  useIsSupportOnly,
 } from '../../hooks/useSupport';
 import TicketQueue from './TicketQueue';
 import SupportChat from './SupportChat';
@@ -21,6 +22,7 @@ type Tab = 'queue' | 'history' | 'ratings' | 'analytics';
 export default function SupportDashboard() {
   const { user } = useAuth();
   const isAgent = useIsSupportAgent();
+  const supportOnly = useIsSupportOnly();
   const [tab, setTab] = useState<Tab>('queue');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -56,9 +58,14 @@ export default function SupportDashboard() {
         <button className="sd-tab" data-active={tab === 'ratings'} onClick={() => setTab('ratings')} type="button">
           My Ratings
         </button>
-        <button className="sd-tab" data-active={tab === 'analytics'} onClick={() => setTab('analytics')} type="button">
-          Analytics
-        </button>
+        {/* Team analytics is a management rollup, so a Support Agent appointed
+            purely to answer tickets does not get it. The endpoint refuses them
+            too, so hiding the tab matches what the server would do anyway. */}
+        {!supportOnly && (
+          <button className="sd-tab" data-active={tab === 'analytics'} onClick={() => setTab('analytics')} type="button">
+            Analytics
+          </button>
+        )}
       </div>
 
       {tab === 'queue' && (

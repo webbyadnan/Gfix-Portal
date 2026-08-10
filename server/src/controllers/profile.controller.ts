@@ -18,6 +18,7 @@ export async function getMyProfile(req: AuthRequest, res: Response): Promise<voi
         createdAt: true,
         isOM: true,
         isSubOM: true,
+        isSupportAgent: true,
         notificationsEnabled: true,
       },
     });

@@ -16,6 +16,7 @@ const USER_FIELDS = {
   role: true,
   isOM: true,
   isSubOM: true,
+  isSupportAgent: true,
   // Powers the online/offline dot without a second presence round trip. The
   // heartbeat that maintains it already runs for every signed-in user.
   lastSeenAt: true,
@@ -35,8 +36,11 @@ function ticketNumber(n: number): string {
 }
 
 /** The agent's label under their name on the user's widget. */
-function agentTitle(u: { isOM: boolean; isSubOM: boolean }): string {
-  return u.isOM ? 'Operations Manager' : u.isSubOM ? 'Sub Operations Manager' : 'Support';
+function agentTitle(u: { isOM: boolean; isSubOM: boolean; isSupportAgent?: boolean }): string {
+  if (u.isOM) return 'Operations Manager';
+  if (u.isSubOM) return 'Sub Operations Manager';
+  if (u.isSupportAgent) return 'Support Agent';
+  return 'Support';
 }
 
 function serializeTicket(t: TicketWithRelations) {
@@ -95,8 +99,17 @@ function assertOwnAttachments(list: { url: string }[] | undefined): boolean {
   return list.every((a) => a.url.startsWith(endpoint));
 }
 
+/**
+ * Anyone entitled to work the queue, which now includes a CEO-appointed
+ * Support Agent. Gates queue visibility, observing a colleague's ticket, and
+ * reading internal notes.
+ *
+ * Named "ops" for history. It is support entitlement, not Operations-section
+ * access: a Support Agent passes this and still cannot reach leave, reports or
+ * broadcasts, which sit behind requireOperations.
+ */
 function isOps(req: AuthRequest): boolean {
-  return !!req.isOM || !!req.isSubOM;
+  return !!req.isOM || !!req.isSubOM || !!req.isSupportAgent;
 }
 
 /**
@@ -303,7 +316,7 @@ async function notifyOpsOfNewTicket(ticket: TicketWithRelations): Promise<void> 
     where: {
       isActive: true,
       deletedAt: null,
-      OR: [{ isOM: true }, { isSubOM: true }],
+      OR: [{ isOM: true }, { isSubOM: true }, { isSupportAgent: true }],
       // Don't notify the raiser about their own ticket if they are also ops.
       NOT: { id: ticket.userId },
     },
@@ -971,7 +984,7 @@ export async function getOnlineAgents(_req: AuthRequest, res: Response): Promise
     where: {
       isActive: true,
       deletedAt: null,
-      OR: [{ isOM: true }, { isSubOM: true }],
+      OR: [{ isOM: true }, { isSubOM: true }, { isSupportAgent: true }],
       lastSeenAt: { gte: since },
     },
     select: { name: true },

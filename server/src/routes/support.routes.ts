@@ -1,6 +1,6 @@
 import { Router, RequestHandler, Response, NextFunction } from 'express';
 import { verifyToken, AuthRequest } from '../middleware/auth';
-import { requireOperations, requireSupportInsights } from '../middleware/requireOM';
+import { requireSupportAgent, requireSupportInsights } from '../middleware/requireOM';
 import {
   askAi,
   createTicket,
@@ -72,19 +72,21 @@ router.post('/messages/:id/react', wrap(reactToMessage));
 // ── Rating: owner only, enforced in the controller ──────────
 router.post('/tickets/:id/rating', wrap(rateTicket));
 
-// ── OM / Sub-OM only ────────────────────────────────────────
-router.get('/queue', requireOperations, wrap(getQueue));
-router.get('/queue/history', requireOperations, wrap(getQueueHistory));
-router.post('/tickets/:id/accept', requireOperations, wrap(acceptTicket));
+// ── Support staff: OM, Sub-OM, or a CEO-appointed Support Agent ──
+// Deliberately NOT requireOperations. A Support Agent works the queue and has
+// no access to the Operations section.
+router.get('/queue', requireSupportAgent, wrap(getQueue));
+router.get('/queue/history', requireSupportAgent, wrap(getQueueHistory));
+router.post('/tickets/:id/accept', requireSupportAgent, wrap(acceptTicket));
 // Notes are ops-only at the route, and live in a table that is not published
 // to realtime, so there is no path by which a user receives one.
-router.post('/tickets/:id/notes', requireOperations, wrap(addNote));
+router.post('/tickets/:id/notes', requireSupportAgent, wrap(addNote));
 // Any ops user can retriage, not only the assignee: a ticket sitting unclaimed
 // at the wrong urgency is exactly the case that needs fixing.
-router.patch('/tickets/:id/priority', requireOperations, wrap(setPriority));
+router.patch('/tickets/:id/priority', requireSupportAgent, wrap(setPriority));
 // Release is ops-only and additionally scoped to the assignee in the controller.
-router.post('/tickets/:id/release', requireOperations, wrap(releaseTicket));
-router.get('/agents/me/ratings', requireOperations, wrap(myAgentRatings));
+router.post('/tickets/:id/release', requireSupportAgent, wrap(releaseTicket));
+router.get('/agents/me/ratings', requireSupportAgent, wrap(myAgentRatings));
 
 // Aggregate reporting only, which is why executives can reach it. Nothing here
 // exposes a ticket, a transcript, or who said what.

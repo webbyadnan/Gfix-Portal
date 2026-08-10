@@ -42,6 +42,9 @@ import {
   listSubOMs,
   assignSubOM,
   revokeSubOM,
+  listSupportAgents,
+  assignSupportAgent,
+  revokeSupportAgent,
   getMaintenanceStatus,
   setMaintenanceStatus,
   deleteProject,
@@ -154,6 +157,11 @@ router.patch('/om/revoke',  ceoOnly, revokeOM);
 router.get('/sub-om/list',     ceoOnly, listSubOMs);
 router.patch('/sub-om/assign', ceoOnly, assignSubOM);
 router.patch('/sub-om/revoke', ceoOnly, revokeSubOM);
+
+// Support Agents: the queue only, appointed by the CEO for cover.
+router.get('/support-agent/list',     ceoOnly, listSupportAgents);
+router.patch('/support-agent/assign', ceoOnly, assignSupportAgent);
+router.patch('/support-agent/revoke', ceoOnly, revokeSupportAgent);
 
 // ─── Settings / Maintenance ─────────────────────────────────────────────────
 router.get('/settings/maintenance', execAuth, getMaintenanceStatus);

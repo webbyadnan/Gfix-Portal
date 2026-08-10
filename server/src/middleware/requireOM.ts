@@ -29,6 +29,23 @@ export function requireOperations(req: AuthRequest, res: Response, next: NextFun
 }
 
 /**
+ * Anyone who may work the support queue: OM, Sub-OM, or a Support Agent.
+ *
+ * Deliberately a separate guard rather than widening requireOperations. A
+ * Support Agent answers tickets and nothing else, so the Operations section
+ * (leave, reports, broadcasts, email) must stay closed to them. Keeping the two
+ * guards apart means a future route added to Operations cannot accidentally
+ * inherit support staff.
+ */
+export function requireSupportAgent(req: AuthRequest, res: Response, next: NextFunction): void {
+  if (!req.isOM && !req.isSubOM && !req.isSupportAgent) {
+    res.status(403).json({ message: 'Support access required' });
+    return;
+  }
+  next();
+}
+
+/**
  * Operations staff OR an executive.
  *
  * Wider than requireOperations on purpose, and only for aggregate reporting.

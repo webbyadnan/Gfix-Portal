@@ -303,7 +303,20 @@ export function useMyAgentRatings(enabled: boolean) {
 /** True when the signed-in user may reach the Support Dashboard. */
 export function useIsSupportAgent(): boolean {
   const { user } = useAuth();
-  return !!(user?.isOM || user?.isSubOM);
+  return !!(user?.isOM || user?.isSubOM || user?.isSupportAgent);
+}
+
+/**
+ * True for a Support Agent who holds no Operations role.
+ *
+ * Used to hide management-only surfaces. The team analytics rollup is a
+ * manager's view of the whole support operation, not something a person
+ * appointed purely to answer tickets needs, and the endpoint behind it refuses
+ * them anyway.
+ */
+export function useIsSupportOnly(): boolean {
+  const { user } = useAuth();
+  return !!user?.isSupportAgent && !user?.isOM && !user?.isSubOM;
 }
 
 // ─── Read receipts, reactions, canned replies ────────────────────────────────
