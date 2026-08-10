@@ -13,6 +13,17 @@ import { createNotification } from '../lib/notifications';
  */
 const IDLE_MS = 5 * 60 * 1000;
 
+/**
+ * How long an agent's chat heartbeat may go stale before we take the ticket
+ * off them. `agentViewingAt` is refreshed every 20s by the client while the
+ * chat is open and the tab is visible, so three minutes is many missed beats,
+ * not a slow network.
+ *
+ * Deliberately shorter than IDLE_MS: a user waiting on an absent agent should
+ * be re-queued sooner than a chat is abandoned as finished.
+ */
+const AGENT_ABSENT_MS = 3 * 60 * 1000;
+
 export async function runSupportAutoClose(): Promise<void> {
   const cutoff = new Date(Date.now() - IDLE_MS);
 
@@ -75,5 +86,108 @@ export async function runSupportAutoClose(): Promise<void> {
     ]);
 
     logger.info({ ticketId: ticket.id }, '[support] auto-closed idle chat');
+  }
+
+  await releaseAbandonedTickets();
+}
+
+/**
+ * Returns tickets to the queue when the user is waiting on an agent who has
+ * gone away.
+ *
+ * This is the other half of the problem the close sweep deliberately ignores.
+ * That sweep skips tickets where the user spoke last, which is right, but it
+ * left those tickets stranded forever: only `assignedTo` may post, so if that
+ * agent shuts their laptop nobody else can answer and the user sits in a live
+ * chat no one is reading.
+ *
+ * Released, not closed. The user still wants help, so the correct outcome is
+ * another agent picking the ticket up, not being dismissed.
+ */
+async function releaseAbandonedTickets(): Promise<void> {
+  const absentSince = new Date(Date.now() - AGENT_ABSENT_MS);
+
+  const candidates = await prisma.supportTicket.findMany({
+    where: {
+      status: 'IN_PROGRESS',
+      assignedToId: { not: null },
+      // A null heartbeat means the agent accepted but never opened the chat,
+      // which strands the user just as effectively as walking away.
+      OR: [{ agentViewingAt: null }, { agentViewingAt: { lt: absentSince } }],
+    },
+    select: {
+      id: true,
+      userId: true,
+      assignedToId: true,
+      number: true,
+      subject: true,
+      acceptedAt: true,
+      messages: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { senderRole: true },
+      },
+    },
+  });
+
+  for (const ticket of candidates) {
+    const last = ticket.messages[0];
+    // Only rescue users who are actually waiting. If the agent spoke last the
+    // close sweep above owns this ticket, and releasing it would put a
+    // finished conversation back in the queue.
+    if (!last || last.senderRole !== 'user') continue;
+
+    // Grace period for a freshly accepted ticket, so an agent who clicks
+    // Accept and takes a moment to read does not lose it mid-thought.
+    if (ticket.acceptedAt && Date.now() - ticket.acceptedAt.getTime() < AGENT_ABSENT_MS) continue;
+
+    const previousAgentId = ticket.assignedToId;
+
+    // Guarded on the same assignee: an agent replying at this instant bumps
+    // their heartbeat and this matches nothing, so we never yank a live chat.
+    const { count } = await prisma.supportTicket.updateMany({
+      where: { id: ticket.id, status: 'IN_PROGRESS', assignedToId: previousAgentId },
+      data: { status: 'WAITING', assignedToId: null, acceptedAt: null },
+    });
+    if (count === 0) continue;
+
+    const ticketNo = `TKT-${String(ticket.number).padStart(4, '0')}`;
+
+    const agents = await prisma.user.findMany({
+      where: {
+        isActive: true,
+        deletedAt: null,
+        OR: [{ isOM: true }, { isSubOM: true }],
+        // The agent who dropped it does not need telling twice, and the user
+        // must not be alerted as though they were ops.
+        NOT: { OR: [{ id: previousAgentId! }, { id: ticket.userId }] },
+      },
+      select: { id: true },
+    });
+
+    await Promise.allSettled([
+      createNotification({
+        userId: ticket.userId,
+        type: 'SUPPORT_TICKET',
+        title: 'Reconnecting you with the team',
+        body: `${ticketNo} is back in the queue. Another agent will pick it up shortly.`,
+        entityId: ticket.id,
+      }),
+      ...agents.map((a) =>
+        createNotification({
+          userId: a.id,
+          type: 'SUPPORT_TICKET',
+          title: 'Support ticket needs an agent',
+          body: `${ticketNo} (${ticket.subject}) was released, the user is still waiting.`,
+          linkPath: '/support-dashboard',
+          entityId: ticket.id,
+        }),
+      ),
+    ]);
+
+    logger.info(
+      { ticketId: ticket.id, previousAgentId },
+      '[support] released abandoned chat back to the queue',
+    );
   }
 }

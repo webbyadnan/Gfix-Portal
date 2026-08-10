@@ -1,13 +1,33 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { motion as m } from 'framer-motion';
 import { supportApi, type AiChatMessage } from '../../api/support';
+import { useAuth } from '../../hooks/useAuth';
+import { DUR, EASE_OUT } from '../../lib/motion';
 import { ChatBubble, Composer, TypingDots } from './shared';
 import { useScrollToBottom } from './supportFormat';
 
+/**
+ * Starters, shown until the first question.
+ *
+ * The assistant can now read the asker's own tasks, attendance, leave, review
+ * and meetings, but nothing on screen says so. Left to guess, people ask "how
+ * do I submit a task?" and never discover it knows theirs. These exist to
+ * demonstrate the capability in one tap.
+ */
+const STARTERS = [
+  "What's overdue for me?",
+  'How much leave have I taken?',
+  'What are my meetings coming up?',
+  'How am I doing on the leaderboard?',
+];
+
 // No dash punctuation anywhere in support copy: the same house style the
 // server enforces on model output and agent replies.
-const GREETING =
-  "Hi! I'm the GFix portal assistant. Ask me about tasks, attendance, reviews, projects, the leaderboard, or anything else in the portal.";
+function greeting(firstName?: string): string {
+  const hi = firstName ? `Hi ${firstName}!` : 'Hi!';
+  return `${hi} I'm the GFix portal assistant. I can see your tasks, attendance, leave, reviews and meetings, so ask me about your own work or anything else in the portal.`;
+}
 
 /**
  * Path A. The transcript lives in this component's state only; it is never
@@ -19,6 +39,7 @@ export default function AIChat({
 }: {
   onEscalate: (transcript: string) => void;
 }) {
+  const { user } = useAuth();
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
 
   const ask = useMutation({
@@ -55,9 +76,31 @@ export default function AIChat({
   return (
     <div className="sw-chat">
       <div className="sw-messages" ref={scrollRef}>
-        <ChatBubble mine={false} text={GREETING} />
-        {messages.map((m, i) => (
-          <ChatBubble key={i} mine={m.role === 'user'} text={m.content} />
+        <ChatBubble mine={false} text={greeting(user?.name?.split(' ')[0])} />
+
+        {/* Only before the first question. Once there is a conversation they
+            are clutter, and the composer is the obvious way to continue. */}
+        {messages.length === 0 && !ask.isPending && (
+          <div className="sw-starters">
+            {STARTERS.map((s, i) => (
+              <m.button
+                key={s}
+                type="button"
+                className="sw-starter"
+                onClick={() => send(s)}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DUR.med, ease: EASE_OUT, delay: 0.05 + i * 0.05 }}
+                whileTap={{ scale: 0.97 }}
+              >
+                {s}
+              </m.button>
+            ))}
+          </div>
+        )}
+
+        {messages.map((msg, i) => (
+          <ChatBubble key={i} mine={msg.role === 'user'} text={msg.content} />
         ))}
         {ask.isPending && <TypingDots />}
       </div>

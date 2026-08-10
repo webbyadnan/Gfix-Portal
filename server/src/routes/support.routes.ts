@@ -13,6 +13,7 @@ import {
   acceptTicket,
   sendMessage,
   closeTicket,
+  releaseTicket,
   rateTicket,
   myAgentRatings,
   markRead,
@@ -68,6 +69,8 @@ router.post('/tickets/:id/rating', wrap(rateTicket));
 router.get('/queue', requireOperations, wrap(getQueue));
 router.get('/queue/history', requireOperations, wrap(getQueueHistory));
 router.post('/tickets/:id/accept', requireOperations, wrap(acceptTicket));
+// Release is ops-only and additionally scoped to the assignee in the controller.
+router.post('/tickets/:id/release', requireOperations, wrap(releaseTicket));
 router.get('/agents/me/ratings', requireOperations, wrap(myAgentRatings));
 
 export { router as supportRoutes };
