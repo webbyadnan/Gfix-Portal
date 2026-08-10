@@ -25,6 +25,7 @@ import {
   type SupportUser,
 } from '../../api/support';
 import { useAttachmentUpload } from '../../hooks/useAttachmentUpload';
+import { ImageLightbox } from '../ui/ImageLightbox';
 import { DUR, EASE_OUT } from '../../lib/motion';
 import './SupportChatUI.css';
 
@@ -146,6 +147,9 @@ export function MessageBubble({
   onReact?: (messageId: string, emoji: string) => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Touch has no hover, so tapping the bubble reveals the actions. Harmless on
+  // desktop, where hover has already shown them.
+  const [revealed, setRevealed] = useState(false);
   const reactions = message.reactions ?? {};
   const entries = Object.entries(reactions).filter(([, users]) => users.length > 0);
 
@@ -159,7 +163,7 @@ export function MessageBubble({
     >
       <div className="sw-msg">
         {canInteract && (
-          <div className="sw-msg-actions" data-open={pickerOpen}>
+          <div className="sw-msg-actions" data-open={pickerOpen || revealed}>
             <button
               className="sw-msg-action"
               onClick={() => onReply?.(message)}
@@ -205,7 +209,12 @@ export function MessageBubble({
           )}
         </AnimatePresence>
 
-        <div className={`sw-bubble ${mine ? 'sw-bubble--mine' : 'sw-bubble--them'}`}>
+        <div
+          className={`sw-bubble ${mine ? 'sw-bubble--mine' : 'sw-bubble--them'}`}
+          // Tap to reveal the reply/react actions on touch. Only bound when the
+          // reader can actually act, so a read-only transcript stays inert.
+          onClick={canInteract ? () => setRevealed((v) => !v) : undefined}
+        >
           {message.replyTo && (
             <span className="sw-quote">
               <span className="sw-quote-name">{message.replyTo.sender?.name ?? 'Message'}</span>
@@ -517,33 +526,61 @@ export function NoteBubble({ note, meta }: { note: SupportNote; meta?: string })
   );
 }
 
-/** Attachments as rendered inside a sent message. */
+/**
+ * Attachments as rendered inside a sent message.
+ *
+ * Images open in the portal's own lightbox rather than a new browser tab.
+ * Being thrown out to a raw ImageKit URL loses the conversation, the zoom
+ * controls and the back path, and on the dashboard it means abandoning a live
+ * chat to look at a screenshot. Non-images still leave, because the browser is
+ * the right viewer for a PDF.
+ */
 export function AttachmentList({ items }: { items: SupportAttachment[] }) {
+  const images = items.filter(isImageAttachment);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
   if (items.length === 0) return null;
+
   return (
-    <div className="sw-atts">
-      {items.map((a) =>
-        isImageAttachment(a) ? (
-          // Opens full size in a new tab. rel is not optional: without it the
-          // opened page gets a handle on this one via window.opener.
-          <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" className="sw-att-img">
-            <img src={a.url} alt={a.name} loading="lazy" />
-          </a>
-        ) : (
-          <a
-            key={a.url}
-            href={a.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="sw-att-file"
-            // download is advisory; the browser decides. Either way it opens.
-            download={a.name}
-          >
-            <Paperclip size={12} />
-            <span className="sw-att-name">{a.name}</span>
-          </a>
-        ),
-      )}
-    </div>
+    <>
+      <div className="sw-atts">
+        {items.map((a) =>
+          isImageAttachment(a) ? (
+            <button
+              key={a.url}
+              type="button"
+              className="sw-att-img"
+              // Indexed against the image-only list, since that is what the
+              // lightbox pages through.
+              onClick={() => setLightboxIndex(images.findIndex((i) => i.url === a.url))}
+              aria-label={`Open ${a.name}`}
+            >
+              <img src={a.url} alt={a.name} loading="lazy" />
+            </button>
+          ) : (
+            <a
+              key={a.url}
+              href={a.url}
+              target="_blank"
+              // rel is not optional: without it the opened page gets a handle
+              // on this one through window.opener.
+              rel="noopener noreferrer"
+              className="sw-att-file"
+              download={a.name}
+            >
+              <Paperclip size={12} />
+              <span className="sw-att-name">{a.name}</span>
+            </a>
+          ),
+        )}
+      </div>
+
+      <ImageLightbox
+        images={images.map((i) => ({ url: i.url, name: i.name }))}
+        index={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onIndexChange={setLightboxIndex}
+      />
+    </>
   );
 }

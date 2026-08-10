@@ -494,3 +494,42 @@
   flex-shrink: 0;
 }
 .sd-prio-select:focus-visible { outline: none; border-color: var(--accent); }
+
+/* The Request block is collapsible and height-capped. An attachment rendered
+   at full size in here pushed the transcript down to a couple of visible
+   lines, which inverted the priority of the panel: the conversation is the
+   thing being worked, the request is reference. */
+.sd-context { max-height: 40vh; overflow-y: auto; }
+
+.sd-context-summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  cursor: pointer;
+  list-style: none;
+  min-width: 0;
+}
+.sd-context-summary::-webkit-details-marker { display: none; }
+.sd-context-summary::before {
+  content: '▸';
+  color: var(--text-tertiary);
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.sd-context[open] > .sd-context-summary::before { content: '▾'; }
+
+/* One-line preview while collapsed, so the request is still glanceable. */
+.sd-context-peek {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sd-context[open] > .sd-context-summary .sd-context-peek { display: none; }
+
+/* Thumbnails in the reference block stay small; the lightbox is for looking
+   properly. */
+.sd-context .sw-att-img { max-width: 96px; }

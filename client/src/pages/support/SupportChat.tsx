@@ -197,14 +197,22 @@ export default function SupportChat({
         )}
       </div>
 
-      {/* The original request, always visible — it is the thing being answered. */}
-      <div className="sd-context">
-        <div className="sd-context-label">Request</div>
-        <div className="sd-context-body">{ticket.description}</div>
+      {/* The original request. Collapsible, and open by default only until the
+          conversation starts: once there are messages the transcript is what
+          the agent needs on screen, and a tall request block with a screenshot
+          in it was squeezing the chat down to a line or two. */}
+      <details className="sd-context" open={messages.length === 0}>
+        <summary className="sd-context-summary">
+          <span className="sd-context-label" style={{ marginBottom: 0 }}>Request</span>
+          <span className="sd-context-peek">{ticket.description}</span>
+        </summary>
+        <div className="sd-context-body" style={{ marginTop: 'var(--space-2)' }}>
+          {ticket.description}
+        </div>
         {/* Screenshots attached when the ticket was raised. Usually the fastest
             route to understanding a "Portal Issue". */}
         {ticket.attachments.length > 0 && <AttachmentList items={ticket.attachments} />}
-      </div>
+      </details>
 
       {ticket.aiChatContext && (
         <div className="sd-context">

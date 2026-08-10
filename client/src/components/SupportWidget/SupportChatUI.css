@@ -61,10 +61,14 @@
 .sw-msg:hover .sw-msg-actions,
 .sw-msg-actions[data-open='true'] { opacity: 1; pointer-events: auto; }
 
-/* Touch devices have no hover, so the actions stay reachable but quiet. */
-@media (hover: none) {
-  .sw-msg-actions { opacity: 0.55; pointer-events: auto; }
-}
+/*
+ * No always-visible fallback for touch.
+ *
+ * This used to pin the actions at 0.55 opacity on any device without hover,
+ * which put a reply and a react button permanently on top of every single
+ * bubble. Touch now reveals them by tapping the bubble, which sets
+ * data-open on the container through the rule above.
+ */
 
 .sw-msg-action {
   border: none;
@@ -386,13 +390,21 @@
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
+/* A <button> now, not an <a>: images open the in-app lightbox. Needs the
+   button chrome stripped so it still reads as a plain thumbnail. */
 .sw-att-img {
   display: block;
+  border: none;
+  padding: 0;
+  background: none;
+  font: inherit;
+  cursor: zoom-in;
   border-radius: var(--radius-sm);
   overflow: hidden;
   line-height: 0;
   max-width: 200px;
 }
+.sw-att-img:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .sw-att-img img {
   max-width: 100%;
   height: auto;
