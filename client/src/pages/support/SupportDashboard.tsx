@@ -10,12 +10,13 @@ import {
 import TicketQueue from './TicketQueue';
 import SupportChat from './SupportChat';
 import AgentRatings from './AgentRatings';
+import SupportAnalytics from './SupportAnalytics';
 import { StatusBadge } from '../../components/SupportWidget/shared';
 import { timeAgo } from '../../components/SupportWidget/supportFormat';
 import { categoryLabel } from '../../api/support';
 import './SupportDashboard.css';
 
-type Tab = 'queue' | 'history' | 'ratings';
+type Tab = 'queue' | 'history' | 'ratings' | 'analytics';
 
 export default function SupportDashboard() {
   const { user } = useAuth();
@@ -54,6 +55,9 @@ export default function SupportDashboard() {
         </button>
         <button className="sd-tab" data-active={tab === 'ratings'} onClick={() => setTab('ratings')} type="button">
           My Ratings
+        </button>
+        <button className="sd-tab" data-active={tab === 'analytics'} onClick={() => setTab('analytics')} type="button">
+          Analytics
         </button>
       </div>
 
@@ -138,6 +142,12 @@ export default function SupportDashboard() {
             </div>
             <AgentRatings />
           </section>
+        </div>
+      )}
+
+      {tab === 'analytics' && (
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 'var(--space-5)' }}>
+          <SupportAnalytics />
         </div>
       )}
     </PageShell>

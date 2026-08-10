@@ -1,6 +1,6 @@
 import { Router, RequestHandler, Response, NextFunction } from 'express';
 import { verifyToken, AuthRequest } from '../middleware/auth';
-import { requireOperations } from '../middleware/requireOM';
+import { requireOperations, requireSupportInsights } from '../middleware/requireOM';
 import {
   askAi,
   createTicket,
@@ -16,6 +16,7 @@ import {
   releaseTicket,
   rateTicket,
   myAgentRatings,
+  getAnalytics,
   markRead,
   reactToMessage,
   getCannedReplies,
@@ -72,5 +73,9 @@ router.post('/tickets/:id/accept', requireOperations, wrap(acceptTicket));
 // Release is ops-only and additionally scoped to the assignee in the controller.
 router.post('/tickets/:id/release', requireOperations, wrap(releaseTicket));
 router.get('/agents/me/ratings', requireOperations, wrap(myAgentRatings));
+
+// Aggregate reporting only, which is why executives can reach it. Nothing here
+// exposes a ticket, a transcript, or who said what.
+router.get('/analytics', requireSupportInsights, wrap(getAnalytics));
 
 export { router as supportRoutes };

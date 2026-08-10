@@ -798,6 +798,181 @@ export async function getCannedReplies(_req: AuthRequest, res: Response): Promis
 
 // ─── Agent rating history ────────────────────────────────────────────────────
 
+// ─── Analytics ───────────────────────────────────────────────────────────────
+
+/** Mean of a list, or null when there is nothing to average. Returning 0 for
+ *  "no data" would draw a chart line at zero and read as genuinely instant. */
+function mean(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+}
+
+/** Local-time YYYY-MM-DD, so a day bucket matches the reader's calendar. */
+function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// GET /api/support/analytics?days=30 — team-wide rollup
+//
+// Aggregated in JS rather than SQL. Prisma cannot date_trunc without raw SQL,
+// and at this portal's volume (a ~20 person team) the row count over 90 days is
+// trivial, so fetching and folding is both simpler and easier to keep correct
+// than a hand-written query per metric. Revisit if support volume ever grows by
+// an order of magnitude.
+export async function getAnalytics(req: AuthRequest, res: Response): Promise<void> {
+  const parsedDays = Number(req.query.days);
+  // Clamped: an unbounded `days` is a free full-table scan for any caller.
+  const days = Number.isFinite(parsedDays) ? Math.min(Math.max(Math.trunc(parsedDays), 7), 90) : 30;
+
+  const since = new Date();
+  since.setDate(since.getDate() - (days - 1));
+  since.setHours(0, 0, 0, 0);
+
+  const [tickets, ratings, openNow] = await Promise.all([
+    prisma.supportTicket.findMany({
+      where: { createdAt: { gte: since } },
+      select: {
+        id: true,
+        category: true,
+        status: true,
+        createdAt: true,
+        acceptedAt: true,
+        closedAt: true,
+        closeReason: true,
+        aiChatContext: true,
+        assignedToId: true,
+        assignedTo: { select: { id: true, name: true, avatarUrl: true } },
+        // Earliest agent reply, for time-to-first-response.
+        messages: {
+          where: { senderRole: 'support' },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { createdAt: true },
+        },
+      },
+    }),
+    prisma.supportRating.findMany({
+      where: { createdAt: { gte: since } },
+      select: { stars: true, supportAgentId: true },
+    }),
+    // Deliberately NOT date-scoped: "currently open" is a snapshot of now, and
+    // a ticket raised before the window is still open now.
+    prisma.supportTicket.count({ where: { status: { in: ['WAITING', 'IN_PROGRESS'] } } }),
+  ]);
+
+  // ── Durations, in seconds ────────────────────────────────
+  const waits: number[] = [];
+  const firstResponses: number[] = [];
+  const resolutions: number[] = [];
+
+  // ── Buckets ──────────────────────────────────────────────
+  const byDay = new Map<string, { raised: number; closed: number }>();
+  for (let i = 0; i < days; i++) {
+    const d = new Date(since);
+    d.setDate(d.getDate() + i);
+    // Pre-seeded so quiet days render as zero rather than vanishing, which
+    // would compress the x-axis and imply activity that never happened.
+    byDay.set(dayKey(d), { raised: 0, closed: 0 });
+  }
+
+  const byCategory = new Map<string, number>();
+  const byCloseReason = new Map<string, number>();
+  const agentStats = new Map<
+    string,
+    { id: string; name: string; avatarUrl: string | null; handled: number; resolutions: number[] }
+  >();
+
+  let aiEscalated = 0;
+  let closedCount = 0;
+  let cancelledCount = 0;
+
+  for (const t of tickets) {
+    byDay.get(dayKey(t.createdAt))!.raised += 1;
+    byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + 1);
+    if (t.aiChatContext) aiEscalated += 1;
+
+    if (t.acceptedAt) waits.push((t.acceptedAt.getTime() - t.createdAt.getTime()) / 1000);
+
+    const firstReply = t.messages[0];
+    if (firstReply && t.acceptedAt) {
+      firstResponses.push((firstReply.createdAt.getTime() - t.acceptedAt.getTime()) / 1000);
+    }
+
+    if (t.status === 'CANCELLED') cancelledCount += 1;
+
+    if (t.status === 'CLOSED' && t.closedAt) {
+      closedCount += 1;
+      const bucket = byDay.get(dayKey(t.closedAt));
+      // A ticket raised inside the window can close outside it; skip rather
+      // than crash on a missing bucket.
+      if (bucket) bucket.closed += 1;
+
+      byCloseReason.set(t.closeReason ?? 'unknown', (byCloseReason.get(t.closeReason ?? 'unknown') ?? 0) + 1);
+
+      if (t.acceptedAt) {
+        const secs = (t.closedAt.getTime() - t.acceptedAt.getTime()) / 1000;
+        resolutions.push(secs);
+        if (t.assignedTo) {
+          const a =
+            agentStats.get(t.assignedTo.id) ??
+            { ...t.assignedTo, handled: 0, resolutions: [] as number[] };
+          a.handled += 1;
+          a.resolutions.push(secs);
+          agentStats.set(t.assignedTo.id, a);
+        }
+      }
+    }
+  }
+
+  // ── Ratings, overall and per agent ───────────────────────
+  const starsByAgent = new Map<string, number[]>();
+  for (const r of ratings) {
+    const list = starsByAgent.get(r.supportAgentId) ?? [];
+    list.push(r.stars);
+    starsByAgent.set(r.supportAgentId, list);
+  }
+
+  const avgStars = (list: number[] | undefined) =>
+    list && list.length > 0 ? Number((list.reduce((a, b) => a + b, 0) / list.length).toFixed(2)) : null;
+
+  res.json({
+    days,
+    since: since.toISOString(),
+    totals: {
+      raised: tickets.length,
+      closed: closedCount,
+      cancelled: cancelledCount,
+      openNow,
+      aiEscalated,
+    },
+    timings: {
+      avgWaitSeconds: mean(waits),
+      avgFirstResponseSeconds: mean(firstResponses),
+      avgResolutionSeconds: mean(resolutions),
+    },
+    ratings: {
+      count: ratings.length,
+      average: avgStars(ratings.map((r) => r.stars)),
+    },
+    volume: [...byDay.entries()].map(([date, v]) => ({ date, ...v })),
+    categories: [...byCategory.entries()]
+      .map(([category, count]) => ({ category, count }))
+      .sort((a, b) => b.count - a.count),
+    closeReasons: [...byCloseReason.entries()].map(([reason, count]) => ({ reason, count })),
+    agents: [...agentStats.values()]
+      .map((a) => ({
+        id: a.id,
+        name: a.name,
+        avatarUrl: a.avatarUrl,
+        handled: a.handled,
+        avgResolutionSeconds: mean(a.resolutions),
+        ratingCount: starsByAgent.get(a.id)?.length ?? 0,
+        avgStars: avgStars(starsByAgent.get(a.id)),
+      }))
+      .sort((a, b) => b.handled - a.handled),
+  });
+}
+
 // GET /api/support/agents/me/ratings — the signed-in agent's own record
 export async function myAgentRatings(req: AuthRequest, res: Response): Promise<void> {
   const agentId = req.userId!;

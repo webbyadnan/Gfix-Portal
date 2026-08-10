@@ -38,7 +38,7 @@ const ceoSections: NavSection[] = [
       { label: 'Projects', to: '/ceo/projects', icon: FolderKanban },
       { label: 'Departments',  to: '/ceo/departments',   icon: Building2 }
   ] },
-  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }, { label: 'Activity Log', to: '/ceo/activity', icon: History }] },
+  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }, { label: 'Support', to: '/ceo/support', icon: LifeBuoy }, { label: 'Activity Log', to: '/ceo/activity', icon: History }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone, badgeKey: 'announcements' as const }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/ceo/reviews',       icon: Star }, { label: 'Leaderboard', to: '/leaderboard', icon: Trophy }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];

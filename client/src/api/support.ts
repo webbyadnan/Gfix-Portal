@@ -114,6 +114,39 @@ export interface AgentRatingSummary {
   }[];
 }
 
+export interface SupportAnalytics {
+  days: number;
+  since: string;
+  totals: {
+    raised: number;
+    closed: number;
+    cancelled: number;
+    /** Snapshot of right now, not scoped to the window. */
+    openNow: number;
+    /** Raised after an AI chat, so a proxy for what the assistant could not deflect. */
+    aiEscalated: number;
+  };
+  /** null means no data in range, which is not the same as zero seconds. */
+  timings: {
+    avgWaitSeconds: number | null;
+    avgFirstResponseSeconds: number | null;
+    avgResolutionSeconds: number | null;
+  };
+  ratings: { count: number; average: number | null };
+  volume: { date: string; raised: number; closed: number }[];
+  categories: { category: SupportCategory; count: number }[];
+  closeReasons: { reason: string; count: number }[];
+  agents: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    handled: number;
+    avgResolutionSeconds: number | null;
+    ratingCount: number;
+    avgStars: number | null;
+  }[];
+}
+
 export interface AiChatMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -212,6 +245,14 @@ export const supportApi = {
 
   acceptTicket: async (id: string): Promise<SupportTicket> => {
     const { data } = await apiClient.post<SupportTicket>(`/api/support/tickets/${id}/accept`);
+    return data;
+  },
+
+  /** Team-wide rollup. Reachable by ops and by CEO/MD. */
+  analytics: async (days: number): Promise<SupportAnalytics> => {
+    const { data } = await apiClient.get<SupportAnalytics>('/api/support/analytics', {
+      params: { days },
+    });
     return data;
   },
 
