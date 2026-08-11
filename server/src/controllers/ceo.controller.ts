@@ -2504,6 +2504,115 @@ export async function revokeSupportAgent(req: AuthRequest, res: Response): Promi
   }
 }
 
+// ─── Co-Leaders ────────────────────────────────────────────────────────────
+// Task-only leader powers within one department: assign tasks, approve/
+// reject, and change status. Everything else in the Leader panel (team
+// management, reviews, projects, leave) stays closed to them. Like Sub-OM
+// there is no single-holder rule — several Co-Leaders can exist at once,
+// each scoped to whichever department they already belong to. A department's
+// own Leader can also appoint/revoke Co-Leaders from their team (see
+// leader.controller.ts); this is the CEO's org-wide equivalent.
+
+// GET /api/ceo/co-leader/list
+export async function listCoLeaders(_req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const coLeaders = await prisma.user.findMany({
+      where: { isCoLeader: true, isActive: true },
+      select: {
+        id: true, name: true, email: true, role: true, avatarUrl: true,
+        department: { select: { id: true, name: true, color: true } },
+      },
+      orderBy: { name: 'asc' },
+    });
+    res.json(coLeaders);
+  } catch (err) {
+    console.error('[ceo/listCoLeaders]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/co-leader/assign — body: { userId }
+export async function assignCoLeader(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { userId } = req.body as { userId: string };
+    if (!userId) { res.status(400).json({ message: 'userId is required' }); return; }
+
+    const target = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true, name: true, email: true, role: true, avatarUrl: true, isActive: true,
+        isOM: true, isSubOM: true, isCoLeader: true, departmentId: true,
+        department: { select: { id: true, name: true, color: true } },
+      },
+    });
+    if (!target || !target.isActive) { res.status(404).json({ message: 'User not found or inactive' }); return; }
+
+    if (target.role !== 'TEAM') {
+      res.status(400).json({ message: 'Only Team members can be appointed Co-Leader.' });
+      return;
+    }
+    if (!target.departmentId) {
+      res.status(400).json({ message: `${target.name} is not assigned to a department yet.` });
+      return;
+    }
+    if (target.isCoLeader) {
+      res.status(409).json({ message: `${target.name} is already a Co-Leader.` });
+      return;
+    }
+    // OM and Sub-OM already carry org-wide operational access; stacking a
+    // dept-scoped task role on top would be a flag that changes nothing.
+    if (target.isOM || target.isSubOM) {
+      res.status(409).json({
+        message: `${target.name} already has Operations access as ${target.isOM ? 'the Operations Manager' : 'a Sub Operations Manager'}.`,
+      });
+      return;
+    }
+
+    await prisma.user.update({ where: { id: userId }, data: { isCoLeader: true } });
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.CO_LEADER_ASSIGNED,
+      targetType: 'USER',
+      targetId: userId,
+      summary: `Appointed ${target.name} as Co-Leader of ${target.department?.name ?? 'their department'}`,
+      metadata: { targetName: target.name, departmentId: target.departmentId },
+    });
+
+    res.json({ ...target, isCoLeader: true });
+  } catch (err) {
+    console.error('[ceo/assignCoLeader]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// PATCH /api/ceo/co-leader/revoke — body: { userId }
+export async function revokeCoLeader(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { userId } = req.body as { userId: string };
+    if (!userId) { res.status(400).json({ message: 'userId is required' }); return; }
+
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
+    if (!target) { res.status(404).json({ message: 'User not found' }); return; }
+
+    await prisma.user.update({ where: { id: userId }, data: { isCoLeader: false } });
+
+    await logActivity({
+      actorId: req.userId!,
+      action: ACTIVITY_ACTIONS.CO_LEADER_REVOKED,
+      targetType: 'USER',
+      targetId: userId,
+      summary: `Revoked the Co-Leader role from ${target.name}`,
+      metadata: { targetName: target.name },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[ceo/revokeCoLeader]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 // POST /api/ceo/tasks
 export async function createCeoTask(req: AuthRequest, res: Response): Promise<void> {
   try {

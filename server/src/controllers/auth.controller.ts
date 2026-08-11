@@ -70,6 +70,7 @@ export async function login(req: Request, res: Response): Promise<void> {
         isOM: user.isOM,
         isSubOM: (user as any).isSubOM ?? false,
         isSupportAgent: (user as any).isSupportAgent ?? false,
+        isCoLeader: (user as any).isCoLeader ?? false,
         notificationsEnabled: user.notificationsEnabled,
       },
     });

@@ -3,11 +3,12 @@ import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { leaderTeamApi, type TeamMember } from '../../api/leaderTeam';
+import { leaderCoLeaderApi } from '../../api/leaderCoLeader';
 import { departmentsApi } from '../../api/departments';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { useOpenDm } from '../../hooks/useOpenDm';
 import { useToast } from '../../components/ui/Toast';
-import { MessageSquare, UserPlus, Pencil, Trash2, Users, ListChecks } from 'lucide-react';
+import { MessageSquare, UserPlus, Pencil, Trash2, Users, ListChecks, ShieldCheck, ShieldOff } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Badge } from '../../components/ui/badge';
@@ -128,6 +129,20 @@ export default function LeaderTeam() {
     },
   });
 
+  // Task-only leader powers for one team member — see leaderCoLeaderApi.
+  const [coLeaderPendingId, setCoLeaderPendingId] = useState<string | null>(null);
+  const toggleCoLeaderMutation = useAppMutation({
+    mutationFn: (member: TeamMember) =>
+      member.isCoLeader ? leaderCoLeaderApi.revoke(member.id) : leaderCoLeaderApi.assign(member.id),
+    successMessage: (data: { message: string }) => data.message,
+    onMutate: (member: TeamMember) => { setCoLeaderPendingId(member.id); },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leader', 'team', 'members'] });
+      setCoLeaderPendingId(null);
+    },
+    onError: () => setCoLeaderPendingId(null),
+  });
+
   const handleInviteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setInviteError('');
@@ -203,7 +218,14 @@ export default function LeaderTeam() {
                         <div className="flex items-center gap-3">
                           <Avatar url={m.avatarUrl} name={m.name} isPending={m.isPending} />
                           <div>
-                            <div className={`font-medium text-sm ${m.isPending ? 'text-muted-foreground dark:text-muted-foreground' : 'text-slate-900 dark:text-slate-100'}`}>{m.name}</div>
+                            <div className={`font-medium text-sm flex items-center gap-1.5 ${m.isPending ? 'text-muted-foreground dark:text-muted-foreground' : 'text-slate-900 dark:text-slate-100'}`}>
+                              {m.name}
+                              {m.isCoLeader && (
+                                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20 gap-1 py-0 px-1.5 text-[10px] font-semibold uppercase tracking-wide">
+                                  <ShieldCheck className="h-2.5 w-2.5" /> Co-Leader
+                                </Badge>
+                              )}
+                            </div>
                             <div className="text-xs text-muted-foreground dark:text-muted-foreground">{m.email}</div>
                           </div>
                         </div>
@@ -235,6 +257,21 @@ export default function LeaderTeam() {
                             </Button>
                           ) : (
                             <>
+                              {m.role === 'TEAM' && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className={`h-8 w-8 ${m.isCoLeader ? 'text-blue-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30' : 'text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30'}`}
+                                  title={m.isCoLeader ? 'Remove Co-Leader role' : 'Make Co-Leader'}
+                                  disabled={toggleCoLeaderMutation.isPending && coLeaderPendingId === m.id}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleCoLeaderMutation.mutate(m);
+                                  }}
+                                >
+                                  {m.isCoLeader ? <ShieldOff className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="icon"

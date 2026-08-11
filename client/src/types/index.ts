@@ -130,6 +130,8 @@ export interface AuthUser {
   isSubOM?: boolean;
   /** Support queue only. Grants no access to the Operations section. */
   isSupportAgent?: boolean;
+  /** Task-only leader powers (assign, approve/reject, change status), scoped to this user's own department. */
+  isCoLeader?: boolean;
   notificationsEnabled?: boolean;
 }
 

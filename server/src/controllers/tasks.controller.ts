@@ -384,7 +384,7 @@ export async function cancelTask(req: AuthRequest, res: Response): Promise<void>
     const isExec = userRole === 'CEO' || userRole === 'MD';
     const isOps = req.isOM === true || req.isSubOM === true;
     const isCreator = task.createdById === userId;
-    if (!isExec && !isOps && !isCreator && userRole !== 'LEADER') {
+    if (!isExec && !isOps && !isCreator && userRole !== 'LEADER' && !req.isCoLeader) {
       res.status(403).json({ message: 'You cannot cancel this task.' });
       return;
     }

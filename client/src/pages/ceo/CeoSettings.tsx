@@ -17,6 +17,7 @@ interface OmUser {
   email: string;
   role: string;
   avatarUrl: string | null;
+  department?: { id: string; name: string; color: string } | null;
 }
 
 // ── API helpers ────────────────────────────────────────────────────────────────
@@ -74,6 +75,25 @@ const supportAgentApi = {
   },
 };
 
+// Co-Leaders get task-only leader powers (assign, approve/reject, change
+// status) scoped to whichever department they already belong to. Same
+// appointment shape as Support Agent; the difference is entirely in what the
+// flag grants and that a department context rides along with each holder.
+const coLeaderApi = {
+  list: async (): Promise<OmUser[]> => {
+    const { data } = await apiClient.get<OmUser[]>('/api/ceo/co-leader/list');
+    return data;
+  },
+  assign: async (userId: string) => {
+    const { data } = await apiClient.patch('/api/ceo/co-leader/assign', { userId });
+    return data;
+  },
+  revoke: async (userId: string) => {
+    const { data } = await apiClient.patch('/api/ceo/co-leader/revoke', { userId });
+    return data;
+  },
+};
+
 const maintenanceApi = {
   getStatus: async (): Promise<boolean> => {
     const { data } = await apiClient.get<{ enabled: boolean }>('/api/ceo/settings/maintenance');
@@ -124,6 +144,8 @@ export default function CeoSettings() {
   const [subOmSearch, setSubOmSearch] = useState('');
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [agentSearch, setAgentSearch] = useState('');
+  const [showCoLeaderModal, setShowCoLeaderModal] = useState(false);
+  const [coLeaderSearch, setCoLeaderSearch] = useState('');
 
   // OM queries
   const { data: currentOM, isLoading: omLoading } = useQuery({
@@ -133,7 +155,7 @@ export default function CeoSettings() {
   const { data: allUsers = [] } = useQuery({
     queryKey: ['ceo-all-users'],
     queryFn: omApi.getAllUsers,
-    enabled: showAssignModal || showSubOmModal || showAgentModal,
+    enabled: showAssignModal || showSubOmModal || showAgentModal || showCoLeaderModal,
   });
 
   const { data: maintenanceEnabled = false, isLoading: maintenanceLoading } = useQuery({
@@ -245,6 +267,47 @@ export default function CeoSettings() {
     if (subOMs.some((s) => s.id === u.id)) return false;
     if (currentOM?.id === u.id) return false;
     const q = agentSearch.toLowerCase();
+    return (u.name ?? '').toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q);
+  });
+
+  // ── Co-Leaders ───────────────────────────────────────────────────────────
+  const { data: coLeaders = [] } = useQuery({
+    queryKey: ['ceo-co-leaders'],
+    queryFn: coLeaderApi.list,
+  });
+
+  const assignCoLeaderMutation = useMutation({
+    mutationFn: (userId: string) => coLeaderApi.assign(userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo-co-leaders'] });
+      setShowCoLeaderModal(false);
+      setCoLeaderSearch('');
+      toast.success('Co-Leader appointed.');
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message ?? 'Failed to appoint Co-Leader.');
+    },
+  });
+
+  const revokeCoLeaderMutation = useMutation({
+    mutationFn: (userId: string) => coLeaderApi.revoke(userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo-co-leaders'] });
+      toast.success('Co-Leader role revoked.');
+    },
+    onError: () => toast.error('Failed to revoke Co-Leader role.'),
+  });
+
+  // Only TEAM members with a department can be appointed — a Co-Leader is
+  // scoped to the department they already belong to, not a new assignment.
+  // OM/Sub-OM already carry broader access, so they're excluded like elsewhere.
+  const coLeaderCandidates = allUsers.filter((u) => {
+    if (u.role !== 'TEAM') return false;
+    if (!u.department) return false;
+    if (coLeaders.some((c) => c.id === u.id)) return false;
+    if (subOMs.some((s) => s.id === u.id)) return false;
+    if (currentOM?.id === u.id) return false;
+    const q = coLeaderSearch.toLowerCase();
     return (u.name ?? '').toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q);
   });
 
@@ -505,6 +568,73 @@ export default function CeoSettings() {
                         onClick={() => setShowAgentModal(true)}
                       >
                         Appoint Support Agent
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* ── Co-Leaders ────────────────────────────────────── */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <ShieldCheck size={16} style={{ color: 'var(--accent)' }} />
+                        <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                          Co-Leaders
+                        </h2>
+                      </div>
+                      <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)', margin: '6px 0 0' }}>
+                        A Co-Leader gets task-only leader powers — assign tasks, approve or reject
+                        submissions, and change task status — scoped to their own department. No
+                        team management, reviews, projects, or leave access. A department's own
+                        Leader can also appoint Co-Leaders from their team.
+                      </p>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {coLeaders.length === 0 ? (
+                        <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>
+                          No Co-Leaders appointed.
+                        </p>
+                      ) : (
+                        coLeaders.map((u) => (
+                          <div
+                            key={u.id}
+                            style={{
+                              display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
+                              background: 'var(--bg-surface-2)', border: '1px solid var(--border)',
+                              borderRadius: 'var(--radius-sm)',
+                            }}
+                          >
+                            <GAvatar size="sm" name={u.name} src={u.avatarUrl} />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{u.name}</span>
+                                <RoleBadge role={u.role} />
+                                {u.department && (
+                                  <span style={{ fontSize: 10.5, color: 'var(--text-tertiary)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 6px' }}>
+                                    {u.department.name}
+                                  </span>
+                                )}
+                              </div>
+                              <span style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>{u.email}</span>
+                            </div>
+                            <button
+                              className="tasks-btn tasks-btn--ghost"
+                              style={{ width: 'auto' }}
+                              disabled={revokeCoLeaderMutation.isPending}
+                              onClick={() => revokeCoLeaderMutation.mutate(u.id)}
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))
+                      )}
+
+                      <button
+                        className="tasks-btn"
+                        style={{ width: 'auto', alignSelf: 'flex-start' }}
+                        onClick={() => setShowCoLeaderModal(true)}
+                      >
+                        Appoint Co-Leader
                       </button>
                     </div>
                   </div>
@@ -790,6 +920,65 @@ export default function CeoSettings() {
                     <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{u.email}</div>
                   </div>
                   <RoleBadge role={u.role} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Appoint Co-Leader modal ──────────────────────────────────────────── */}
+      {showCoLeaderModal && (
+        <div style={overlayStyle} onClick={() => setShowCoLeaderModal(false)}>
+          <div style={{ ...modalStyle, maxHeight: '80vh' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Appoint Co-Leader</h3>
+              <button type="button" onClick={() => setShowCoLeaderModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 4 }}>
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
+              They gain task-only leader powers in their own department. Takes effect on their next sign-in.
+            </p>
+
+            <div style={{ position: 'relative' }}>
+              <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
+              <input
+                autoFocus
+                type="text"
+                placeholder="Search by name or email…"
+                value={coLeaderSearch}
+                onChange={e => setCoLeaderSearch(e.target.value)}
+                style={{ width: '100%', height: 36, paddingLeft: 30, paddingRight: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
+              />
+            </div>
+
+            <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {coLeaderCandidates.length === 0 && (
+                <p style={{ fontSize: 13, color: 'var(--text-tertiary)', textAlign: 'center', padding: '20px 0', margin: 0 }}>
+                  No eligible Team members found. Co-Leaders must be a Team member with a department.
+                </p>
+              )}
+              {coLeaderCandidates.map(u => (
+                <button
+                  key={u.id}
+                  type="button"
+                  disabled={assignCoLeaderMutation.isPending}
+                  onClick={() => assignCoLeaderMutation.mutate(u.id)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid transparent', background: 'var(--bg-surface-2)', cursor: 'pointer', textAlign: 'left', transition: 'border-color 100ms' }}
+                  onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                  onMouseLeave={e => (e.currentTarget.style.borderColor = 'transparent')}
+                >
+                  <GAvatar size="sm" name={u.name} src={u.avatarUrl} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>{u.name}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{u.email}</div>
+                  </div>
+                  {u.department && (
+                    <span style={{ fontSize: 10.5, color: 'var(--text-tertiary)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 6px' }}>
+                      {u.department.name}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

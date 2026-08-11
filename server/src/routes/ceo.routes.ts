@@ -45,6 +45,9 @@ import {
   listSupportAgents,
   assignSupportAgent,
   revokeSupportAgent,
+  listCoLeaders,
+  assignCoLeader,
+  revokeCoLeader,
   getMaintenanceStatus,
   setMaintenanceStatus,
   deleteProject,
@@ -162,6 +165,13 @@ router.patch('/sub-om/revoke', ceoOnly, revokeSubOM);
 router.get('/support-agent/list',     ceoOnly, listSupportAgents);
 router.patch('/support-agent/assign', ceoOnly, assignSupportAgent);
 router.patch('/support-agent/revoke', ceoOnly, revokeSupportAgent);
+
+// Co-Leaders: task-only leader powers, scoped to one department. The
+// department's own Leader can also appoint/revoke these — see
+// /api/leader/co-leaders in leader.routes.ts.
+router.get('/co-leader/list',     ceoOnly, listCoLeaders);
+router.patch('/co-leader/assign', ceoOnly, assignCoLeader);
+router.patch('/co-leader/revoke', ceoOnly, revokeCoLeader);
 
 // ─── Settings / Maintenance ─────────────────────────────────────────────────
 router.get('/settings/maintenance', execAuth, getMaintenanceStatus);
