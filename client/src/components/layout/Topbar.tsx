@@ -4,6 +4,7 @@ import { Search, Bell, BellRing, User, LogOut, ClipboardList, Megaphone, Star, M
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotifications } from '../../hooks/useNotifications';
+import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { useToast } from '../../components/ui/Toast';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
@@ -26,6 +27,15 @@ const ROUTE_TITLES: Record<string, string> = {
   reviews: 'Reviews', departments: 'Departments', people: 'People',
   settings: 'Settings', profile: 'My Profile', team: 'My Team', leave: 'Leave / PTO',
 };
+
+/**
+ * Which modifier to show in the shortcut hint.
+ *
+ * Read once at module load: the platform cannot change mid-session, and the
+ * hint is cosmetic, so a wrong guess on an exotic UA costs nothing. `platform`
+ * is deprecated but still the most reliable signal across current browsers.
+ */
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 function relativeTime(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -56,6 +66,10 @@ export default function Topbar({ title, parent }: TopbarProps) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } = useNotifications();
+  // Same flag the palette checks. Showing an entry point to a search that is
+  // switched off would just be a button that opens an empty box.
+  const { enabled: flagEnabled } = useFeatureFlags();
+  const searchEnabled = flagEnabled('feature.globalSearch');
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
@@ -147,12 +161,26 @@ export default function Topbar({ title, parent }: TopbarProps) {
       </div>
 
 
-      {/* ── Center: search (no-op) ── */}
-      {/* <div className="topbar__search" role="button" tabIndex={0} aria-label="Search (coming soon)">
+      {/*
+        Center: search. A button dressed as an input rather than a real one.
+        The command palette already owns the query, the debounce, the role
+        scoping and the results; duplicating any of that here would give the
+        portal two search implementations to keep in step. This is the visible
+        entry point people were missing, since Ctrl+K is undiscoverable.
+      */}
+      {searchEnabled && (
+      <button
+        type="button"
+        className="topbar__search"
+        aria-label="Search the portal"
+        aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+        onClick={() => window.dispatchEvent(new CustomEvent('palette:open'))}
+      >
         <span className="topbar__search-icon"><Search size={14} /></span>
-        <span className="topbar__search-placeholder">Search…</span>
-        <span className="topbar__search-kbd">⌘K</span>
-      </div> */}
+        <span className="topbar__search-placeholder">Search tasks, projects, people…</span>
+        <span className="topbar__search-kbd">{isMac ? '⌘K' : 'Ctrl K'}</span>
+      </button>
+      )}
 
       {/* ── Right: actions ── */}
       <div className="topbar__actions">
