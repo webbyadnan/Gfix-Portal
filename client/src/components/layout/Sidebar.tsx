@@ -14,7 +14,7 @@ import {
   Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
   Settings, LogOut, User as UserIcon, Sun, Menu, X, FolderKanban,
   FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers, History,
-  PanelLeftClose, PanelLeftOpen, LifeBuoy
+  PanelLeftClose, PanelLeftOpen, LifeBuoy, ShieldCheck
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { prefetchPath, prefetchRoleRoutes } from '../../lib/routePrefetch';
@@ -50,7 +50,8 @@ const leaderSections: NavSection[] = [
       { label: 'Projects', to: '/leader/projects', icon: FolderKanban },
       { label: 'Team Projects', to: '/team/projects', icon: FolderKanban },
       { label: 'Tasks', to: '/leader/tasks', icon: CheckSquare },
-      { label: 'Leave/PTO', to: '/leader/leave', icon: Sun }
+      { label: 'Leave/PTO', to: '/leader/leave', icon: Sun },
+      { label: 'Team Leave History', to: '/leader/leave/history', icon: History }
   ] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/leader/announcements', icon: Megaphone, badgeKey: 'announcements' as const }, { label: 'Chat', to: '/leader/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/leader/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
@@ -225,6 +226,17 @@ export default function Sidebar() {
     activeSections = activeSections.map((section) =>
       section.title === 'Communication'
         ? { ...section, items: [...section.items, { label: 'Support Queue', to: '/support-dashboard', icon: LifeBuoy }] }
+        : section,
+    );
+  }
+
+  // A Co-Leader keeps their ordinary TEAM menu — it's task-only leader power,
+  // not a role change — so the department task view is added into their Work
+  // section rather than switching them to the Leader sidebar.
+  if (user.isCoLeader) {
+    activeSections = activeSections.map((section) =>
+      section.title === 'Work'
+        ? { ...section, items: [...section.items, { label: 'Team Tasks', to: '/leader/tasks', icon: ShieldCheck }] }
         : section,
     );
   }

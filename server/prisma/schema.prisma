@@ -97,6 +97,11 @@ model User {
   // tickets still get answered when the OM and Sub-OM are both off. Deliberately
   // NOT a weaker Sub-OM — it grants no access to the Operations section at all.
   isSupportAgent Boolean @default(false)
+  // Co-Leader: task-only leader powers (assign, approve/reject, change status)
+  // scoped to whichever department this user already belongs to. Appointed by
+  // the CEO or by that department's own Leader. Deliberately narrower than
+  // LEADER — no team management, reviews, projects, or leave access.
+  isCoLeader   Boolean  @default(false)
   avatarUrl    String?
   departmentId String?
   isActive     Boolean  @default(true)

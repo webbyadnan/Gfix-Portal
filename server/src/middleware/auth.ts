@@ -9,6 +9,7 @@ export interface AuthRequest extends Request {
   isOM?: boolean;    // Operations Manager flag — TODO: include in JWT payload to avoid this per-request DB call
   isSubOM?: boolean; // Sub-OM: OM operations section minus Leave Requests
   isSupportAgent?: boolean; // Support queue only, no Operations section
+  isCoLeader?: boolean; // Task-only leader powers, scoped to this user's own department
 }
 
 export async function verifyToken(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
@@ -32,7 +33,7 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
     // TODO: include isOM in the JWT payload at login/invite to eliminate this call.
     const dbUser = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: { isOM: true, isSubOM: true, isSupportAgent: true, isActive: true } as any,
+      select: { isOM: true, isSubOM: true, isSupportAgent: true, isCoLeader: true, isActive: true } as any,
     });
 
     // Suspension has to bite immediately. JWTs are stateless, so a suspended
@@ -52,6 +53,7 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
     req.isOM = !!(dbUser?.isOM);
     req.isSubOM = !!((dbUser as any)?.isSubOM);
     req.isSupportAgent = !!((dbUser as any)?.isSupportAgent);
+    req.isCoLeader = !!((dbUser as any)?.isCoLeader);
 
 
     next();

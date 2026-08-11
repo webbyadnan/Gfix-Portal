@@ -11,6 +11,10 @@ export interface TeamMember {
   activeTasks: number;
   lastAttendance: string | null;
   isPending: boolean;
+  /** Absent on pending-invite rows. */
+  role?: 'TEAM' | 'LEADER';
+  /** Task-only leader powers, appointed by this Leader or the CEO. */
+  isCoLeader?: boolean;
 }
 
 export const leaderTeamApi = {

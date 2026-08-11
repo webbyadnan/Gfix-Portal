@@ -56,6 +56,7 @@ const LeaderReviewsOverview = lazy(() => import('./pages/leader/LeaderReviewsOve
 const LeaderReviewCreate = lazy(() => import('./pages/leader/LeaderReviewCreate'));
 const LeaderChatPage = lazy(() => import('./pages/leader/LeaderChatPage'));
 const LeaderLeavePage = lazy(() => import('./pages/leader/LeaderLeavePage'));
+const LeaderTeamLeaveHistory = lazy(() => import('./pages/leader/LeaderTeamLeaveHistory'));
 const LeaderProjects = lazy(() => import('./pages/leader/LeaderProjects'));
 const LeaderProjectDetail = lazy(() => import('./pages/leader/LeaderProjectDetail'));
 
@@ -188,6 +189,21 @@ function RequireSupportAgent({ children }: { children: ReactElement }) {
   if (isLoading) return <div className="loading-screen">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (!user.isOM && !user.isSubOM && !user.isSupportAgent) {
+    return <Navigate to={ROLE_HOME[user.role]} replace />;
+  }
+  return children;
+}
+
+/**
+ * Full LEADER role, or a Co-Leader (a TEAM member granted task-only leader
+ * powers within their own department). Scoped to the Leader task routes only
+ * — team management, reviews, projects, and leave stay LEADER-only.
+ */
+function RequireLeaderOrCoLeader({ children }: { children: ReactElement }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <div className="loading-screen">Loading…</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== 'LEADER' && !user.isCoLeader) {
     return <Navigate to={ROLE_HOME[user.role]} replace />;
   }
   return children;
@@ -358,17 +374,20 @@ export default function App() {
                 <RequireAuth roles={['LEADER']}><LeaderMemberDetail /></RequireAuth>
               } />
               <Route path="/leader/tasks" element={
-                <RequireAuth roles={['LEADER']}><LeaderTaskList /></RequireAuth>
+                <RequireLeaderOrCoLeader><LeaderTaskList /></RequireLeaderOrCoLeader>
               } />
               <Route path="/leader/tasks/new" element={
-                <RequireAuth roles={['LEADER']}><LeaderTaskCreate /></RequireAuth>
+                <RequireLeaderOrCoLeader><LeaderTaskCreate /></RequireLeaderOrCoLeader>
               } />
               <Route path="/leader/tasks/:id" element={
-                <RequireAuth roles={['LEADER']}><LeaderTaskDetail /></RequireAuth>
+                <RequireLeaderOrCoLeader><LeaderTaskDetail /></RequireLeaderOrCoLeader>
               } />
 
               <Route path="/leader/leave" element={
                 <RequireAuth roles={['LEADER']}><TeamLeavePage /></RequireAuth>
+              } />
+              <Route path="/leader/leave/history" element={
+                <RequireAuth roles={['LEADER']}><LeaderTeamLeaveHistory /></RequireAuth>
               } />
               <Route path="/leader/reviews" element={
                 <RequireAuth roles={['LEADER']}><LeaderReviewsOverview /></RequireAuth>
