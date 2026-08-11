@@ -58,6 +58,9 @@
    the Linear/Vercel direction — the page title stands on its own. */
 
 /* ── Center: search ────────────────────────────────────── */
+/* A <button> dressed as an input: it opens the command palette rather than
+   accepting text itself, so the palette stays the only search implementation.
+   Needs the button defaults stripped to read as a field. */
 .topbar__search {
   flex: 1;
   max-width: 360px;
@@ -70,6 +73,9 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
   transition: border-color 150ms, box-shadow 150ms;
   font-family: var(--font-sans);
 }
@@ -344,7 +350,18 @@
     min-height: 56px;
     gap: 8px;
   }
-  .topbar__search { display: none; }
+  /* Collapses to a round icon rather than disappearing. A phone has no Ctrl+K,
+     so hiding this outright would leave mobile with no way to search at all. */
+  .topbar__search {
+    flex: 0 0 auto;
+    width: 34px;
+    max-width: 34px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .topbar__search-placeholder,
+  .topbar__search-kbd { display: none; }
   .topbar__title { font-size: 17px; font-weight: 600; }
   .topbar__breadcrumb-parent { display: none; }
   .topbar__breadcrumb-sep { display: none; }

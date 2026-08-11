@@ -58,6 +58,21 @@ export default function CommandPalette() {
     return () => document.removeEventListener('keydown', down);
   }, [open]);
 
+  /**
+   * Lets the Topbar search bar open this palette.
+   *
+   * A window event rather than lifting `open` into context: the palette is
+   * mounted once at the app root and the Topbar is a sibling, so sharing state
+   * would mean a provider wrapping both purely to pass one boolean. The portal
+   * already uses window CustomEvents for exactly this kind of cross-tree nudge
+   * (see chat:message in SocketContext).
+   */
+  useEffect(() => {
+    const openPalette = () => setOpen(true);
+    window.addEventListener('palette:open', openPalette);
+    return () => window.removeEventListener('palette:open', openPalette);
+  }, []);
+
   // Reset the query every time we close so opening again is clean.
   useEffect(() => { if (!open) setQuery(''); }, [open]);
 
