@@ -3,7 +3,13 @@
 // Run: npx prisma generate  (to regenerate the client)
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // "native" covers local dev (Windows/Mac); rhel-openssl-3.0.x is the engine
+  // Vercel's Node serverless runtime needs. Without this, `prisma generate`
+  // only ships the binary for whatever OS ran it — fine on Render/Railway
+  // (Linux CI matches the Linux runtime) but wrong for a Vercel deploy
+  // triggered from a non-Linux dev machine.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

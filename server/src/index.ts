@@ -39,6 +39,7 @@ import presenceRoutes        from './routes/presence.routes';
 import departmentsRoutes     from './routes/departments.routes';
 import creativeRoutes        from './routes/creative.routes';
 import { supportRoutes }     from './routes/support.routes';
+import cronRoutes            from './routes/cron.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
 import { runSupportAutoClose } from './jobs/supportAutoClose';
@@ -47,6 +48,10 @@ import { runSupportAutoClose } from './jobs/supportAutoClose';
 const app = express();
 const PORT = process.env.PORT || 4000;
 const isProd = process.env.NODE_ENV === 'production';
+// Set automatically by Vercel on every function invocation. Nothing else in
+// this codebase sets it, so it's a reliable "are we running as a serverless
+// function" check — see the .listen()/cron guards below.
+const isServerless = !!process.env.VERCEL;
 
 // Trust one hop of proxy (Railway / Render sit in front of the app). Required
 // so rate-limit keys off the real client IP instead of the load balancer's.
@@ -147,54 +152,65 @@ app.use('/api/presence',          presenceRoutes);
 app.use('/api/departments',      departmentsRoutes);
 app.use('/api/creative',         creativeRoutes);
 app.use('/api/support',          supportRoutes);
+// Secret-protected job runners for the serverless deploy — see cron.routes.ts.
+// Harmless to mount even on Render/Railway; nothing calls these there.
+app.use('/api/cron',             cronRoutes);
 
 import http from 'http';
 // import { initSocket } from './socket';
 
-const server = http.createServer(app);
-// initSocket(server); // Disabled in favor of Supabase Realtime
-
-// â”€â”€ Health check (after socket init so it's registered) â”€â”€â”€â”€
+// Health check
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// â”€â”€ Start â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-server.listen(PORT, () => {
-  logger.info({ port: PORT, env: isProd ? 'production' : 'development' }, 'GFix Portal API started');
-});
+// ── Start / schedule ─────────────────────────────────────────
+// Everything below assumes a persistent process — a bound port to listen on,
+// and setInterval loops that live for the process's whole lifetime. Neither
+// applies under Vercel: there is no port to bind (Vercel calls the exported
+// app directly per-request) and no persistent process for setInterval to run
+// in (each invocation starts and ends within one request). On Vercel, the two
+// jobs below instead run via /api/cron/* on an external schedule — see
+// VERCEL_DEPLOY.md.
+if (!isServerless) {
+  const server = http.createServer(app);
+  // initSocket(server); // Disabled in favor of Supabase Realtime
 
-// ── Scheduled jobs ─────────────────────────────────────────
-// Inactivity sweep: runs once on boot, then every 24h. `.unref()` means a
-// single-job process can still exit cleanly during shutdown. Safe to run from
-// multiple instances — the job claims users with guarded UPDATEs.
-const INACTIVITY_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+  server.listen(PORT, () => {
+    logger.info({ port: PORT, env: isProd ? 'production' : 'development' }, 'GFix Portal API started');
+  });
 
-function scheduleInactivityCheck(): void {
-  const run = () => {
-    runInactivityCheck().catch((err) => logger.error({ err }, '[inactivity] daily check failed'));
+  // Inactivity sweep: runs once on boot, then every 24h. `.unref()` means a
+  // single-job process can still exit cleanly during shutdown. Safe to run
+  // from multiple instances — the job claims users with guarded UPDATEs.
+  const INACTIVITY_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+  const scheduleInactivityCheck = (): void => {
+    const run = () => {
+      runInactivityCheck().catch((err) => logger.error({ err }, '[inactivity] daily check failed'));
+    };
+    run();
+    setInterval(run, INACTIVITY_CHECK_INTERVAL_MS).unref();
   };
-  run();
-  setInterval(run, INACTIVITY_CHECK_INTERVAL_MS).unref();
-}
 
-scheduleInactivityCheck();
+  scheduleInactivityCheck();
 
-// Support inactivity sweep. Runs every minute because the threshold is five —
-// a coarser tick would make "closed after 5 minutes" mean anything up to
-// double that. Each close is a guarded UPDATE, so overlapping instances are
-// safe.
-const SUPPORT_AUTO_CLOSE_INTERVAL_MS = 60 * 1000;
+  // Support inactivity sweep. Runs every minute because the threshold is
+  // five — a coarser tick would make "closed after 5 minutes" mean anything
+  // up to double that. Each close is a guarded UPDATE, so overlapping
+  // instances are safe.
+  const SUPPORT_AUTO_CLOSE_INTERVAL_MS = 60 * 1000;
 
-function scheduleSupportAutoClose(): void {
-  const run = () => {
-    runSupportAutoClose().catch((err) => logger.error({ err }, '[support] auto-close sweep failed'));
+  const scheduleSupportAutoClose = (): void => {
+    const run = () => {
+      runSupportAutoClose().catch((err) => logger.error({ err }, '[support] auto-close sweep failed'));
+    };
+    run();
+    setInterval(run, SUPPORT_AUTO_CLOSE_INTERVAL_MS).unref();
   };
-  run();
-  setInterval(run, SUPPORT_AUTO_CLOSE_INTERVAL_MS).unref();
-}
 
-scheduleSupportAutoClose();
+  scheduleSupportAutoClose();
+}
 
 export default app;
 
