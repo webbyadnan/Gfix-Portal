@@ -246,7 +246,7 @@ export default function CeoPeople() {
     setEditEmail(p.email ?? '');
     setEditAvatarUrl(p.avatarUrl ?? '');
     setEditRole(p.role as any);
-    setEditDeptId(p.departmentId ?? '');
+    setEditDeptId(p.departmentId ?? departments?.find((d) => d.name === p.departmentName)?.id ?? '');
     setEditStatus((p.status as any) === 'INVITED' ? 'ACTIVE' : (p.status as any));
     setEditPassword('');
     setEditError('');

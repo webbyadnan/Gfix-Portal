@@ -6,6 +6,7 @@ export interface UserListItem {
   email: string;
   avatarUrl: string | null;
   role: 'CEO' | 'MD' | 'LEADER' | 'TEAM';
+  departmentId?: string | null;
   departmentName: string | null;
   departmentColor: string | null;
   status: 'ACTIVE' | 'INVITED' | 'SUSPENDED';
