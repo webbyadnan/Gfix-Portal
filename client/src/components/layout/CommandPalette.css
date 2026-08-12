@@ -11,104 +11,62 @@
   box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.2);
   border: 1px solid var(--border);
   overflow: hidden;
-  z-index: 1000;
+  z-index: 10000;
   display: flex;
   flex-direction: column;
 }
 
-/* Add an overlay back-drop manually if not handled by cmdk Dialog */
+/* Backdrop for search modal */
 .cmdk-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(2px);
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
 }
 
 .cmdk-dialog-header {
   display: flex;
   align-items: center;
-  padding: 16px 20px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border);
-  gap: 12px;
+  gap: 10px;
+  background: var(--bg-surface);
 }
 
 .cmdk-search-icon {
-  width: 20px;
-  height: 20px;
-  color: var(--muted-foreground);
+  width: 18px;
+  height: 18px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
 }
 
 .cmdk-dialog [cmdk-input] {
   flex: 1;
   border: none;
   background: transparent;
-  font-size: 16px;
+  font-size: 15px;
   outline: none;
-  color: var(--foreground);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
 }
 
 .cmdk-dialog [cmdk-input]::placeholder {
-  color: var(--muted-foreground);
+  color: var(--text-tertiary);
 }
 
-.cmdk-dialog [cmdk-list] {
-  max-height: 400px;
-  overflow: auto;
-  padding: 12px;
-}
-
-.cmdk-dialog [cmdk-group-heading] {
-  padding: 8px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted-foreground);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.cmdk-dialog [cmdk-item] {
+.cmdk-clear-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--foreground);
-  border-radius: 8px;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-surface-3);
+  color: var(--text-secondary);
+  border: none;
   cursor: pointer;
-  transition: all 0.1s ease;
+  padding: 0;
+  flex-shrink: 0;
 }
 
-.cmdk-dialog [cmdk-item] svg {
-  width: 18px;
-  height: 18px;
-  color: var(--muted-foreground);
-}
-
-.cmdk-dialog [cmdk-item][data-selected="true"] {
-  background-color: var(--emerald-50, #ecfdf5);
-  color: var(--emerald-700, #047857);
-}
-
-.cmdk-dialog [cmdk-item][data-selected="true"] svg {
-  color: var(--emerald-600, #059669);
-}
-
-.dark .cmdk-dialog [cmdk-item][data-selected="true"] {
-  background-color: rgba(16, 185, 129, 0.15); /* emerald-500/15 */
-  color: var(--emerald-400, #34d399);
-}
-
-.dark .cmdk-dialog [cmdk-item][data-selected="true"] svg {
-  color: var(--emerald-400, #34d399);
-}
-
-.cmdk-dialog [cmdk-empty] {
-  padding: 32px;
-  text-align: center;
-  color: var(--muted-foreground);
-  font-size: 14px;
-}
-
-/* Additions for the search-enabled palette */
 .cmdk-esc {
   font-size: 10px;
   font-family: var(--font-mono);
@@ -118,23 +76,169 @@
   border-radius: 4px;
   border: 1px solid var(--border);
   margin-left: auto;
+  flex-shrink: 0;
 }
+
+.cmdk-close-btn {
+  display: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.cmdk-dialog [cmdk-list] {
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+
+.cmdk-dialog [cmdk-group-heading] {
+  padding: 8px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cmdk-dialog [cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--dur-fast);
+  min-height: 44px;
+}
+
+.cmdk-dialog [cmdk-item] svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.cmdk-dialog [cmdk-item][data-selected="true"] {
+  background-color: var(--accent-muted);
+  color: var(--accent);
+}
+
+.cmdk-dialog [cmdk-item][data-selected="true"] svg {
+  color: var(--accent);
+}
+
+.cmdk-dialog [cmdk-empty] {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
 .cmdk-item-title {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .cmdk-item-hint {
   font-size: 11px;
+  font-mono: var(--font-mono);
   color: var(--text-tertiary);
   margin-left: auto;
   white-space: nowrap;
   padding-left: 12px;
 }
+
 .cmdk-loading {
-  padding: 20px;
+  padding: 24px;
   text-align: center;
   color: var(--text-tertiary);
   font-size: 12px;
+}
+
+/* Mobile Quick Search Floating Action Button (FAB) */
+.mobile-search-fab {
+  display: none;
+}
+
+/* ── Mobile Responsive Redesign (Phones < 768px) ────────────────────── */
+@media (max-width: 768px) {
+  .mobile-search-fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    bottom: 24px;
+    right: 20px;
+    z-index: 95;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #ffffff;
+    border: none;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    transition: transform 150ms var(--ease-out);
+  }
+
+  .mobile-search-fab:active {
+    transform: scale(0.92);
+  }
+
+  /* Full-Screen Sheet for Mobile Search */
+  .cmdk-dialog {
+    position: fixed;
+    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: 100%;
+    transform: none;
+    border-radius: 0;
+    border: none;
+    z-index: 10000;
+  }
+
+  .cmdk-dialog-header {
+    padding: 12px 14px;
+  }
+
+  /* 16px font-size prevents iOS browser auto-zoom */
+  .cmdk-dialog [cmdk-input] {
+    font-size: 16px;
+  }
+
+  .cmdk-esc {
+    display: none;
+  }
+
+  .cmdk-close-btn {
+    display: inline-block;
+  }
+
+  .cmdk-dialog [cmdk-list] {
+    max-height: calc(100dvh - 60px);
+    flex: 1;
+    padding: 12px 14px 40px;
+  }
+
+  .cmdk-dialog [cmdk-item] {
+    min-height: 48px;
+    padding: 12px 14px;
+  }
 }

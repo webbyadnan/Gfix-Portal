@@ -4,6 +4,7 @@
 @import "@fontsource-variable/geist";
 @import "tw-animate-css";
 @import "./styles/motion.css";
+@import "./styles/leave.css";
 
 @tailwind base;
 @tailwind components;

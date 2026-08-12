@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Command } from 'cmdk';
 import {
   Search, CheckSquare, MessageSquare, Bell, FileText, LayoutDashboard, Users,
-  Building2, FolderKanban, Sun, Calendar,
+  Building2, FolderKanban, Sun, Calendar, X
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
@@ -22,8 +22,7 @@ function useDebounced<T>(value: T, delay = 200): T {
   return debounced;
 }
 
-// Role-based URL builder — the same result may live under different paths
-// depending on which role is looking. This keeps every deep-link honest.
+// Role-based URL builder
 function useRoleBase() {
   const { user } = useAuth();
   const role = user?.role ?? 'TEAM';
@@ -58,15 +57,7 @@ export default function CommandPalette() {
     return () => document.removeEventListener('keydown', down);
   }, [open]);
 
-  /**
-   * Lets the Topbar search bar open this palette.
-   *
-   * A window event rather than lifting `open` into context: the palette is
-   * mounted once at the app root and the Topbar is a sibling, so sharing state
-   * would mean a provider wrapping both purely to pass one boolean. The portal
-   * already uses window CustomEvents for exactly this kind of cross-tree nudge
-   * (see chat:message in SocketContext).
-   */
+  // Lets topbar or mobile FAB trigger open this palette
   useEffect(() => {
     const openPalette = () => setOpen(true);
     window.addEventListener('palette:open', openPalette);
@@ -74,7 +65,9 @@ export default function CommandPalette() {
   }, []);
 
   // Reset the query every time we close so opening again is clean.
-  useEffect(() => { if (!open) setQuery(''); }, [open]);
+  useEffect(() => {
+    if (!open) setQuery('');
+  }, [open]);
 
   const run = useCallback((fn: () => void) => {
     setOpen(false);
@@ -84,13 +77,11 @@ export default function CommandPalette() {
   const { data: results, isFetching } = useQuery<SearchResults>({
     queryKey: ['search', debouncedQuery],
     queryFn: () => searchApi.query(debouncedQuery),
-    // Only run when the palette is open, the query is long enough, AND the
-    // admin hasn't turned the search feature off.
     enabled: open && debouncedQuery.trim().length >= 2 && searchEnabled,
     staleTime: 30_000,
   });
 
-  if (!user) return null;
+  if (!user || !searchEnabled) return null;
 
   const showResults = debouncedQuery.trim().length >= 2;
   const empty =
@@ -101,154 +92,200 @@ export default function CommandPalette() {
     (results?.people.length ?? 0) === 0;
 
   return (
-    <Command.Dialog
-      open={open}
-      onOpenChange={setOpen}
-      label="Global search"
-      className="cmdk-dialog"
-      // Disable cmdk's built-in fuzzy filter — server does the matching and
-      // returns already-ranked results.
-      shouldFilter={false}
-    >
-      <div className="cmdk-dialog-header">
-        <Search className="cmdk-search-icon" size={16} />
-        <Command.Input
-          value={query}
-          onValueChange={setQuery}
-          placeholder="Search tasks, projects, people…"
-          autoFocus
-        />
-        <span className="cmdk-esc">esc</span>
-      </div>
-      <Command.List>
-        {empty && <Command.Empty>No results for "{debouncedQuery}".</Command.Empty>}
+    <>
+      {/* Mobile Floating Quick Search Button (FAB) for thumb access */}
+      {!open && (
+        <button
+          type="button"
+          className="mobile-search-fab"
+          onClick={() => setOpen(true)}
+          aria-label="Open mobile search"
+          title="Search portal..."
+        >
+          <Search size={20} />
+        </button>
+      )}
 
-        {/* No query → show quick actions */}
-        {!showResults && (
-          <>
-            <Command.Group heading="Jump to">
-              <Command.Item onSelect={() => run(() => navigate(`${roleBase}/dashboard`))}>
-                <LayoutDashboard size={15} /> Dashboard
-              </Command.Item>
-              <Command.Item onSelect={() => run(() => navigate(`${roleBase}/tasks`))}>
-                <CheckSquare size={15} /> Tasks
-              </Command.Item>
-              <Command.Item onSelect={() => run(() => navigate(`${roleBase}/chat`))}>
-                <MessageSquare size={15} /> Chat
-              </Command.Item>
-              <Command.Item onSelect={() => run(() => navigate(`${roleBase}/leave`))}>
-                <Sun size={15} /> Leave / PTO
-              </Command.Item>
-              <Command.Item onSelect={() => run(() => navigate(`/meetings`))}>
-                <Calendar size={15} /> Meetings
-              </Command.Item>
-              <Command.Item onSelect={() => run(() => navigate(`/notifications`))}>
-                <Bell size={15} /> Notifications
-              </Command.Item>
+      {/* Main Command / Search Modal */}
+      <Command.Dialog
+        open={open}
+        onOpenChange={setOpen}
+        label="Global search"
+        className="cmdk-dialog"
+        shouldFilter={false}
+      >
+        <div className="cmdk-dialog-header">
+          <Search className="cmdk-search-icon" size={18} />
+          <Command.Input
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Search tasks, projects, people…"
+            autoFocus
+          />
+
+          {/* Query Clear button (X) when typing */}
+          {query.length > 0 && (
+            <button
+              type="button"
+              className="cmdk-clear-btn"
+              onClick={() => setQuery('')}
+              aria-label="Clear text"
+            >
+              <X size={14} />
+            </button>
+          )}
+
+          {/* Desktop Esc shortcut badge */}
+          <span className="cmdk-esc">esc</span>
+
+          {/* Mobile Close Button */}
+          <button
+            type="button"
+            className="cmdk-close-btn"
+            onClick={() => setOpen(false)}
+            aria-label="Close search"
+          >
+            Cancel
+          </button>
+        </div>
+
+        <Command.List>
+          {empty && <Command.Empty>No results found for "{debouncedQuery}".</Command.Empty>}
+
+          {/* Default quick navigation when no query is entered */}
+          {!showResults && (
+            <>
+              <Command.Group heading="Jump to">
+                <Command.Item onSelect={() => run(() => navigate(`${roleBase}/dashboard`))}>
+                  <LayoutDashboard size={16} />
+                  <span className="cmdk-item-title">Dashboard</span>
+                </Command.Item>
+                <Command.Item onSelect={() => run(() => navigate(`${roleBase}/tasks`))}>
+                  <CheckSquare size={16} />
+                  <span className="cmdk-item-title">Tasks</span>
+                </Command.Item>
+                <Command.Item onSelect={() => run(() => navigate(`${roleBase}/chat`))}>
+                  <MessageSquare size={16} />
+                  <span className="cmdk-item-title">Chat</span>
+                </Command.Item>
+                <Command.Item onSelect={() => run(() => navigate(`${roleBase}/leave`))}>
+                  <Sun size={16} />
+                  <span className="cmdk-item-title">Leave / PTO</span>
+                </Command.Item>
+                <Command.Item onSelect={() => run(() => navigate(`/meetings`))}>
+                  <Calendar size={16} />
+                  <span className="cmdk-item-title">Meetings</span>
+                </Command.Item>
+                <Command.Item onSelect={() => run(() => navigate(`/notifications`))}>
+                  <Bell size={16} />
+                  <span className="cmdk-item-title">Notifications</span>
+                </Command.Item>
+              </Command.Group>
+
+              {(user.role === 'CEO' || user.role === 'MD' || user.role === 'LEADER') && (
+                <Command.Group heading="Create">
+                  <Command.Item onSelect={() => run(() => navigate(`${roleBase}/tasks/new`))}>
+                    <FileText size={16} />
+                    <span className="cmdk-item-title">New Task</span>
+                  </Command.Item>
+                  <Command.Item onSelect={() => run(() => navigate(`${roleBase}/announcements/new`))}>
+                    <Bell size={16} />
+                    <span className="cmdk-item-title">New Announcement</span>
+                  </Command.Item>
+                </Command.Group>
+              )}
+
+              {(user.role === 'CEO' || user.role === 'MD') && (
+                <Command.Group heading="Administration">
+                  <Command.Item onSelect={() => run(() => navigate('/ceo/people'))}>
+                    <Users size={16} />
+                    <span className="cmdk-item-title">Team</span>
+                  </Command.Item>
+                  <Command.Item onSelect={() => run(() => navigate('/ceo/departments'))}>
+                    <Building2 size={16} />
+                    <span className="cmdk-item-title">Departments</span>
+                  </Command.Item>
+                  <Command.Item onSelect={() => run(() => navigate('/ceo/projects'))}>
+                    <FolderKanban size={16} />
+                    <span className="cmdk-item-title">Projects</span>
+                  </Command.Item>
+                </Command.Group>
+              )}
+            </>
+          )}
+
+          {/* Active query search results */}
+          {showResults && isFetching && !results && (
+            <div className="cmdk-loading">Searching portal…</div>
+          )}
+
+          {showResults && results && results.tasks.length > 0 && (
+            <Command.Group heading="Tasks">
+              {results.tasks.map((t) => (
+                <Command.Item
+                  key={t.id}
+                  value={`task-${t.id}`}
+                  onSelect={() => run(() => navigate(`${roleBase}/tasks/${t.id}`))}
+                >
+                  <CheckSquare size={16} />
+                  <span className="cmdk-item-title">{t.title}</span>
+                  <span className="cmdk-item-hint">
+                    {t.status.replace(/_/g, ' ').toLowerCase()}
+                    {t.assignee ? ` · ${t.assignee.name}` : ''}
+                  </span>
+                </Command.Item>
+              ))}
             </Command.Group>
+          )}
 
-            {(user.role === 'CEO' || user.role === 'MD' || user.role === 'LEADER') && (
-              <Command.Group heading="Create">
-                <Command.Item onSelect={() => run(() => navigate(`${roleBase}/tasks/new`))}>
-                  <FileText size={15} /> New Task
+          {showResults && results && results.projects.length > 0 && (
+            <Command.Group heading="Projects">
+              {results.projects.map((p) => (
+                <Command.Item
+                  key={p.id}
+                  value={`project-${p.id}`}
+                  onSelect={() => run(() => navigate(`${roleBase}/projects/${p.id}`))}
+                >
+                  <FolderKanban size={16} />
+                  <span className="cmdk-item-title">{p.title}</span>
+                  <span className="cmdk-item-hint">
+                    {Math.round(p.progress)}% · {p.status.toLowerCase()}
+                  </span>
                 </Command.Item>
-                <Command.Item onSelect={() => run(() => navigate(`${roleBase}/announcements/new`))}>
-                  <Bell size={15} /> New Announcement
-                </Command.Item>
-              </Command.Group>
-            )}
+              ))}
+            </Command.Group>
+          )}
 
-            {(user.role === 'CEO' || user.role === 'MD') && (
-              <Command.Group heading="Administration">
-                <Command.Item onSelect={() => run(() => navigate('/ceo/people'))}>
-                  <Users size={15} /> Team
+          {showResults && results && results.people.length > 0 && (
+            <Command.Group heading="People">
+              {results.people.map((person) => (
+                <Command.Item
+                  key={person.id}
+                  value={`person-${person.id}`}
+                  onSelect={() =>
+                    run(() =>
+                      navigate(
+                        user.role === 'CEO' || user.role === 'MD'
+                          ? `/ceo/people`
+                          : user.role === 'LEADER'
+                          ? `/leader/team/${person.id}`
+                          : `/team/profile`,
+                      ),
+                    )
+                  }
+                >
+                  <GAvatar size="xs" name={person.name} src={person.avatarUrl} />
+                  <span className="cmdk-item-title">{person.name}</span>
+                  <span className="cmdk-item-hint">
+                    {person.role}
+                    {person.department ? ` · ${person.department.name}` : ''}
+                  </span>
                 </Command.Item>
-                <Command.Item onSelect={() => run(() => navigate('/ceo/departments'))}>
-                  <Building2 size={15} /> Departments
-                </Command.Item>
-                <Command.Item onSelect={() => run(() => navigate('/ceo/projects'))}>
-                  <FolderKanban size={15} /> Projects
-                </Command.Item>
-                <Command.Item onSelect={() => run(() => navigate('/ceo/activity'))}>
-                  <FileText size={15} /> Activity Log
-                </Command.Item>
-              </Command.Group>
-            )}
-          </>
-        )}
-
-        {/* Query typed → search results */}
-        {showResults && isFetching && !results && (
-          <div className="cmdk-loading">Searching…</div>
-        )}
-
-        {showResults && results && results.tasks.length > 0 && (
-          <Command.Group heading="Tasks">
-            {results.tasks.map((t) => (
-              <Command.Item
-                key={t.id}
-                value={`task-${t.id}`}
-                onSelect={() => run(() => navigate(`${roleBase}/tasks/${t.id}`))}
-              >
-                <CheckSquare size={15} />
-                <span className="cmdk-item-title">{t.title}</span>
-                <span className="cmdk-item-hint">
-                  {t.status.replace(/_/g, ' ').toLowerCase()}
-                  {t.assignee ? ` · ${t.assignee.name}` : ''}
-                </span>
-              </Command.Item>
-            ))}
-          </Command.Group>
-        )}
-
-        {showResults && results && results.projects.length > 0 && (
-          <Command.Group heading="Projects">
-            {results.projects.map((p) => (
-              <Command.Item
-                key={p.id}
-                value={`project-${p.id}`}
-                onSelect={() => run(() => navigate(`${roleBase}/projects/${p.id}`))}
-              >
-                <FolderKanban size={15} />
-                <span className="cmdk-item-title">{p.title}</span>
-                <span className="cmdk-item-hint">
-                  {Math.round(p.progress)}% · {p.status.toLowerCase()}
-                </span>
-              </Command.Item>
-            ))}
-          </Command.Group>
-        )}
-
-        {showResults && results && results.people.length > 0 && (
-          <Command.Group heading="People">
-            {results.people.map((person) => (
-              <Command.Item
-                key={person.id}
-                value={`person-${person.id}`}
-                // Navigate to the appropriate person page based on viewer role.
-                onSelect={() =>
-                  run(() =>
-                    navigate(
-                      user.role === 'CEO' || user.role === 'MD'
-                        ? `/ceo/people`
-                        : user.role === 'LEADER'
-                        ? `/leader/team/${person.id}`
-                        : `/team/profile`,
-                    ),
-                  )
-                }
-              >
-                <GAvatar size="xs" name={person.name} src={person.avatarUrl} />
-                <span className="cmdk-item-title">{person.name}</span>
-                <span className="cmdk-item-hint">
-                  {person.role}
-                  {person.department ? ` · ${person.department.name}` : ''}
-                </span>
-              </Command.Item>
-            ))}
-          </Command.Group>
-        )}
-      </Command.List>
-    </Command.Dialog>
+              ))}
+            </Command.Group>
+          )}
+        </Command.List>
+      </Command.Dialog>
+    </>
   );
 }

@@ -1,7 +1,19 @@
 import { apiClient } from './client';
 
-export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
-export type LeaveType = 'SICK' | 'VACATION' | 'PERSONAL' | 'OTHER';
+export const LeaveStatus = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+export type LeaveStatus = (typeof LeaveStatus)[keyof typeof LeaveStatus];
+
+export const LeaveType = {
+  VACATION: 'VACATION',
+  SICK: 'SICK',
+  PERSONAL: 'PERSONAL',
+  OTHER: 'OTHER',
+} as const;
+export type LeaveType = (typeof LeaveType)[keyof typeof LeaveType];
 
 export interface LeaveRequest {
   id: string;

@@ -1,7 +1,10 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Users, Upload, Link, Loader2, Trash2 } from 'lucide-react';
+import {
+  Search, UserPlus, Users, Upload, Loader2, Trash2, Building2, UserCheck,
+  Clock, Shield, MessageSquare, Pencil, CheckCircle2, AlertCircle
+} from 'lucide-react';
 import { ceoPeopleApi, type UserListItem } from '../../api/ceoPeople';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { useOpenDm } from '../../hooks/useOpenDm';
@@ -12,27 +15,65 @@ import { PeopleCardSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { apiClient } from '../../api/client';
 import PageShell from '../../components/layout/PageShell';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../../components/ui/dialog';
 import '../phase6.css';
 import '../tasks.css';
 
-/** Bucket label for people who have no department set. */
 const UNASSIGNED = 'Unassigned';
 
 function StatusDot({ status }: { status: UserListItem['status'] }) {
-  const cls = status === 'ACTIVE' ? 'people-card__status-dot--active' : status === 'INVITED' ? 'people-card__status-dot--invited' : 'people-card__status-dot--suspended';
-  return <span className={`people-card__status-dot ${cls}`} />;
+  const isOk = status === 'ACTIVE';
+  const isInv = status === 'INVITED';
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
+        isOk
+          ? 'bg-[var(--success-muted)] text-[var(--success)] border border-emerald-500/20'
+          : isInv
+          ? 'bg-[var(--warning-muted)] text-[var(--warning)] border border-amber-500/20'
+          : 'bg-[var(--danger-muted)] text-[var(--danger)] border border-red-500/20'
+      }`}
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full ${
+          isOk ? 'bg-[var(--success)]' : isInv ? 'bg-[var(--warning)]' : 'bg-[var(--danger)]'
+        }`}
+      />
+      {status.toLowerCase()}
+    </span>
+  );
+}
+
+function RoleBadge({ role }: { role: UserListItem['role'] }) {
+  const config = {
+    CEO: { label: 'CEO', bg: 'bg-purple-500/10 text-purple-600 border-purple-500/20' },
+    MD: { label: 'MD', bg: 'bg-indigo-500/10 text-indigo-600 border-indigo-500/20' },
+    LEADER: { label: 'Leader', bg: 'bg-blue-500/10 text-blue-600 border-blue-500/20' },
+    TEAM: { label: 'Team', bg: 'bg-slate-500/10 text-slate-600 border-slate-500/20' },
+  };
+  const cfg = config[role] || config.TEAM;
+
+  return (
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${cfg.bg}`}>
+      {cfg.label}
+    </span>
+  );
 }
 
 export default function CeoPeople() {
   const queryClient = useQueryClient();
-  const navigate    = useNavigate();
-  const { user }    = useAuth();
-  const openDm      = useOpenDm();
-  const toast       = useToast();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const openDm = useOpenDm();
+  const toast = useToast();
 
   const [filterDept, setFilterDept] = useState('all');
-  const [search, setSearch]         = useState('');
-  
+  const [search, setSearch] = useState('');
+
   // Invite Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [inviteName, setInviteName] = useState('');
@@ -66,7 +107,7 @@ export default function CeoPeople() {
       });
       setEditAvatarUrl(data.url);
       toast.success('Avatar uploaded successfully!');
-    } catch (err) {
+    } catch {
       toast.error('Failed to upload image.');
     } finally {
       setUploadingAvatar(false);
@@ -83,14 +124,41 @@ export default function CeoPeople() {
     queryFn: ceoDepartmentsApi.getDepartments,
   });
 
+  // Calculate Metrics
+  const metrics = useMemo(() => {
+    if (!people) return { total: 0, active: 0, invited: 0, deptCount: departments?.length || 0 };
+    let act = 0;
+    let inv = 0;
+    for (const p of people) {
+      if (p.status === 'ACTIVE') act++;
+      if (p.status === 'INVITED') inv++;
+    }
+    return {
+      total: people.length,
+      active: act,
+      invited: inv,
+      deptCount: departments?.length || 0,
+    };
+  }, [people, departments]);
+
   const inviteMutation = useAppMutation({
-    mutationFn: () => ceoPeopleApi.inviteUser({ name: inviteName.trim(), email: inviteEmail.trim(), role: inviteRole, departmentId: inviteDept }),
+    mutationFn: () =>
+      ceoPeopleApi.inviteUser({
+        name: inviteName.trim(),
+        email: inviteEmail.trim(),
+        role: inviteRole,
+        departmentId: inviteDept,
+      }),
     successMessage: () => `Invite sent to ${inviteEmail.trim()}!`,
     showErrorToast: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ceo', 'people'] });
       setIsModalOpen(false);
-      setInviteName(''); setInviteEmail(''); setInviteRole('TEAM'); setInviteDept(''); setInviteError('');
+      setInviteName('');
+      setInviteEmail('');
+      setInviteRole('TEAM');
+      setInviteDept('');
+      setInviteError('');
     },
     onError: (err: { response?: { data?: { message?: string } } }) => {
       setInviteError(err.response?.data?.message ?? 'Failed to send invite');
@@ -98,15 +166,16 @@ export default function CeoPeople() {
   });
 
   const updateMutation = useAppMutation({
-    mutationFn: () => ceoPeopleApi.updateUser(editingUser!.id, {
-      name: editName.trim(),
-      email: editEmail.trim(),
-      avatarUrl: editAvatarUrl.trim() || null,
-      password: editPassword.trim() || undefined,
-      role: editRole,
-      departmentId: editDeptId || null,
-      status: editStatus,
-    }),
+    mutationFn: () =>
+      ceoPeopleApi.updateUser(editingUser!.id, {
+        name: editName.trim(),
+        email: editEmail.trim(),
+        avatarUrl: editAvatarUrl.trim() || null,
+        password: editPassword.trim() || undefined,
+        role: editRole,
+        departmentId: editDeptId || null,
+        status: editStatus,
+      }),
     successMessage: () => 'User updated successfully.',
     showErrorToast: false,
     onSuccess: () => {
@@ -131,18 +200,15 @@ export default function CeoPeople() {
   const filtered = useMemo(() => {
     if (!people) return [];
     const q = search.toLowerCase().trim();
-    return q ? people.filter(p => (p.name ?? '').toLowerCase().includes(q) || (p.email ?? '').toLowerCase().includes(q)) : people;
+    return q
+      ? people.filter(
+          (p) =>
+            (p.name ?? '').toLowerCase().includes(q) ||
+            (p.email ?? '').toLowerCase().includes(q)
+        )
+      : people;
   }, [people, search]);
 
-  /**
-   * People grouped into one section per department.
-   *
-   * Ordering is deliberate: departments follow the order returned by the
-   * departments query (so it matches every other department list in the app),
-   * any department present on a person but missing from that list is appended,
-   * and people with no department land in a trailing "Unassigned" group rather
-   * than being dropped.
-   */
   const grouped = useMemo(() => {
     const byDept = new Map<string, UserListItem[]>();
     for (const p of filtered) {
@@ -152,352 +218,515 @@ export default function CeoPeople() {
       else byDept.set(key, [p]);
     }
 
-    const ordered: { name: string; color?: string; people: UserListItem[] }[] = [];
-    for (const d of departments ?? []) {
-      const list = byDept.get(d.name);
-      if (list) {
-        ordered.push({ name: d.name, color: d.color, people: list });
-        byDept.delete(d.name);
-      }
+    const order: string[] = [];
+    if (departments) {
+      for (const d of departments) order.push(d.name);
     }
-    // Anything left: departments not in the list, then Unassigned last.
-    for (const [name, list] of byDept) {
-      if (name !== UNASSIGNED) ordered.push({ name, people: list });
+    for (const key of byDept.keys()) {
+      if (key !== UNASSIGNED && !order.includes(key)) order.push(key);
     }
-    const unassigned = byDept.get(UNASSIGNED);
-    if (unassigned) ordered.push({ name: UNASSIGNED, people: unassigned });
+    if (byDept.has(UNASSIGNED)) order.push(UNASSIGNED);
 
-    for (const g of ordered) g.people.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
-    return ordered;
+    return order
+      .filter((deptName) => byDept.has(deptName))
+      .map((deptName) => {
+        const deptObj = departments?.find((d) => d.name === deptName);
+        return {
+          name: deptName,
+          color: deptObj?.color ?? '#8892AA',
+          leadName: deptObj?.leadName ?? null,
+          members: byDept.get(deptName)!,
+        };
+      });
   }, [filtered, departments]);
 
-  const handleInviteSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteName.trim() || !inviteEmail.trim() || !inviteDept) { setInviteError('All fields are required.'); return; }
-    setInviteError(''); inviteMutation.mutate(undefined as any);
-  };
-
-  const handleCardClick = (p: UserListItem) => {
-    // Allow editing invited users as well
+  const handleOpenEdit = (p: UserListItem) => {
     setEditingUser(p);
-    setEditName(p.name);
-    setEditEmail(p.email);
-    setEditAvatarUrl(p.avatarUrl || '');
-    setEditRole(p.role);
-    
-    const matchedDept = departments?.find(d => d.name === p.departmentName);
-    setEditDeptId(matchedDept ? matchedDept.id : '');
-    setEditStatus(p.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE');
+    setEditName(p.name ?? '');
+    setEditEmail(p.email ?? '');
+    setEditAvatarUrl(p.avatarUrl ?? '');
+    setEditRole(p.role as any);
+    setEditDeptId(p.departmentId ?? '');
+    setEditStatus((p.status as any) === 'INVITED' ? 'ACTIVE' : (p.status as any));
     setEditPassword('');
     setEditError('');
   };
 
-  const handleEditSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editName.trim()) { setEditError('Name is required.'); return; }
-    if (!editEmail.trim()) { setEditError('Email is required.'); return; }
-    setEditError('');
-    updateMutation.mutate(undefined as any);
-  };
-
   return (
-    <>
-      <PageShell title="Team Directory">
-        <div className="p6-page p6-page--wide">
-          {/* Header */}
-          <div className="p6-header" style={{ marginBottom: 24 }}>
-            <div className="p6-header__left">
-              <h1>Team Directory</h1>
-              <p>Manage and view all registered users and pending invitations</p>
-            </div>
-            <div className="p6-header__actions">
-              <button className="tasks-btn tasks-btn--primary" onClick={() => setIsModalOpen(true)}>
-                <Plus size={14} /> Invite Member
-              </button>
-            </div>
+    <PageShell title="People & Organization Directory">
+      <div className="max-w-[1280px] mx-auto w-full space-y-6">
+
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+              People Directory
+            </h1>
+            <p className="text-sm text-[var(--text-secondary)] mt-1">
+              Organization-wide member roster, department assignments, and access permissions.
+            </p>
           </div>
 
-          {/* Filters */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 24 }}>
-            {/* Search */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 6, padding: '0 10px', height: 32 }}>
-              <Search size={13} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
-              <input
-                type="text"
-                placeholder="Search members by name or email..."
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                style={{ background: 'none', border: 'none', outline: 'none', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', width: 240 }}
+          <Button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center gap-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs"
+          >
+            <UserPlus size={15} /> Invite Member
+          </Button>
+        </div>
+
+        {/* Metric Overview Tiles */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-col justify-between min-h-[96px]">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              <span>Total Members</span>
+              <Users size={16} className="text-[var(--text-tertiary)]" />
+            </div>
+            <div className="text-2xl font-bold font-mono text-[var(--text-primary)] mt-2">
+              {metrics.total}
+            </div>
+            <div className="text-xs text-[var(--text-tertiary)] mt-1">Company-wide roster</div>
+          </div>
+
+          <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-col justify-between min-h-[96px]">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              <span>Active Accounts</span>
+              <UserCheck size={16} className="text-[var(--success)]" />
+            </div>
+            <div className="text-2xl font-bold font-mono text-[var(--success)] mt-2">
+              {metrics.active}
+            </div>
+            <div className="text-xs text-[var(--text-tertiary)] mt-1">Active logged-in staff</div>
+          </div>
+
+          <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-col justify-between min-h-[96px]">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              <span>Departments</span>
+              <Building2 size={16} className="text-[var(--accent)]" />
+            </div>
+            <div className="text-2xl font-bold font-mono text-[var(--accent)] mt-2">
+              {metrics.deptCount}
+            </div>
+            <div className="text-xs text-[var(--text-tertiary)] mt-1">Registered teams</div>
+          </div>
+
+          <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-col justify-between min-h-[96px]">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              <span>Pending Invites</span>
+              <Clock size={16} className="text-[var(--warning)]" />
+            </div>
+            <div className="text-2xl font-bold font-mono text-[var(--warning)] mt-2">
+              {metrics.invited}
+            </div>
+            <div className="text-xs text-[var(--text-tertiary)] mt-1">Awaiting registration</div>
+          </div>
+        </div>
+
+        {/* Search & Department Filters */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pt-2 border-b border-[var(--border)] pb-4">
+          <div className="relative w-full sm:w-72">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" />
+            <input
+              type="text"
+              placeholder="Search member by name or email..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg pl-9 pr-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+            <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Dept:</span>
+            <select
+              value={filterDept}
+              onChange={(e) => setFilterDept(e.target.value)}
+              className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+            >
+              <option value="all">All Departments</option>
+              {departments?.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Grouped Department Roster */}
+        {isLoading ? (
+          <PeopleCardSkeleton />
+        ) : error ? (
+          <div className="p-4 bg-[var(--danger-muted)] text-[var(--danger)] border border-red-500/20 rounded-md text-xs">
+            Failed to load people directory.
+          </div>
+        ) : grouped.length === 0 ? (
+          <div className="p-12 text-center flex flex-col items-center bg-[var(--bg-surface)] rounded-lg border border-[var(--border)]">
+            <Users className="w-10 h-10 text-[var(--text-tertiary)] mb-3" />
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">No members found</h3>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">
+              No directory entries matching search criteria.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-8">
+            {grouped.map((group) => (
+              <div key={group.name} className="space-y-4">
+                
+                {/* Department Section Header */}
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: group.color }} />
+                    <h2 className="text-base font-bold text-[var(--text-primary)]">{group.name}</h2>
+                    {group.leadName && (
+                      <span className="text-xs text-[var(--text-secondary)] font-medium">
+                        · Lead: <strong className="text-[var(--text-primary)]">{group.leadName}</strong>
+                      </span>
+                    )}
+                  </div>
+
+                  <span className="text-xs font-mono text-[var(--text-tertiary)]">
+                    {group.members.length} member{group.members.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+
+                {/* Member Card Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {group.members.map((p) => {
+                    const isSelf = p.id === user?.id;
+
+                    return (
+                      <div
+                        key={p.id}
+                        className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] p-4 flex flex-col justify-between gap-3 hover:border-[var(--border-bright)] transition-all"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <GAvatar size="md" name={p.name} src={p.avatarUrl} />
+                            <div>
+                              <div className="font-semibold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
+                                <span>{p.name}</span>
+                                {isSelf && (
+                                  <span className="text-[10px] text-[var(--accent)] font-mono font-semibold">(You)</span>
+                                )}
+                              </div>
+                              <div className="text-xs font-mono text-[var(--text-secondary)] mt-0.5">
+                                {p.email}
+                              </div>
+                            </div>
+                          </div>
+
+                          <StatusDot status={p.status} />
+                        </div>
+
+                        <div className="flex items-center justify-between pt-3 border-t border-[var(--border)]">
+                          <RoleBadge role={p.role} />
+
+                          <div className="flex items-center gap-1">
+                            {!isSelf && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-xs gap-1"
+                                onClick={() => openDm.mutate(p.id)}
+                              >
+                                <MessageSquare size={12} /> Chat
+                              </Button>
+                            )}
+
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                              onClick={() => handleOpenEdit(p)}
+                              title="Edit User"
+                            >
+                              <Pencil size={13} />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+              </div>
+            ))}
+          </div>
+        )}
+
+      </div>
+
+      {/* Invite Modal */}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-[440px] bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border)]">
+          <DialogHeader>
+            <DialogTitle className="text-lg flex items-center gap-2">
+              <UserPlus size={18} className="text-[var(--accent)]" />
+              <span>Invite New Team Member</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[var(--text-secondary)]">
+              Send an invitation email to add a staff member to the portal.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (inviteName.trim() && inviteEmail.trim()) inviteMutation.mutate();
+            }}
+            className="space-y-4 pt-3"
+          >
+            {inviteError && (
+              <div className="p-3 text-xs text-[var(--danger)] bg-[var(--danger-muted)] border border-red-500/20 rounded-md">
+                {inviteError}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Full Name</Label>
+              <Input
+                placeholder="Jane Smith"
+                value={inviteName}
+                onChange={(e) => setInviteName(e.target.value)}
+                className="bg-[var(--bg-surface)] text-xs border-[var(--border)]"
+                required
               />
             </div>
 
-            {/* Dept Dropdown */}
-            <select
-              value={filterDept}
-              onChange={e => setFilterDept(e.target.value)}
-              style={{ height: 32, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}
-            >
-              <option value="all">All Departments</option>
-              {departments?.map(d => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
-            </select>
-
-            {filterDept !== 'all' && (
-              <button
-                className="tasks-btn tasks-btn--ghost text-xs"
-                style={{ width: 'auto', height: 32 }}
-                onClick={() => {
-                  navigate(`/om/reports?tab=leave&deptId=${filterDept}`);
-                }}
-              >
-                Leave Report
-              </button>
-            )}
-          </div>
-
-          {/* Error or Loading */}
-          {isLoading && <PeopleCardSkeleton count={8} />}
-          {error && <div className="p6-error">Error loading people directory.</div>}
-
-          {!isLoading && filtered.length === 0 && (
-            <div className="p6-empty"><div className="p6-empty__icon"><Users size={36} /></div><div className="p6-empty__title">No members found</div></div>
-          )}
-
-          {filtered.length > 0 && (
-            <div className="dept-sections">
-              {grouped.map((group) => (
-                <section key={group.name} className="dept-section">
-                  <header className="dept-section__head">
-                    <span
-                      className="dept-section__swatch"
-                      style={{ background: group.color ?? 'var(--text-tertiary)' }}
-                    />
-                    <h2 className="dept-section__title">{group.name}</h2>
-                    <span className="dept-section__count">{group.people.length}</span>
-                  </header>
-
-                  <div className="people-grid">
-                    {group.people.map((p: UserListItem) => (
-                      <div
-                        key={p.id}
-                        className={`people-card${p.status === 'SUSPENDED' ? ' people-card--suspended' : ''}`}
-                        id={`people-card-${p.id}`}
-                        onClick={() => handleCardClick(p)}
-                        style={{ cursor: 'pointer' }}
-                      >
-                        <div className="people-card__avatar-wrap">
-                          <GAvatar src={p.avatarUrl} name={p.name} size="xl" />
-                          <StatusDot status={p.status} />
-                        </div>
-                        <div className="people-card__name">{p.name}</div>
-                        <div className="people-card__email">{p.email}</div>
-                        <div className="people-card__badges">
-                          <span className="people-card__badge people-card__badge--role">{p.role}</span>
-                          {/* Department badge is redundant inside a department
-                              section — the heading already says it. */}
-                          {p.status === 'SUSPENDED' && <span className="people-card__badge people-card__badge--susp">Suspended</span>}
-                        </div>
-                        {p.id !== user?.id && (
-                          <button
-                            className="people-card__view-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openDm.mutate(p.id);
-                            }}
-                          >
-                            Message →
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ))}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Email Address</Label>
+              <Input
+                type="email"
+                placeholder="jane@agency.com"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                className="bg-[var(--bg-surface)] text-xs border-[var(--border)]"
+                required
+              />
             </div>
-          )}
-        </div>
-      </PageShell>
 
-      {/* Invite modal */}
-      {isModalOpen && (
-        <div className="p7-modal-overlay" onClick={() => setIsModalOpen(false)}>
-          <div className="p7-modal" onClick={e => e.stopPropagation()}>
-            <h3 className="p7-modal__title">Invite New Member</h3>
-            <p className="p7-modal__sub">An invite link will be sent to their email.</p>
-            {inviteError && <div style={{ color: 'var(--danger)', fontSize: 12, fontFamily: 'var(--font-sans)', padding: '6px 10px', background: 'rgba(255,92,92,0.1)', borderRadius: 'var(--radius-sm)', marginBottom: 10 }}>{inviteError}</div>}
-            <form onSubmit={handleInviteSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {[['Full Name', 'text', inviteName, setInviteName] as const, ['Email Address', 'email', inviteEmail, setInviteEmail] as const].map(([label, type, val, setter]) => (
-                <label key={label} style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  {label}
-                  <input type={type} required value={val} onChange={e => setter(e.target.value)}
-                    style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
-                </label>
-              ))}
-              <label className="p7-modal__select-wrap" style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Role
-                <select className="p7-modal__select" value={inviteRole} onChange={e => setInviteRole(e.target.value as 'LEADER' | 'TEAM')}
-                  style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[var(--text-secondary)]">Role</Label>
+                <select
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as any)}
+                  className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                >
                   <option value="TEAM">Team Member</option>
                   <option value="LEADER">Leader</option>
                 </select>
-              </label>
-              <label className="p7-modal__select-wrap" style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Department <span style={{ color: 'var(--danger)' }}>*</span>
-                <select className="p7-modal__select" value={inviteDept} onChange={e => setInviteDept(e.target.value)}
-                  style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}>
-                  <option value="">Select department…</option>
-                  {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[var(--text-secondary)]">Department</Label>
+                <select
+                  value={inviteDept}
+                  onChange={(e) => setInviteDept(e.target.value)}
+                  className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                >
+                  <option value="">None / Unassigned</option>
+                  {departments?.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
                 </select>
-              </label>
-              <div className="p7-modal__footer">
-                <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setIsModalOpen(false)}>Cancel</button>
-                <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={inviteMutation.isPending}>
-                  {inviteMutation.isPending ? 'Sending…' : 'Send Invite'}
-                </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Edit user modal */}
-      {editingUser && (
-        <div className="p7-modal-overlay" onClick={() => setEditingUser(null)}>
-          <div className="p7-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 440 }}>
-            <h3 className="p7-modal__title">Edit Member</h3>
-            <p className="p7-modal__sub">Modify profile details, credentials, and access role.</p>
-            {editError && <div style={{ color: 'var(--danger)', fontSize: 12, fontFamily: 'var(--font-sans)', padding: '6px 10px', background: 'rgba(255,92,92,0.1)', borderRadius: 'var(--radius-sm)', marginBottom: 10 }}>{editError}</div>}
-            
-            <form onSubmit={handleEditSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 10 }}>
-              {/* Name */}
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Full Name
-                <input type="text" required value={editName} onChange={e => setEditName(e.target.value)}
-                  style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
-              </label>
-
-              {/* Email */}
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Email Address
-                <input type="email" required value={editEmail} onChange={e => setEditEmail(e.target.value)}
-                  style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
-              </label>
-
-              {/* Avatar Photo URL */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  Avatar Photo
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 6, padding: 8 }}>
-                  <GAvatar src={editAvatarUrl} name={editName} size="lg" />
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <label className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 28, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', margin: 0, padding: '0 10px' }}>
-                        {uploadingAvatar ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
-                        {uploadingAvatar ? 'Uploading...' : 'Upload Image'}
-                        <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarUpload} disabled={uploadingAvatar} />
-                      </label>
-                      {editAvatarUrl && (
-                        <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 28, fontSize: 12, padding: '0 10px', color: 'var(--danger)' }} onClick={() => setEditAvatarUrl('')}>
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--bg-surface-3)', border: '1px solid var(--border)', borderRadius: 4, padding: '0 8px', height: 28 }}>
-                      <Link size={11} style={{ color: 'var(--text-tertiary)' }} />
-                      <input
-                        type="text"
-                        placeholder="Or paste image URL link..."
-                        value={editAvatarUrl}
-                        onChange={e => setEditAvatarUrl(e.target.value)}
-                        style={{ background: 'none', border: 'none', outline: 'none', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', width: '100%' }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Password */}
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                New Password
-                <input type="password" placeholder="Leave blank to keep current" value={editPassword} onChange={e => setEditPassword(e.target.value)}
-                  style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
-              </label>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                {/* Role */}
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  Role
-                  <select value={editRole} onChange={e => setEditRole(e.target.value as any)}
-                    style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}>
-                    <option value="TEAM">TEAM</option>
-                    <option value="LEADER">LEADER</option>
-                    <option value="MD">MD</option>
-                    <option value="CEO">CEO</option>
-                  </select>
-                </label>
-
-                {/* Department */}
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  Department
-                  <select value={editDeptId} onChange={e => setEditDeptId(e.target.value)}
-                    style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}>
-                    <option value="">None</option>
-                    {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </select>
-                </label>
-              </div>
-
-              {/* Status */}
-              {editingUser.id !== user?.id && (
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  Account Status
-                  <select value={editStatus} onChange={e => setEditStatus(e.target.value as any)}
-                    style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}>
-                    <option value="ACTIVE">ACTIVE (Enabled)</option>
-                    <option value="SUSPENDED">SUSPENDED (Disabled)</option>
-                  </select>
-                </label>
-              )}
-
-              <div className="p7-modal__footer" style={{ marginTop: 10, justifyContent: 'space-between' }}>
-                <div>
-                  {editingUser.id !== user?.id && (
-                    <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', color: 'var(--danger)' }} onClick={() => setShowDeleteConfirm(true)}>
-                      <Trash2 size={13} /> Delete
-                    </button>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setEditingUser(null)}>Cancel</button>
-                  <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={updateMutation.isPending}>
-                    {updateMutation.isPending ? 'Saving…' : 'Save Changes'}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete confirmation dialog */}
-      {showDeleteConfirm && editingUser && (
-        <div className="p7-modal-overlay" onClick={() => setShowDeleteConfirm(false)}>
-          <div className="p7-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 380 }}>
-            <h3 className="p7-modal__title">Delete Member</h3>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.5, margin: '8px 0 16px' }}>
-              Are you sure you want to permanently delete <strong>{editingUser.name}</strong>? They will be removed from the department and lose access. This action cannot be undone.
-            </p>
-            <div className="p7-modal__footer">
-              <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setShowDeleteConfirm(false)}>Cancel</button>
-              <button type="button" className="tasks-btn tasks-btn--primary" style={{ width: 'auto', background: 'var(--danger)', borderColor: 'var(--danger)' }} onClick={() => deleteMutation.mutate(undefined as any)} disabled={deleteMutation.isPending}>
-                {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
-              </button>
             </div>
-          </div>
-        </div>
-      )}
-    </>
+
+            <DialogFooter className="pt-3 border-t border-[var(--border)]">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+                className="text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={inviteMutation.isPending}
+                className="text-xs bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white"
+              >
+                {inviteMutation.isPending ? 'Sending...' : 'Send Invitation'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit User Modal */}
+      <Dialog open={!!editingUser} onOpenChange={(open) => { if (!open) setEditingUser(null); }}>
+        <DialogContent className="sm:max-w-[480px] bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border)]">
+          <DialogHeader>
+            <DialogTitle className="text-lg">Edit User Details</DialogTitle>
+            <DialogDescription className="text-xs text-[var(--text-secondary)]">
+              Modify account attributes, role, department, or password.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (editingUser) updateMutation.mutate();
+            }}
+            className="space-y-4 pt-3"
+          >
+            {editError && (
+              <div className="p-3 text-xs text-[var(--danger)] bg-[var(--danger-muted)] border border-red-500/20 rounded-md">
+                {editError}
+              </div>
+            )}
+
+            <div className="flex items-center gap-4 p-3 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg">
+              <GAvatar size="md" name={editName || 'User'} src={editAvatarUrl} />
+              <div className="flex-1">
+                <Label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
+                  Avatar Image
+                </Label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarUpload}
+                  disabled={uploadingAvatar}
+                  className="text-xs text-[var(--text-secondary)]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[var(--text-secondary)]">Full Name</Label>
+                <Input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="bg-[var(--bg-surface)] text-xs border-[var(--border)]"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[var(--text-secondary)]">Email Address</Label>
+                <Input
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="bg-[var(--bg-surface)] text-xs border-[var(--border)]"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[var(--text-secondary)]">Role</Label>
+                <select
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value as any)}
+                  className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                >
+                  <option value="TEAM">Team Member</option>
+                  <option value="LEADER">Leader</option>
+                  <option value="MD">Managing Director (MD)</option>
+                  <option value="CEO">CEO</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[var(--text-secondary)]">Department</Label>
+                <select
+                  value={editDeptId}
+                  onChange={(e) => setEditDeptId(e.target.value)}
+                  className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                >
+                  <option value="">Unassigned</option>
+                  {departments?.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">
+                Reset Password (Optional)
+              </Label>
+              <Input
+                type="password"
+                placeholder="Leave blank to keep unchanged..."
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.target.value)}
+                className="bg-[var(--bg-surface)] text-xs border-[var(--border)]"
+              />
+            </div>
+
+            <DialogFooter className="pt-3 border-t border-[var(--border)] flex justify-between items-center">
+              <Button
+                type="button"
+                variant="destructive"
+                className="text-xs bg-[var(--danger)] hover:bg-red-700 text-white"
+                onClick={() => setShowDeleteConfirm(true)}
+              >
+                Delete Account
+              </Button>
+
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingUser(null)}
+                  className="text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={updateMutation.isPending}
+                  className="text-xs bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white"
+                >
+                  {updateMutation.isPending ? 'Saving...' : 'Save User'}
+                </Button>
+              </div>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete User Confirmation */}
+      <Dialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <DialogContent className="sm:max-w-[400px] bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border)]">
+          <DialogHeader>
+            <DialogTitle className="text-lg">Confirm Account Deletion</DialogTitle>
+            <DialogDescription className="text-xs text-[var(--text-secondary)]">
+              Are you sure you want to permanently delete <strong>{editingUser?.name}</strong>? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="pt-3 border-t border-[var(--border)]">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowDeleteConfirm(false)}
+              disabled={deleteMutation.isPending}
+              className="text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate()}
+              className="text-xs bg-[var(--danger)] hover:bg-red-700 text-white"
+            >
+              {deleteMutation.isPending ? 'Deleting...' : 'Permanently Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+    </PageShell>
   );
 }

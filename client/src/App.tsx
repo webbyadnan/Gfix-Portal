@@ -384,7 +384,7 @@ export default function App() {
               } />
 
               <Route path="/leader/leave" element={
-                <RequireAuth roles={['LEADER']}><TeamLeavePage /></RequireAuth>
+                <RequireAuth roles={['LEADER']}><LeaderLeavePage /></RequireAuth>
               } />
               <Route path="/leader/leave/history" element={
                 <RequireAuth roles={['LEADER']}><LeaderTeamLeaveHistory /></RequireAuth>
