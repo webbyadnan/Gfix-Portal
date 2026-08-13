@@ -791,7 +791,7 @@
   }
 
   .auth-brand-img {
-    height: 48px;
+    height: 65px;
   }
 
   .auth-brand-tagline,
@@ -814,6 +814,10 @@
 
   .auth-brand-headline {
     font-size: 28px;
+  }
+
+  .auth-brand-img {
+    height: 80px;
   }
 
   .auth-form-inner {
