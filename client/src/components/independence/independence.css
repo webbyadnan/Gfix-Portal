@@ -1,0 +1,295 @@
+/* ============================================================
+   Pakistan Independence Day — opening sequence
+   ------------------------------------------------------------
+   Scoped under .indep so nothing here can leak into the portal.
+   Every animated property is transform / opacity / filter only, so the whole
+   sequence stays on the compositor.
+
+   Note the deliberate absence of a `prefers-reduced-motion` block: the global
+   one in index.css neutralises CSS animation, but this sequence is driven from
+   JS (framer-motion + canvas), which sails straight through it. The preference
+   is honoured in IndependenceIntro.tsx via useReducedMotion() instead.
+   ============================================================ */
+
+.indep {
+  position: fixed;
+  inset: 0;
+  /* Above every other layer in the app — the highest value otherwise in use is
+     99999 (toast container, maintenance overlay), and both set it !important. */
+  z-index: 2147483000;
+  /* Decorative and brief: it must never swallow a click intended for the
+     portal underneath, which is also why there is no close button. */
+  pointer-events: none;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Isolate blend modes so `screen` on the sweep can't reach the app. */
+  isolation: isolate;
+}
+
+/* ── Atmosphere ──────────────────────────────────────────── */
+
+/* A dark scrim in BOTH themes. The sequence is cinematic, and a light-mode
+   version would wash out the white crescent and the glow entirely. */
+.indep__backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 50% 42%, rgba(1, 65, 28, 0.42) 0%, transparent 62%),
+    linear-gradient(180deg, #04070A 0%, #050B08 55%, #04070A 100%);
+}
+
+.indep__aura {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: min(120vw, 1100px);
+  height: min(120vw, 1100px);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    circle,
+    rgba(62, 227, 138, 0.16) 0%,
+    rgba(31, 164, 99, 0.10) 28%,
+    rgba(1, 65, 28, 0.06) 48%,
+    transparent 70%
+  );
+  filter: blur(40px);
+  will-change: opacity, transform;
+}
+
+/* The travelling light streak. Kept thin and tilted — a wide flat bar reads as
+   a page transition, a narrow rake of light reads as a product reveal. */
+.indep__sweep {
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 16vw;
+  max-width: 220px;
+  height: 140%;
+  transform: rotate(12deg);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(62, 227, 138, 0.05) 30%,
+    rgba(140, 255, 195, 0.34) 50%,
+    rgba(62, 227, 138, 0.05) 70%,
+    transparent 100%
+  );
+  filter: blur(14px);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+.indep__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Content ─────────────────────────────────────────────── */
+
+.indep__content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Type is laid out from the bottom up; the spacer above it takes the slack.
+     Centring instead would let the block drift as lines appear. */
+  justify-content: flex-end;
+  height: 100%;
+  width: 100%;
+  padding: 0 24px clamp(28px, 6vh, 72px);
+  text-align: center;
+}
+
+/* Holds open the optical space the canvas draws the crescent into.
+   `flex: 1` rather than a fixed height: it claims everything the type does not
+   need, so the symbol scales down on a short window instead of overlapping. */
+.indep__symbol-space {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 150px;
+  /* Stops a tall viewport from pushing the symbol uncomfortably far from the
+     type it belongs with. */
+  max-height: 460px;
+}
+
+.indep__numeral {
+  font-family: var(--font-sans);
+  /* 56px on a phone → 140px on a large display, matching the brief's scale. */
+  font-size: clamp(3.5rem, 11vw, 8.75rem);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  /* Gradient type: white core falling to the flag's green. Flat white here
+     looked like a system dialog; the falloff is what makes it feel designed. */
+  background: linear-gradient(180deg, #FFFFFF 0%, #EAFBF1 52%, #6FDDA2 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 34px rgba(62, 227, 138, 0.30));
+  will-change: opacity, transform, filter;
+}
+
+.indep__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.55em;
+  margin-top: 18px;
+}
+
+.indep__title-word {
+  font-family: var(--font-sans);
+  font-size: clamp(0.8rem, 2.1vw, 1.15rem);
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  /* The trailing letter-space pushes the visual centre right; this pulls the
+     optical centre back so the line sits true under the numeral. */
+  text-indent: 0.34em;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+  will-change: opacity, transform, filter;
+}
+
+.indep__date {
+  margin-top: 22px;
+  font-family: var(--font-mono);
+  font-size: clamp(0.6rem, 1.4vw, 0.75rem);
+  font-weight: 500;
+  color: rgba(190, 240, 214, 0.85);
+  text-indent: 0.3em;
+  white-space: nowrap;
+  will-change: opacity;
+}
+
+.indep__zindabad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: clamp(26px, 4vh, 44px);
+}
+
+/* Nastaliq needs vertical headroom — its descenders are dramatic and get
+   clipped at a normal line-height. */
+.indep__zindabad-ur {
+  font-family: 'Noto Nastaliq Urdu', var(--font-sans), serif;
+  font-size: clamp(1.05rem, 3vw, 1.6rem);
+  font-weight: 600;
+  line-height: 2.1;
+  color: #FFFFFF;
+  text-shadow: 0 2px 24px rgba(62, 227, 138, 0.45);
+}
+
+.indep__zindabad-en {
+  font-family: var(--font-sans);
+  font-size: clamp(0.62rem, 1.5vw, 0.75rem);
+  font-weight: 500;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  color: rgba(255, 255, 255, 0.52);
+  white-space: nowrap;
+}
+
+/* ── Greeting + attribution ──────────────────────────────── */
+
+.indep__credit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  margin-top: clamp(22px, 3.4vh, 38px);
+  will-change: opacity, transform;
+}
+
+/* Hairline that fades out at both ends — a full-width rule would read as a
+   divider between sections rather than a flourish under a sign-off. */
+.indep__credit-rule {
+  width: clamp(90px, 16vw, 150px);
+  height: 1px;
+  margin-bottom: 5px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(62, 227, 138, 0.45) 50%,
+    transparent 100%
+  );
+}
+
+.indep__credit-greet {
+  font-family: var(--font-sans);
+  font-size: clamp(0.72rem, 1.7vw, 0.88rem);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: rgba(214, 248, 229, 0.80);
+  white-space: nowrap;
+}
+
+.indep__credit-by {
+  font-family: var(--font-sans);
+  font-size: clamp(0.6rem, 1.3vw, 0.7rem);
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+  color: rgba(255, 255, 255, 0.38);
+  white-space: nowrap;
+}
+
+/* Screen-reader-only announcement. */
+.indep__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Landscape phones and short windows. Without this the type stack (now five
+   blocks tall) plus the spacer's min-height exceeds the viewport, and because
+   the column is bottom-aligned the overflow clips "79" off the top. */
+@media (max-height: 560px) {
+  .indep__symbol-space {
+    min-height: 76px;
+    max-height: 180px;
+  }
+  .indep__content {
+    padding-bottom: 16px;
+  }
+  .indep__numeral {
+    font-size: clamp(2.2rem, 9vh, 3.4rem);
+  }
+  .indep__title { margin-top: 9px; }
+  .indep__date { margin-top: 11px; }
+  .indep__zindabad { margin-top: 13px; }
+  .indep__zindabad-ur { line-height: 1.7; }
+  .indep__credit { margin-top: 13px; gap: 4px; }
+  .indep__credit-rule { margin-bottom: 2px; }
+}
+
+@media (max-width: 767px) {
+  .indep__symbol-space {
+    min-height: 120px;
+    max-height: 320px;
+  }
+  .indep__aura {
+    filter: blur(28px);
+  }
+  .indep__sweep {
+    width: 34vw;
+    filter: blur(10px);
+  }
+  /* Nastaliq at small sizes with a heavy glow turns muddy. */
+  .indep__zindabad-ur {
+    text-shadow: 0 2px 14px rgba(62, 227, 138, 0.35);
+  }
+}
