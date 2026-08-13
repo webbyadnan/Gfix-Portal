@@ -766,18 +766,6 @@ tr:hover td { background: var(--bg-surface-2); }
   box-shadow: var(--shadow-sm);
 }
 
-/* -- App loading screen ---------------------------------------------------- */
-.loading-screen {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100vh;
-  font-size: 14px;
-  color: var(--text-tertiary);
-  font-family: var(--font-sans);
-  background: var(--bg-base);
-}
-
 /* ════════════════════════════════════════════════════════════════
    Mobile & Responsive — behaves like a native app
    ════════════════════════════════════════════════════════════════ */

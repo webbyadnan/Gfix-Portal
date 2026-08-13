@@ -1,6 +1,7 @@
-import { Suspense, lazy, type ReactElement } from 'react';
+import { Suspense, lazy, useEffect, useState, type ReactElement } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AnimatePresence } from 'framer-motion';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ToastProvider } from './components/ui/Toast';
@@ -11,6 +12,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { SidebarProvider } from './context/SidebarContext';
 import AppLayout from './components/layout/AppLayout';
 import CommandPalette from './components/layout/CommandPalette';
+import BootScreen from './components/layout/BootScreen';
 import { InstallPromptPopup } from './components/pwa/InstallApp';
 import type { Role } from './types';
 import VersionChecker from './components/layout/VersionChecker';
@@ -126,7 +128,7 @@ const queryClient = new QueryClient({
 function RequireAuth({ children, roles }: { children: ReactElement; roles?: Role[] }) {
   const { user, isLoading } = useAuth();
 
-  if (isLoading) return <div className="loading-screen">Loading…</div>;
+  if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role)) {
     // OM and Sub-OM both carry Announcements in their Operations menu, which
@@ -162,7 +164,7 @@ const ROLE_HOME: Record<Role, string> = {
 /** Full OM only — for the parts of Operations a Sub-OM must not reach. */
 function RequireOM({ children }: { children: ReactElement }) {
   const { user, isLoading } = useAuth();
-  if (isLoading) return <div className="loading-screen">Loading…</div>;
+  if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (!user.isOM) return <Navigate to={ROLE_HOME[user.role]} replace />;
   return children;
@@ -171,7 +173,7 @@ function RequireOM({ children }: { children: ReactElement }) {
 /** OM or Sub-OM — the shared Operations section. */
 function RequireOperations({ children }: { children: ReactElement }) {
   const { user, isLoading } = useAuth();
-  if (isLoading) return <div className="loading-screen">Loading…</div>;
+  if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (!user.isOM && !user.isSubOM) return <Navigate to={ROLE_HOME[user.role]} replace />;
   return children;
@@ -186,7 +188,7 @@ function RequireOperations({ children }: { children: ReactElement }) {
  */
 function RequireSupportAgent({ children }: { children: ReactElement }) {
   const { user, isLoading } = useAuth();
-  if (isLoading) return <div className="loading-screen">Loading…</div>;
+  if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (!user.isOM && !user.isSubOM && !user.isSupportAgent) {
     return <Navigate to={ROLE_HOME[user.role]} replace />;
@@ -201,7 +203,7 @@ function RequireSupportAgent({ children }: { children: ReactElement }) {
  */
 function RequireLeaderOrCoLeader({ children }: { children: ReactElement }) {
   const { user, isLoading } = useAuth();
-  if (isLoading) return <div className="loading-screen">Loading…</div>;
+  if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== 'LEADER' && !user.isCoLeader) {
     return <Navigate to={ROLE_HOME[user.role]} replace />;
@@ -240,6 +242,26 @@ function PageLoader() {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--text-muted)' }}>
       Loading…
     </div>
+  );
+}
+
+// ── Boot overlay ─────────────────────────────────────────────
+// Renders the animated onboarding screen while the auth gate resolves. Held
+// for a minimum ~1.4s so the animation reads even when profile sync is fast;
+// AnimatePresence cross-fades it out once it unmounts.
+function BootOverlay() {
+  const { isLoading } = useAuth();
+  const [minElapsed, setMinElapsed] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setMinElapsed(true), 1400);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  return (
+    <AnimatePresence>
+      {isLoading || !minElapsed ? <BootScreen /> : null}
+    </AnimatePresence>
   );
 }
 
@@ -515,6 +537,7 @@ export default function App() {
                   </Routes>
                 </Suspense>
               </BrowserRouter>
+              <BootOverlay />
             </RealtimeProvider>
             </ChatProvider>
           </AuthProvider>

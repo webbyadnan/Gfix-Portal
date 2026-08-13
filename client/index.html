@@ -44,6 +44,97 @@
          the resolved theme; a static one here would be wrong in light mode. -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>GFix Portal</title>
+    <!-- Static boot splash — covers the gap between HTML parse and React mount
+         so a cold load never shows a blank page. Purely decorative (no DOM
+         reads), removed by BootScreen the moment React mounts. The one-shot
+         animations are killed by the global reduced-motion media query below. -->
+    <style>
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg-base, #F8F9FA);
+        font-family: var(--font-sans, system-ui, sans-serif);
+      }
+      #boot-splash .boot-inner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        animation: boot-soft-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      #boot-splash .boot-tile {
+        width: 84px;
+        height: 84px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg-surface, #FFFFFF);
+        border: 1px solid var(--border, #DEE2E6);
+        border-radius: var(--radius-lg, 16px);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        animation: boot-pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
+      }
+      #boot-splash .boot-logo {
+        height: 48px;
+        width: auto;
+        display: none;
+      }
+      #boot-splash .boot-logo--light { display: block; }
+      .dark #boot-splash .boot-logo--dark { display: block; }
+      .dark #boot-splash .boot-logo--light { display: none; }
+      #boot-splash .boot-monogram {
+        display: none;
+        font-size: 34px;
+        font-weight: 800;
+        color: var(--accent, #2563EB);
+      }
+      #boot-splash .boot-wordmark {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+      #boot-splash .boot-word {
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        color: var(--text-primary, #212529);
+      }
+      #boot-splash .boot-sub {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.42em;
+        text-transform: uppercase;
+        color: var(--text-tertiary, #ADB5BD);
+      }
+      #boot-splash .boot-track {
+        width: 220px;
+        height: 3px;
+        margin-top: 6px;
+        border-radius: 9999px;
+        background: var(--bg-surface-2, #F1F3F5);
+        border: 1px solid var(--border, #DEE2E6);
+        overflow: hidden;
+      }
+      #boot-splash .boot-fill {
+        height: 100%;
+        width: 0;
+        border-radius: 9999px;
+        background: var(--accent, #2563EB);
+        animation: boot-fill 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+      }
+      @keyframes boot-soft-in { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes boot-pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+      @keyframes boot-fill { from { width: 0; } to { width: 100%; } }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash .boot-inner, #boot-splash .boot-tile { animation: none; opacity: 1; }
+        #boot-splash .boot-fill { animation: none; width: 100%; }
+      }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- Sans is Geist, self-hosted via @fontsource-variable/geist. Only the mono
@@ -51,6 +142,20 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
   </head>
   <body>
+    <div id="boot-splash" aria-hidden="true">
+      <div class="boot-inner">
+        <div class="boot-tile">
+          <span class="boot-monogram">G</span>
+          <img class="boot-logo boot-logo--dark" src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png" alt="" onerror="this.style.display='none';this.parentElement.querySelector('.boot-monogram').style.display='flex'" />
+          <img class="boot-logo boot-logo--light" src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670" alt="" onerror="this.style.display='none';this.parentElement.querySelector('.boot-monogram').style.display='flex'" />
+        </div>
+        <div class="boot-wordmark">
+          <span class="boot-word">GFIX</span>
+          <span class="boot-sub">PORTAL</span>
+        </div>
+        <div class="boot-track"><div class="boot-fill"></div></div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
