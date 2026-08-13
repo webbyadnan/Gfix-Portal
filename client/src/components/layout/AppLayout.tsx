@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import SupportWidget from '../SupportWidget/SupportWidget';
+import IndependenceIntro from '../independence/IndependenceIntro';
 
 export interface PageMeta {
   title: string;
@@ -111,6 +112,12 @@ export default function AppLayout() {
             shell, never unmounts on navigation — an open support chat survives
             the user moving between pages. */}
         <SupportWidget />
+        {/* Seasonal opening sequence. Mounted here rather than in App.tsx so it
+            covers every authenticated panel (CEO, MD, Leader, Co-Leader, Team,
+            OM, Sub-OM, Support) from one place while never appearing over the
+            login screen, which renders outside this shell. Self-gating: renders
+            null on any day that isn't 14 August, and once per session. */}
+        <IndependenceIntro />
       </div>
     </PageMetaContext.Provider>
   );
