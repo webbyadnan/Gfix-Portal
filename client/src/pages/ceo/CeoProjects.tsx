@@ -240,7 +240,7 @@ export default function CeoProjects() {
                 placeholder="Search projects or leads..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="input pl-9 h-9 text-xs bg-[var(--bg-surface-2)] border-[var(--border-subtle)] focus:bg-[var(--bg-surface)]"
+                className="input search-input"
               />
               {searchQuery && (
                 <button
@@ -468,7 +468,7 @@ export default function CeoProjects() {
                     placeholder="Search for leader..."
                     value={leaderSearch}
                     onChange={(e) => setLeaderSearch(e.target.value)}
-                    className="input pl-9 h-8 text-xs bg-[var(--bg-base)]"
+                    className="input search-input search-input--sm"
                   />
                 </div>
                 <div className="max-h-36 overflow-y-auto border border-[var(--border)] rounded-lg divide-y divide-[var(--border-subtle)] bg-[var(--bg-base)]">
@@ -517,7 +517,7 @@ export default function CeoProjects() {
                 placeholder="Search team members..."
                 value={memberSearch}
                 onChange={(e) => setMemberSearch(e.target.value)}
-                className="input pl-9 h-8 text-xs bg-[var(--bg-base)]"
+                className="input search-input search-input--sm"
               />
             </div>
             <div className="max-h-40 overflow-y-auto border border-[var(--border)] rounded-lg divide-y divide-[var(--border-subtle)] bg-[var(--bg-base)]">

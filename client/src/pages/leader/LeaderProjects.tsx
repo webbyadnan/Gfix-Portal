@@ -94,7 +94,7 @@ export default function LeaderProjects() {
               placeholder="Search my projects..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="input pl-9 h-9 text-xs bg-[var(--bg-surface-2)] border-[var(--border-subtle)] focus:bg-[var(--bg-surface)]"
+              className="input search-input"
             />
             {searchQuery && (
               <button

@@ -128,6 +128,15 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
 .sidebar--collapsed .sidebar__user-strip {
   justify-content: center;
   padding: 12px 0;
+  min-height: 0;
+}
+/* Same bulletproof centring as .sidebar--collapsed .sidebar__link: grid +
+   place-items pins the avatar on the rail's centreline so it lines up with the
+   icons below, regardless of any wrapper/text-node interference. */
+.sidebar--collapsed .sidebar__user-icon-wrap {
+  display: grid;
+  grid-auto-flow: column;
+  place-items: center;
 }
 .sidebar--mobile-open .sidebar__user-strip {
   justify-content: flex-start;
@@ -278,10 +287,47 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
   font-family: var(--font-sans);
 }
 
-.sidebar__divider {
-  height: 1px;
-  background: var(--border-subtle);
-  margin: 8px 12px;
+/* Collapsible section header — the title row becomes a toggle. The label keeps
+   its exact typography above; only the row behaviour is new. */
+.sidebar__section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+.sidebar__section-toggle:hover .sidebar__section-title {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+.sidebar__section-toggle:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}
+.sidebar__section-toggle__chevron {
+  flex-shrink: 0;
+  margin-right: 18px;
+  color: var(--text-tertiary);
+  transform: rotate(0deg);
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+.sidebar__section-toggle__chevron--open {
+  transform: rotate(180deg);
+}
+/* Collapsed rail: the section header is a bare centred chevron separator.
+   Sections are force-open here, so it's decorative — no title, stable tap
+   height, chevron pulled back to centre. */
+.sidebar__section-toggle--rail {
+  justify-content: center;
+  min-height: 32px;
+}
+.sidebar__section-toggle--rail .sidebar__section-toggle__chevron {
+  margin-right: 0;
 }
 
 .sidebar__section-items {
@@ -335,8 +381,17 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
 .sidebar--collapsed .sidebar__section {
   padding: 4px 0;
 }
-.sidebar--collapsed .sidebar__divider {
-  margin: 6px 12px;
+/* The nav is the only overflow container in the rail. With the global
+   `scrollbar-width: thin` + transparent colours, an overflowing nav still
+   reserves an invisible ~8px gutter on Windows, which shrinks the content
+   column and shifts the icon centreline left of the footer icons. Hiding the
+   scrollbar here makes the nav content span the full 64px so every icon —
+   nav, avatar, footer — shares the exact same centreline. */
+.sidebar--collapsed .sidebar__nav {
+  scrollbar-width: none;
+}
+.sidebar--collapsed .sidebar__nav::-webkit-scrollbar {
+  display: none;
 }
 
 /* Hover: barely-there surface lift, no full accent flash — the intent is a
@@ -390,9 +445,11 @@ html[data-sidebar='collapsed'] .sidebar__collapse-btn {
 @media (prefers-reduced-motion: reduce) {
   .sidebar__link::before,
   .sidebar__icon,
-  .sidebar__label { transition: none; }
+  .sidebar__label,
+  .sidebar__section-toggle__chevron { transition: none; }
   .sidebar__link:hover .sidebar__icon,
   .sidebar__link:hover .sidebar__label { transform: none; }
+  .sidebar__section-toggle__chevron--open { transform: rotate(180deg); }
 }
 
 /* Active: subtle surface tint (not saturated accent-muted), with the icon
@@ -536,6 +593,12 @@ html[data-sidebar='collapsed'] .sidebar__label {
   background: var(--bg-surface-3);
   color: var(--text-primary);
 }
+/* In the 64px rail the inset accent rail would hug the left border with no
+   label to anchor it — the icon reads as off-centre. Hide it, same as the nav
+   links (.sidebar--collapsed .sidebar__link--active::before). */
+.sidebar--collapsed .sidebar__footer-link--active::before {
+  display: none;
+}
 .sidebar__footer-link--active::before {
   content: '';
   position: absolute;
@@ -658,14 +721,35 @@ html[data-sidebar='collapsed'] .sidebar__label {
   .sidebar__footer {
     display: flex !important;
   }
-  .sidebar__section-title,
-  .sidebar__label,
-  .sidebar__user-info {
+  /* No collapsed rail on mobile — the drawer is always full, so the desktop
+     collapse toggle is hidden (mobile closes via the X or the overlay tap). */
+  .sidebar__collapse-btn {
+    display: none !important;
+  }
+  /* The mobile drawer renders the desktop expanded layout (collapsed is never
+     applied), so these re-baselines only exist defensively. */
+  .sidebar--mobile-open .sidebar__user-strip {
+    min-height: 60px !important;
+  }
+  .sidebar--mobile-open .sidebar__user-icon-wrap {
+    display: flex !important;
+  }
+  .sidebar--mobile-open .sidebar__view-switcher {
+    justify-content: flex-start !important;
+    padding: 12px 14px 4px !important;
+  }
+  .sidebar--mobile-open .sidebar__section-title,
+  .sidebar--mobile-open .sidebar__label,
+  .sidebar--mobile-open .sidebar__user-info {
     display: block !important;
   }
+  .sidebar--mobile-open .sidebar__section-toggle {
+    min-height: 44px; /* iOS tap target */
+  }
 
-  /* Force expanded state (unset --collapsed rules) on mobile */
-  .sidebar .sidebar__link {
+  /* Force expanded state (unset --collapsed rules) inside the open drawer.
+     The docked rail keeps the desktop collapsed layout untouched. */
+  .sidebar--mobile-open .sidebar__link {
     justify-content: flex-start !important;
     margin: 0 8px !important;
     padding: 10px 12px !important;
@@ -674,14 +758,14 @@ html[data-sidebar='collapsed'] .sidebar__label {
     font-size: 14px;
     border-radius: 8px;
   }
-  .sidebar .sidebar__logo {
+  .sidebar--mobile-open .sidebar__logo {
     justify-content: flex-start !important;
     padding: 0 14px !important;
   }
-  .sidebar .sidebar__logo-wordmark { display: flex !important; }
+  .sidebar--mobile-open .sidebar__logo-wordmark { display: flex !important; }
 
   /* Nav takes remaining vertical space so footer sticks to bottom */
-  .sidebar__nav {
+  .sidebar--mobile-open .sidebar__nav {
     flex: 1 1 auto;
     min-height: 0;
     flex-direction: column;
@@ -708,7 +792,7 @@ html[data-sidebar='collapsed'] .sidebar__label {
     bottom: 0;
     z-index: 2;
   }
-  .sidebar__footer-link {
+  .sidebar--mobile-open .sidebar__footer-link {
     justify-content: flex-start !important;
     padding: 12px 12px !important;
     font-size: 14px !important;
@@ -716,6 +800,5 @@ html[data-sidebar='collapsed'] .sidebar__label {
     min-height: 44px; /* iOS tap target */
   }
 
-  .sidebar__link--active::before { display: block; }
-  .sidebar__divider { display: block; }
+  .sidebar--mobile-open .sidebar__link--active::before { display: block; }
 }
