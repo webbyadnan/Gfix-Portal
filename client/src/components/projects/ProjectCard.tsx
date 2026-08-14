@@ -64,9 +64,6 @@ export function ProjectCard({ project, onClick, index = 0, roleBadgeText }: Proj
         
         {/* Inner Core Surface */}
         <div className="p-5 rounded-[16px] bg-[var(--bg-surface)] flex flex-col justify-between min-h-[220px] relative overflow-hidden">
-          
-          {/* Subtle Ambient Background Mesh Gradient */}
-          <div className="absolute top-0 right-0 w-36 h-36 bg-gradient-to-bl from-blue-500/5 via-indigo-500/5 to-transparent rounded-bl-full pointer-events-none group-hover:from-blue-500/10 transition-all duration-500" />
 
           {/* Top Row: Title, Role/Status Badges */}
           <div>

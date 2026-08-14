@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
+import { EASE_OUT } from '../../lib/motion';
 import { useAuth } from '../../hooks/useAuth';
 import { useChatUnreadTotal } from '../../hooks/useChatUnread';
 import { useAnnouncementsUnread } from '../../hooks/useAnnouncementsUnread';
@@ -110,6 +112,55 @@ export default function Sidebar() {
   const location = useLocation();
   const { collapsed: isCollapsed, toggle: toggleCollapsed } = useSidebar();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Matches the mobile media query in Sidebar.css (<=768px). Mobile has no
+  // collapsed rail at all — the hamburger opens a full expanded drawer, so the
+  // collapsed class, rail mode and showFull are all gated on `isMobile`.
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mql = window.matchMedia('(max-width: 768px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  const handleSidebarToggle = () => {
+    // Mobile has no collapsed rail — the collapse button is hidden there, so
+    // this only fires on desktop where it toggles the rail.
+    toggleCollapsed();
+  };
+
+  // Per-section collapse state — persisted so a user's tidy sidebar survives a
+  // refresh. Guarded against blocked localStorage, same as the theme script.
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => {
+    try {
+      const saved = localStorage.getItem('gfix-sidebar-collapsed-sections');
+      return saved ? new Set<string>(JSON.parse(saved)) : new Set<string>();
+    } catch {
+      return new Set<string>();
+    }
+  });
+
+  const reducedMotion = useReducedMotion();
+
+  const toggleSection = (title: string) => {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(title)) {
+        next.delete(title);
+      } else {
+        next.add(title);
+      }
+      try {
+        localStorage.setItem('gfix-sidebar-collapsed-sections', JSON.stringify([...next]));
+      } catch {
+        /* blocked storage — state still works for this session */
+      }
+      return next;
+    });
+  };
 
   // Auto-close the drawer whenever the user navigates
   useEffect(() => { setMobileOpen(false); }, [location.pathname]);
@@ -241,7 +292,46 @@ export default function Sidebar() {
     );
   }
 
+  // Sections containing the current route are kept expanded ("auto-open active
+  // section") so a persisted collapse can never hide the page you're on.
+  const activeSectionTitles = new Set(
+    activeSections
+      .filter((section) =>
+        section.items.some(
+          (item) => location.pathname === item.to || location.pathname.startsWith(item.to + '/'),
+        ),
+      )
+      .map((section) => section.title),
+  );
+
+  // The final expanded/collapsed view per section. In the 64px rail the header
+  // collapses to a bare chevron, but it is still a working toggle, so rail mode
+  // honours a persisted collapse too; otherwise a persisted collapse wins
+  // unless the section holds the current route. The mobile drawer counts as
+  // expanded even when the desktop rail is collapsed, so its headers stay
+  // interactive.
+  const railMode = !isMobile && isCollapsed && !mobileOpen;
+  // The mobile drawer always renders fully expanded content — a desktop
+  // collapsed state must never leak into it. `showFull` is the single source of
+  // truth for "render labels / expanded chrome" (nav labels, footer text,
+  // view-switcher dropdown), and `collapsed` for MaybeTooltip uses its inverse.
+  const showFull = !isCollapsed || mobileOpen || isMobile;
+  const openSections = new Set(
+    activeSections
+      .filter((section) =>
+        !collapsedSections.has(section.title) || activeSectionTitles.has(section.title),
+      )
+      .map((section) => section.title),
+  );
+
   const settingsPath = user.role === 'CEO' || user.role === 'MD' ? '/ceo/settings' : null;
+  // Same slot-proofing as the nav links: a function className breaks when Radix
+  // Slot forwards it to the DOM (class becomes the function's stringified
+  // source), so this must be a plain string or the collapsed-rail CSS for the
+  // footer link silently never applies.
+  const isSettingsActive = !!settingsPath && (
+    location.pathname === settingsPath || location.pathname.startsWith(settingsPath + '/')
+  );
 
   const handleLogout = () => {
     toast.info('Signed out successfully.');
@@ -254,7 +344,7 @@ export default function Sidebar() {
       {/* Overlay backdrop — mobile only */}
       {mobileOpen && <div className="sidebar__overlay" onClick={() => setMobileOpen(false)} />}
 
-      <aside className={`sidebar ${isCollapsed ? 'sidebar--collapsed' : ''} ${mobileOpen ? 'sidebar--mobile-open' : ''}`}>
+      <aside className={`sidebar ${isCollapsed && !isMobile ? 'sidebar--collapsed' : ''} ${mobileOpen ? 'sidebar--mobile-open' : ''}`}>
       {/* ── Section 1: Logo + mobile toggle ── */}
       <div className="sidebar__logo">
         <div className="sidebar__logo-wordmark">
@@ -275,11 +365,11 @@ export default function Sidebar() {
         <GTooltip content={`${isCollapsed ? 'Expand' : 'Collapse'} sidebar  ⌘B`} side="right">
           <button
             className="sidebar__collapse-btn"
-            onClick={toggleCollapsed}
+            onClick={handleSidebarToggle}
             aria-expanded={!isCollapsed}
             aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {isCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+            {isCollapsed && !mobileOpen ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           </button>
         </GTooltip>
 
@@ -298,7 +388,7 @@ export default function Sidebar() {
         <div className="sidebar__user-icon-wrap">
           <GAvatar src={user.avatarUrl} name={user.name} size="sm" />
         </div>
-        {(!isCollapsed || mobileOpen) && (
+        {showFull && (
           <div className="sidebar__user-info">
             <p className="sidebar__user-name">{user.name}</p>
             <span className="sidebar__user-role-badge">{user.role}</span>
@@ -309,7 +399,7 @@ export default function Sidebar() {
       {/* ── Section 2.5: OM View Switcher ── */}
       {(user.isOM || user.isSubOM) && (
         <div className="sidebar__view-switcher">
-          {!isCollapsed ? (
+          {showFull ? (
             <>
               <button
                 className="sidebar__view-btn"
@@ -358,11 +448,47 @@ export default function Sidebar() {
           };
           return (
             <div key={section.title} className="sidebar__section">
-              {!isCollapsed
-                ? <div className="sidebar__section-title">{section.title}</div>
-                : sIdx > 0 && <div className="sidebar__divider" />
-              }
-              <div className="sidebar__section-items">
+              {railMode ? (
+                /* Rail: the section header collapses to a bare centred chevron —
+                   no title, but still a working toggle for that section. */
+                <button
+                  className="sidebar__section-toggle sidebar__section-toggle--rail"
+                  onClick={() => toggleSection(section.title)}
+                  aria-expanded={openSections.has(section.title)}
+                  aria-label={section.title}
+                  aria-controls={`sidebar-section-${sIdx}`}
+                >
+                  <ChevronDown
+                    size={14}
+                    className={`sidebar__section-toggle__chevron${openSections.has(section.title) ? ' sidebar__section-toggle__chevron--open' : ''}`}
+                  />
+                </button>
+              ) : (
+                /* Expanded: the header always shows title + chevron, in both the
+                   open and closed section states. */
+                <button
+                  className="sidebar__section-toggle"
+                  onClick={() => toggleSection(section.title)}
+                  aria-expanded={openSections.has(section.title)}
+                  aria-controls={`sidebar-section-${sIdx}`}
+                >
+                  <span className="sidebar__section-title">{section.title}</span>
+                  <ChevronDown
+                    size={14}
+                    className={`sidebar__section-toggle__chevron${openSections.has(section.title) ? ' sidebar__section-toggle__chevron--open' : ''}`}
+                  />
+                </button>
+              )}
+              <motion.div
+                id={`sidebar-section-${sIdx}`}
+                className="sidebar__section-items"
+                initial={false}
+                animate={openSections.has(section.title)
+                  ? { height: 'auto', opacity: 1, visibility: 'visible' }
+                  : { height: 0, opacity: 0, visibility: 'hidden' }}
+                transition={{ duration: reducedMotion ? 0 : 0.26, ease: EASE_OUT }}
+                style={{ overflow: 'hidden' }}
+              >
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const count = badgeCount(item);
@@ -380,7 +506,7 @@ export default function Sidebar() {
                     location.pathname === item.to ||
                     location.pathname.startsWith(item.to + '/');
                   return (
-                    <MaybeTooltip key={item.to} label={item.label} collapsed={isCollapsed}>
+                    <MaybeTooltip key={item.to} label={item.label} collapsed={!showFull}>
                       <NavLink
                         to={item.to}
                         onMouseEnter={() => prefetchPath(item.to)}
@@ -389,11 +515,11 @@ export default function Sidebar() {
                       >
                         <span className="sidebar__icon">
                           <Icon size={18} strokeWidth={1.5} />
-                          {isCollapsed && count > 0 && (
+                          {!showFull && count > 0 && (
                             <span className="sidebar__badge sidebar__badge--dot" />
                           )}
                         </span>
-                        {!isCollapsed && (
+                        {showFull && (
                           <>
                             <span className="sidebar__label">{item.label}</span>
                             {count > 0 && (
@@ -405,7 +531,7 @@ export default function Sidebar() {
                     </MaybeTooltip>
                   );
                 })}
-              </div>
+              </motion.div>
             </div>
           );
         })}
@@ -414,24 +540,22 @@ export default function Sidebar() {
       {/* ── Section 4: Footer (Settings + Sign out) ── */}
       <div className="sidebar__footer">
         {settingsPath && (
-          <MaybeTooltip label="Settings" collapsed={isCollapsed}>
+          <MaybeTooltip label="Settings" collapsed={!showFull}>
             <NavLink
               to={settingsPath}
-              className={({ isActive }) =>
-                `sidebar__footer-link${isActive ? ' sidebar__footer-link--active' : ''}`
-              }
+              className={`sidebar__footer-link${isSettingsActive ? ' sidebar__footer-link--active' : ''}`}
               style={{ position: 'relative' }}
             >
               <Settings size={18} strokeWidth={1.5} style={{ flexShrink: 0 }} />
-              {!isCollapsed && <span>Settings</span>}
+              {showFull && <span>Settings</span>}
             </NavLink>
           </MaybeTooltip>
         )}
 
-        <MaybeTooltip label="Sign out" collapsed={isCollapsed}>
+        <MaybeTooltip label="Sign out" collapsed={!showFull}>
           <button className="sidebar__footer-link sidebar__footer-link--danger" onClick={handleLogout}>
             <LogOut size={18} strokeWidth={1.5} style={{ flexShrink: 0 }} />
-            {!isCollapsed && <span>Sign out</span>}
+            {showFull && <span>Sign out</span>}
           </button>
         </MaybeTooltip>
       </div>

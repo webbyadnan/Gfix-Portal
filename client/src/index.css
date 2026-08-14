@@ -319,6 +319,28 @@ input, textarea, select { font-family: inherit; }
 }
 .input::placeholder { color: var(--text-tertiary); }
 
+/* ── Search inputs ─────────────────────────────────────── */
+/* Project-page search bars sit inside white toolbars, so they need a compact,
+   contrast-y look of their own. `.input` is emitted before the Tailwind
+   utilities and the build flattens @layer markers, so plain utilities lose to
+   it — this modifier pins the search styling explicitly (later in the sheet,
+   higher specificity) and the markup drops the conflicting utilities. */
+.input.search-input {
+  height: 36px;
+  padding: 0 2rem 0 2.25rem; /* room for the Search icon on the left and the clear button on the right */
+  font-size: 12px;
+  background: var(--bg-surface-2);
+  border-color: var(--border-subtle);
+}
+.input.search-input:focus {
+  background: var(--bg-surface);
+}
+/* Compact variant for search inputs inside modals */
+.input.search-input--sm {
+  height: 32px;
+  background: var(--bg-base);
+}
+
 /* ── Page layout ───────────────────────────────────────────── */
 .app-shell {
   display: flex;

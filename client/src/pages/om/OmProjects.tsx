@@ -181,7 +181,7 @@ export default function OmProjects() {
               className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
             />
             <input
-              className="input bg-[var(--bg-surface-2)] text-xs w-full pl-9 h-9 border-[var(--border-subtle)] focus:bg-[var(--bg-surface)]"
+              className="input search-input"
               placeholder="Search projects..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
