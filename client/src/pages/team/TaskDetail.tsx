@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -21,6 +21,8 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
+import { UploadStatusList } from '../../components/tasks/UploadStatusList';
+import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
@@ -160,23 +162,16 @@ export default function TeamTaskDetail() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] }); },
   });
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadManager = useAttachmentUploadManager(
+    useCallback((file: File) => taskAttachmentsApi.uploadFile(id!, file), [id]),
+    useCallback(() => qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] }), [id, qc])
+  );
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0 || !id) return;
-    const list = Array.from(files);
+    uploadManager.uploadFiles(files);
     e.target.value = '';
-    setUploading(true);
-    let uploaded = 0;
-    try {
-      for (const file of list) {
-        await taskAttachmentsApi.uploadFile(id, file);
-        uploaded++;
-      }
-      qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
-      toast.success(`${uploaded} file${uploaded === 1 ? '' : 's'} uploaded successfully!`);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'File upload failed.'));
-    } finally { setUploading(false); }
   };
 
   const handleAddDriveLink = async () => {
@@ -383,6 +378,12 @@ export default function TeamTaskDetail() {
         <div className="task-panel">
           <div className="task-panel__head">Attachments</div>
           <div className="task-panel__body">
+            <UploadStatusList
+              items={uploadManager.uploadItems}
+              onRetry={uploadManager.retryUpload}
+              onDismiss={uploadManager.dismissUpload}
+            />
+
             <AttachmentList
               attachments={task.attachments ?? []}
               currentUserId={authUser?.id ?? ''}
@@ -393,10 +394,10 @@ export default function TeamTaskDetail() {
             <button
               className="tasks-btn tasks-btn--ghost"
               style={{ width: 'auto' }}
-              disabled={uploading}
+              disabled={uploadManager.isUploading}
               onClick={() => document.getElementById('task-file-upload')?.click()}
             >
-              {uploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
+              {uploadManager.isUploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
               Upload file
             </button>
 

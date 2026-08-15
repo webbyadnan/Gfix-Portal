@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -23,6 +23,8 @@ import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AssigneePicker } from '../../components/tasks/AssigneePicker';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
+import { UploadStatusList } from '../../components/tasks/UploadStatusList';
+import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
@@ -218,25 +220,16 @@ export default function CeoTaskDetail() {
     },
   });
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadManager = useAttachmentUploadManager(
+    useCallback((file: File) => taskAttachmentsApi.uploadFile(id!, file), [id]),
+    useCallback(() => qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] }), [id, qc])
+  );
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0 || !id) return;
-    const list = Array.from(files);
+    uploadManager.uploadFiles(files);
     e.target.value = '';
-    setUploading(true);
-    let uploaded = 0;
-    try {
-      for (const file of list) {
-        await taskAttachmentsApi.uploadFile(id, file);
-        uploaded++;
-      }
-      qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
-      toast.success(`${uploaded} file${uploaded === 1 ? '' : 's'} uploaded successfully!`);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'File upload failed.'));
-    } finally {
-      setUploading(false);
-    }
   };
 
   const handleAddDriveLink = async () => {
@@ -461,14 +454,19 @@ export default function CeoTaskDetail() {
           <div className="task-panel" style={{ marginTop: 24 }}>
             <div className="task-panel__head">Attachments</div>
             <div className="task-panel__body">
+              <UploadStatusList
+                items={uploadManager.uploadItems}
+                onRetry={uploadManager.retryUpload}
+                onDismiss={uploadManager.dismissUpload}
+              />
               <AttachmentList
                 attachments={task.attachments ?? []}
                 currentUserId={authUser?.id ?? ''}
                 onDelete={handleDeleteAttachment}
               />
               <input type="file" id="ceo-task-file-upload" style={{ display: 'none' }} multiple onChange={handleFileUpload} />
-              <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} disabled={uploading} onClick={() => document.getElementById('ceo-task-file-upload')?.click()}>
-                {uploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />} Upload file
+              <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} disabled={uploadManager.isUploading} onClick={() => document.getElementById('ceo-task-file-upload')?.click()}>
+                {uploadManager.isUploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />} Upload file
               </button>
               <div className="attach-input-row">
                 <input type="text" placeholder="File name" value={driveLinkName} onChange={(e) => setDriveLinkName(e.target.value)} className="attach-text-input attach-text-input--name" />

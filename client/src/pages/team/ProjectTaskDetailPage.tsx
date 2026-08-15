@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -16,6 +16,9 @@ import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import PageShell from '../../components/layout/PageShell';
+import { ApproveTaskDialog } from '../../components/tasks/ApproveTaskDialog';
+import { UploadStatusList } from '../../components/tasks/UploadStatusList';
+import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import '../tasks.css';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -145,25 +148,16 @@ export default function ProjectTaskDetailPage() {
     onSuccess: () => { invalidate(); },
   });
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadManager = useAttachmentUploadManager(
+    useCallback((file: File) => projectTasksApi.uploadFile(taskId!, file), [taskId]),
+    useCallback(invalidate, [invalidate])
+  );
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0 || !taskId) return;
-    const list = Array.from(files);
+    uploadManager.uploadFiles(files);
     e.target.value = '';
-    setUploading(true);
-    let uploaded = 0;
-    try {
-      for (const file of list) {
-        await projectTasksApi.uploadFile(taskId, file);
-        uploaded++;
-      }
-      invalidate();
-      toast.success(`${uploaded} file${uploaded === 1 ? '' : 's'} uploaded!`);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Upload failed.'));
-    } finally {
-      setUploading(false);
-    }
   };
 
   const handleAddDriveLink = async () => {
@@ -354,6 +348,12 @@ export default function ProjectTaskDetailPage() {
         <div className="task-panel">
           <div className="task-panel__head">Attachments</div>
           <div className="task-panel__body">
+            <UploadStatusList
+              items={uploadManager.uploadItems}
+              onRetry={uploadManager.retryUpload}
+              onDismiss={uploadManager.dismissUpload}
+            />
+
             {task.attachments && task.attachments.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}
@@ -366,10 +366,10 @@ export default function ProjectTaskDetailPage() {
             <button
               className="tasks-btn tasks-btn--ghost"
               style={{ width: 'auto' }}
-              disabled={uploading}
+              disabled={uploadManager.isUploading}
               onClick={() => document.getElementById('project-task-file-upload')?.click()}
             >
-              {uploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
+              {uploadManager.isUploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
               Upload file
             </button>
 

@@ -5,7 +5,7 @@
  * adapted for ProjectTasks.  Used by TeamProjectDetail, LeaderProjectDetail,
  * and CeoProjectDetail.
  */
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   X, CheckCircle2, Clock, Calendar, Paperclip, Send, Loader2,
@@ -15,6 +15,9 @@ import { useAppMutation } from '../../hooks/useAppMutation';
 import { projectTasksApi, type ProjectTaskFull } from '../../api/projectTasks';
 import { GAvatar } from '../ui/GAvatar';
 import { GStatusBadge, GPriorityBadge } from '../ui/GStatusBadge';
+import { ApproveTaskDialog } from '../tasks/ApproveTaskDialog';
+import { UploadStatusList } from '../tasks/UploadStatusList';
+import { useAttachmentUploadManager } from '../tasks/useAttachmentUploadManager';
 import { getApiErrorMessage } from '../../lib/apiError';
 import { CommentThread } from '../tasks/CommentThread';
 import { AttachmentList } from '../tasks/AttachmentList';
@@ -147,25 +150,16 @@ export function ProjectTaskDrawer({
     onSuccess: () => { invalidate(); },
   });
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadManager = useAttachmentUploadManager(
+    useCallback((file: File) => projectTasksApi.uploadFile(taskId, file), [taskId]),
+    useCallback(invalidate, [invalidate])
+  );
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    const list = Array.from(files);
+    uploadManager.uploadFiles(files);
     e.target.value = '';
-    setUploading(true);
-    let uploaded = 0;
-    try {
-      for (const file of list) {
-        await projectTasksApi.uploadFile(taskId, file);
-        uploaded++;
-      }
-      invalidate();
-      toast.success(`${uploaded} file${uploaded === 1 ? '' : 's'} uploaded!`);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Upload failed.'));
-    } finally {
-      setUploading(false);
-    }
   };
 
   const handleAddDriveLink = async () => {
@@ -374,6 +368,12 @@ export function ProjectTaskDrawer({
               <div className="task-panel">
                 <div className="task-panel__head">Attachments</div>
                 <div className="task-panel__body">
+                  <UploadStatusList
+                    items={uploadManager.uploadItems}
+                    onRetry={uploadManager.retryUpload}
+                    onDismiss={uploadManager.dismissUpload}
+                  />
+
                   <AttachmentList
                     attachments={task.attachments}
                     currentUserId={currentUserId}
@@ -390,10 +390,10 @@ export function ProjectTaskDrawer({
                   <button
                     className="tasks-btn tasks-btn--ghost"
                     style={{ width: 'auto' }}
-                    disabled={uploading}
+                    disabled={uploadManager.isUploading}
                     onClick={() => document.getElementById(`pt-file-upload-${taskId}`)?.click()}
                   >
-                    {uploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
+                    {uploadManager.isUploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
                     Upload file
                   </button>
 
