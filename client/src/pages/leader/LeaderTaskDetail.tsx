@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Lock, HelpCircle, Send, Loader2, Paperclip, Clock, CheckCircle2 } from 'lucide-react';
@@ -19,6 +19,8 @@ import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AssigneePicker } from '../../components/tasks/AssigneePicker';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
+import { UploadStatusList } from '../../components/tasks/UploadStatusList';
+import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { leaderApproveApi } from '../../api/leaderApprove';
 import { tasksApi } from '../../api/tasks';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
@@ -233,25 +235,16 @@ export default function LeaderTaskDetail() {
     });
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadManager = useAttachmentUploadManager(
+    useCallback((file: File) => taskAttachmentsApi.uploadFile(id!, file), [id]),
+    useCallback(() => qc.invalidateQueries({ queryKey: ['leader', 'task', 'attachments', id] }), [id, qc])
+  );
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0 || !id) return;
-    const list = Array.from(files);
+    uploadManager.uploadFiles(files);
     e.target.value = '';
-    setIsUploading(true);
-    let uploaded = 0;
-    try {
-      for (const file of list) {
-        await taskAttachmentsApi.uploadFile(id, file);
-        uploaded++;
-      }
-      qc.invalidateQueries({ queryKey: ['leader', 'task', 'attachments', id] });
-      toast.success(`${uploaded} file${uploaded === 1 ? '' : 's'} uploaded successfully!`);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Upload failed.'));
-    } finally {
-      setIsUploading(false);
-    }
   };
 
   const handleAddDriveLink = async () => {
@@ -503,14 +496,19 @@ export default function LeaderTaskDetail() {
           <div className="task-panel">
             <div className="task-panel__head">Attachments</div>
             <div className="task-panel__body">
+              <UploadStatusList
+                items={uploadManager.uploadItems}
+                onRetry={uploadManager.retryUpload}
+                onDismiss={uploadManager.dismissUpload}
+              />
               <AttachmentList
                 attachments={attachments ?? []}
                 currentUserId={authUser?.id ?? ''}
                 onDelete={handleDeleteAttachment}
               />
-              <input type="file" id="leader-task-file-upload" style={{ display: 'none' }} multiple onChange={handleFileUpload} disabled={isUploading} />
-              <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => document.getElementById('leader-task-file-upload')?.click()} disabled={isUploading}>
-                {isUploading ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : <><Paperclip size={14} /> Upload file</>}
+              <input type="file" id="leader-task-file-upload" style={{ display: 'none' }} multiple onChange={handleFileUpload} disabled={uploadManager.isUploading} />
+              <button className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => document.getElementById('leader-task-file-upload')?.click()} disabled={uploadManager.isUploading}>
+                {uploadManager.isUploading ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : <><Paperclip size={14} /> Upload file</>}
               </button>
               <div className="attach-input-row">
                 <input id="drive-link-name" type="text" placeholder="File name" className="attach-text-input attach-text-input--name" />
