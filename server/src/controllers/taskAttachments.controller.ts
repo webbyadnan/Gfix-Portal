@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { imagekit } from '../lib/imagekit';
+import { TaskStatus } from '@prisma/client';
 
 // GET /api/tasks/:taskId/attachments
 export async function getTaskAttachments(req: AuthRequest, res: Response): Promise<void> {
@@ -124,6 +125,11 @@ export async function deleteTaskAttachment(req: AuthRequest, res: Response): Pro
     }
 
     await prisma.taskAttachment.delete({ where: { id } });
+
+    const task = await prisma.task.findUnique({ where: { id: taskId }, select: { status: true } });
+    if (task?.status === TaskStatus.PENDING_APPROVAL) {
+      await prisma.task.update({ where: { id: taskId }, data: { status: TaskStatus.IN_PROGRESS, submittedAt: null } });
+    }
 
     res.json({ success: true });
   } catch (err) {

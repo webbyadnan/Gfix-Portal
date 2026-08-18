@@ -19,7 +19,7 @@ import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AssigneePicker } from '../../components/tasks/AssigneePicker';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
-import { UploadStatusList } from '../../components/tasks/UploadStatusList';
+
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { leaderApproveApi } from '../../api/leaderApprove';
 import { tasksApi } from '../../api/tasks';
@@ -237,7 +237,7 @@ export default function LeaderTaskDetail() {
 
   const uploadManager = useAttachmentUploadManager(
     useCallback((file: File) => taskAttachmentsApi.uploadFile(id!, file), [id]),
-    useCallback(() => qc.invalidateQueries({ queryKey: ['leader', 'task', 'attachments', id] }), [id, qc])
+    useCallback(() => { qc.invalidateQueries({ queryKey: ['leader', 'task', 'attachments', id] }); toast.success('File uploaded successfully!'); }, [id, qc, toast])
   );
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -496,11 +496,6 @@ export default function LeaderTaskDetail() {
           <div className="task-panel">
             <div className="task-panel__head">Attachments</div>
             <div className="task-panel__body">
-              <UploadStatusList
-                items={uploadManager.uploadItems}
-                onRetry={uploadManager.retryUpload}
-                onDismiss={uploadManager.dismissUpload}
-              />
               <AttachmentList
                 attachments={attachments ?? []}
                 currentUserId={authUser?.id ?? ''}

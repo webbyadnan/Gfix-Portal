@@ -17,7 +17,7 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import PageShell from '../../components/layout/PageShell';
 import { ApproveTaskDialog } from '../../components/tasks/ApproveTaskDialog';
-import { UploadStatusList } from '../../components/tasks/UploadStatusList';
+
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import '../tasks.css';
 
@@ -150,7 +150,7 @@ export default function ProjectTaskDetailPage() {
 
   const uploadManager = useAttachmentUploadManager(
     useCallback((file: File) => projectTasksApi.uploadFile(taskId!, file), [taskId]),
-    useCallback(invalidate, [invalidate])
+    useCallback(() => { invalidate(); toast.success('File uploaded successfully!'); }, [invalidate, toast])
   );
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -348,11 +348,6 @@ export default function ProjectTaskDetailPage() {
         <div className="task-panel">
           <div className="task-panel__head">Attachments</div>
           <div className="task-panel__body">
-            <UploadStatusList
-              items={uploadManager.uploadItems}
-              onRetry={uploadManager.retryUpload}
-              onDismiss={uploadManager.dismissUpload}
-            />
 
             {task.attachments && task.attachments.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

@@ -3,7 +3,7 @@
 // No inline fallback key — a literal here ships the secret to anyone with repo
 // access and silently masks a missing environment variable.
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-export const GROQ_DEFAULT_MODEL = 'llama-3.3-70b-versatile';
+export const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b';
 
 export interface GroqMessage {
   role: 'system' | 'user' | 'assistant';

@@ -16,7 +16,7 @@ import { projectTasksApi, type ProjectTaskFull } from '../../api/projectTasks';
 import { GAvatar } from '../ui/GAvatar';
 import { GStatusBadge, GPriorityBadge } from '../ui/GStatusBadge';
 import { ApproveTaskDialog } from '../tasks/ApproveTaskDialog';
-import { UploadStatusList } from '../tasks/UploadStatusList';
+
 import { useAttachmentUploadManager } from '../tasks/useAttachmentUploadManager';
 import { getApiErrorMessage } from '../../lib/apiError';
 import { CommentThread } from '../tasks/CommentThread';
@@ -152,7 +152,7 @@ export function ProjectTaskDrawer({
 
   const uploadManager = useAttachmentUploadManager(
     useCallback((file: File) => projectTasksApi.uploadFile(taskId, file), [taskId]),
-    useCallback(invalidate, [invalidate])
+    useCallback(() => { invalidate(); toast.success('File uploaded successfully!'); }, [invalidate, toast])
   );
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -368,11 +368,7 @@ export function ProjectTaskDrawer({
               <div className="task-panel">
                 <div className="task-panel__head">Attachments</div>
                 <div className="task-panel__body">
-                  <UploadStatusList
-                    items={uploadManager.uploadItems}
-                    onRetry={uploadManager.retryUpload}
-                    onDismiss={uploadManager.dismissUpload}
-                  />
+
 
                   <AttachmentList
                     attachments={task.attachments}

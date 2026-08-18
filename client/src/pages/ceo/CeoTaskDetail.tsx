@@ -23,7 +23,7 @@ import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AssigneePicker } from '../../components/tasks/AssigneePicker';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
-import { UploadStatusList } from '../../components/tasks/UploadStatusList';
+
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import PageShell from '../../components/layout/PageShell';
@@ -222,7 +222,7 @@ export default function CeoTaskDetail() {
 
   const uploadManager = useAttachmentUploadManager(
     useCallback((file: File) => taskAttachmentsApi.uploadFile(id!, file), [id]),
-    useCallback(() => qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] }), [id, qc])
+    useCallback(() => { qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] }); toast.success('File uploaded successfully!'); }, [id, qc, toast])
   );
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -454,11 +454,6 @@ export default function CeoTaskDetail() {
           <div className="task-panel" style={{ marginTop: 24 }}>
             <div className="task-panel__head">Attachments</div>
             <div className="task-panel__body">
-              <UploadStatusList
-                items={uploadManager.uploadItems}
-                onRetry={uploadManager.retryUpload}
-                onDismiss={uploadManager.dismissUpload}
-              />
               <AttachmentList
                 attachments={task.attachments ?? []}
                 currentUserId={authUser?.id ?? ''}
