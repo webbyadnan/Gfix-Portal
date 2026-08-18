@@ -1,4 +1,5 @@
 import { useState, useMemo, Fragment } from 'react';
+import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2, Users } from 'lucide-react';
@@ -219,20 +220,17 @@ export default function LeaderTaskList() {
 
           {/* Toolbar */}
           <div className="tasks-toolbar">
-            <div className="segmented-control">
-              {STATUS_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  className={`segmented-control__segment${activeStatus === tab.value ? ' segmented-control__segment--active' : ''}`}
-                  onClick={() => handleTabChange(tab.value)}
-                >
-                  {tab.label}
-                  {tabCount(tab.value) > 0 && (
-                    <span className="tab-count-badge">{tabCount(tab.value)}</span>
-                  )}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              segments={STATUS_TABS.map((tab) => ({
+                value: tab.value,
+                label: tab.label,
+                badge: tabCount(tab.value) > 0
+                  ? <span className="tab-count-badge">{tabCount(tab.value)}</span>
+                  : undefined,
+              }))}
+              value={activeStatus}
+              onChange={handleTabChange}
+            />
             {/* <div className="view-toggle">
               <button className={`view-toggle__btn${view === 'list' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('list')} title="List view"><List size={15} /></button>
               <button className={`view-toggle__btn${view === 'kanban' ? ' view-toggle__btn--active' : ''}`} onClick={() => setView('kanban')} title="Kanban view"><LayoutGrid size={15} /></button>

@@ -1,4 +1,5 @@
 import { useState, useMemo, Fragment } from 'react';
+import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2, Users } from 'lucide-react';
@@ -198,20 +199,17 @@ export default function CeoTasks() {
 
           {/* Status tabs */}
           <div className="tasks-toolbar">
-            <div className="segmented-control">
-              {STATUS_FILTERS.map((s) => (
-                <button
-                  key={s}
-                  className={`segmented-control__segment${filterStatus === s ? ' segmented-control__segment--active' : ''}`}
-                  onClick={() => handleStatusClick(s)}
-                >
-                  {LABEL[s]}
-                  {tabCount(s) > 0 && (
-                    <span className="tab-count-badge">{tabCount(s)}</span>
-                  )}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              segments={STATUS_FILTERS.map((s) => ({
+                value: s,
+                label: LABEL[s],
+                badge: tabCount(s) > 0
+                  ? <span className="tab-count-badge">{tabCount(s)}</span>
+                  : undefined,
+              }))}
+              value={filterStatus}
+              onChange={(v) => handleStatusClick(v as StatusFilter)}
+            />
             <div className="view-toggle" role="group" aria-label="View mode">
               <button
                 type="button"
