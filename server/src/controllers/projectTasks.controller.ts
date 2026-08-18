@@ -599,6 +599,12 @@ export async function deleteProjectTaskAttachment(req: AuthRequest, res: Respons
     }
 
     await prisma.projectTaskAttachment.delete({ where: { id } });
+
+    const task = await prisma.projectTask.findUnique({ where: { id: taskId }, select: { status: true } });
+    if (task?.status === 'PENDING_APPROVAL') {
+      await prisma.projectTask.update({ where: { id: taskId }, data: { status: 'IN_PROGRESS' } });
+    }
+
     res.json({ success: true });
   } catch (err) {
     console.error('[projectTasks/deleteProjectTaskAttachment]', err);

@@ -21,7 +21,7 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
-import { UploadStatusList } from '../../components/tasks/UploadStatusList';
+
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import PageShell from '../../components/layout/PageShell';
@@ -164,7 +164,7 @@ export default function TeamTaskDetail() {
 
   const uploadManager = useAttachmentUploadManager(
     useCallback((file: File) => taskAttachmentsApi.uploadFile(id!, file), [id]),
-    useCallback(() => qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] }), [id, qc])
+    useCallback(() => { qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] }); toast.success('File uploaded successfully!'); }, [id, qc, toast])
   );
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -378,12 +378,6 @@ export default function TeamTaskDetail() {
         <div className="task-panel">
           <div className="task-panel__head">Attachments</div>
           <div className="task-panel__body">
-            <UploadStatusList
-              items={uploadManager.uploadItems}
-              onRetry={uploadManager.retryUpload}
-              onDismiss={uploadManager.dismissUpload}
-            />
-
             <AttachmentList
               attachments={task.attachments ?? []}
               currentUserId={authUser?.id ?? ''}
