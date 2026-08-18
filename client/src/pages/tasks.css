@@ -117,6 +117,34 @@
 .segmented-control__segment svg { flex-shrink: 0; }
 .segmented-control__segment--active svg { color: var(--accent); }
 
+/* ── Animated variant — smooth sliding pill ────────────────────────────────
+   When .segmented-control--animated is present, a separate `__pill` element
+   rides behind the buttons.  The active button's own wash is suppressed so
+   only the pill carries the highlight. */
+.segmented-control--animated {
+  position: relative;
+}
+.segmented-control__pill {
+  position: absolute;
+  top: 5px;                    /* match track padding */
+  bottom: 5px;
+  left: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width;
+}
+/* Strip the per-button active wash so it doesn't double the pill. */
+.segmented-control--animated .segmented-control__segment--active {
+  background: transparent;
+}
+/* Keep button labels above the pill. */
+.segmented-control--animated .segmented-control__segment {
+  position: relative;
+  z-index: 1;
+}
+
 /* Done-count badge inside the segmented control */
 .done-count-badge {
   display: inline-flex;

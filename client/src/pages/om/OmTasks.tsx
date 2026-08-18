@@ -1,5 +1,6 @@
 import { useState, useMemo, Fragment } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
 import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -280,20 +281,18 @@ export default function OmTasks() {
           </div>
           <div className="flex flex-col gap-1.5">
             <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Status</label>
-            <div className="segmented-control self-start max-w-full">
-              {STATUSES.map((s) => (
-                <button
-                  key={s}
-                  className={`segmented-control__segment${selectedStatus === s ? ' segmented-control__segment--active' : ''}`}
-                  onClick={() => setSelectedStatus(s)}
-                >
-                  {s === 'ALL' ? 'All' : s.replace(/_/g, ' ')}
-                  {tabCount(s) > 0 && (
-                    <span className="tab-count-badge">{tabCount(s)}</span>
-                  )}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              className="self-start max-w-full"
+              segments={STATUSES.map((s) => ({
+                value: s,
+                label: s === 'ALL' ? 'All' : s.replace(/_/g, ' '),
+                badge: tabCount(s) > 0
+                  ? <span className="tab-count-badge">{tabCount(s)}</span>
+                  : undefined,
+              }))}
+              value={selectedStatus}
+              onChange={setSelectedStatus}
+            />
           </div>
         </GCard>
 
