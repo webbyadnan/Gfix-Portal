@@ -93,19 +93,6 @@ export default function CommandPalette() {
 
   return (
     <>
-      {/* Mobile Floating Quick Search Button (FAB) for thumb access */}
-      {!open && (
-        <button
-          type="button"
-          className="mobile-search-fab"
-          onClick={() => setOpen(true)}
-          aria-label="Open mobile search"
-          title="Search portal..."
-        >
-          <Search size={20} />
-        </button>
-      )}
-
       {/* Main Command / Search Modal */}
       <Command.Dialog
         open={open}
