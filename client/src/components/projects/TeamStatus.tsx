@@ -134,27 +134,27 @@ export function TeamStatus({
   };
 
   return (
-    <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)] relative overflow-hidden">
+    <div className="p-3.5 sm:p-5 rounded-[16px] sm:rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)] relative overflow-hidden">
       {/* Title Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)] mb-4">
+      <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-[var(--border-subtle)] mb-3 sm:mb-4">
         <div className="flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
-            <Activity size={16} />
+          <div className="p-1.5 sm:p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+            <Activity size={15} />
           </div>
           <div>
-            <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+            <h3 className="text-[13px] sm:text-[14px] font-semibold text-[var(--text-primary)]">
               Project Health Diagnosis
             </h3>
-            <p className="text-[11px] text-[var(--text-secondary)]">
+            <p className="text-[10px] sm:text-[11px] text-[var(--text-secondary)]">
               Schedule momentum & capacity analytics
             </p>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
         {/* Schedule Metric Card */}
-        <div className={`p-3.5 rounded-xl border ${toneStyles[schedule.tone].border} ${toneStyles[schedule.tone].bg} transition-all duration-200`}>
+        <div className={`p-3 sm:p-3.5 rounded-xl border ${toneStyles[schedule.tone].border} ${toneStyles[schedule.tone].bg} transition-all duration-200`}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <CalendarClock size={15} className={toneStyles[schedule.tone].text} />

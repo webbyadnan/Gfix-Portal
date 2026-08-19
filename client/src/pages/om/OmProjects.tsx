@@ -240,7 +240,7 @@ export default function OmProjects() {
                           )}
                         </div>
 
-                        <div className="flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
                           <span className="flex items-center gap-1 font-medium text-[var(--text-primary)]">
                             <Crown size={11} className="text-amber-500" />
                             {p.leader?.name ?? 'No leader'}
@@ -256,9 +256,23 @@ export default function OmProjects() {
                           <span>•</span>
                           <span>Due {fmtDate(p.deadline)}</span>
                         </div>
+
+                        {/* Mobile-only compact progress bar */}
+                        <div className="sm:hidden mt-2 w-full">
+                          <div className="flex items-center justify-between text-[10px] font-mono text-[var(--text-tertiary)] mb-1">
+                            <span>Progress</span>
+                            <span className="font-semibold text-[var(--text-primary)]">{roundedProgress}%</span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-300"
+                              style={{ width: `${roundedProgress}%` }}
+                            />
+                          </div>
+                        </div>
                       </div>
 
-                      {/* Right Progress Meter */}
+                      {/* Right Progress Meter (Desktop/Tablet) */}
                       <div className="w-32 shrink-0 hidden sm:block">
                         <div className="flex items-center justify-between text-[10px] font-mono text-[var(--text-tertiary)] mb-1">
                           <span>Progress</span>
