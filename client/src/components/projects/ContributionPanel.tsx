@@ -10,24 +10,24 @@ export function ContributionPanel({ contribution }: { contribution: ProjectContr
   const { contributors, totalCompleted, unattributedCompleted } = contribution;
 
   return (
-    <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)] relative overflow-hidden">
+    <div className="p-3.5 sm:p-5 rounded-[16px] sm:rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)] relative overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)] mb-4">
+      <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-[var(--border-subtle)] mb-3 sm:mb-4">
         <div className="flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
-            <Award size={16} />
+          <div className="p-1.5 sm:p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
+            <Award size={15} />
           </div>
           <div>
-            <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+            <h3 className="text-[13px] sm:text-[14px] font-semibold text-[var(--text-primary)]">
               Team Contribution
             </h3>
-            <p className="text-[11px] text-[var(--text-secondary)]">
+            <p className="text-[10px] sm:text-[11px] text-[var(--text-secondary)]">
               Share of {totalCompleted} completed task{totalCompleted === 1 ? '' : 's'}
             </p>
           </div>
         </div>
 
-        <span className="text-[11px] font-mono font-medium px-2.5 py-1 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+        <span className="text-[10px] sm:text-[11px] font-mono font-medium px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
           {contributors.length} Member{contributors.length === 1 ? '' : 's'}
         </span>
       </div>

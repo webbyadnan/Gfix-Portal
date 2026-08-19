@@ -51,7 +51,7 @@ export function ProjectKpiStats({ stats }: { stats: ProjectStatsData }) {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 mb-4 sm:mb-6">
       {cards.map((card, i) => {
         const Icon = card.icon;
         return (
@@ -60,7 +60,7 @@ export function ProjectKpiStats({ stats }: { stats: ProjectStatsData }) {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] }}
-            className="group relative p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)] hover:shadow-[var(--shadow-md)] transition-all duration-300 overflow-hidden"
+            className="group relative p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)] hover:shadow-[var(--shadow-md)] transition-all duration-300 overflow-hidden"
           >
             {/* Subtle top ambient glow */}
             <div 
@@ -68,22 +68,22 @@ export function ProjectKpiStats({ stats }: { stats: ProjectStatsData }) {
               style={{ background: card.accentGlow }}
             />
             
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[12px] font-medium text-[var(--text-secondary)] tracking-wide">
+            <div className="flex items-center justify-between mb-2 sm:mb-3">
+              <span className="text-[11px] sm:text-[12px] font-medium text-[var(--text-secondary)] tracking-wide truncate">
                 {card.label}
               </span>
-              <div className={`p-2 rounded-xl border ${card.color} transition-transform duration-300 group-hover:scale-105`}>
-                <Icon size={16} />
+              <div className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl border ${card.color} transition-transform duration-300 group-hover:scale-105 shrink-0`}>
+                <Icon size={14} className="sm:w-4 sm:h-4" />
               </div>
             </div>
 
             <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight text-[var(--text-primary)] font-sans">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] font-sans">
                 {card.value}
               </span>
             </div>
 
-            <p className="mt-1 text-[11px] text-[var(--text-tertiary)] truncate">
+            <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] text-[var(--text-tertiary)] truncate">
               {card.subtext}
             </p>
           </motion.div>

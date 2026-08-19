@@ -60,18 +60,18 @@ export function ProjectCard({ project, onClick, index = 0, roleBadgeText }: Proj
       className="group relative cursor-pointer"
     >
       {/* Outer Shell (Double-Bezel Architecture) */}
-      <div className="p-1 rounded-[20px] bg-gradient-to-b from-[var(--border-bright)]/40 to-[var(--border)]/20 dark:from-white/10 dark:to-white/5 border border-[var(--border-subtle)] shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] transition-all duration-300">
+      <div className="p-0.5 sm:p-1 rounded-[16px] sm:rounded-[20px] bg-gradient-to-b from-[var(--border-bright)]/40 to-[var(--border)]/20 dark:from-white/10 dark:to-white/5 border border-[var(--border-subtle)] shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] transition-all duration-300">
         
         {/* Inner Core Surface */}
-        <div className="p-5 rounded-[16px] bg-[var(--bg-surface)] flex flex-col justify-between min-h-[220px] relative overflow-hidden">
+        <div className="p-3.5 sm:p-5 rounded-[14px] sm:rounded-[16px] bg-[var(--bg-surface)] flex flex-col justify-between min-h-[170px] sm:min-h-[220px] relative overflow-hidden">
 
           {/* Top Row: Title, Role/Status Badges */}
           <div>
-            <div className="flex items-start justify-between gap-3 mb-2">
+            <div className="flex items-start justify-between gap-2.5 mb-1.5 sm:mb-2">
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex items-center gap-1.5 sm:gap-2 mb-1">
                   {roleBadgeText && (
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                    <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                       {roleBadgeText}
                     </span>
                   )}
@@ -82,7 +82,7 @@ export function ProjectCard({ project, onClick, index = 0, roleBadgeText }: Proj
                   )}
                 </div>
 
-                <h3 className="font-semibold text-[15px] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors duration-200 line-clamp-1">
+                <h3 className="font-semibold text-sm sm:text-[15px] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors duration-200 line-clamp-1">
                   {project.title}
                 </h3>
               </div>
@@ -101,28 +101,28 @@ export function ProjectCard({ project, onClick, index = 0, roleBadgeText }: Proj
             </div>
 
             {project.description && (
-              <p className="text-[12px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed mb-4">
+              <p className="text-[11px] sm:text-[12px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed mb-2.5 sm:mb-4">
                 {project.description}
               </p>
             )}
           </div>
 
           {/* Middle Row: Progress Meter & Health */}
-          <div className="my-3">
-            <div className="flex items-center justify-between text-[11px] font-medium mb-1.5">
-              <span className="text-[var(--text-secondary)] flex items-center gap-1.5">
+          <div className="my-2 sm:my-3">
+            <div className="flex items-center justify-between text-[11px] font-medium mb-1 sm:mb-1.5">
+              <span className="text-[var(--text-secondary)] flex items-center gap-1.5 text-[10px] sm:text-[11px]">
                 Progress
                 {roundedProgress === 100 && (
                   <CheckCircle2 size={12} className="text-emerald-500" />
                 )}
               </span>
-              <span className="font-mono text-[var(--text-primary)] font-semibold">
+              <span className="font-mono text-xs sm:text-[13px] text-[var(--text-primary)] font-semibold">
                 {roundedProgress}%
               </span>
             </div>
 
             {/* Glowing Dual Progress Track */}
-            <div className="h-2 w-full bg-[var(--bg-surface-2)] rounded-full overflow-hidden p-0.5 border border-[var(--border-subtle)] relative">
+            <div className="h-1.5 sm:h-2 w-full bg-[var(--bg-surface-2)] rounded-full overflow-hidden p-0.5 border border-[var(--border-subtle)] relative">
               <div
                 className={`h-full rounded-full transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   roundedProgress === 100
@@ -137,9 +137,9 @@ export function ProjectCard({ project, onClick, index = 0, roleBadgeText }: Proj
           </div>
 
           {/* Bottom Footer: Leader, Members Stack, Deadline & Trailing Arrow */}
-          <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
+          <div className="pt-2.5 sm:pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2.5">
             {/* Leader & Member Stack */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               {project.leader && (
                 <div className="relative" title={`Leader: ${project.leader.name}`}>
                   <GAvatar size="xs" name={project.leader.name} src={project.leader.avatarUrl} />
@@ -167,10 +167,10 @@ export function ProjectCard({ project, onClick, index = 0, roleBadgeText }: Proj
             </div>
 
             {/* Deadline & Arrow */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               {formattedDeadline && (
                 <span
-                  className={`text-[11px] font-medium flex items-center gap-1 px-2 py-0.5 rounded-full border ${
+                  className={`text-[10px] sm:text-[11px] font-medium flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full border ${
                     isOverdue
                       ? 'text-red-500 bg-red-500/10 border-red-500/20'
                       : 'text-[var(--text-secondary)] bg-[var(--bg-surface-2)] border-[var(--border-subtle)]'
@@ -181,8 +181,8 @@ export function ProjectCard({ project, onClick, index = 0, roleBadgeText }: Proj
                 </span>
               )}
 
-              <div className="w-7 h-7 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] group-hover:bg-[var(--accent)] group-hover:text-white flex items-center justify-center transition-all duration-200 shadow-sm">
-                <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform duration-200" />
+              <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] group-hover:bg-[var(--accent)] group-hover:text-white flex items-center justify-center transition-all duration-200 shadow-sm shrink-0">
+                <ChevronRight size={13} className="group-hover:translate-x-0.5 transition-transform duration-200" />
               </div>
             </div>
 
