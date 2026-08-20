@@ -2,11 +2,12 @@ import { useState, useMemo, Fragment } from 'react';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2, Users } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, LayoutGrid, List, ClipboardList, Pencil, Trash2, Users, Calendar } from 'lucide-react';
 import { leaderTasksApi, type DeptTask, type TaskStatus } from '../../api/leaderTasks';
 import { leaderTeamApi } from '../../api/leaderTeam';
 import { isTaskOverdue } from '../../lib/overdue';
 import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
+import { buildMonthFilterOptions } from '../../lib/monthCycle';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
@@ -78,6 +79,7 @@ export default function LeaderTaskList() {
   const qc = useQueryClient();
   const activeStatus = searchParams.get('status') || '';
   const assignee = searchParams.get('assignee') || 'all';
+  const month = searchParams.get('month') || 'all';
   const page = parseInt(searchParams.get('page') || '1', 10);
   const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
   const [deletingTask, setDeletingTask] = useState<DeptTask | null>(null);
@@ -98,13 +100,23 @@ export default function LeaderTaskList() {
   });
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['leader', 'tasks', activeStatus, assignee, page],
-    queryFn: () => leaderTasksApi.getDeptTasks({ status: activeStatus || undefined, assigneeId: assignee, page, pageSize: PAGE_SIZE }),
+    queryKey: ['leader', 'tasks', activeStatus, assignee, month, page],
+    queryFn: () => leaderTasksApi.getDeptTasks({
+      status: activeStatus || undefined,
+      assigneeId: assignee,
+      page,
+      pageSize: PAGE_SIZE,
+      month,
+    }),
     staleTime: 30_000,
   });
 
   const completedCount = data?.completedCount;
   const counts         = data?.counts;
+  const monthOptions = useMemo(
+    () => buildMonthFilterOptions(data?.availableMonths ?? [], { includeAll: true }),
+    [data?.availableMonths],
+  );
 
   const tabCount = (val: string): number => {
     if (!counts) return 0;
@@ -134,6 +146,14 @@ export default function LeaderTaskList() {
       return prev;
     });
   }
+  function handleMonthChange(val: string) {
+    setSearchParams(prev => {
+      if (val === 'all') prev.delete('month');
+      else prev.set('month', val);
+      prev.set('page', '1');
+      return prev;
+    });
+  }
   const setPage = (newPage: number | ((p: number) => number)) => {
     setSearchParams(prev => {
       const p = typeof newPage === 'function' ? newPage(page) : newPage;
@@ -150,7 +170,7 @@ export default function LeaderTaskList() {
 
   // Optimistic — card moves instantly; API in background; rollback on error.
   const handleTaskMove = async (taskId: string, newStatus: TaskStatus) => {
-    const key = ['leader', 'tasks', activeStatus, page] as const;
+    const key = ['leader', 'tasks', activeStatus, assignee, month, page] as const;
     const prev = qc.getQueryData<typeof data>(key);
     qc.setQueryData(key, (old: typeof data) => {
       if (!old) return old;
@@ -202,6 +222,16 @@ export default function LeaderTaskList() {
               </p>
             </div>
             <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <FilterPicker
+                value={month}
+                allValue="all"
+                allLabel="All Months"
+                allIcon={Calendar}
+                allVariant="tinted"
+                searchable={false}
+                options={monthOptions.filter((o) => o.value !== 'all').map((o) => ({ id: o.value, name: o.label }))}
+                onChange={handleMonthChange}
+              />
               <FilterPicker
                 value={assignee}
                 allValue="all"

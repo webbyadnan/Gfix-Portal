@@ -6,7 +6,8 @@ import { z } from 'zod';
 import type { AuthRequest } from '../middleware/auth';
 import { cached } from '../lib/cache';
 import { setPrivateCache } from '../lib/httpCache';
-import { buildOverdueWhere } from '../lib/taskQuery';
+import { buildOverdueWhere, buildMonthCycleWhere } from '../lib/taskQuery';
+import { resolveMonthFilter } from '../lib/rankHelper';
 import { computeContributions } from '../lib/projectContribution';
 
 const router = Router();
@@ -538,18 +539,26 @@ router.get('/reports/tasks', async (req: AuthRequest, res, next) => {
   } catch (err) { next(err); }
 });
 
-// GET /api/om/tasks?departmentId=&status=&assigneeId=&page=&pageSize=
+// GET /api/om/tasks?departmentId=&status=&assigneeId=&page=&pageSize=&month=
 router.get('/tasks', async (req: AuthRequest, res, next) => {
   try {
-    const { departmentId, status, assigneeId, page: pageStr, pageSize: pageSizeStr } = req.query as Record<string, string | undefined>;
+    const { departmentId, status, assigneeId, page: pageStr, pageSize: pageSizeStr, month } = req.query as Record<string, string | undefined>;
     const page = Math.max(1, parseInt(pageStr ?? '1', 10));
     const pageSize = Math.min(200, parseInt(pageSizeStr ?? '20', 10));
     const skip = (page - 1) * pageSize;
 
     const tzOffsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
 
+    const applyMonth = Boolean(month && month !== 'all');
+    const monthFilter = applyMonth
+      ? resolveMonthFilter(month)
+      : { month: 'all' as const, from: undefined, to: undefined, availableMonths: resolveMonthFilter(undefined).availableMonths };
+    const monthWhere = applyMonth
+      ? await buildMonthCycleWhere(monthFilter.from, monthFilter.to)
+      : undefined;
+
     // Counts ignore the status dimension so the stat cards stay stable.
-    const baseWhere: any = {};
+    const baseWhere: any = { ...(monthWhere ?? {}) };
     if (departmentId) baseWhere.departmentId = departmentId;
     if (assigneeId) baseWhere.assigneeId = assigneeId;
 
@@ -594,6 +603,14 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
       total,
       page,
       pageSize,
+      month: applyMonth ? monthFilter.month : 'all',
+      availableMonths: monthFilter.availableMonths,
+      dateRange: applyMonth
+        ? {
+            from: monthFilter.from ? monthFilter.from.toISOString() : null,
+            to:   monthFilter.to   ? monthFilter.to.toISOString()   : null,
+          }
+        : null,
       counts: {
         all: allCount,
         todo: todoCount,

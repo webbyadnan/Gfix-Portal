@@ -26,6 +26,9 @@ export interface DeptTasksResponse {
   completedCount?: number;
   doneCount?: number;
   counts?: TaskCounts;
+  month?: string;
+  availableMonths?: string[];
+  dateRange?: { from: string | null; to: string | null } | null;
 }
 
 export const leaderTasksApi = {
@@ -34,6 +37,7 @@ export const leaderTasksApi = {
     assigneeId?: string;
     page?: number;
     pageSize?: number;
+    month?: string;
   }): Promise<DeptTasksResponse> => {
     const { data } = await apiClient.get<DeptTasksResponse>('/api/leader/tasks', {
       params: {
@@ -41,6 +45,7 @@ export const leaderTasksApi = {
         ...(params.assigneeId && params.assigneeId !== 'all' ? { assigneeId: params.assigneeId } : {}),
         ...(params.page     ? { page:     params.page     } : {}),
         ...(params.pageSize ? { pageSize: params.pageSize } : {}),
+        ...(params.month && params.month !== 'all' ? { month: params.month } : {}),
       },
     });
     return data;

@@ -1,28 +1,13 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
-import { aggregateRanks } from '../lib/rankHelper';
-
-// ── Month-cycle helpers ─────────────────────────────────────────────────────
-// The leaderboard "month" cycle starts on the 14th and ends on the 13th of
-// the following calendar month. e.g. "2026-08" → Aug 14 00:00 UTC … Sep 13
-// 23:59:59.999 UTC.
-//
-// Initial portal cycle ("2026-07"): All activity from launch up to Aug 13 23:59:59.999 UTC.
-
-const INITIAL_CYCLE_MONTH = '2026-08';
-
-function monthCycleDates(monthStr: string): { from: Date; to: Date } {
-  const [year, mon] = monthStr.split('-').map(Number);
-  const to = new Date(Date.UTC(year, mon, 13, 23, 59, 59, 999));
-  const from = new Date(Date.UTC(year, mon - 1, 14, 0, 0, 0, 0));
-  return { from, to };
-}
+import { aggregateRanks, resolveMonthFilter } from '../lib/rankHelper';
 
 // GET /api/leaderboard
 // Aggregates PointsLog by userId.
 // ?month=YYYY-MM  → filter to that monthly cycle (14th → 13th)
-// ?month=all | omitted → all-time
+// ?month=all      → all-time (portal launch onwards)
+// omitted         → current cycle
 // Returns top 20 + current user's rank even if outside top 20.
 export async function getLeaderboard(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -30,7 +15,7 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
     const userRole = req.userRole;
     const scope = req.query.scope as string;
     const departmentIdQuery = req.query.departmentId as string;
-    const monthQueryParam = req.query.month as string;
+    const monthQueryParam = req.query.month as string | undefined;
 
     let filterDeptId: string | undefined = undefined;
 
@@ -52,44 +37,7 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
       filterDeptId = user.departmentId;
     }
 
-    // ── Build list of available cycle months ────────────────────────────
-    const availableMonths: string[] = [INITIAL_CYCLE_MONTH];
-    const now = new Date();
-
-    // Determine current cycle month key (YYYY-MM)
-    let curY = now.getUTCFullYear();
-    let curM = now.getUTCMonth(); // 0-indexed
-    if (now.getUTCDate() < 14) {
-      curM -= 1;
-      if (curM < 0) { curM = 11; curY -= 1; }
-    }
-    const currentCycleKey = `${curY}-${String(curM + 1).padStart(2, '0')}`;
-
-    // Fill months between INITIAL_CYCLE_MONTH and currentCycleKey
-    let [cursorY, cursorM] = INITIAL_CYCLE_MONTH.split('-').map(Number);
-    while (`${cursorY}-${String(cursorM).padStart(2, '0')}` !== currentCycleKey) {
-      cursorM += 1;
-      if (cursorM > 12) { cursorM = 1; cursorY += 1; }
-      const key = `${cursorY}-${String(cursorM).padStart(2, '0')}`;
-      if (!availableMonths.includes(key)) {
-        availableMonths.push(key);
-      }
-    }
-
-    const monthQuery = monthQueryParam || currentCycleKey;
-
-    // ── Date range for filtering ────────────────────────────────
-    let from: Date | undefined;
-    let to:   Date | undefined;
-
-    if (monthQuery && monthQuery !== 'all' && /^\d{4}-\d{2}$/.test(monthQuery)) {
-      const range = monthCycleDates(monthQuery);
-      from = range.from;
-      to   = range.to;
-    } else if (monthQuery === 'all') {
-      // "All Time" now means everything from Aug 14, 2026 onwards
-      from = new Date(Date.UTC(2026, 7, 14, 0, 0, 0, 0));
-    }
+    const { month, from, to, availableMonths } = resolveMonthFilter(monthQueryParam);
 
     // ── 1 & 2: Sum points per user + assign ranks (via shared helper) ───
     const ranked = await aggregateRanks(filterDeptId, from, to);
@@ -166,10 +114,12 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
         department: inTop20 ? (userMap.get(currentUserId)?.department?.name ?? null) : currentUserDept,
         inTop20,
       },
-      // Month metadata — the client uses these to build the filter UI
-      month:           monthQuery,
+      month,
       availableMonths,
-      dateRange:       to ? { from: from ? from.toISOString() : null, to: to.toISOString() } : null,
+      dateRange: {
+        from: from ? from.toISOString() : null,
+        to:   to   ? to.toISOString()   : null,
+      },
     });
   } catch (err) {
     console.error('[leaderboard/getLeaderboard]', err);

@@ -2,11 +2,12 @@ import { useState, useMemo, Fragment } from 'react';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Building2, ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2, Users } from 'lucide-react';
+import { Building2, ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2, Users, Calendar } from 'lucide-react';
 import { GModal } from '../../components/ui/GModal';
 import { ceoTasksApi, type CeoTaskItem } from '../../api/ceoTasks';
 import { isTaskOverdue } from '../../lib/overdue';
 import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
+import { buildMonthFilterOptions } from '../../lib/monthCycle';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { ceoPeopleApi } from '../../api/ceoPeople';
@@ -56,6 +57,7 @@ export default function CeoTasks() {
   const filterStatus = (searchParams.get('status') as StatusFilter) || 'ALL';
   const filterDept = searchParams.get('dept') || 'all';
   const filterAssignee = searchParams.get('assignee') || 'all';
+  const filterMonth = searchParams.get('month') || 'all';
   const page = parseInt(searchParams.get('page') || '1', 10);
   const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
   // Task pending deletion — drives the confirmation dialog.
@@ -84,8 +86,15 @@ export default function CeoTasks() {
   });
 
   const { data: tasksResp, isLoading, error } = useQuery({
-    queryKey: ['ceo', 'tasks', filterStatus, filterDept, filterAssignee, page],
-    queryFn: () => ceoTasksApi.getTasks({ status: filterStatus, departmentId: filterDept, assigneeId: filterAssignee, page, pageSize: PAGE_SIZE }),
+    queryKey: ['ceo', 'tasks', filterStatus, filterDept, filterAssignee, filterMonth, page],
+    queryFn: () => ceoTasksApi.getTasks({
+      status: filterStatus,
+      departmentId: filterDept,
+      assigneeId: filterAssignee,
+      page,
+      pageSize: PAGE_SIZE,
+      month: filterMonth,
+    }),
     placeholderData: (prev) => prev,
   });
 
@@ -97,6 +106,14 @@ export default function CeoTasks() {
   }
   function handleAssigneeChange(a: string) { 
     setSearchParams(prev => { prev.set('assignee', a); prev.set('page', '1'); return prev; }); 
+  }
+  function handleMonthChange(m: string) {
+    setSearchParams(prev => {
+      if (m === 'all') prev.delete('month');
+      else prev.set('month', m);
+      prev.set('page', '1');
+      return prev;
+    });
   }
   const setPage = (newPage: number | ((p: number) => number)) => {
     setSearchParams(prev => {
@@ -116,6 +133,10 @@ export default function CeoTasks() {
   const total          = tasksResp?.total        ?? 0;
   const completedCount = tasksResp?.completedCount;
   const counts         = tasksResp?.counts;
+  const monthOptions = useMemo(
+    () => buildMonthFilterOptions(tasksResp?.availableMonths ?? [], { includeAll: true }),
+    [tasksResp?.availableMonths],
+  );
 
   const tabCount = (s: StatusFilter): number => {
     if (!counts) return 0;
@@ -162,6 +183,18 @@ export default function CeoTasks() {
               </p>
             </div>
             <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {/* Month cycle filter */}
+              <FilterPicker
+                value={filterMonth}
+                allValue="all"
+                allLabel="All Months"
+                allIcon={Calendar}
+                allVariant="tinted"
+                searchable={false}
+                options={monthOptions.filter((o) => o.value !== 'all').map((o) => ({ id: o.value, name: o.label }))}
+                onChange={handleMonthChange}
+              />
+
               {/* Dept filter */}
               <FilterPicker
                 value={filterDept}
