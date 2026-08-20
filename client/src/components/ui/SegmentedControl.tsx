@@ -1,4 +1,5 @@
-import { useRef, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useRef, useEffect, type ReactNode } from 'react';
+import { motion } from 'framer-motion';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 export interface Segment {
@@ -23,84 +24,27 @@ interface SegmentedControlProps {
 // ── Component ────────────────────────────────────────────────────────────────
 /**
  * Premium segmented-control with a smooth sliding active-pill indicator.
- *
- * Uses `offsetLeft` / `offsetWidth` instead of `getBoundingClientRect` so the
- * pill position is always relative to the scrollable track — not the viewport.
- * This prevents the glitching that happens on mobile when the track is
- * scrolled horizontally and the active button is partially off-screen.
+ * Uses Framer Motion layoutId for bulletproof transitions, preventing mobile
+ * scroll-measurement glitches.
  */
 export function SegmentedControl({ segments, value, onChange, className = '' }: SegmentedControlProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const btnRefs  = useRef<Map<string, HTMLButtonElement>>(new Map());
 
-  // Pill geometry — left offset and width relative to the scroll content.
-  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
-  // Disable transition on the very first measure so the pill doesn't fly in
-  // from (0,0) on mount.
-  const [ready, setReady] = useState(false);
-
-  const measure = useCallback(() => {
-    const btn = btnRefs.current.get(value);
-    if (!btn) return;
-
-    // offsetLeft / offsetWidth are relative to the offsetParent (the track),
-    // so they stay correct regardless of scroll position.
-    setPill({
-      left:  btn.offsetLeft,
-      width: btn.offsetWidth,
-    });
-  }, [value]);
-
-  // Re-measure whenever the active value changes + scroll active button
-  // into view on mobile.
+  // Scroll the active button into view within the track (for mobile).
   useEffect(() => {
-    measure();
-
-    // Scroll the active button into view within the track (for mobile).
     const btn = btnRefs.current.get(value);
     if (btn) {
-      btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      // Use smooth block nearest to ensure we don't jump the page, just the inline track
+      btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     }
-
-    // Enable transitions after the first measure tick.
-    const raf = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(raf);
-  }, [measure, value]);
-
-  // Re-measure on window resize (tracks can flex).
-  useEffect(() => {
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [measure]);
-
-  // Re-measure when the track resizes (e.g. badges load in and buttons grow).
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(track);
-    return () => ro.disconnect();
-  }, [measure]);
+  }, [value]);
 
   return (
     <div
       ref={trackRef}
-      className={`segmented-control segmented-control--animated ${className}`}
+      className={`segmented-control ${className}`}
     >
-      {/* Sliding pill — absolutely positioned inside the track's scroll content */}
-      {pill && (
-        <span
-          className="segmented-control__pill"
-          style={{
-            width:     pill.width,
-            transform: `translateX(${pill.left}px)`,
-            transition: ready
-              ? 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-              : 'none',
-          }}
-        />
-      )}
-
       {segments.map((seg) => {
         const isActive = value === seg.value;
         return (
@@ -110,11 +54,26 @@ export function SegmentedControl({ segments, value, onChange, className = '' }: 
               if (el) btnRefs.current.set(seg.value, el);
               else btnRefs.current.delete(seg.value);
             }}
-            className={`segmented-control__segment${isActive ? ' segmented-control__segment--active' : ''}`}
+            className={`segmented-control__segment relative${isActive ? ' segmented-control__segment--active' : ''}`}
             onClick={() => onChange(seg.value)}
+            style={{ 
+              color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
+              border: '1px solid transparent',
+              background: 'transparent'
+            }}
           >
-            {seg.label}
-            {seg.badge}
+            {isActive && (
+              <motion.div
+                layoutId="segmented-pill"
+                className="absolute inset-0 rounded-full"
+                style={{ background: 'color-mix(in srgb, var(--accent) 15%, transparent)' }}
+                transition={{ type: "spring", stiffness: 400, damping: 30 }}
+              />
+            )}
+            <span className="relative z-10 flex items-center gap-2">
+              {seg.label}
+              {seg.badge}
+            </span>
           </button>
         );
       })}

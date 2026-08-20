@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { computeUnreadCount } from '../lib/chatHelpers';
-import { aggregateRanks } from '../lib/rankHelper';
+import { aggregateRanks, getCurrentCycleDates } from '../lib/rankHelper';
 import { createAndSendInvite } from '../lib/inviteHelper';
 import { fetchTaskList } from '../lib/taskQuery';
 
@@ -55,8 +55,9 @@ export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<
       };
     });
 
-    // 3. Top 5 performers org-wide
-    const ranked = await aggregateRanks();
+    // 3. Top 5 performers org-wide (Current Cycle only)
+    const { from, to } = getCurrentCycleDates();
+    const ranked = await aggregateRanks(undefined, from, to);
     const top5 = ranked.slice(0, 5);
     const top5UserIds = top5.map((r) => r.userId);
 

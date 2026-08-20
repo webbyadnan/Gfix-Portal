@@ -1,5 +1,23 @@
 import { prisma } from './prisma';
 
+// ── Cycle Calculation ────────────────────────────────────────────────────────
+// The leaderboard "month" cycle starts on the 14th and ends on the 13th.
+export function getCurrentCycleDates(): { from: Date; to: Date } {
+  const now = new Date();
+  let y = now.getUTCFullYear();
+  let m = now.getUTCMonth(); // 0-indexed
+  if (now.getUTCDate() < 14) {
+    m -= 1;
+    if (m < 0) {
+      m = 11;
+      y -= 1;
+    }
+  }
+  const from = new Date(Date.UTC(y, m, 14, 0, 0, 0, 0));
+  const to = new Date(Date.UTC(y, m + 1, 13, 23, 59, 59, 999));
+  return { from, to };
+}
+
 // Shared ranking helper — reused by org-wide leaderboard and leader dashboard.
 // Returns every user who has PointsLog entries, sorted by total desc, with
 // standard competition ranks (ties share a rank, next rank skips).
