@@ -114,7 +114,6 @@ export default function Leaderboard() {
                 {monthOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
-                <option value="all">All Time</option>
               </select>
             </div>
 

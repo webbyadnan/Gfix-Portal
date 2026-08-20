@@ -10,17 +10,11 @@ import { aggregateRanks } from '../lib/rankHelper';
 //
 // Initial portal cycle ("2026-07"): All activity from launch up to Aug 13 23:59:59.999 UTC.
 
-const INITIAL_CYCLE_MONTH = '2026-07';
+const INITIAL_CYCLE_MONTH = '2026-08';
 
-function monthCycleDates(monthStr: string, isInitialMonth: boolean = false): { from?: Date; to: Date } {
+function monthCycleDates(monthStr: string): { from: Date; to: Date } {
   const [year, mon] = monthStr.split('-').map(Number);
   const to = new Date(Date.UTC(year, mon, 13, 23, 59, 59, 999));
-
-  if (isInitialMonth || monthStr === INITIAL_CYCLE_MONTH) {
-    // For the initial cycle, include everything from portal launch up to Aug 13 23:59:59
-    return { from: undefined, to };
-  }
-
   const from = new Date(Date.UTC(year, mon - 1, 14, 0, 0, 0, 0));
   return { from, to };
 }
@@ -36,7 +30,7 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
     const userRole = req.userRole;
     const scope = req.query.scope as string;
     const departmentIdQuery = req.query.departmentId as string;
-    const monthQuery = (req.query.month as string) || 'all';
+    const monthQueryParam = req.query.month as string;
 
     let filterDeptId: string | undefined = undefined;
 
@@ -63,7 +57,6 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
     const now = new Date();
 
     // Determine current cycle month key (YYYY-MM)
-    // If today's date < 14, current cycle month is previous month
     let curY = now.getUTCFullYear();
     let curM = now.getUTCMonth(); // 0-indexed
     if (now.getUTCDate() < 14) {
@@ -83,14 +76,19 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
       }
     }
 
-    // ── Date range for monthly filtering ────────────────────────────────
+    const monthQuery = monthQueryParam || currentCycleKey;
+
+    // ── Date range for filtering ────────────────────────────────
     let from: Date | undefined;
     let to:   Date | undefined;
 
     if (monthQuery && monthQuery !== 'all' && /^\d{4}-\d{2}$/.test(monthQuery)) {
-      const range = monthCycleDates(monthQuery, monthQuery === INITIAL_CYCLE_MONTH);
+      const range = monthCycleDates(monthQuery);
       from = range.from;
       to   = range.to;
+    } else if (monthQuery === 'all') {
+      // "All Time" now means everything from Aug 14, 2026 onwards
+      from = new Date(Date.UTC(2026, 7, 14, 0, 0, 0, 0));
     }
 
     // ── 1 & 2: Sum points per user + assign ranks (via shared helper) ───

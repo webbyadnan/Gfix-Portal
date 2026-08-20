@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma';
 import { createAndSendInvite } from '../lib/inviteHelper';
 import { fetchTaskList, buildOverdueWhere } from '../lib/taskQuery';
 
-import { aggregateRanks } from '../lib/rankHelper';
+import { aggregateRanks, getCurrentCycleDates } from '../lib/rankHelper';
 import { TaskStatus } from '@prisma/client';
 import { awardTaskPoints } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
@@ -37,12 +37,8 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
     });
 
     // ── 2. Task breakdown for department ──────────────────────────────────────
-    // Overdue uses the shared definition so this card and the task page it
-    // links to always report the same number.
     const tzOffsetMinutes = parseInt((req.headers['x-timezone-offset'] as string) || '0', 10);
     const [activeTasks, todoTasks, inProgressTasks, pendingApprovalTasks, doneTasks, overdueTasks] = await Promise.all([
-      // "Active" = currently being worked on. Matches the IN_PROGRESS filter the
-      // dashboard card links to, so the count and the list always agree.
       prisma.task.count({ where: { departmentId, status: 'IN_PROGRESS' } }),
       prisma.task.count({ where: { departmentId, status: 'TODO' } }),
       prisma.task.count({ where: { departmentId, status: 'IN_PROGRESS' } }),
@@ -51,8 +47,9 @@ export async function getLeaderDashboard(req: AuthRequest, res: Response): Promi
       prisma.task.count({ where: buildOverdueWhere({ departmentId }, tzOffsetMinutes) }),
     ]);
 
-    // ── 3. Top 5 performers in department ─────────────────────────────────────
-    const ranked = await aggregateRanks(departmentId);
+    // ── 3. Top 5 performers in department (Current Cycle only) ────────────────
+    const { from, to } = getCurrentCycleDates();
+    const ranked = await aggregateRanks(departmentId, from, to);
     const top5 = ranked.slice(0, 5);
     const top5UserIds = top5.map((r) => r.userId);
 
@@ -127,8 +124,9 @@ export async function getTeamMembers(req: AuthRequest, res: Response): Promise<v
       orderBy: { name: 'asc' },
     });
 
-    // All-time points via aggregateRanks (dept-scoped) — single query, no new math
-    const ranked = await aggregateRanks(departmentId);
+    // Current cycle points via aggregateRanks (dept-scoped)
+    const { from, to } = getCurrentCycleDates();
+    const ranked = await aggregateRanks(departmentId, from, to);
     const pointsMap = new Map(ranked.map((r) => [r.userId, r.points]));
 
     // Combine: also surface INVITED users who haven't joined yet
