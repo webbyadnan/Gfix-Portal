@@ -24,41 +24,48 @@ interface SegmentedControlProps {
 /**
  * Premium segmented-control with a smooth sliding active-pill indicator.
  *
- * The pill position and size are measured from the real DOM and animated with
- * CSS `transition` on `transform` + `width`, so we get 60 fps GPU-composited
- * animation with zero layout thrashing.
+ * Uses `offsetLeft` / `offsetWidth` instead of `getBoundingClientRect` so the
+ * pill position is always relative to the scrollable track — not the viewport.
+ * This prevents the glitching that happens on mobile when the track is
+ * scrolled horizontally and the active button is partially off-screen.
  */
 export function SegmentedControl({ segments, value, onChange, className = '' }: SegmentedControlProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const btnRefs  = useRef<Map<string, HTMLButtonElement>>(new Map());
 
-  // Pill geometry — left offset and width, both relative to the track.
+  // Pill geometry — left offset and width relative to the scroll content.
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   // Disable transition on the very first measure so the pill doesn't fly in
   // from (0,0) on mount.
   const [ready, setReady] = useState(false);
 
   const measure = useCallback(() => {
-    const track = trackRef.current;
-    const btn   = btnRefs.current.get(value);
-    if (!track || !btn) return;
+    const btn = btnRefs.current.get(value);
+    if (!btn) return;
 
-    const trackRect = track.getBoundingClientRect();
-    const btnRect   = btn.getBoundingClientRect();
-
+    // offsetLeft / offsetWidth are relative to the offsetParent (the track),
+    // so they stay correct regardless of scroll position.
     setPill({
-      left:  btnRect.left - trackRect.left,
-      width: btnRect.width,
+      left:  btn.offsetLeft,
+      width: btn.offsetWidth,
     });
   }, [value]);
 
-  // Re-measure whenever the active value changes.
+  // Re-measure whenever the active value changes + scroll active button
+  // into view on mobile.
   useEffect(() => {
     measure();
+
+    // Scroll the active button into view within the track (for mobile).
+    const btn = btnRefs.current.get(value);
+    if (btn) {
+      btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
+
     // Enable transitions after the first measure tick.
     const raf = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(raf);
-  }, [measure]);
+  }, [measure, value]);
 
   // Re-measure on window resize (tracks can flex).
   useEffect(() => {
@@ -66,12 +73,21 @@ export function SegmentedControl({ segments, value, onChange, className = '' }: 
     return () => window.removeEventListener('resize', measure);
   }, [measure]);
 
+  // Re-measure when the track resizes (e.g. badges load in and buttons grow).
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, [measure]);
+
   return (
     <div
       ref={trackRef}
       className={`segmented-control segmented-control--animated ${className}`}
     >
-      {/* Sliding pill — absolutely positioned inside the track */}
+      {/* Sliding pill — absolutely positioned inside the track's scroll content */}
       {pill && (
         <span
           className="segmented-control__pill"
@@ -105,3 +121,4 @@ export function SegmentedControl({ segments, value, onChange, className = '' }: 
     </div>
   );
 }
+

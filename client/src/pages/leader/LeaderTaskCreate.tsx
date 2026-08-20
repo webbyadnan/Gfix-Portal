@@ -422,7 +422,7 @@ export default function LeaderTaskCreate() {
                         placeholder="Search team members by name..."
                         value={assigneeSearch}
                         onChange={(e) => setAssigneeSearch(e.target.value)}
-                        className="input pl-9 h-9 text-xs bg-[var(--bg-base)]"
+                        className="input search-input"
                       />
                     </div>
 

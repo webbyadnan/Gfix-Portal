@@ -19,6 +19,28 @@
   outline: none; cursor: pointer;
 }
 
+/* Filter row in header */
+.lb-header__filters {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.lb-filter-group {
+  display: flex; align-items: center; gap: 6px;
+  position: relative;
+}
+.lb-filter-icon {
+  color: var(--text-tertiary); flex-shrink: 0;
+}
+
+/* Period badge — shows the active date range */
+.lb-period-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 14px; border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent); font-size: 12px; font-weight: 600;
+  font-family: var(--font-mono); margin-bottom: 16px;
+}
+
 .lb-loading, .lb-empty { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
 .lb-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .lb-empty svg { color: var(--text-tertiary); }

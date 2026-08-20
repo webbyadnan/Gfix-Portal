@@ -116,8 +116,7 @@ export default function TeamTaskDetail() {
     },
     onSuccess: (_data, _vars, ctx: any) => {
       setStatusError('');
-      // Replace optimistic value with server response
-      if (_data) qc.setQueryData<Task>(['tasks', 'detail', id], _data as unknown as Task);
+      qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
       qc.invalidateQueries({ queryKey: ['tasks', 'list'] });
       qc.invalidateQueries({ queryKey: ['tasks', 'my-today'] });
     },
