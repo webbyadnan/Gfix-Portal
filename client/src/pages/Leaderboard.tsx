@@ -14,6 +14,9 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
 // Format "2026-08" → "Aug 14 – Sep 13, 2026"
 function formatMonthCycle(monthStr: string): string {
+  if (monthStr === '2026-07') {
+    return 'Portal Start – Aug 13, 2026';
+  }
   const [year, mon] = monthStr.split('-').map(Number);
   const startMonth = MONTH_NAMES[mon - 1];
   const endMonIdx = mon % 12; // 0-indexed for next month
@@ -130,9 +133,9 @@ export default function Leaderboard() {
           <div className="lb-period-badge">
             <Calendar size={13} />
             <span>
-              {new Date(data.dateRange.from).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              {' – '}
-              {new Date(data.dateRange.to).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+              {data.dateRange.from
+                ? `${new Date(data.dateRange.from).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${new Date(data.dateRange.to).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+                : `Portal Launch – ${new Date(data.dateRange.to).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`}
             </span>
           </div>
         )}
