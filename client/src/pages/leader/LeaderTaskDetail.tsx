@@ -137,7 +137,7 @@ export default function LeaderTaskDetail() {
       toast.error(getApiErrorMessage(err, 'Could not update status.'));
     },
     onSuccess: (data: any) => {
-      if (data) qc.setQueryData(['leader', 'task', id], (old: any) => old ? { ...old, ...data } : old);
+      qc.invalidateQueries({ queryKey: ['leader', 'task', id] });
       qc.invalidateQueries({ queryKey: ['leader', 'tasks'] });
     },
     showErrorToast: false,

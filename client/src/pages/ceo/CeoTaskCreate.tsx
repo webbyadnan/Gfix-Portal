@@ -77,7 +77,9 @@ export default function CeoTaskCreate() {
     staleTime: 60_000,
   });
 
-  const activeUsers = users ?? [];
+  const activeUsers = departmentId
+    ? (users ?? []).filter((u) => u.department?.id === departmentId)
+    : (users ?? []);
   const selectedAssignee = activeUsers.find((u) => u.id === assigneeId);
   const selectedDepartment = departments?.find((d) => d.id === departmentId);
 
@@ -454,7 +456,7 @@ export default function CeoTaskCreate() {
                         placeholder="Search team members by name or role..."
                         value={assigneeSearch}
                         onChange={(e) => setAssigneeSearch(e.target.value)}
-                        className="input pl-9 h-9 text-xs bg-[var(--bg-base)]"
+                        className="input search-input"
                       />
                     </div>
 

@@ -151,8 +151,8 @@ export default function CeoTaskDetail() {
       qc.setQueryData(['ceo', 'task', 'detail', id], (old: any) => old ? { ...old, status: 'DONE' } : old);
       return { prev };
     },
-    onSuccess: (data) => {
-      if (data) qc.setQueryData(['ceo', 'task', 'detail', id], data);
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
       qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
     },
     onError: (err: unknown, _vars, ctx: any) => {

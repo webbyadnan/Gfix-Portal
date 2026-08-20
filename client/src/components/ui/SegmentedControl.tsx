@@ -66,6 +66,15 @@ export function SegmentedControl({ segments, value, onChange, className = '' }: 
     return () => window.removeEventListener('resize', measure);
   }, [measure]);
 
+  // Re-measure when the track resizes (e.g. badges load in and buttons grow).
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, [measure]);
+
   return (
     <div
       ref={trackRef}
