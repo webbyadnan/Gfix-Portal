@@ -5,14 +5,23 @@ import { aggregateRanks } from '../lib/rankHelper';
 
 // ── Month-cycle helpers ─────────────────────────────────────────────────────
 // The leaderboard "month" cycle starts on the 14th and ends on the 13th of
-// the following calendar month.  e.g. "2026-08" → Aug 14 00:00 UTC … Sep 13
-// 23:59:59.999 UTC.  When no month is specified (or "all"), all-time is shown.
+// the following calendar month. e.g. "2026-08" → Aug 14 00:00 UTC … Sep 13
+// 23:59:59.999 UTC.
+//
+// Initial portal cycle ("2026-07"): All activity from launch up to Aug 13 23:59:59.999 UTC.
 
-function monthCycleDates(monthStr: string): { from: Date; to: Date } {
+const INITIAL_CYCLE_MONTH = '2026-07';
+
+function monthCycleDates(monthStr: string, isInitialMonth: boolean = false): { from?: Date; to: Date } {
   const [year, mon] = monthStr.split('-').map(Number);
-  const from = new Date(Date.UTC(year, mon - 1, 14, 0, 0, 0, 0));
-  // Next calendar month, day 13 at end of day
   const to = new Date(Date.UTC(year, mon, 13, 23, 59, 59, 999));
+
+  if (isInitialMonth || monthStr === INITIAL_CYCLE_MONTH) {
+    // For the initial cycle, include everything from portal launch up to Aug 13 23:59:59
+    return { from: undefined, to };
+  }
+
+  const from = new Date(Date.UTC(year, mon - 1, 14, 0, 0, 0, 0));
   return { from, to };
 }
 
@@ -49,12 +58,37 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
       filterDeptId = user.departmentId;
     }
 
+    // ── Build list of available cycle months ────────────────────────────
+    const availableMonths: string[] = [INITIAL_CYCLE_MONTH];
+    const now = new Date();
+
+    // Determine current cycle month key (YYYY-MM)
+    // If today's date < 14, current cycle month is previous month
+    let curY = now.getUTCFullYear();
+    let curM = now.getUTCMonth(); // 0-indexed
+    if (now.getUTCDate() < 14) {
+      curM -= 1;
+      if (curM < 0) { curM = 11; curY -= 1; }
+    }
+    const currentCycleKey = `${curY}-${String(curM + 1).padStart(2, '0')}`;
+
+    // Fill months between INITIAL_CYCLE_MONTH and currentCycleKey
+    let [cursorY, cursorM] = INITIAL_CYCLE_MONTH.split('-').map(Number);
+    while (`${cursorY}-${String(cursorM).padStart(2, '0')}` !== currentCycleKey) {
+      cursorM += 1;
+      if (cursorM > 12) { cursorM = 1; cursorY += 1; }
+      const key = `${cursorY}-${String(cursorM).padStart(2, '0')}`;
+      if (!availableMonths.includes(key)) {
+        availableMonths.push(key);
+      }
+    }
+
     // ── Date range for monthly filtering ────────────────────────────────
     let from: Date | undefined;
     let to:   Date | undefined;
 
     if (monthQuery && monthQuery !== 'all' && /^\d{4}-\d{2}$/.test(monthQuery)) {
-      const range = monthCycleDates(monthQuery);
+      const range = monthCycleDates(monthQuery, monthQuery === INITIAL_CYCLE_MONTH);
       from = range.from;
       to   = range.to;
     }
@@ -89,12 +123,10 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
       currentUserRank   = currentUserEntry.rank;
       currentUserPoints = currentUserEntry.points;
     } else {
-      // User has no PointsLog entries — they rank after everyone with points
       currentUserRank   = ranked.length + 1;
       currentUserPoints = 0;
     }
 
-    // Fetch current user's display data (needed if they're outside top 20)
     let currentUserName:   string       = '';
     let currentUserAvatar: string|null  = null;
     let currentUserDept:   string|null  = null;
@@ -113,43 +145,7 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
       currentUserDept   = cu?.department?.name   ?? null;
     }
 
-    // ── 6. Available months — distinct months from PointsLog ────────────
-    // We derive the month-cycle label from the PointsLog.createdAt dates.
-    // A log entry on Aug 1 falls in the July cycle (Jul 14 → Aug 13), so
-    // the cycle month is: date < 14th ? previous calendar month : same month.
-    const firstLog = await prisma.pointsLog.findFirst({
-      orderBy: { createdAt: 'asc' },
-      select:  { createdAt: true },
-    });
-
-    const availableMonths: string[] = [];
-    if (firstLog) {
-      const start = firstLog.createdAt;
-      const now   = new Date();
-
-      // Walk from the first log's cycle month to the current cycle month
-      let cursor = new Date(Date.UTC(
-        start.getUTCDate() < 14 ? (start.getUTCMonth() === 0 ? start.getUTCFullYear() - 1 : start.getUTCFullYear()) : start.getUTCFullYear(),
-        start.getUTCDate() < 14 ? (start.getUTCMonth() === 0 ? 11 : start.getUTCMonth() - 1) : start.getUTCMonth(),
-        14,
-      ));
-
-      const currentCycleMonth = new Date(Date.UTC(
-        now.getUTCDate() < 14 ? (now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear()) : now.getUTCFullYear(),
-        now.getUTCDate() < 14 ? (now.getUTCMonth() === 0 ? 11 : now.getUTCMonth() - 1) : now.getUTCMonth(),
-        14,
-      ));
-
-      while (cursor <= currentCycleMonth) {
-        const y = cursor.getUTCFullYear();
-        const m = cursor.getUTCMonth() + 1;
-        availableMonths.push(`${y}-${String(m).padStart(2, '0')}`);
-        // Next cycle month
-        cursor = new Date(Date.UTC(y, cursor.getUTCMonth() + 1, 14));
-      }
-    }
-
-    // ── 7. Build response ───────────────────────────────────────────────
+    // ── 6. Build response ───────────────────────────────────────────────
     const top = top20.map((r) => {
       const u = userMap.get(r.userId);
       return {
@@ -175,11 +171,10 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
       // Month metadata — the client uses these to build the filter UI
       month:           monthQuery,
       availableMonths,
-      dateRange: from && to ? { from: from.toISOString(), to: to.toISOString() } : null,
+      dateRange:       to ? { from: from ? from.toISOString() : null, to: to.toISOString() } : null,
     });
   } catch (err) {
     console.error('[leaderboard/getLeaderboard]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }
-
