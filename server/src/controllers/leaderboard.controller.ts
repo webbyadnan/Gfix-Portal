@@ -3,8 +3,23 @@ import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { aggregateRanks } from '../lib/rankHelper';
 
+// ── Month-cycle helpers ─────────────────────────────────────────────────────
+// The leaderboard "month" cycle starts on the 14th and ends on the 13th of
+// the following calendar month.  e.g. "2026-08" → Aug 14 00:00 UTC … Sep 13
+// 23:59:59.999 UTC.  When no month is specified (or "all"), all-time is shown.
+
+function monthCycleDates(monthStr: string): { from: Date; to: Date } {
+  const [year, mon] = monthStr.split('-').map(Number);
+  const from = new Date(Date.UTC(year, mon - 1, 14, 0, 0, 0, 0));
+  // Next calendar month, day 13 at end of day
+  const to = new Date(Date.UTC(year, mon, 13, 23, 59, 59, 999));
+  return { from, to };
+}
+
 // GET /api/leaderboard
-// Aggregates PointsLog by userId (all-time, all sourceTypes).
+// Aggregates PointsLog by userId.
+// ?month=YYYY-MM  → filter to that monthly cycle (14th → 13th)
+// ?month=all | omitted → all-time
 // Returns top 20 + current user's rank even if outside top 20.
 export async function getLeaderboard(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -12,6 +27,7 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
     const userRole = req.userRole;
     const scope = req.query.scope as string;
     const departmentIdQuery = req.query.departmentId as string;
+    const monthQuery = (req.query.month as string) || 'all';
 
     let filterDeptId: string | undefined = undefined;
 
@@ -33,14 +49,24 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
       filterDeptId = user.departmentId;
     }
 
-    // ── 1 & 2: Sum points per user + assign ranks (via shared helper) ────────
-    const ranked = await aggregateRanks(filterDeptId);
+    // ── Date range for monthly filtering ────────────────────────────────
+    let from: Date | undefined;
+    let to:   Date | undefined;
 
-    // ── 3. Slice top 20 ────────────────────────────────────────────────────
+    if (monthQuery && monthQuery !== 'all' && /^\d{4}-\d{2}$/.test(monthQuery)) {
+      const range = monthCycleDates(monthQuery);
+      from = range.from;
+      to   = range.to;
+    }
+
+    // ── 1 & 2: Sum points per user + assign ranks (via shared helper) ───
+    const ranked = await aggregateRanks(filterDeptId, from, to);
+
+    // ── 3. Slice top 20 ─────────────────────────────────────────────────
     const top20 = ranked.slice(0, 20);
     const top20UserIds = top20.map((r) => r.userId);
 
-    // ── 4. Fetch user + department data for top 20 in one query ───────────
+    // ── 4. Fetch user + department data for top 20 in one query ─────────
     const usersData = await prisma.user.findMany({
       where: { id: { in: top20UserIds } },
       select: {
@@ -52,7 +78,7 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
     });
     const userMap = new Map(usersData.map((u) => [u.id, u]));
 
-    // ── 5. Current user's rank + points ───────────────────────────────────
+    // ── 5. Current user's rank + points ─────────────────────────────────
     const currentUserEntry = ranked.find((r) => r.userId === currentUserId);
 
     let currentUserRank:   number;
@@ -87,7 +113,43 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
       currentUserDept   = cu?.department?.name   ?? null;
     }
 
-    // ── 6. Build response ─────────────────────────────────────────────────
+    // ── 6. Available months — distinct months from PointsLog ────────────
+    // We derive the month-cycle label from the PointsLog.createdAt dates.
+    // A log entry on Aug 1 falls in the July cycle (Jul 14 → Aug 13), so
+    // the cycle month is: date < 14th ? previous calendar month : same month.
+    const firstLog = await prisma.pointsLog.findFirst({
+      orderBy: { createdAt: 'asc' },
+      select:  { createdAt: true },
+    });
+
+    const availableMonths: string[] = [];
+    if (firstLog) {
+      const start = firstLog.createdAt;
+      const now   = new Date();
+
+      // Walk from the first log's cycle month to the current cycle month
+      let cursor = new Date(Date.UTC(
+        start.getUTCDate() < 14 ? (start.getUTCMonth() === 0 ? start.getUTCFullYear() - 1 : start.getUTCFullYear()) : start.getUTCFullYear(),
+        start.getUTCDate() < 14 ? (start.getUTCMonth() === 0 ? 11 : start.getUTCMonth() - 1) : start.getUTCMonth(),
+        14,
+      ));
+
+      const currentCycleMonth = new Date(Date.UTC(
+        now.getUTCDate() < 14 ? (now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear()) : now.getUTCFullYear(),
+        now.getUTCDate() < 14 ? (now.getUTCMonth() === 0 ? 11 : now.getUTCMonth() - 1) : now.getUTCMonth(),
+        14,
+      ));
+
+      while (cursor <= currentCycleMonth) {
+        const y = cursor.getUTCFullYear();
+        const m = cursor.getUTCMonth() + 1;
+        availableMonths.push(`${y}-${String(m).padStart(2, '0')}`);
+        // Next cycle month
+        cursor = new Date(Date.UTC(y, cursor.getUTCMonth() + 1, 14));
+      }
+    }
+
+    // ── 7. Build response ───────────────────────────────────────────────
     const top = top20.map((r) => {
       const u = userMap.get(r.userId);
       return {
@@ -110,9 +172,14 @@ export async function getLeaderboard(req: AuthRequest, res: Response): Promise<v
         department: inTop20 ? (userMap.get(currentUserId)?.department?.name ?? null) : currentUserDept,
         inTop20,
       },
+      // Month metadata — the client uses these to build the filter UI
+      month:           monthQuery,
+      availableMonths,
+      dateRange: from && to ? { from: from.toISOString(), to: to.toISOString() } : null,
     });
   } catch (err) {
     console.error('[leaderboard/getLeaderboard]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+

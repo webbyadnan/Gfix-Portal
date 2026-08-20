@@ -4,17 +4,30 @@ import { prisma } from './prisma';
 // Returns every user who has PointsLog entries, sorted by total desc, with
 // standard competition ranks (ties share a rank, next rank skips).
 // Pass `departmentId` to scope to one department; omit for org-wide.
+// Pass `from`/`to` to restrict to a date range (e.g. monthly leaderboard).
 export type RankedEntry = { userId: string; points: number; rank: number };
 
-export async function aggregateRanks(departmentId?: string): Promise<RankedEntry[]> {
-  // Optionally filter to users in a specific department
-  const userFilter = departmentId
-    ? { user: { departmentId } }
-    : undefined;
+export async function aggregateRanks(
+  departmentId?: string,
+  from?: Date,
+  to?: Date,
+): Promise<RankedEntry[]> {
+  // Build the where clause
+  const where: any = {};
+
+  if (departmentId) {
+    where.user = { departmentId };
+  }
+
+  if (from || to) {
+    where.createdAt = {};
+    if (from) where.createdAt.gte = from;
+    if (to)   where.createdAt.lte = to;
+  }
 
   const totals = await prisma.pointsLog.groupBy({
     by: ['userId'],
-    where: userFilter,
+    where: Object.keys(where).length > 0 ? where : undefined,
     _sum: { amount: true },
     orderBy: { _sum: { amount: 'desc' } },
   });
@@ -31,3 +44,4 @@ export async function aggregateRanks(departmentId?: string): Promise<RankedEntry
 
   return ranked;
 }
+

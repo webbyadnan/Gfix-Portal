@@ -19,18 +19,23 @@ export interface CurrentUserPosition {
 }
 
 export interface LeaderboardData {
-  top:         LeaderboardEntry[];
-  currentUser: CurrentUserPosition;
+  top:             LeaderboardEntry[];
+  currentUser:     CurrentUserPosition;
+  month:           string;
+  availableMonths: string[];
+  dateRange:       { from: string; to: string } | null;
 }
 
 export const leaderboardApi = {
-  // GET /api/leaderboard?scope=department
-  get: async (scope?: 'department', departmentId?: string): Promise<LeaderboardData> => {
+  // GET /api/leaderboard?scope=department&month=YYYY-MM
+  get: async (scope?: 'department', departmentId?: string, month?: string): Promise<LeaderboardData> => {
     const params: any = {};
     if (scope) params.scope = scope;
     if (departmentId && departmentId !== 'all') params.departmentId = departmentId;
+    if (month && month !== 'all') params.month = month;
 
     const { data } = await apiClient.get<LeaderboardData>('/api/leaderboard', { params });
     return data;
   },
 };
+
