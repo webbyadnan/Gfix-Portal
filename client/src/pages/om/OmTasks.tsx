@@ -10,9 +10,10 @@ import { apiClient } from '../../api/client';
 import { isTaskOverdue } from '../../lib/overdue';
 import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
-import { Building2, CheckSquare, RefreshCw, ChevronDown, ChevronUp, Users } from 'lucide-react';
+import { Building2, CheckSquare, RefreshCw, ChevronDown, ChevronUp, Users, Calendar } from 'lucide-react';
 import PageShell from '../../components/layout/PageShell';
 import { FilterPicker } from '../../components/tasks/FilterPicker';
+import { buildMonthFilterOptions } from '../../lib/monthCycle';
 import '../tasks.css';
 
 const STATUSES = ['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'OVERDUE', 'CANCELLED'] as const;
@@ -76,6 +77,7 @@ export default function OmTasks() {
   const selectedDept = searchParams.get('dept') || '';
   const selectedStatus = searchParams.get('status') || 'ALL';
   const selectedAssignee = searchParams.get('assignee') || '';
+  const selectedMonth = searchParams.get('month') || 'all';
   const page = parseInt(searchParams.get('page') || '1', 10);
   const [sortBy, setSortBy] = useState<'dueDate' | 'status' | 'priority'>('dueDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
@@ -98,19 +100,21 @@ export default function OmTasks() {
   });
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['om', 'tasks', 'list', selectedDept, selectedStatus, selectedAssignee, page],
+    queryKey: ['om', 'tasks', 'list', selectedDept, selectedStatus, selectedAssignee, selectedMonth, page],
     queryFn: async () => {
       const { data } = await apiClient.get<{
         data: OmTask[];
         total: number;
         page: number;
         pageSize: number;
+        availableMonths?: string[];
         counts?: { all: number; todo: number; inProgress: number; pendingApproval: number; done: number; overdue: number };
       }>('/api/om/tasks', {
         params: {
           departmentId: selectedDept || undefined,
           status: selectedStatus !== 'ALL' ? selectedStatus : undefined,
           assigneeId: selectedAssignee || undefined,
+          month: selectedMonth !== 'all' ? selectedMonth : undefined,
           page,
           pageSize: PAGE_SIZE,
         },
@@ -123,6 +127,10 @@ export default function OmTasks() {
   const total = data?.total ?? 0;
   const counts = data?.counts;
   const totalPages = Math.ceil(total / PAGE_SIZE);
+  const monthOptions = useMemo(
+    () => buildMonthFilterOptions(data?.availableMonths ?? [], { includeAll: true }),
+    [data?.availableMonths],
+  );
 
   const tabCount = (s: string): number => {
     if (!counts) return 0;
@@ -197,6 +205,14 @@ export default function OmTasks() {
   const setSelectedStatus = (s: string) => {
     setSearchParams(prev => { prev.set('status', s); prev.set('page', '1'); return prev; });
   };
+  const setSelectedMonth = (m: string) => {
+    setSearchParams(prev => {
+      if (m === 'all') prev.delete('month');
+      else prev.set('month', m);
+      prev.set('page', '1');
+      return prev;
+    });
+  };
   const setPage = (newPage: number | ((p: number) => number)) => {
     setSearchParams(prev => {
       const p = typeof newPage === 'function' ? newPage(page) : newPage;
@@ -249,7 +265,21 @@ export default function OmTasks() {
               <RefreshCw size={11} /> Reset
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Month</label>
+              <FilterPicker
+                value={selectedMonth}
+                allValue="all"
+                allLabel="All Months"
+                allIcon={Calendar}
+                allVariant="tinted"
+                fill
+                searchable={false}
+                options={monthOptions.filter((o) => o.value !== 'all').map((o) => ({ id: o.value, name: o.label }))}
+                onChange={setSelectedMonth}
+              />
+            </div>
             <div className="flex flex-col gap-1">
               <label className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Department</label>
               <FilterPicker

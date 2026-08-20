@@ -244,6 +244,7 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
     const pageSize = Math.max(1, parseInt(req.query.pageSize as string) || 20);
     const statusQS = req.query.status as string | undefined;
     const assigneeId = req.query.assigneeId as string | undefined;
+    const month = req.query.month as string | undefined;
 
     const leader = await prisma.user.findUnique({
       where:  { id: userId },
@@ -264,9 +265,10 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
       page,
       pageSize,
       tzOffsetMinutes,
+      month,
     });
 
-    // All-time done count for the current scope (whole dept, or filtered by assignee).
+    // Done count for the current scope (whole dept, or filtered by assignee / month).
     const doneCount = result.counts.done;
 
     res.json({
@@ -276,6 +278,9 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
       pageSize: result.pageSize,
       doneCount,
       counts: result.counts,
+      month: result.month,
+      availableMonths: result.availableMonths,
+      dateRange: result.dateRange,
     });
   } catch (err) {
     console.error('[leader/getDeptTasks]', err);

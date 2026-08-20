@@ -23,16 +23,16 @@ export interface LeaderboardData {
   currentUser:     CurrentUserPosition;
   month:           string;
   availableMonths: string[];
-  dateRange:       { from: string; to: string } | null;
+  dateRange:       { from: string | null; to: string | null } | null;
 }
 
 export const leaderboardApi = {
   // GET /api/leaderboard?scope=department&month=YYYY-MM
   get: async (scope?: 'department', departmentId?: string, month?: string): Promise<LeaderboardData> => {
-    const params: any = {};
+    const params: Record<string, string> = {};
     if (scope) params.scope = scope;
     if (departmentId && departmentId !== 'all') params.departmentId = departmentId;
-    if (month && month !== 'all') params.month = month;
+    if (month) params.month = month;
 
     const { data } = await apiClient.get<LeaderboardData>('/api/leaderboard', { params });
     return data;

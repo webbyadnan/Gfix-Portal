@@ -728,6 +728,7 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
     const status   = req.query.status as string | undefined;
     const departmentId = req.query.departmentId as string | undefined;
     const assigneeId = req.query.assigneeId as string | undefined;
+    const month = req.query.month as string | undefined;
 
     const tzOffsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
 
@@ -738,9 +739,10 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
       page,
       pageSize,
       tzOffsetMinutes,
+      month,
     });
 
-    // All-time done count for the current scope.
+    // Done count for the current scope.
     const doneCount = result.counts.done;
 
     res.json({
@@ -750,6 +752,9 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
       pageSize: result.pageSize,
       doneCount,
       counts: result.counts,
+      month: result.month,
+      availableMonths: result.availableMonths,
+      dateRange: result.dateRange,
     });
   } catch (err) {
     console.error('[ceo/getTasks]', err);

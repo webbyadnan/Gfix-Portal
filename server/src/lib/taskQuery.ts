@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { TaskStatus, Prisma } from '@prisma/client';
+import { resolveMonthFilter } from './rankHelper';
 
 /**
  * Statuses that can never be overdue.
@@ -42,6 +43,42 @@ export function buildOverdueWhere(
   };
 }
 
+/**
+ * Month-cycle scope for task lists.
+ * Includes tasks created in the cycle OR completed (points awarded) in the cycle,
+ * so DONE work lines up with the leaderboard month reset on the 14th.
+ */
+export async function buildMonthCycleWhere(
+  from?: Date,
+  to?: Date,
+): Promise<Prisma.TaskWhereInput | undefined> {
+  if (!from && !to) return undefined;
+
+  const createdAt: Prisma.DateTimeFilter = {};
+  if (from) createdAt.gte = from;
+  if (to) createdAt.lte = to;
+
+  const awarded = await prisma.pointsLog.findMany({
+    where: {
+      sourceType: 'TASK',
+      createdAt: {
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lte: to } : {}),
+      },
+    },
+    select: { sourceId: true },
+    distinct: ['sourceId'],
+  });
+  const awardedIds = awarded.map((r) => r.sourceId);
+
+  return {
+    OR: [
+      { createdAt },
+      ...(awardedIds.length > 0 ? [{ id: { in: awardedIds } }] : []),
+    ],
+  };
+}
+
 export async function fetchTaskList({
   departmentId,
   status,
@@ -49,6 +86,7 @@ export async function fetchTaskList({
   page = 1,
   pageSize = 20,
   tzOffsetMinutes = 0,
+  month,
 }: {
   departmentId?: string;
   status?: string;
@@ -56,16 +94,30 @@ export async function fetchTaskList({
   page?: number;
   pageSize?: number;
   tzOffsetMinutes?: number;
+  /** YYYY-MM cycle key, or "all" / omitted for no month filter */
+  month?: string;
 }) {
   const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'CANCELLED'];
 
   const todayStart = localDayStart(tzOffsetMinutes);
+
+  const monthFilter = month && month !== 'all'
+    ? resolveMonthFilter(month)
+    : { month: 'all' as const, from: undefined, to: undefined, availableMonths: resolveMonthFilter(undefined).availableMonths };
+
+  // When month is omitted on the task page we default to "all" (no date filter),
+  // but still return availableMonths so the UI can build the dropdown.
+  const applyMonth = Boolean(month && month !== 'all');
+  const monthWhere = applyMonth
+    ? await buildMonthCycleWhere(monthFilter.from, monthFilter.to)
+    : undefined;
 
   // Counts are computed against the filters WITHOUT the status dimension, so the
   // tab badges stay stable no matter which tab is active.
   const baseWhere: Prisma.TaskWhereInput = {
     ...(departmentId && departmentId !== 'all' ? { departmentId } : {}),
     ...(assigneeId ? { assigneeId } : {}),
+    ...(monthWhere ? monthWhere : {}),
   };
 
   const where: Prisma.TaskWhereInput = { ...baseWhere };
@@ -120,6 +172,14 @@ export async function fetchTaskList({
     page,
     pageSize,
     totalPages: Math.ceil(total / pageSize),
+    month: applyMonth ? monthFilter.month : 'all',
+    availableMonths: monthFilter.availableMonths,
+    dateRange: applyMonth
+      ? {
+          from: monthFilter.from ? monthFilter.from.toISOString() : null,
+          to:   monthFilter.to   ? monthFilter.to.toISOString()   : null,
+        }
+      : null,
     counts: {
       all: allCount,
       todo: todoCount,

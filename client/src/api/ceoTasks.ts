@@ -27,6 +27,9 @@ export interface CeoTasksResponse {
   completedCount?: number;
   doneCount?: number;
   counts?: TaskCounts;
+  month?: string;
+  availableMonths?: string[];
+  dateRange?: { from: string | null; to: string | null } | null;
 }
 
 export type CeoTaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
@@ -54,7 +57,7 @@ export interface UpdateCeoTaskPayload {
 
 export const ceoTasksApi = {
   getTasks: async (
-    params: { status?: string; departmentId?: string; assigneeId?: string; page: number; pageSize: number }
+    params: { status?: string; departmentId?: string; assigneeId?: string; page: number; pageSize: number; month?: string }
   ): Promise<CeoTasksResponse> => {
     const query = new URLSearchParams();
     query.append('page', params.page.toString());
@@ -70,6 +73,10 @@ export const ceoTasksApi = {
 
     if (params.assigneeId && params.assigneeId !== 'all') {
       query.append('assigneeId', params.assigneeId);
+    }
+
+    if (params.month && params.month !== 'all') {
+      query.append('month', params.month);
     }
 
     const { data } = await apiClient.get<CeoTasksResponse>(`/api/ceo/tasks?${query.toString()}`);

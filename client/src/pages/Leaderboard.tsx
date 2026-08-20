@@ -6,36 +6,14 @@ import { leaderboardApi, type LeaderboardEntry } from '../api/leaderboard';
 import { ceoDepartmentsApi } from '../api/ceoDepartments';
 import { useAuth } from '../hooks/useAuth';
 import PageShell from '../components/layout/PageShell';
+import {
+  buildMonthFilterOptions,
+  formatMonthCycle,
+  getCurrentCycleMonth,
+} from '../lib/monthCycle';
 import './leaderboard.css';
 
 const MEDAL_COLORS = ['#F5C518', '#C0C4CC', '#CD7F32']; // gold, silver, bronze
-
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// Format "2026-08" → "Aug 14 – Sep 13, 2026"
-function formatMonthCycle(monthStr: string): string {
-  if (monthStr === '2026-07') {
-    return 'Portal Start – Aug 13, 2026';
-  }
-  const [year, mon] = monthStr.split('-').map(Number);
-  const startMonth = MONTH_NAMES[mon - 1];
-  const endMonIdx = mon % 12; // 0-indexed for next month
-  const endMonth = MONTH_NAMES[endMonIdx];
-  const endYear = mon === 12 ? year + 1 : year;
-  return `${startMonth} 14 – ${endMonth} 13, ${endYear}`;
-}
-
-// Get the current cycle month key (YYYY-MM). If today < 14th, we're in last month's cycle.
-function getCurrentCycleMonth(): string {
-  const now = new Date();
-  let y = now.getFullYear();
-  let m = now.getMonth(); // 0-indexed
-  if (now.getDate() < 14) {
-    m -= 1;
-    if (m < 0) { m = 11; y -= 1; }
-  }
-  return `${y}-${String(m + 1).padStart(2, '0')}`;
-}
 
 function PodiumCard({ entry, place, isMe }: { entry?: LeaderboardEntry; place: 0 | 1 | 2; isMe: boolean }) {
   const heights = [128, 96, 78];
@@ -88,14 +66,24 @@ export default function Leaderboard() {
   const rest = top.slice(3);
   const availableMonths = data?.availableMonths ?? [];
 
-  // Build month options from available months (newest first for the dropdown)
-  const monthOptions = useMemo(() => {
-    const opts = availableMonths.map((m) => ({
-      value: m,
-      label: formatMonthCycle(m),
-    }));
-    return opts.reverse(); // newest first
-  }, [availableMonths]);
+  const monthOptions = useMemo(
+    () => buildMonthFilterOptions(availableMonths),
+    [availableMonths],
+  );
+
+  const periodLabel = useMemo(() => {
+    if (monthFilter === 'all') return 'All time';
+    if (data?.dateRange) {
+      const fromLabel = data.dateRange.from
+        ? new Date(data.dateRange.from).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+        : 'Portal launch';
+      const toLabel = data.dateRange.to
+        ? new Date(data.dateRange.to).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+        : 'now';
+      return `${fromLabel} – ${toLabel}`;
+    }
+    return formatMonthCycle(monthFilter);
+  }, [data?.dateRange, monthFilter]);
 
   return (
     <PageShell title="Leaderboard">
@@ -128,16 +116,10 @@ export default function Leaderboard() {
         </div>
 
         {/* Active period indicator */}
-        {data?.dateRange && (
-          <div className="lb-period-badge">
-            <Calendar size={13} />
-            <span>
-              {data.dateRange.from
-                ? `${new Date(data.dateRange.from).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${new Date(data.dateRange.to).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
-                : `Portal Launch – ${new Date(data.dateRange.to).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`}
-            </span>
-          </div>
-        )}
+        <div className="lb-period-badge">
+          <Calendar size={13} />
+          <span>{periodLabel}</span>
+        </div>
 
         {isLoading && !data ? (
           <div className="lb-loading">Loading rankings…</div>
