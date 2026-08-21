@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { certificatesApi } from '../../api/certificates';
+import { apiClient } from '../../api/client';
 import type { CertUser, LeaderOption, CertReview } from '../../api/certificates';
 import QRCode from 'qrcode';
 import {
@@ -21,8 +22,8 @@ function getVerifyUrl(regId: string): string {
 }
 
 function getApiEndpointUrl(regId: string): string {
-  const origin = window.location.origin;
-  return `${origin}/api/public/verify/${regId}`;
+  const base = apiClient.defaults.baseURL || window.location.origin;
+  return `${base.replace(/\/$/, '')}/api/public/verify/${regId}`;
 }
 
 function formatDate(dateStr: string | null): string {
@@ -425,11 +426,11 @@ function ApiManagerDrawer({
     if (!selectedRegId) return;
     setIsFetching(true);
     try {
-      const res = await fetch(`/api/public/verify/${selectedRegId}`);
-      const json = await res.json();
-      setApiResponse(JSON.stringify(json, null, 2));
+      const { data } = await apiClient.get(`/api/public/verify/${selectedRegId}`);
+      setApiResponse(JSON.stringify(data, null, 2));
     } catch (err: any) {
-      setApiResponse(JSON.stringify({ error: err.message }, null, 2));
+      const errData = err.response?.data ?? { error: err.message };
+      setApiResponse(JSON.stringify(errData, null, 2));
     } finally {
       setIsFetching(false);
     }
