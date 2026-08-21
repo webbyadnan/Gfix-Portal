@@ -22,7 +22,7 @@ function getVerifyUrl(regId: string): string {
 }
 
 function getApiEndpointUrl(regId: string): string {
-  const base = apiClient.defaults.baseURL || window.location.origin;
+  const base = import.meta.env.VITE_API_URL || apiClient.defaults.baseURL || window.location.origin;
   return `${base.replace(/\/$/, '')}/api/public/verify/${regId}`;
 }
 
@@ -421,7 +421,7 @@ function ApiManagerDrawer({
   const [copiedCode, setCopiedCode] = useState(false);
   const [activeSnippetTab, setActiveSnippetTab] = useState<'curl' | 'js' | 'python'>('js');
 
-  const base = apiClient.defaults.baseURL || window.location.origin;
+  const base = import.meta.env.VITE_API_URL || apiClient.defaults.baseURL || window.location.origin;
   const masterVerifyUrl = `${base.replace(/\/$/, '')}/api/public/verify?id=${selectedIdentifier}`;
   const masterBulkUrl = `${base.replace(/\/$/, '')}/api/public/certificates`;
   const activeEndpointUrl = testMode === 'single' ? masterVerifyUrl : masterBulkUrl;
