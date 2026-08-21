@@ -123,6 +123,17 @@ model User {
   inactivityWarningSentAt DateTime? // set when the 6-day inactivity warning email is sent
   suspendedAt             DateTime? // set when the account is auto-suspended for inactivity
 
+  // Certificate Verification — public endpoint exposes these for reg_id lookups.
+  regId        String?  @unique @map("reg_id") // e.g. GFX-2026-0001
+  batchStart   DateTime? @db.Date @map("batch_start")
+  batchEnd     DateTime? @db.Date @map("batch_end")
+  leaderId     String?  @map("leader_id")
+  leader       User?    @relation("UserLeader", fields: [leaderId], references: [id])
+  ledMembers   User[]   @relation("UserLeader")
+
+  certificateReviewsReceived CertificateReview[] @relation("CertReviewUser")
+  certificateReviewsGiven    CertificateReview[] @relation("CertReviewReviewer")
+
   department   Department?    @relation(fields: [departmentId], references: [id])
   tasksCreated Task[]         @relation("TaskCreator")
   tasksAssigned Task[]        @relation("TaskAssignee")
@@ -911,4 +922,25 @@ model SupportRating {
 
   @@index([supportAgentId, createdAt])
   @@map("support_ratings")
+}
+
+// ─────────────────────────────────────────────
+// Certificate Verification
+// ─────────────────────────────────────────────
+
+// Reviews shown on a user's public certificate page. Written by Leaders, OM,
+// or the CEO; read by anyone with the verify URL.
+model CertificateReview {
+  id         String   @id @default(cuid())
+  userId     String   // the intern/team member being reviewed
+  reviewerId String   // who wrote the review
+  reviewText String   @map("review_text")
+  rating     Int      // 1–5
+  createdAt  DateTime @default(now())
+
+  user       User     @relation("CertReviewUser",     fields: [userId],     references: [id], onDelete: Cascade)
+  reviewer   User     @relation("CertReviewReviewer", fields: [reviewerId], references: [id])
+
+  @@index([userId, createdAt])
+  @@map("certificate_reviews")
 }
