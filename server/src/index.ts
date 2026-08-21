@@ -1,4 +1,4 @@
-﻿import express from 'express';
+import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
 import helmet from 'helmet';
@@ -40,6 +40,8 @@ import departmentsRoutes     from './routes/departments.routes';
 import creativeRoutes        from './routes/creative.routes';
 import { supportRoutes }     from './routes/support.routes';
 import cronRoutes            from './routes/cron.routes';
+import publicRoutes          from './routes/public.routes';
+import adminRoutes           from './routes/admin.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
 import { runSupportAutoClose } from './jobs/supportAutoClose';
@@ -60,6 +62,9 @@ if (isProd) app.set('trust proxy', 1);
 // â”€â”€ Middleware â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
+  'https://www.gfixdigital.com',
+  'https://gfixdigital.com',
+  'http://localhost:5173',
   ...(process.env.CORS_ORIGINS?.split(',').map(s => s.trim()) || []),
 ]
   .filter(Boolean)
@@ -119,6 +124,12 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json({ limit: '10mb' }));
+
+// Public routes — mounted BEFORE maintenance middleware so certificate
+// verification stays available even during portal maintenance windows.
+// The main website (gfixdigital.com) depends on this endpoint.
+app.use('/api/public', publicRoutes);
+
 app.use(maintenanceMiddleware);
 
 // â”€â”€ Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -155,6 +166,7 @@ app.use('/api/support',          supportRoutes);
 // Secret-protected job runners for the serverless deploy — see cron.routes.ts.
 // Harmless to mount even on Render/Railway; nothing calls these there.
 app.use('/api/cron',             cronRoutes);
+app.use('/api/admin',            adminRoutes);
 
 import http from 'http';
 // import { initSocket } from './socket';

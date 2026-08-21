@@ -93,6 +93,7 @@ const OmEmail = lazy(() => import('./pages/om/OmEmail'));
 const OmMeetings = lazy(() => import('./pages/om/OmMeetings'));
 const OmTasks = lazy(() => import('./pages/om/OmTasks'));
 const OmProjects = lazy(() => import('./pages/om/OmProjects'));
+const OmCertificates = lazy(() => import('./pages/om/OmCertificates'));
 
 // Support Dashboard — OM / Sub-OM only. The floating widget that feeds it is
 // mounted by AppLayout and is available to every role.
@@ -175,7 +176,7 @@ function RequireOperations({ children }: { children: ReactElement }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  if (!user.isOM && !user.isSubOM) return <Navigate to={ROLE_HOME[user.role]} replace />;
+  if (!user.isOM && !user.isSubOM && user.role !== 'CEO' && user.role !== 'MD') return <Navigate to={ROLE_HOME[user.role]} replace />;
   return children;
 }
 
@@ -529,6 +530,9 @@ export default function App() {
               } />
               <Route path="/om/projects" element={
                 <RequireOperations><OmProjects /></RequireOperations>
+              } />
+              <Route path="/om/certificates" element={
+                <RequireOperations><OmCertificates /></RequireOperations>
               } />
               <Route path="/support-dashboard" element={
                 <RequireSupportAgent><SupportDashboard /></RequireSupportAgent>
