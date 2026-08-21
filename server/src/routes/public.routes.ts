@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { verifyCertificate } from '../controllers/certificate.controller';
+import { verifyCertificate, listPublicCertificates } from '../controllers/certificate.controller';
 
 const router = Router();
 
@@ -16,8 +16,16 @@ const verifyLimiter = rateLimit({
   },
 });
 
-// GET /api/public/verify/:regId
-// No auth required — this is called by the main website (gfixdigital.com).
-router.get('/verify/:regId', verifyLimiter, verifyCertificate);
+// Master All Certificates List Endpoint
+// GET /api/public/certificates
+router.get('/certificates', verifyLimiter, listPublicCertificates);
+
+// Master Single Verification Endpoint (Query param e.g. ?id=... or ?email=...)
+// GET /api/public/verify
+router.get('/verify', verifyLimiter, verifyCertificate);
+
+// Master Single Verification Endpoint (Path param e.g. /verify/GFX-2026-0001 or /verify/user@gfixdigital.com)
+// GET /api/public/verify/:identifier
+router.get('/verify/:identifier', verifyLimiter, verifyCertificate);
 
 export default router;

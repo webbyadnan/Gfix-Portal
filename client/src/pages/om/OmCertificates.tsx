@@ -22,7 +22,7 @@ function getVerifyUrl(regId: string): string {
 }
 
 function getApiEndpointUrl(regId: string): string {
-  const base = apiClient.defaults.baseURL || window.location.origin;
+  const base = import.meta.env.VITE_API_URL || apiClient.defaults.baseURL || window.location.origin;
   return `${base.replace(/\/$/, '')}/api/public/verify/${regId}`;
 }
 
@@ -414,20 +414,28 @@ function ApiManagerDrawer({
   registeredUsers: CertUser[];
   onClose: () => void;
 }) {
-  const [selectedRegId, setSelectedRegId] = useState(registeredUsers[0]?.regId ?? 'GFX-2026-0001');
+  const [selectedIdentifier, setSelectedIdentifier] = useState(registeredUsers[0]?.regId ?? 'GFX-2026-0001');
+  const [testMode, setTestMode] = useState<'single' | 'bulk'>('single');
   const [apiResponse, setApiResponse] = useState<string | null>(null);
   const [isFetching, setIsFetching] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [activeSnippetTab, setActiveSnippetTab] = useState<'curl' | 'js' | 'python'>('js');
 
-  const endpointUrl = getApiEndpointUrl(selectedRegId || 'GFX-2026-0001');
+  const base = import.meta.env.VITE_API_URL || apiClient.defaults.baseURL || window.location.origin;
+  const masterVerifyUrl = `${base.replace(/\/$/, '')}/api/public/verify?id=${selectedIdentifier}`;
+  const masterBulkUrl = `${base.replace(/\/$/, '')}/api/public/certificates`;
+  const activeEndpointUrl = testMode === 'single' ? masterVerifyUrl : masterBulkUrl;
 
   const handleTestEndpoint = async () => {
-    if (!selectedRegId) return;
     setIsFetching(true);
     try {
-      const { data } = await apiClient.get(`/api/public/verify/${selectedRegId}`);
-      setApiResponse(JSON.stringify(data, null, 2));
+      if (testMode === 'single') {
+        const { data } = await apiClient.get(`/api/public/verify?id=${encodeURIComponent(selectedIdentifier)}`);
+        setApiResponse(JSON.stringify(data, null, 2));
+      } else {
+        const { data } = await apiClient.get('/api/public/certificates');
+        setApiResponse(JSON.stringify(data, null, 2));
+      }
     } catch (err: any) {
       const errData = err.response?.data ?? { error: err.message };
       setApiResponse(JSON.stringify(errData, null, 2));
@@ -437,13 +445,24 @@ function ApiManagerDrawer({
   };
 
   const getSnippet = () => {
+    if (testMode === 'bulk') {
+      switch (activeSnippetTab) {
+        case 'curl':
+          return `curl -X GET "${masterBulkUrl}" \\\n  -H "Accept: application/json"`;
+        case 'js':
+          return `// Fetch all team certificates at once for gfixdigital.com\nconst res = await fetch('${masterBulkUrl}');\nconst data = await res.json();\nconsole.log(data.certificates);`;
+        case 'python':
+          return `import requests\n\nresponse = requests.get('${masterBulkUrl}')\ndata = response.json()\nprint(data['certificates'])`;
+      }
+    }
+
     switch (activeSnippetTab) {
       case 'curl':
-        return `curl -X GET "${endpointUrl}" \\\n  -H "Accept: application/json"`;
+        return `curl -X GET "${masterVerifyUrl}" \\\n  -H "Accept: application/json"`;
       case 'js':
-        return `const res = await fetch('${endpointUrl}');\nconst data = await res.json();\nconsole.log(data.certificate);`;
+        return `// Dynamic lookup by Email or Reg ID\nconst res = await fetch('${masterVerifyUrl}');\nconst data = await res.json();\nconsole.log(data.certificate);`;
       case 'python':
-        return `import requests\n\nresponse = requests.get('${endpointUrl}')\ndata = response.json()\nprint(data['certificate'])`;
+        return `import requests\n\nresponse = requests.get('${masterVerifyUrl}')\ndata = response.json()\nprint(data['certificate'])`;
     }
   };
 
@@ -481,19 +500,39 @@ function ApiManagerDrawer({
           </div>
 
           <div className="cert-modal__field margin-top-12">
-            <label>Public Verification Endpoint URL</label>
+            <label>Master API Mode</label>
+            <div className="cert-snippet-tabs" style={{ justifyContent: 'flex-start' }}>
+              <button
+                type="button"
+                className={`cert-snippet-tab ${testMode === 'single' ? 'cert-snippet-tab--active' : ''}`}
+                onClick={() => setTestMode('single')}
+              >
+                Single Verification (Email or Reg ID)
+              </button>
+              <button
+                type="button"
+                className={`cert-snippet-tab ${testMode === 'bulk' ? 'cert-snippet-tab--active' : ''}`}
+                onClick={() => setTestMode('bulk')}
+              >
+                All Team Certificates (Bulk API)
+              </button>
+            </div>
+          </div>
+
+          <div className="cert-modal__field margin-top-12">
+            <label>Master Endpoint URL</label>
             <div className="cert-reg-input-wrap">
               <input
                 type="text"
                 readOnly
                 className="input font-mono text-12"
-                value={endpointUrl}
+                value={activeEndpointUrl}
               />
               <button
                 type="button"
                 className="btn btn--secondary btn--sm"
                 onClick={() => {
-                  navigator.clipboard.writeText(endpointUrl);
+                  navigator.clipboard.writeText(activeEndpointUrl);
                 }}
               >
                 <Copy size={13} /> Copy URL
@@ -502,35 +541,51 @@ function ApiManagerDrawer({
           </div>
 
           {/* Test Endpoint Controls */}
-          <div className="cert-modal__field margin-top-12">
-            <label>Live API Endpoint Tester</label>
-            <div className="cert-reg-input-wrap">
-              <select
-                className="input font-mono text-12"
-                value={selectedRegId}
-                onChange={(e) => setSelectedRegId(e.target.value)}
-              >
-                {registeredUsers.length === 0 ? (
-                  <option value="GFX-2026-0001">GFX-2026-0001 (Demo Sample)</option>
-                ) : (
-                  registeredUsers.map((u) => (
-                    <option key={u.id} value={u.regId!}>
-                      {u.regId} — {u.name} ({u.role})
-                    </option>
-                  ))
-                )}
-              </select>
+          {testMode === 'single' ? (
+            <div className="cert-modal__field margin-top-12">
+              <label>Select Team Member or Type Email / Reg ID</label>
+              <div className="cert-reg-input-wrap">
+                <select
+                  className="input font-mono text-12"
+                  value={selectedIdentifier}
+                  onChange={(e) => setSelectedIdentifier(e.target.value)}
+                >
+                  {registeredUsers.length === 0 ? (
+                    <option value="GFX-2026-0001">GFX-2026-0001 (Demo Sample)</option>
+                  ) : (
+                    registeredUsers.map((u) => (
+                      <option key={u.id} value={u.regId || u.email}>
+                        {u.name} ({u.regId ?? u.email})
+                      </option>
+                    ))
+                  )}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={handleTestEndpoint}
+                  disabled={isFetching}
+                >
+                  <RefreshCw size={13} className={isFetching ? 'cert-spin' : ''} />
+                  {isFetching ? 'Fetching…' : 'Test API'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="cert-modal__field margin-top-12">
+              <label>Bulk Team Certificates API</label>
               <button
                 type="button"
                 className="btn btn--primary btn--sm"
                 onClick={handleTestEndpoint}
                 disabled={isFetching}
+                style={{ width: '100%', justifyContent: 'center' }}
               >
                 <RefreshCw size={13} className={isFetching ? 'cert-spin' : ''} />
-                {isFetching ? 'Fetching…' : 'Test API'}
+                {isFetching ? 'Fetching All Certificates…' : 'Execute Bulk API Request'}
               </button>
             </div>
-          </div>
+          )}
 
           {/* Integration Code Snippets */}
           <div className="cert-modal__field margin-top-12">

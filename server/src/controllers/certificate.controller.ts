@@ -5,13 +5,80 @@ import { generateRegId } from '../utils/generateRegId';
 
 // ─── PUBLIC: Verify certificate by reg_id ──────────────────────────────────────
 
+// ─── PUBLIC: Master Certificate Lookup & List ──────────────────────────────────
+
+export async function listPublicCertificates(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const users = await prisma.user.findMany({
+      where: {
+        regId: { not: null },
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        regId: true,
+        role: true,
+        avatarUrl: true,
+        batchStart: true,
+        batchEnd: true,
+        createdAt: true,
+        department: { select: { name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const certificates = users.map((u) => ({
+      reg_id: u.regId,
+      name: u.name,
+      email: u.email,
+      department: u.department?.name ?? null,
+      role: u.role,
+      avatar: u.avatarUrl,
+      batch: {
+        start: u.batchStart,
+        end: u.batchEnd,
+      },
+      verify_url: `https://www.gfixdigital.com/verify?id=${u.regId}`,
+    }));
+
+    res.json({
+      success: true,
+      count: certificates.length,
+      certificates,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function verifyCertificate(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const regId = req.params.regId as string;
+    const rawIdentifier = (
+      req.params.identifier ||
+      req.params.regId ||
+      req.query.id ||
+      req.query.email ||
+      req.query.reg_id ||
+      req.query.regId
+    ) as string | undefined;
 
-    // 1. Look up the user by regId
+    if (!rawIdentifier) {
+      res.status(400).json({ error: 'Missing verification identifier. Provide regId, email, or id.' });
+      return;
+    }
+
+    const identifier = rawIdentifier.trim();
+
+    // 1. Look up user by regId, email, or id
     const user = await prisma.user.findFirst({
-      where: { regId: regId },
+      where: {
+        OR: [
+          { regId: { equals: identifier, mode: 'insensitive' } },
+          { email: { equals: identifier, mode: 'insensitive' } },
+          { id: identifier },
+        ],
+      },
       select: {
         id: true,
         name: true,
@@ -28,7 +95,7 @@ export async function verifyCertificate(req: Request, res: Response, next: NextF
     }) as { id: string; name: string; email: string; regId: string | null; role: string; avatarUrl: string | null; batchStart: Date | null; batchEnd: Date | null; leaderId: string | null; createdAt: Date; department: { id: string; name: string } | null } | null;
 
     if (!user) {
-      res.status(404).json({ error: 'Certificate not found. Invalid registration ID.' });
+      res.status(404).json({ error: 'Certificate not found. Invalid registration ID or email.' });
       return;
     }
 
@@ -100,6 +167,7 @@ export async function verifyCertificate(req: Request, res: Response, next: NextF
       certificate: {
         reg_id: user.regId,
         name: user.name,
+        email: user.email,
         department: user.department?.name ?? null,
         role: user.role,
         batch: {
