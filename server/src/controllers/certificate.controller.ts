@@ -167,6 +167,7 @@ export async function verifyCertificate(req: Request, res: Response, next: NextF
       certificate: {
         reg_id: user.regId,
         name: user.name,
+        email: user.email,
         department: user.department?.name ?? null,
         role: user.role,
         batch: {
