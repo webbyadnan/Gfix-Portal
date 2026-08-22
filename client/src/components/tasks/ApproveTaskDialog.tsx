@@ -50,7 +50,7 @@ export function ApproveTaskDialog({
             style={{
               background: 'var(--success)',
               borderColor: 'var(--success)',
-              color: '#ffffff',
+              color: '#000000',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,

@@ -107,6 +107,7 @@ export default function ProjectTaskDetailPage() {
   const [driveLinkUrl, setDriveLinkUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showApproveDialog, setShowApproveDialog] = useState(false);
 
   const roleBase = currentUserRole === 'CEO' || currentUserRole === 'MD' ? 'ceo'
     : currentUserRole === 'LEADER' ? 'leader' : 'team';
@@ -197,6 +198,7 @@ export default function ProjectTaskDetailPage() {
   const isPendingApproval = task.status === 'PENDING_APPROVAL';
 
   return (
+    <>
     <PageShell title="Project Task">
       {showRejectDialog && (
         <RejectDialog
@@ -320,7 +322,7 @@ export default function ProjectTaskDetailPage() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button
-                        onClick={() => approveMutation.mutate()}
+                        onClick={() => setShowApproveDialog(true)}
                         disabled={approveMutation.isPending}
                         className="tasks-btn tasks-btn--primary"
                         style={{ flex: 1, justifyContent: 'center' }}
@@ -413,5 +415,15 @@ export default function ProjectTaskDetailPage() {
         </div>
       </div>
     </PageShell>
+
+    <ApproveTaskDialog
+      open={showApproveDialog}
+      onConfirm={() => { setShowApproveDialog(false); approveMutation.mutate(); }}
+      onCancel={() => setShowApproveDialog(false)}
+      isPending={approveMutation.isPending}
+      taskTitle={task.title}
+      assigneeName={task.assignee?.name}
+    />
+    </>
   );
 }
