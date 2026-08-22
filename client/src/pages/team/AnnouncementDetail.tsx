@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Pin, PinOff, Trash2, Globe, Building2, Share2, Check } from 'lucide-react';
@@ -44,6 +44,12 @@ export default function AnnouncementDetail() {
     enabled: !!id,
     retry: false,
   });
+
+  useEffect(() => {
+    if (ann && user) {
+      qc.invalidateQueries({ queryKey: ['announcements'] });
+    }
+  }, [ann?.id, user?.id, qc]);
 
   const status = (error as any)?.response?.status;
   const errMsg = error
