@@ -26,6 +26,7 @@ import { AttachmentList } from '../../components/tasks/AttachmentList';
 
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
+import { ApproveTaskDialog } from '../../components/tasks/ApproveTaskDialog';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
@@ -84,6 +85,7 @@ export default function CeoTaskDetail() {
   const [uploading,     setUploading]     = useState(false);
   const [addingLink,    setAddingLink]    = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [rejectReason,     setRejectReason]     = useState('');
 
   const { data: task, isLoading, isError } = useQuery({
@@ -326,7 +328,7 @@ export default function CeoTaskDetail() {
                   type="button"
                   className="tasks-btn tasks-btn--primary"
                   style={{ background: 'var(--success)', borderColor: 'var(--success)' }}
-                  onClick={() => approveMutation.mutate()}
+                  onClick={() => setShowApproveDialog(true)}
                   disabled={approveMutation.isPending || rejectMutation.isPending}
                 >
                   {approveMutation.isPending ? 'Approving…' : 'Approve'}
@@ -591,6 +593,16 @@ export default function CeoTaskDetail() {
           </div>
         </div>
       )}
+
+      <ApproveTaskDialog
+        open={showApproveDialog}
+        onConfirm={() => { setShowApproveDialog(false); approveMutation.mutate(); }}
+        onCancel={() => setShowApproveDialog(false)}
+        isPending={approveMutation.isPending}
+        taskTitle={task.title}
+        assigneeName={task.assignee?.name}
+        points={task.points}
+      />
     </>
   );
 }

@@ -150,33 +150,47 @@ export default function LeaderTeamLeaveHistory() {
               return (
                 <div
                   key={m.id}
-                  className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] p-4 flex items-center gap-4 flex-wrap hover:border-[var(--border-bright)] transition-all"
+                  className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] p-4 md:p-4 md:flex md:items-center md:gap-4 hover:border-[var(--border-bright)] transition-all"
                 >
-                  <UserAvatar url={m.avatarUrl} name={m.name} />
-
-                  <div className="flex-1 min-w-[180px]">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-sm text-[var(--text-primary)]">{m.name}</span>
-                      {onLeaveNow && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--success-muted)] text-[var(--success)] border border-emerald-500/20 uppercase tracking-wide">
-                          On leave today
-                        </span>
-                      )}
+                  {/* Top row on mobile: avatar + name + status */}
+                  <div className="flex items-center gap-3 md:contents">
+                    <UserAvatar url={m.avatarUrl} name={m.name} />
+                    <div className="flex-1 min-w-0 md:contents">
+                      <div className="flex-1 min-w-[180px]">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-sm text-[var(--text-primary)] truncate">{m.name}</span>
+                          {onLeaveNow && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--success-muted)] text-[var(--success)] border border-emerald-500/20 uppercase tracking-wide shrink-0">
+                              On leave today
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)] mt-1 font-mono">
+                          {memberLeaves.length === 0
+                            ? 'No leave requests on record'
+                            : `${memberLeaves.length} leave request${memberLeaves.length === 1 ? '' : 's'}`}
+                          {currentLeave && (
+                            <span className="block sm:inline"> · returning {new Date(currentLeave.endDate).toLocaleDateString()}</span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-xs text-[var(--text-secondary)] mt-1 font-mono">
-                      {memberLeaves.length === 0
-                        ? 'No leave requests on record'
-                        : `${memberLeaves.length} leave request${memberLeaves.length === 1 ? '' : 's'}`}
-                      {currentLeave && (
-                        <span> · returning {new Date(currentLeave.endDate).toLocaleDateString()}</span>
-                      )}
-                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 text-xs shrink-0 md:hidden"
+                      disabled={memberLeaves.length === 0}
+                      onClick={() => setHistoryMember(m)}
+                    >
+                      <History size={14} /> View Log
+                    </Button>
                   </div>
 
+                  {/* Desktop button row */}
                   <Button
                     variant="outline"
                     size="sm"
-                    className="gap-1.5 text-xs"
+                    className="gap-1.5 text-xs shrink-0 mt-3 md:mt-0 hidden md:inline-flex"
                     disabled={memberLeaves.length === 0}
                     onClick={() => setHistoryMember(m)}
                   >

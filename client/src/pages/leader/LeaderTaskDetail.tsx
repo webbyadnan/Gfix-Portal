@@ -25,6 +25,7 @@ import { leaderApproveApi } from '../../api/leaderApprove';
 import { tasksApi } from '../../api/tasks';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
+import { ApproveTaskDialog } from '../../components/tasks/ApproveTaskDialog';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
@@ -85,6 +86,7 @@ export default function LeaderTaskDetail() {
   const [saveSuccess,    setSaveSuccess]    = useState(false);
   const [commentBody,    setCommentBody]    = useState('');
   const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [cancelReason,     setCancelReason]     = useState('');
   const [rejectReason,     setRejectReason]     = useState('');
@@ -326,7 +328,7 @@ export default function LeaderTaskDetail() {
                   type="button"
                   className="tasks-btn tasks-btn--primary"
                   style={{ background: 'var(--success)', borderColor: 'var(--success)' }}
-                  onClick={handleApprove}
+                  onClick={() => setShowApproveDialog(true)}
                   disabled={approveMutation.isPending || rejectMutation.isPending}
                 >
                   {approveMutation.isPending ? 'Approving…' : 'Approve'}
@@ -670,6 +672,16 @@ export default function LeaderTaskDetail() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ApproveTaskDialog
+        open={showApproveDialog}
+        onConfirm={() => { setShowApproveDialog(false); handleApprove(); }}
+        onCancel={() => setShowApproveDialog(false)}
+        isPending={approveMutation.isPending}
+        taskTitle={task?.title}
+        assigneeName={task?.assignee?.name}
+        points={task?.points}
+      />
     </>
   );
 }
