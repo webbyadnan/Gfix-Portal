@@ -51,6 +51,10 @@ export const announcementsApi = {
     await apiClient.delete(`/api/announcements/${id}`);
   },
 
+  markAsRead: async (id: string): Promise<void> => {
+    await apiClient.post(`/api/announcements/${id}/read`);
+  },
+
   markAllAsRead: async (): Promise<void> => {
     await apiClient.post('/api/announcements/read-all');
   },

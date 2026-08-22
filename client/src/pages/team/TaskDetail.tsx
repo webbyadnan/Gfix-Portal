@@ -37,15 +37,15 @@ const STATUS_LABEL: Record<Task['status'], string> = {
   CANCELLED: 'Cancelled',
 };
 const NEXT_ACTION: Partial<Record<Task['status'], { label: string; next: Task['status'] }>> = {
-  TODO:        { label: 'Start working',        next: 'IN_PROGRESS' },
-  IN_PROGRESS: { label: 'Submit for Approval',  next: 'PENDING_APPROVAL' },
-  OVERDUE:     { label: 'Move to In Progress',  next: 'IN_PROGRESS' },
+  TODO: { label: 'Start working', next: 'IN_PROGRESS' },
+  IN_PROGRESS: { label: 'Submit for Approval', next: 'PENDING_APPROVAL' },
+  OVERDUE: { label: 'Move to In Progress', next: 'IN_PROGRESS' },
 };
 
 const SELF_ASSIGNED_NEXT_ACTION: Partial<Record<Task['status'], { label: string; next: Task['status'] }>> = {
-  TODO:        { label: 'Start working',        next: 'IN_PROGRESS' },
-  IN_PROGRESS: { label: 'Mark as Done',         next: 'DONE' },
-  OVERDUE:     { label: 'Move to In Progress',  next: 'IN_PROGRESS' },
+  TODO: { label: 'Start working', next: 'IN_PROGRESS' },
+  IN_PROGRESS: { label: 'Mark as Done', next: 'DONE' },
+  OVERDUE: { label: 'Move to In Progress', next: 'IN_PROGRESS' },
 };
 const STEPS: Task['status'][] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'];
 
@@ -87,8 +87,8 @@ export default function TeamTaskDetail() {
   const { user: authUser } = useAuth();
   const [statusError, setStatusError] = useState('');
   const [driveLinkName, setDriveLinkName] = useState('');
-  const [driveLinkUrl, setDriveLinkUrl]   = useState('');
-  const [uploading, setUploading]         = useState(false);
+  const [driveLinkUrl, setDriveLinkUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   const { data: task, isLoading, isError } = useQuery({
     queryKey: ['tasks', 'detail', id],
@@ -210,7 +210,7 @@ export default function TeamTaskDetail() {
   const nextAction = isSelfAssigned
     ? SELF_ASSIGNED_NEXT_ACTION[task.status]
     : NEXT_ACTION[task.status];
-  const isDone     = task.status === 'DONE';
+  const isDone = task.status === 'DONE';
 
   return (
     <PageShell title="Task Detail">
@@ -327,9 +327,9 @@ export default function TeamTaskDetail() {
                 <div className="task-stepper__track">
                   <div className="task-stepper__line" />
                   {STEPS.map((s, i) => {
-                    const curIdx  = STEPS.indexOf(task.status === 'OVERDUE' ? 'TODO' : task.status);
-                    const isAct   = i === curIdx;
-                    const isPast  = i < curIdx;
+                    const curIdx = STEPS.indexOf(task.status === 'OVERDUE' ? 'TODO' : task.status);
+                    const isAct = i === curIdx;
+                    const isPast = i < curIdx;
                     return (
                       <div key={s} className="task-stepper__step">
                         <div className={`task-stepper__dot${isPast ? ' task-stepper__dot--past' : isAct ? ' task-stepper__dot--active' : ''}`}>

@@ -107,9 +107,58 @@ export async function getAnnouncementById(req: AuthRequest, res: Response): Prom
       return;
     }
 
+    if (!announcement.readBy.includes(userId)) {
+      await prisma.announcement.update({
+        where: { id },
+        data: { readBy: { push: userId } },
+      });
+      announcement.readBy.push(userId);
+    }
+
     res.json(announcement);
   } catch (err) {
     console.error('[announcements/getAnnouncementById]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── POST /api/announcements/:id/read ─────────────────────────────────────
+export async function markAnnouncementAsRead(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const { id } = req.params as { id: string };
+
+    const visibilityWhere = await getVisibilityWhere(userId, req.userRole, req.isOM || req.isSubOM);
+
+    const announcement = await prisma.announcement.findFirst({
+      where: {
+        AND: [
+          { id },
+          visibilityWhere,
+        ],
+      },
+    });
+
+    if (!announcement) {
+      const exists = await prisma.announcement.count({ where: { id } });
+      if (exists > 0) {
+        res.status(403).json({ message: "You don't have access to this announcement" });
+      } else {
+        res.status(404).json({ message: 'Announcement not found' });
+      }
+      return;
+    }
+
+    if (!announcement.readBy.includes(userId)) {
+      await prisma.announcement.update({
+        where: { id },
+        data: { readBy: { push: userId } },
+      });
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[announcements/markAnnouncementAsRead]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

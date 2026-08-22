@@ -107,6 +107,21 @@ export default function AnnouncementsList() {
     });
   }, [allAnns, activeTab, searchQuery, userId]);
 
+  const handleOpenAnnouncement = (annId: string) => {
+    qc.setQueriesData({ queryKey: ['announcements', 'list'] }, (old: any) => {
+      if (!old || !old.data) return old;
+      return {
+        ...old,
+        data: old.data.map((item: Announcement) =>
+          item.id === annId && !item.readBy.includes(userId)
+            ? { ...item, readBy: [...item.readBy, userId] }
+            : item
+        ),
+      };
+    });
+    navigate(`${pathname.replace(/\/$/, '')}/${annId}`);
+  };
+
   const pinnedFiltered = filteredAnns.filter(a => a.isPinned);
   const regularFiltered = filteredAnns.filter(a => !a.isPinned);
 
@@ -249,7 +264,7 @@ export default function AnnouncementsList() {
                       userId={userId}
                       canPin={canPin}
                       onPin={() => pinMutation.mutate(ann.id)}
-                      onClick={() => navigate(`${pathname.replace(/\/$/, '')}/${ann.id}`)}
+                      onClick={() => handleOpenAnnouncement(ann.id)}
                     />
                   ))}
                 </div>
@@ -272,7 +287,7 @@ export default function AnnouncementsList() {
                       userId={userId}
                       canPin={canPin}
                       onPin={() => pinMutation.mutate(ann.id)}
-                      onClick={() => navigate(`${pathname.replace(/\/$/, '')}/${ann.id}`)}
+                      onClick={() => handleOpenAnnouncement(ann.id)}
                     />
                   ))}
                 </div>
