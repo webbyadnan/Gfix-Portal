@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Task } from '../../types';
 import { isTaskOverdue } from '../../lib/overdue';
 import { Clock } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { RoleBadge } from '../ui/RoleBadge';
 
 interface KanbanBoardProps {

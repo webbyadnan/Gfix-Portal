@@ -16,7 +16,26 @@ export interface LeaderTaskDetail {
   departmentId: string | null;
   createdAt: string;
   updatedAt: string;
-  assignee: { id: string; name: string; avatarUrl: string | null; role?: string } | null;
+  assignee: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    role?: string;
+    isCoLeader?: boolean;
+    isOM?: boolean;
+    isSubOM?: boolean;
+    isSupportAgent?: boolean;
+  } | null;
+  createdBy?: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    role?: string;
+    isCoLeader?: boolean;
+    isOM?: boolean;
+    isSubOM?: boolean;
+    isSupportAgent?: boolean;
+  } | null;
 }
 
 export interface UpdateTaskPayload {

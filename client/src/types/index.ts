@@ -35,6 +35,8 @@ export interface Task {
   cancelReason?: string | null;
   cancelledAt?: string | null;
   departmentId?: string;
+  assigneeId?: string | null;
+  createdById?: string;
   assignee?: Pick<User, 'id' | 'name' | 'avatarUrl'> & {
     role?: string;
     isCoLeader?: boolean;
