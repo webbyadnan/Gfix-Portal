@@ -1,11 +1,19 @@
 import { Router } from 'express';
-import { verifyToken, requireRole } from '../middleware/auth';
-import { getActivityLog, getActivityFilters } from '../controllers/activity.controller';
+import { verifyToken, AuthRequest } from '../middleware/auth';
+import { getActivityLog, getActivityFilters, getActivityStats } from '../controllers/activity.controller';
 
 const router = Router();
 
-// Audit log is CEO/MD only.
-router.get('/', verifyToken, requireRole(['CEO', 'MD']), getActivityLog);
-router.get('/filters', verifyToken, requireRole(['CEO', 'MD']), getActivityFilters);
+function requireActivityAccess(req: AuthRequest, res: any, next: any) {
+  if (req.userRole === 'CEO' || req.userRole === 'MD' || req.isOM || req.isSubOM) {
+    return next();
+  }
+  return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
+}
+
+router.get('/', verifyToken, requireActivityAccess, getActivityLog);
+router.get('/filters', verifyToken, requireActivityAccess, getActivityFilters);
+router.get('/stats', verifyToken, requireActivityAccess, getActivityStats);
 
 export default router;
+

@@ -82,6 +82,7 @@ const omSections: NavSection[] = [
       { label: 'Email Compose',  to: '/om/email',          icon: Mail },
       { label: 'Support',        to: '/support-dashboard', icon: LifeBuoy },
       { label: 'Certificates',   to: '/om/certificates',  icon: Award },
+      { label: 'Activity Log',   to: '/om/activity',      icon: History },
     ]
   }
 ];
