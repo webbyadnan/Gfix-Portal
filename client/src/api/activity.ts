@@ -30,11 +30,22 @@ export interface ActivityLogResponse {
 export interface ActivityFilters {
   actors: ActivityActor[];
   actionTypes: { value: string; label: string }[];
+  roles?: string[];
+}
+
+export interface ActivityStats {
+  totalToday: number;
+  totalCount: number;
+  loginToday: number;
+  activeUsersCount: number;
+  topActors: { user: ActivityActor; count: number }[];
 }
 
 export interface ActivityQuery {
   actorId?: string;
   action?: string;
+  search?: string;
+  role?: string;
   from?: string; // YYYY-MM-DD
   to?: string;   // YYYY-MM-DD
   page?: number;
@@ -46,6 +57,8 @@ export const activityApi = {
     const params = new URLSearchParams();
     if (q.actorId)  params.set('actorId', q.actorId);
     if (q.action)   params.set('action', q.action);
+    if (q.search)   params.set('search', q.search);
+    if (q.role)     params.set('role', q.role);
     if (q.from)     params.set('from', q.from);
     if (q.to)       params.set('to', q.to);
     if (q.page)     params.set('page', String(q.page));
@@ -58,4 +71,10 @@ export const activityApi = {
     const { data } = await apiClient.get<ActivityFilters>('/api/activity/filters');
     return data;
   },
+
+  getStats: async (): Promise<ActivityStats> => {
+    const { data } = await apiClient.get<ActivityStats>('/api/activity/stats');
+    return data;
+  },
 };
+

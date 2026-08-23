@@ -46,6 +46,7 @@ const loaders: Record<string, Loader> = {
   '/om/notifications':  () => import('../pages/om/OmNotifications'),
   '/om/email':          () => import('../pages/om/OmEmail'),
   '/om/meetings':       () => import('../pages/om/OmMeetings'),
+  '/om/activity':       () => import('../pages/ceo/CeoActivityLog'),
 };
 
 // Announcements shares one component across roles.

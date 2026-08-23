@@ -79,7 +79,7 @@ const ProjectTaskDetailPage = lazy(() => import('./pages/team/ProjectTaskDetailP
 // Creative Studio — accessible by all roles
 const CreativeStudio = lazy(() => import('./pages/creative/CreativeStudio'));
 
-// Shared Pages
+// Shared / Cross-role Pages
 const MyMeetings = lazy(() => import('./pages/meetings/MyMeetings'));
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
@@ -318,6 +318,7 @@ export default function App() {
                   and Topbar mount once and survive navigation. */}
               <Route element={<AppLayout />}>
               <Route path="/ceo/dashboard" element={
+
                 <RequireAuth roles={['CEO', 'MD']}><CeoDashboard /></RequireAuth>
               } />
               <Route path="/ceo/departments" element={
@@ -533,6 +534,9 @@ export default function App() {
               } />
               <Route path="/om/certificates" element={
                 <RequireOperations><OmCertificates /></RequireOperations>
+              } />
+              <Route path="/om/activity" element={
+                <RequireOperations><CeoActivityLog /></RequireOperations>
               } />
               <Route path="/support-dashboard" element={
                 <RequireSupportAgent><SupportDashboard /></RequireSupportAgent>
