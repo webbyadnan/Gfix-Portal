@@ -767,11 +767,13 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
   try {
     const { id } = req.params as { id: string };
 
+    const userRoleSelect = { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true };
+
     const task = await prisma.task.findUnique({
       where: { id },
       include: {
-        assignee: { select: { id: true, name: true, avatarUrl: true, role: true } },
-        createdBy: { select: { id: true, name: true, avatarUrl: true, role: true } },
+        assignee: { select: userRoleSelect },
+        createdBy: { select: userRoleSelect },
         department: { select: { name: true, color: true } },
         attachments: {
           orderBy: { uploadedAt: 'desc' },

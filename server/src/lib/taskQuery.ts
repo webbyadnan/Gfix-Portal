@@ -141,7 +141,10 @@ export async function fetchTaskList({
     submittedAt: true,
     points:      true,
     priority:    true,
-    assignee:    { select: { id: true, name: true, avatarUrl: true } },
+    createdAt:   true,
+    updatedAt:   true,
+    assignee:    { select: { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true } },
+    createdBy:   { select: { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true } },
     department:  { select: { name: true, color: true } },
   };
 
@@ -152,7 +155,7 @@ export async function fetchTaskList({
       prisma.task.findMany({
         where,
         select,
-        orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
         skip:  (page - 1) * pageSize,
         take:  pageSize,
       }),

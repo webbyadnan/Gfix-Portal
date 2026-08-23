@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Task } from '../../types';
 import { isTaskOverdue } from '../../lib/overdue';
 import { Clock } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { RoleBadge } from '../ui/RoleBadge';
 
 interface KanbanBoardProps {
   tasks: Task[];
@@ -71,7 +71,13 @@ export function KanbanBoard({ tasks, onTaskMove, isLoading, basePath = '/team/ta
   }
 
   const tasksByStatus = COLUMNS.reduce((acc, col) => {
-    acc[col.id] = tasks.filter((t) => t.status === col.id);
+    acc[col.id] = tasks
+      .filter((t) => t.status === col.id)
+      .sort((a, b) => {
+        const timeA = new Date((a as any).updatedAt || (a as any).createdAt || 0).getTime();
+        const timeB = new Date((b as any).updatedAt || (b as any).createdAt || 0).getTime();
+        return timeB - timeA;
+      });
     return acc;
   }, {} as Record<string, Task[]>);
 
@@ -162,6 +168,7 @@ export function KanbanBoard({ tasks, onTaskMove, isLoading, basePath = '/team/ta
                                     <span className="text-muted-foreground text-[12px] truncate">
                                       {(task as any).assignee?.name || 'Unassigned'}
                                     </span>
+                                    {(task as any).assignee && <RoleBadge user={(task as any).assignee} className="shrink-0" />}
                                   </div>
                                   
                                   <div className="flex items-center gap-2 shrink-0">

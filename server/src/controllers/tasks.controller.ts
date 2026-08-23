@@ -56,9 +56,13 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
       where.status = status as TaskStatus;
     }
 
+    const userRoleSelect = { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true };
+
     const select = {
       id: true, title: true, status: true, priority: true,
-      points: true, dueDate: true, createdAt: true, submittedAt: true,
+      points: true, dueDate: true, createdAt: true, updatedAt: true, submittedAt: true,
+      assignee: { select: userRoleSelect },
+      createdBy: { select: userRoleSelect },
     };
 
     // Counts for every task-page tab, computed against the full "assigned to me"
@@ -67,7 +71,7 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
 
     const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount] =
       await prisma.$transaction([
-        prisma.task.findMany({ where, orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }], select, skip, take: pageSize }),
+        prisma.task.findMany({ where, orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }], select, skip, take: pageSize }),
         prisma.task.count({ where }),
         prisma.task.count({ where: { assigneeId: userId } }),
         prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.TODO } }),
@@ -104,11 +108,13 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
   try {
     const userId = req.userId!;
     const { id } = req.params as { id: string };
+    const userRoleSelect = { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true };
 
     const task = await prisma.task.findUnique({
       where: { id },
       include: {
-        assignee: { select: { id: true, name: true, avatarUrl: true } },
+        assignee: { select: userRoleSelect },
+        createdBy: { select: userRoleSelect },
         comments: {
           orderBy: { createdAt: 'asc' },
           include: {

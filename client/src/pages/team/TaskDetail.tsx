@@ -18,6 +18,7 @@ import { CommentThread } from '../../components/tasks/CommentThread';
 import type { Task } from '../../types';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { RoleBadge } from '../../components/ui/RoleBadge';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
@@ -284,12 +285,25 @@ export default function TeamTaskDetail() {
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <GAvatar src={task.assignee.avatarUrl} name={task.assignee.name} size="xs" />
                       {task.assignee.name}
+                      <RoleBadge user={task.assignee} />
                     </span>
                   ) : (
                     <span style={{ color: 'var(--text-tertiary)', fontStyle: 'italic' }}>Unassigned</span>
                   )}
                 </div>
               </div>
+              {task.createdBy && (
+                <div>
+                  <div className="task-meta-item__label">Assigned By</div>
+                  <div className="task-meta-item__value">
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <GAvatar src={task.createdBy.avatarUrl} name={task.createdBy.name} size="xs" />
+                      {task.createdBy.name}
+                      <RoleBadge user={task.createdBy} />
+                    </span>
+                  </div>
+                </div>
+              )}
               {(task as any).submittedAt && (
                 <div>
                   <div className="task-meta-item__label"><Send size={11} /> Submitted</div>

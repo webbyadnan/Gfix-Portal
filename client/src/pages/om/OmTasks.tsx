@@ -11,6 +11,7 @@ import { isTaskOverdue } from '../../lib/overdue';
 import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { Building2, CheckSquare, RefreshCw, ChevronDown, ChevronUp, Users, Calendar } from 'lucide-react';
+import { RoleBadge } from '../../components/ui/RoleBadge';
 import PageShell from '../../components/layout/PageShell';
 import { FilterPicker } from '../../components/tasks/FilterPicker';
 import { buildMonthFilterOptions } from '../../lib/monthCycle';
@@ -371,7 +372,10 @@ export default function OmTasks() {
                               <div className="flex items-center gap-2 min-w-0">
                                 <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
                                 <div className="flex flex-col min-w-0">
-                                  <span className="font-semibold text-[var(--text-primary)] truncate text-xs">{task.assignee.name}</span>
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="font-semibold text-[var(--text-primary)] truncate text-xs">{task.assignee.name}</span>
+                                    <RoleBadge user={task.assignee} />
+                                  </div>
                                   <span className="text-[10px] text-[var(--text-tertiary)] truncate">{task.assignee.department?.name ?? 'No dept'}</span>
                                 </div>
                               </div>
