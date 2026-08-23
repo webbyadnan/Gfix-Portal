@@ -12,7 +12,24 @@ export interface CeoTaskItem {
     id: string;
     name: string;
     avatarUrl: string | null;
+    role?: string;
+    isCoLeader?: boolean;
+    isOM?: boolean;
+    isSubOM?: boolean;
+    isSupportAgent?: boolean;
   } | null;
+  createdBy?: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    role?: string;
+    isCoLeader?: boolean;
+    isOM?: boolean;
+    isSubOM?: boolean;
+    isSupportAgent?: boolean;
+  } | null;
+  createdAt?: string;
+  updatedAt?: string;
   department: {
     name: string;
     color: string;

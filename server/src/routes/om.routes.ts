@@ -521,17 +521,22 @@ router.get('/reports/tasks', async (req: AuthRequest, res, next) => {
       ];
     }
 
+    const userRoleSelect = {
+      id: true, name: true, avatarUrl: true, role: true,
+      isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true,
+      department: { select: { id: true, name: true } },
+    };
+    const createdBySelect = {
+      id: true, name: true, avatarUrl: true, role: true,
+      isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true,
+    };
+
     const tasks = await prisma.task.findMany({
       where,
-      orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
       include: {
-        assignee: {
-          select: {
-            id: true, name: true, role: true,
-            department: { select: { name: true } },
-          },
-        },
-        createdBy: { select: { id: true, name: true } },
+        assignee: { select: userRoleSelect },
+        createdBy: { select: createdBySelect },
       },
     });
 
@@ -571,21 +576,26 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
       ? overdueWhere
       : { ...baseWhere, ...(status && status !== 'ALL' ? { status } : {}) };
 
+    const userRoleSelect = {
+      id: true, name: true, avatarUrl: true, role: true,
+      isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true,
+      department: { select: { id: true, name: true } },
+    };
+    const createdBySelect = {
+      id: true, name: true, avatarUrl: true, role: true,
+      isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true,
+    };
+
     const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount] =
       await prisma.$transaction([
         prisma.task.findMany({
           where,
-          orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+          orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
           skip,
           take: pageSize,
           include: {
-            assignee: {
-              select: {
-                id: true, name: true, avatarUrl: true, role: true,
-                department: { select: { id: true, name: true } },
-              },
-            },
-            createdBy: { select: { id: true, name: true } },
+            assignee: { select: userRoleSelect },
+            createdBy: { select: createdBySelect },
           },
         }),
         prisma.task.count({ where }),

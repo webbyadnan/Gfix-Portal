@@ -35,10 +35,20 @@ export interface Task {
   cancelReason?: string | null;
   cancelledAt?: string | null;
   departmentId?: string;
-  createdById: string;
-  assigneeId?: string;
-  assignee?: Pick<User, 'id' | 'name' | 'avatarUrl'> & { role?: string };
-  createdBy?: Pick<User, 'id' | 'name'>;
+  assignee?: Pick<User, 'id' | 'name' | 'avatarUrl'> & {
+    role?: string;
+    isCoLeader?: boolean;
+    isOM?: boolean;
+    isSubOM?: boolean;
+    isSupportAgent?: boolean;
+  };
+  createdBy?: Pick<User, 'id' | 'name' | 'avatarUrl'> & {
+    role?: string;
+    isCoLeader?: boolean;
+    isOM?: boolean;
+    isSubOM?: boolean;
+    isSupportAgent?: boolean;
+  };
   createdAt: string;
   updatedAt: string;
   comments?: TaskComment[];

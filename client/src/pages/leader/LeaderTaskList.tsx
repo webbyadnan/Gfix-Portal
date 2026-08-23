@@ -12,6 +12,7 @@ import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { RoleBadge } from '../../components/ui/RoleBadge';
 import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { useAppMutation } from '../../hooks/useAppMutation';
@@ -195,13 +196,19 @@ export default function LeaderTaskList() {
     return GROUP_ORDER
       .map((group) => ({
         ...group,
-        tasks: tasks.filter((t) => {
-          if (activeStatus === 'OVERDUE') return group.status === 'OVERDUE';
-          if (activeStatus === '') {
-            return (isOverdue(t) ? 'OVERDUE' : t.status) === group.status;
-          }
-          return t.status === group.status;
-        }),
+        tasks: tasks
+          .filter((t) => {
+            if (activeStatus === 'OVERDUE') return group.status === 'OVERDUE';
+            if (activeStatus === '') {
+              return (isOverdue(t) ? 'OVERDUE' : t.status) === group.status;
+            }
+            return t.status === group.status;
+          })
+          .sort((a, b) => {
+            const timeA = new Date((a as any).updatedAt || (a as any).createdAt || 0).getTime();
+            const timeB = new Date((b as any).updatedAt || (b as any).createdAt || 0).getTime();
+            return timeB - timeA;
+          }),
       }))
       .filter((group) => group.tasks.length > 0);
   }, [tasks, activeStatus]);
@@ -325,9 +332,10 @@ export default function LeaderTaskList() {
                           <td style={{ maxWidth: 280 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: task.status === 'CANCELLED' ? 'line-through' : undefined, color: task.status === 'CANCELLED' ? 'var(--text-tertiary)' : undefined }}>{task.title}</span></td>
                           <td><GPriorityBadge priority={task.priority} /></td>
                           <td>
-                            <div className="td-assignee">
+                            <div className="td-assignee" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               <GAvatar src={(task as any).assignee?.avatarUrl} name={(task as any).assignee?.name} size="xs" />
                               <span>{(task as any).assignee?.name ?? 'Unassigned'}</span>
+                              {(task as any).assignee && <RoleBadge user={(task as any).assignee} />}
                             </div>
                           </td>
                           <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>

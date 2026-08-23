@@ -416,7 +416,7 @@ export async function getMemberDetail(req: AuthRequest, res: Response): Promise<
     // Short list (max 5) of active tasks
     const activeTasks = await prisma.task.findMany({
       where: { assigneeId: userId, status: { not: 'DONE' } },
-      orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
       take: 5,
       select: { id: true, title: true, status: true, dueDate: true },
     });
@@ -633,10 +633,13 @@ async function getLeaderDeptAndVerifyTask(leaderId: string, taskId: string) {
   });
   if (!leader?.departmentId) return { error: 400 as const, message: 'You are not assigned to a department.' };
 
+  const userRoleSelect = { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true };
+
   const task = await prisma.task.findUnique({
     where:  { id: taskId },
     include: {
-      assignee: { select: { id: true, name: true, avatarUrl: true, role: true } },
+      assignee: { select: userRoleSelect },
+      createdBy: { select: userRoleSelect },
     },
   });
   if (!task) return { error: 404 as const, message: 'Task not found.' };

@@ -17,6 +17,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { CommentThread } from '../../components/tasks/CommentThread';
 import type { Task, TaskStatus } from '../../types';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
+import { RoleBadge } from '../../components/ui/RoleBadge';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
@@ -342,6 +343,24 @@ export default function CeoTaskDetail() {
                   Request Changes
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Metadata badges */}
+          {task && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12, fontSize: 13, color: 'var(--text-tertiary)' }}>
+              {task.assignee && (
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span>Assignee: <strong style={{ color: 'var(--text-secondary)' }}>{task.assignee.name}</strong></span>
+                  <RoleBadge user={task.assignee} />
+                </span>
+              )}
+              {task.createdBy && (
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span>Created By: <strong style={{ color: 'var(--text-secondary)' }}>{task.createdBy.name}</strong></span>
+                  <RoleBadge user={task.createdBy} />
+                </span>
+              )}
             </div>
           )}
 

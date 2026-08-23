@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronLeft, ChevronRight, LayoutGrid, List, Trophy, X, Clock, Calendar, CheckSquare, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { RoleBadge } from '../../components/ui/RoleBadge';
 import PageShell from '../../components/layout/PageShell';
 import { tasksApi } from '../../api/tasks';
 import type { Task, TaskStatus } from '../../types';
@@ -261,7 +262,11 @@ export default function TeamTaskList() {
             }
             return t.status === group.status;
           })
-          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+          .sort((a, b) => {
+            const timeA = new Date(a.updatedAt || a.createdAt).getTime();
+            const timeB = new Date(b.updatedAt || b.createdAt).getTime();
+            return timeB - timeA;
+          }),
       }))
       .filter((group) => group.tasks.length > 0);
   }, [tasks, activeTab]);
@@ -461,6 +466,21 @@ export default function TeamTaskList() {
                                   }`}>
                                     {task.title}
                                   </span>
+                                  {(task.createdBy || task.assignee) && (
+                                    <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[var(--text-tertiary)]">
+                                      {task.createdBy ? (
+                                        <>
+                                          <span>By: <strong className="font-semibold text-[var(--text-secondary)]">{task.createdBy.name}</strong></span>
+                                          <RoleBadge user={task.createdBy} />
+                                        </>
+                                      ) : task.assignee ? (
+                                        <>
+                                          <span>For: <strong className="font-semibold text-[var(--text-secondary)]">{task.assignee.name}</strong></span>
+                                          <RoleBadge user={task.assignee} />
+                                        </>
+                                      ) : null}
+                                    </div>
+                                  )}
                                   {/* Mobile Only Metadata */}
                                   <div className="flex items-center gap-2 mt-1.5 md:hidden">
                                     {task.priority !== undefined && task.priority !== null && (

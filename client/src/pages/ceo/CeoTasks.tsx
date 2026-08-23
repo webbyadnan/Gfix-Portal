@@ -14,6 +14,7 @@ import { ceoPeopleApi } from '../../api/ceoPeople';
 import { TasksTableSkeleton } from '../../components/ui/Skeleton';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { RoleBadge } from '../../components/ui/RoleBadge';
 import DepartmentIcon from '../../components/ui/GDepartmentIcon';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { useToast } from '../../components/ui/Toast';
@@ -156,13 +157,19 @@ export default function CeoTasks() {
     return GROUP_ORDER
       .map((group) => ({
         ...group,
-        tasks: tasks.filter((t) => {
-          if (filterStatus === 'OVERDUE') return group.status === 'OVERDUE';
-          if (filterStatus === 'ALL') {
-            return (isTaskOverdue(t.dueDate, t.status) ? 'OVERDUE' : t.status) === group.status;
-          }
-          return t.status === group.status;
-        }),
+        tasks: tasks
+          .filter((t) => {
+            if (filterStatus === 'OVERDUE') return group.status === 'OVERDUE';
+            if (filterStatus === 'ALL') {
+              return (isTaskOverdue(t.dueDate, t.status) ? 'OVERDUE' : t.status) === group.status;
+            }
+            return t.status === group.status;
+          })
+          .sort((a, b) => {
+            const timeA = new Date((a as any).updatedAt || (a as any).createdAt || 0).getTime();
+            const timeB = new Date((b as any).updatedAt || (b as any).createdAt || 0).getTime();
+            return timeB - timeA;
+          }),
       }))
       .filter((group) => group.tasks.length > 0);
   }, [tasks, filterStatus]);
@@ -333,9 +340,10 @@ export default function CeoTasks() {
                           ) : <span style={{ fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic' }}>—</span>}
                         </td>
                         <td>
-                          <div className="td-assignee">
+                          <div className="td-assignee" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             <GAvatar src={task.assignee?.avatarUrl} name={task.assignee?.name} size="xs" />
                             <span>{task.assignee?.name ?? <span style={{ fontStyle: 'italic', color: 'var(--text-tertiary)', fontSize: 12 }}>Unassigned</span>}</span>
+                            {task.assignee && <RoleBadge user={task.assignee} />}
                           </div>
                         </td>
                         <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
