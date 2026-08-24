@@ -42,6 +42,7 @@ import { supportRoutes }     from './routes/support.routes';
 import cronRoutes            from './routes/cron.routes';
 import publicRoutes          from './routes/public.routes';
 import adminRoutes           from './routes/admin.routes';
+import portalRoutes          from './routes/portal.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
 import { runSupportAutoClose } from './jobs/supportAutoClose';
@@ -167,6 +168,7 @@ app.use('/api/support',          supportRoutes);
 // Harmless to mount even on Render/Railway; nothing calls these there.
 app.use('/api/cron',             cronRoutes);
 app.use('/api/admin',            adminRoutes);
+app.use('/api/portal',           portalRoutes);
 
 import http from 'http';
 // import { initSocket } from './socket';
