@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
   Search, UserPlus, Users, Upload, Loader2, Trash2, Building2, UserCheck,
-  Clock, Shield, MessageSquare, Pencil, CheckCircle2, AlertCircle
+  Clock, Shield, MessageSquare, Pencil, CheckCircle2, AlertCircle, UserX
 } from 'lucide-react';
 import { ceoPeopleApi, type UserListItem } from '../../api/ceoPeople';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
@@ -126,17 +126,20 @@ export default function CeoPeople() {
 
   // Calculate Metrics
   const metrics = useMemo(() => {
-    if (!people) return { total: 0, active: 0, invited: 0, deptCount: departments?.length || 0 };
+    if (!people) return { total: 0, active: 0, invited: 0, suspended: 0, deptCount: departments?.length || 0 };
     let act = 0;
     let inv = 0;
+    let sus = 0;
     for (const p of people) {
       if (p.status === 'ACTIVE') act++;
       if (p.status === 'INVITED') inv++;
+      if (p.status === 'SUSPENDED') sus++;
     }
     return {
       total: people.length,
       active: act,
       invited: inv,
+      suspended: sus,
       deptCount: departments?.length || 0,
     };
   }, [people, departments]);
@@ -194,6 +197,19 @@ export default function CeoPeople() {
       queryClient.invalidateQueries({ queryKey: ['ceo', 'people'] });
       setEditingUser(null);
       setShowDeleteConfirm(false);
+    },
+  });
+
+  // Quick Active/Suspend toggle from each member card's dropdown
+  const statusToggleMutation = useAppMutation({
+    mutationFn: ({ userId, status }: { userId: string; status: 'ACTIVE' | 'SUSPENDED' }) =>
+      ceoPeopleApi.updateUserStatus(userId, status),
+    successMessage: (_data, vars) =>
+      vars.status === 'SUSPENDED'
+        ? 'User suspended. They have been emailed and signed out.'
+        : 'User reactivated successfully.',
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['ceo', 'people'] });
     },
   });
 
@@ -276,7 +292,7 @@ export default function CeoPeople() {
         </div>
 
         {/* Metric Overview Tiles */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-col justify-between min-h-[96px]">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
               <span>Total Members</span>
@@ -297,6 +313,17 @@ export default function CeoPeople() {
               {metrics.active}
             </div>
             <div className="text-xs text-[var(--text-tertiary)] mt-1">Active logged-in staff</div>
+          </div>
+
+          <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-col justify-between min-h-[96px]">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              <span>Suspended Accounts</span>
+              <UserX size={16} className={metrics.suspended > 0 ? 'text-[var(--danger)]' : 'text-[var(--text-tertiary)]'} />
+            </div>
+            <div className={`text-2xl font-bold font-mono mt-2 ${metrics.suspended > 0 ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'}`}>
+              {metrics.suspended}
+            </div>
+            <div className="text-xs text-[var(--text-tertiary)] mt-1">Blocked from signing in</div>
           </div>
 
           <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-col justify-between min-h-[96px]">
@@ -421,7 +448,26 @@ export default function CeoPeople() {
                         <div className="flex items-center justify-between pt-3 border-t border-[var(--border)]">
                           <RoleBadge role={p.role} />
 
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5">
+                            {!isSelf && p.status !== 'INVITED' && (
+                              <select
+                                value={p.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE'}
+                                disabled={statusToggleMutation.isPending}
+                                onChange={(e) => {
+                                  const next = e.target.value as 'ACTIVE' | 'SUSPENDED';
+                                  if (next !== p.status) {
+                                    statusToggleMutation.mutate({ userId: p.id, status: next });
+                                  }
+                                }}
+                                className="h-7 rounded-md border border-[var(--border)] bg-[var(--bg-surface-2)] px-1.5 text-[11px] font-medium text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                title="Set account status"
+                                aria-label={`Account status for ${p.name}`}
+                              >
+                                <option value="ACTIVE">Active</option>
+                                <option value="SUSPENDED">Suspended</option>
+                              </select>
+                            )}
+
                             {!isSelf && (
                               <Button
                                 variant="outline"
