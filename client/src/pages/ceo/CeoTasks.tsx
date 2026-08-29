@@ -189,7 +189,7 @@ export default function CeoTasks() {
                   : 'Org-wide task overview across all departments'}
               </p>
             </div>
-            <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div className="tasks-page__actions">
               {/* Month cycle filter */}
               <FilterPicker
                 value={filterMonth}
