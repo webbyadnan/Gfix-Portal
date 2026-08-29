@@ -228,7 +228,7 @@ export default function LeaderTaskList() {
                   : 'All tasks across your team'}
               </p>
             </div>
-            <div className="tasks-page__actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div className="tasks-page__actions">
               <FilterPicker
                 value={month}
                 allValue="all"

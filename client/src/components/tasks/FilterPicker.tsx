@@ -28,6 +28,8 @@ interface FilterPickerProps {
   /** Trigger fills its container (form grid) or hugs its content (toolbar). */
   fill?: boolean;
   disabled?: boolean;
+  /** Dropdown menu alignment relative to trigger ('left', 'right', or 'auto' based on viewport position). */
+  align?: 'left' | 'right' | 'auto';
   /** Show the search-as-you-type field. Toolbar filters drop it for a compact list. */
   searchable?: boolean;
   searchPlaceholder?: string;
@@ -52,6 +54,7 @@ export function FilterPicker({
   allVariant = 'dashed',
   fill = false,
   disabled = false,
+  align = 'auto',
   searchable = true,
   searchPlaceholder = 'Search…',
   emptyMessage,
@@ -59,6 +62,7 @@ export function FilterPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [placement, setPlacement] = useState<'left' | 'right'>('left');
 
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -67,6 +71,24 @@ export function FilterPicker({
   const { variants, transition } = useMotion(scaleIn);
 
   const selected = options.find((o) => o.id === value) ?? null;
+
+  // Calculate dynamic placement to avoid clipping off-screen on mobile or tight spaces.
+  useEffect(() => {
+    if (!open || !rootRef.current) return;
+    if (align === 'left' || align === 'right') {
+      setPlacement(align);
+      return;
+    }
+    const rect = rootRef.current.getBoundingClientRect();
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+    const spaceOnRight = viewportWidth - rect.left;
+    const spaceOnLeft = rect.right;
+    if (spaceOnRight < 260 && spaceOnLeft > spaceOnRight) {
+      setPlacement('right');
+    } else {
+      setPlacement('left');
+    }
+  }, [open, align]);
 
   // The "everything" entry is part of the list so arrow keys reach it.
   const filtered = useMemo(() => {
@@ -162,7 +184,7 @@ export function FilterPicker({
   const allNameClassName = allVariant === 'tinted' ? 'gap-picker__name' : 'gap-picker__name gap-picker__name--empty';
 
   return (
-    <div className={`gap-picker ${fill ? '' : 'gap-picker--auto'}`} ref={rootRef} onKeyDown={onKeyDown}>
+    <div className={`gap-picker ${fill ? '' : 'gap-picker--auto'} ${open ? 'is-open' : ''}`} ref={rootRef} onKeyDown={onKeyDown}>
       <button
         type="button"
         className="gap-picker__trigger"
@@ -191,7 +213,7 @@ export function FilterPicker({
       <AnimatePresence>
         {open && (
           <motion.div
-            className="gap-picker__panel"
+            className={`gap-picker__panel gap-picker__panel--${placement}`}
             role="listbox"
             variants={variants}
             initial="hidden"

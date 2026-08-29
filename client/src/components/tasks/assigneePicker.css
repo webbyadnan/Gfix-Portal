@@ -8,15 +8,18 @@
   font-family: var(--font-sans);
 }
 
+.gap-picker.is-open {
+  z-index: 50;
+}
+
 /* Toolbar filters: hug the trigger instead of filling the grid row. */
 .gap-picker--auto {
   width: auto;
   display: inline-block;
 }
-.gap-picker--auto .gap-picker__trigger { width: auto; }
-/* Toolbar filters sit near the right edge of the page, so a panel wider than
-   its trigger has to grow leftward or it clips off screen. */
-.gap-picker--auto .gap-picker__panel { left: auto; right: 0; }
+.gap-picker--auto .gap-picker__trigger {
+  width: auto;
+}
 
 /* ── Trigger ─────────────────────────────────────────────────────────────── */
 
@@ -35,6 +38,7 @@
   text-align: left;
   cursor: pointer;
   outline: none;
+  touch-action: manipulation;
   transition:
     border-color 150ms var(--ease-out),
     background-color 150ms var(--ease-out),
@@ -114,32 +118,32 @@
 
 /* ── Panel ───────────────────────────────────────────────────────────────── */
 
-/*
- * The panel used to be pinned to the trigger's width (`left: 0; right: 0`).
- * On toolbar filters the trigger hugs its label ("All Members"), so the list
- * inherited that narrow width and ellipsised every real name into
- * "Muhamma…". It now sizes to its longest row, floored at the trigger width
- * and capped so it cannot run past the viewport.
- */
 .gap-picker__panel {
   position: absolute;
-  z-index: 40;
+  z-index: 60;
   top: calc(100% + 6px);
-  left: 0;
-  right: auto;
   min-width: 100%;
   width: max-content;
-  /* Plain px, deliberately not min(340px, 100vw - 32px): vw excludes the
-     scrollbar and resolves oddly in embedded contexts, and a negative result
-     collapses the panel to nothing. Toolbar panels anchor to right: 0 and grow
-     leftward, so a fixed cap cannot push them off screen. */
-  max-width: 340px;
+  max-width: min(340px, calc(100vw - 24px));
   transform-origin: top center;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
   overflow: hidden;
+}
+
+/* Left-aligned dropdown panel (default) */
+.gap-picker__panel--left,
+.gap-picker__panel {
+  left: 0;
+  right: auto;
+}
+
+/* Right-aligned dropdown panel */
+.gap-picker__panel--right {
+  left: auto;
+  right: 0;
 }
 
 .gap-picker__search {
@@ -163,9 +167,10 @@
 .gap-picker__search input::placeholder { color: var(--text-tertiary); }
 
 .gap-picker__list {
-  max-height: 264px;
+  max-height: min(264px, 50vh);
   overflow-y: auto;
   padding: 6px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .gap-picker__option {
@@ -181,6 +186,7 @@
   color: var(--text-primary);
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
   /* Hover is driven by data-active so the pointer and the keyboard highlight
      the same row — two competing highlights read as a bug. */
   transition: background-color 120ms var(--ease-out);
@@ -224,6 +230,33 @@
   font-size: 12.5px;
   color: var(--text-tertiary);
   text-align: center;
+}
+
+@media (max-width: 640px) {
+  .gap-picker__panel {
+    max-width: calc(100vw - 20px);
+  }
+
+  .gap-picker__trigger {
+    padding: 6px 10px;
+    font-size: 12px;
+    gap: 7px;
+  }
+
+  .gap-picker__empty-icon,
+  .gap-picker__all-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .gap-picker__option {
+    padding: 8px 10px;
+    gap: 9px;
+  }
+
+  .gap-picker__option-name {
+    font-size: 12.5px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
