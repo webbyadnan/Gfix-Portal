@@ -510,7 +510,7 @@ export async function updateUserStatus(req: AuthRequest, res: Response): Promise
       data: {
         isActive: activating,
         ...(activating
-          ? { deletedAt: null, suspendedAt: null, inactivityWarningSentAt: null }
+          ? { deletedAt: null, suspendedAt: null, inactivityWarningSentAt: null, lastSeenAt: new Date() }
           : { suspendedAt: new Date() }),
       },
     });
@@ -635,6 +635,7 @@ export async function updateUser(req: AuthRequest, res: Response): Promise<void>
       dataToUpdate.isActive = status === 'ACTIVE';
       if (status === 'ACTIVE') {
         dataToUpdate.deletedAt = null;
+        dataToUpdate.lastSeenAt = new Date();
       }
     }
 
