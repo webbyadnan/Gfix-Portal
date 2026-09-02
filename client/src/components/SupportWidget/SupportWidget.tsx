@@ -22,12 +22,30 @@ type View = 'welcome' | 'ai' | 'form';
 /** Where the launcher rests, relative to its bottom-right anchor. */
 const LAUNCHER_POS_KEY = 'gfix-support-launcher-pos';
 
+function clampLauncherPos(p: { x: number; y: number }): { x: number; y: number } {
+  if (typeof window === 'undefined') return { x: 0, y: 0 };
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  // Launcher is 54px wide/high with 24px right/bottom CSS offset.
+  // Inset limit: 12px from screen edges.
+  const minX = -(width - 90);
+  const maxX = 12;
+  const minY = -(height - 90);
+  const maxY = 12;
+
+  const safeX = Math.max(minX, Math.min(maxX, Number.isFinite(p.x) ? p.x : 0));
+  const safeY = Math.max(minY, Math.min(maxY, Number.isFinite(p.y) ? p.y : 0));
+  return { x: safeX, y: safeY };
+}
+
 function loadLauncherPos(): { x: number; y: number } {
   try {
     const raw = localStorage.getItem(LAUNCHER_POS_KEY);
     if (raw) {
       const p = JSON.parse(raw);
-      if (typeof p?.x === 'number' && typeof p?.y === 'number') return p;
+      if (typeof p?.x === 'number' && typeof p?.y === 'number') {
+        return clampLauncherPos(p);
+      }
     }
   } catch {
     /* Corrupt value — fall back to the default corner. */
@@ -58,6 +76,15 @@ export default function SupportWidget() {
   const [pos, setPos] = useState(loadLauncherPos);
   const dragControls = useDragControls();
   const constraintsRef = useRef<HTMLDivElement>(null);
+
+  // Keep launcher strictly within visible screen bounds on window resize
+  useEffect(() => {
+    const handleResize = () => {
+      setPos((prev) => clampLauncherPos(prev));
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // The just-closed ticket awaiting a rating. Held here because the server's
   // "active ticket" endpoint stops returning a ticket the moment it closes.
@@ -160,7 +187,10 @@ export default function SupportWidget() {
         animate={{ x: pos.x, y: pos.y }}
         onDragStart={() => setDragging(true)}
         onDragEnd={(_e, info) => {
-          const next = { x: pos.x + info.offset.x, y: pos.y + info.offset.y };
+          const next = clampLauncherPos({
+            x: pos.x + info.offset.x,
+            y: pos.y + info.offset.y,
+          });
           setPos(next);
           try {
             localStorage.setItem(LAUNCHER_POS_KEY, JSON.stringify(next));
@@ -171,6 +201,15 @@ export default function SupportWidget() {
           // toggle the panel.
           setTimeout(() => setDragging(false), 0);
         }}
+        onDoubleClick={() => {
+          const resetPos = { x: 0, y: 0 };
+          setPos(resetPos);
+          try {
+            localStorage.setItem(LAUNCHER_POS_KEY, JSON.stringify(resetPos));
+          } catch {
+            /* Private mode */
+          }
+        }}
         onClick={() => {
           if (dragging) return;
           setOpen((o) => !o);
@@ -179,7 +218,7 @@ export default function SupportWidget() {
         whileHover={{ scale: 1.06 }}
         transition={{ duration: DUR.fast, ease: EASE_OUT }}
         aria-label="Support & Help"
-        title="Support & Help — drag to move"
+        title="Support & Help — drag to move (double-click to reset)"
         type="button"
       >
         {/* Radar sweep: a slow pulse that reads as "listening" without the
