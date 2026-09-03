@@ -5,6 +5,7 @@ import { Calendar, Clock, Video, Info } from 'lucide-react';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GModal } from '../../components/ui/GModal';
 import { MeetingDescription } from '../../components/meetings/MeetingDescription';
+import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import PageShell from '../../components/layout/PageShell';
 
 interface UserInfo {
@@ -131,6 +132,7 @@ function MeetingCard({ meeting, live, onDetails }: { meeting: Meeting; live: boo
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function MyMeetings() {
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
+  useClearEntityNotifications(selectedMeeting?.id);
   const { data: meetings, isLoading, isError } = useQuery<Meeting[]>({
     queryKey: ['my-meetings'],
     queryFn: () => apiClient.get('/api/meetings').then(res => res.data),

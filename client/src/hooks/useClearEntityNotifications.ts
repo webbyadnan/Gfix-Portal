@@ -1,35 +1,60 @@
-import { useEffect } from 'react';
+import { useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { notificationsApi } from '../api/notifications';
+import { notificationsApi, type AppNotification } from '../api/notifications';
+import { setViewingEntity } from '../lib/entityViewing';
 
 /**
- * Clears any unread notifications pointing at this entity once its page opens.
+ * Clears any unread notifications pointing at this entity once its page opens
+ * and while the user remains actively viewing it.
  *
- * Viewing the thing a notification is about is what "reading" it means. Without
- * this the bell kept a badge for a task or announcement the user had already
- * opened, and the only way to clear it was to hunt down that exact row in the
- * notifications list.
+ * Viewing the entity counts as reading it. Whenever the user is on the entity page,
+ * returns to the tab, or receives a new activity notification for this entity,
+ * it is automatically marked as read and the badge count is updated.
  */
 export function useClearEntityNotifications(entityId?: string) {
   const qc = useQueryClient();
 
-  useEffect(() => {
+  const clearNotifications = useCallback(() => {
     if (!entityId) return;
-    let cancelled = false;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
     notificationsApi
       .markEntityRead(entityId)
       .then(() => {
-        // Only refresh the badge if something was actually cleared-ish; the
-        // call is cheap and idempotent, so refreshing unconditionally is fine
-        // and avoids a stale count.
-        if (cancelled) return;
         qc.invalidateQueries({ queryKey: ['notifications'] });
         qc.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+        qc.invalidateQueries({ queryKey: ['notifications', 'all'] });
       })
-      // A failure here must never disrupt the page the user came to read.
       .catch(() => {});
-
-    return () => { cancelled = true; };
   }, [entityId, qc]);
+
+  useEffect(() => {
+    if (!entityId) return;
+
+    setViewingEntity(entityId);
+    clearNotifications();
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        clearNotifications();
+      }
+    };
+
+    const onNewNotification = (e: Event) => {
+      const n = (e as CustomEvent).detail as AppNotification;
+      if (n && n.entityId === entityId) {
+        clearNotifications();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('new_notification', onNewNotification);
+
+    return () => {
+      setViewingEntity(null);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('new_notification', onNewNotification);
+    };
+  }, [entityId, clearNotifications]);
 }
+

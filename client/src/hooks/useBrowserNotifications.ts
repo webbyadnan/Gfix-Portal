@@ -4,6 +4,8 @@ import { useToast } from '../components/ui/Toast';
 import type { AppNotification } from '../api/notifications';
 import { isPushSupported, subscribeToPush } from '../lib/push';
 import { isViewingTicket } from '../lib/supportViewing';
+import { isViewingConversation } from '../lib/chatViewing';
+import { isViewingEntity } from '../lib/entityViewing';
 
 export function useBrowserNotifications() {
   const { token, user } = useAuth();
@@ -29,20 +31,23 @@ export function useBrowserNotifications() {
       const notification = (e as CustomEvent).detail as AppNotification;
 
       // In-app toast when the tab is visible. Chat messages are already on
-      // screen when the user is in a chat, so a redundant toast is skipped
-      // (the unread badge and notification list still update).
+      // screen when the user is actively viewing that specific conversation,
+      // so a redundant toast is suppressed.
       const isChatNotif =
         notification.type === 'CHAT_MESSAGE' || notification.type === 'CHAT_MENTION';
-      const isOnChatPage = window.location.pathname.includes('/chat');
+      const isWatchedChat = isChatNotif && isViewingConversation(notification.entityId);
 
       // Same reasoning for support: if this tab has that exact ticket open,
-      // the message is already visible in the transcript. The server suppresses
-      // most of these via the viewing heartbeat; this catches the ones that
-      // were already in flight when the chat was opened.
+      // the message is already visible in the transcript.
       const isWatchedSupportMsg =
         notification.type === 'SUPPORT_MESSAGE' && isViewingTicket(notification.entityId);
 
-      if (!document.hidden && !(isOnChatPage && isChatNotif) && !isWatchedSupportMsg) {
+      // Activity/comment on an entity the user is currently viewing on screen.
+      const isWatchedEntity = isViewingEntity(notification.entityId);
+
+      const isSuppressed = isWatchedChat || isWatchedSupportMsg || isWatchedEntity;
+
+      if (!document.hidden && !isSuppressed) {
         info(`${notification.title}: ${notification.body}`);
       }
 
@@ -70,3 +75,4 @@ export function useBrowserNotifications() {
     };
   }, [token, info]);
 }
+

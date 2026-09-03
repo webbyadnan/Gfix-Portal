@@ -13,6 +13,8 @@ import { presenceApi } from '../../api/presence';
 import { linkify } from '../../lib/linkify';
 import { ImageLightbox } from '../ui/ImageLightbox';
 import { isOnlineFrom, lastSeenLabel } from '../../lib/presence';
+import { setViewingConversation } from '../../lib/chatViewing';
+import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import './ConversationChat.css';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -303,6 +305,7 @@ interface OptMsg extends MessageData { _tmp: true }
 
 export default function ConversationChat({ basePath }: { basePath: string }) {
   const { channelId: convId } = useParams<{ channelId: string }>();
+  useClearEntityNotifications(convId);
   const nav = useNavigate();
   const qc = useQueryClient();
   const { user } = useAuth();
@@ -628,17 +631,36 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     atBottom.current = scrollHeight - scrollTop - clientHeight < 60;
   }, []);
 
-  // ── Mark read ─────────────────────────────────────────────────
-  // Keyed on the newest message, not just the conversation id. Marking read
-  // only on conversation change meant a message arriving while you were already
-  // sitting in the chat bumped the unread count and never cleared it — the chat
-  // stayed "unread" until you navigated away and back.
+  // ── Mark read & Active conversation viewing heartbeat ─────────
+  // Keyed on newest message. Marking read sets last-read time on the server to hold
+  // presence, auto-clears chat notifications, and suppresses toasts/push while watching.
   const newestMsgId = serverMsgs.length ? serverMsgs[serverMsgs.length - 1]?.id : undefined;
   useEffect(() => {
     if (!convId || !activeConv) return;
-    // A hidden tab isn't reading anything; leave the badge for when they return.
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    chatMarkRead(convId);
+
+    setViewingConversation(convId);
+
+    const ping = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      chatMarkRead(convId);
+    };
+
+    ping();
+    // Heartbeat every 20s to hold presence on server and suppress notifications
+    const timer = setInterval(ping, 20_000);
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        ping();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      setViewingConversation(null);
+    };
   }, [convId, activeConv, newestMsgId, chatMarkRead]);
 
   // ── Real-time handler ─────────────────────────────────────────
