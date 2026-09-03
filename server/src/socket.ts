@@ -160,9 +160,23 @@ export function initSocket(server: HttpServer) {
         const unreadCount = (conv.unreadCount as Record<string, number>) ?? {};
         unreadCount[user.id] = 0;
 
+        const readReceipts = (conv.readReceipts as Record<string, string>) ?? {};
+        readReceipts[user.id] = new Date().toISOString();
+
         await prisma.conversation.update({
           where: { id: payload.conversationId },
-          data: { unreadCount },
+          data: { unreadCount, readReceipts },
+        });
+
+        // Also mark unread notifications for this conversation as read
+        await prisma.notification.updateMany({
+          where: {
+            userId: user.id,
+            entityId: payload.conversationId,
+            type: { in: ['CHAT_MESSAGE', 'CHAT_MENTION'] },
+            readAt: null,
+          },
+          data: { readAt: new Date() },
         });
 
         for (const participantId of conv.participants) {

@@ -19,6 +19,7 @@ import PageShell from '../../components/layout/PageShell';
 import { ApproveTaskDialog } from '../../components/tasks/ApproveTaskDialog';
 
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
+import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import '../tasks.css';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -96,6 +97,7 @@ function RejectDialog({
 
 export default function ProjectTaskDetailPage() {
   const { projectId, taskId } = useParams<{ projectId: string; taskId: string }>();
+  useClearEntityNotifications(taskId);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();

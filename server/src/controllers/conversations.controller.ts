@@ -414,33 +414,52 @@ export async function sendMessage(req: AuthRequest, res: Response): Promise<void
             where: { id: { in: recipients } },
             select: { id: true, role: true },
           });
-          const chatBase = (role: string) =>
-            role === 'CEO' || role === 'MD' ? '/ceo' : role === 'LEADER' ? '/leader' : '/team';
-          const mentionSet = new Set(mentionedUserIds);
-          const notifRows = recipientUsers.map((u) => {
-            const isMention = mentionSet.has(u.id);
-            return {
-              userId: u.id,
-              type: (isMention ? 'CHAT_MENTION' : 'CHAT_MESSAGE') as any,
-              title: isMention
-                ? `${sender?.name ?? 'Someone'} mentioned you`
-                : (sender?.name ?? 'New Message'),
-              body: content ? content.slice(0, 80) : '📎 Attachment',
-              linkPath: `${chatBase(u.role)}/chat/${conversationId}`,
-              entityId: conversationId,
-            };
+
+          // Check read receipts / viewing heartbeats. If a recipient was actively
+          // reading/viewing this conversation within the last 45 seconds, they are
+          // watching the message arrive in real time. Suppress notification rows
+          // and web push for them to eliminate noise and spurious badges.
+          const readReceipts = (conv.readReceipts as Record<string, string>) ?? {};
+          const now = Date.now();
+          const VIEWING_WINDOW_MS = 45_000;
+
+          const nonWatchingRecipients = recipientUsers.filter((u) => {
+            const lastReadIso = readReceipts[u.id];
+            if (!lastReadIso) return true;
+            const lastReadTime = new Date(lastReadIso).getTime();
+            const isWatching = !Number.isNaN(lastReadTime) && (now - lastReadTime < VIEWING_WINDOW_MS);
+            return !isWatching;
           });
 
-          await prisma.notification.createMany({ data: notifRows, skipDuplicates: true });
+          if (nonWatchingRecipients.length > 0) {
+            const chatBase = (role: string) =>
+              role === 'CEO' || role === 'MD' ? '/ceo' : role === 'LEADER' ? '/leader' : '/team';
+            const mentionSet = new Set(mentionedUserIds);
+            const notifRows = nonWatchingRecipients.map((u) => {
+              const isMention = mentionSet.has(u.id);
+              return {
+                userId: u.id,
+                type: (isMention ? 'CHAT_MENTION' : 'CHAT_MESSAGE') as any,
+                title: isMention
+                  ? `${sender?.name ?? 'Someone'} mentioned you`
+                  : (sender?.name ?? 'New Message'),
+                body: content ? content.slice(0, 80) : '📎 Attachment',
+                linkPath: `${chatBase(u.role)}/chat/${conversationId}`,
+                entityId: conversationId,
+              };
+            });
 
-          // Web push so recipients get chat messages even with the app closed.
-          for (const n of notifRows) {
-            sendPushToUser(n.userId, {
-              title: n.title,
-              body: n.body,
-              url: n.linkPath,
-              tag: `chat-${conversationId}`,
-            }).catch(() => {});
+            await prisma.notification.createMany({ data: notifRows, skipDuplicates: true });
+
+            // Web push so inactive recipients get chat messages even with the app closed.
+            for (const n of notifRows) {
+              sendPushToUser(n.userId, {
+                title: n.title,
+                body: n.body,
+                url: n.linkPath,
+                tag: `chat-${conversationId}`,
+              }).catch(() => {});
+            }
           }
         } catch (err) {
           console.error('[conversations/sendMessage] background notify failed:', err);

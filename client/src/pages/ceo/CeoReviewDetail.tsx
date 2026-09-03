@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { ceoReviewsApi } from '../../api/ceoReviews';
+import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import ReviewRatingBars from '../../components/reviews/ReviewRatingBars';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { ReviewDetailSkeleton } from '../../components/ui/Skeleton';
@@ -18,6 +19,7 @@ function scoreClass(s?: number | null) {
 
 export default function CeoReviewDetail() {
   const { id } = useParams<{ id: string }>();
+  useClearEntityNotifications(id);
   const navigate = useNavigate();
 
   const { data: review, isLoading, error } = useQuery({

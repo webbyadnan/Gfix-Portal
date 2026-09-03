@@ -3,6 +3,9 @@ import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../lib/supabaseClient';
 import { useQueryClient } from '@tanstack/react-query';
 import { conversationsApi } from '../api/conversations';
+import { notificationsApi } from '../api/notifications';
+import { isViewingConversation } from '../lib/chatViewing';
+import { isViewingEntity } from '../lib/entityViewing';
 
 interface ChatContextValue {
   socket: null;
@@ -235,10 +238,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       });
 
     // 3. Notifications channel — table mapped to 'notifications' via @@map in schema.prisma
-    //    (A dedicated Conversation-UPDATE listener was removed: it fired a full
-    //    conversation-list refetch on every message on top of the message channel
-    //    below. The message channel already patches the list cache directly, and
-    //    the periodic poll reconciles anything else.)
     const notifChannel = supabase
       .channel('gfix-notifications-rt')
       .on(
@@ -247,12 +246,29 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         (payload) => {
           const n = payload.new;
           if (n && n.userId === user.id) {
+            const isVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+            const isWatchedChat =
+              (n.type === 'CHAT_MESSAGE' || n.type === 'CHAT_MENTION') &&
+              isViewingConversation(n.entityId);
+            const isWatchedEntity = isViewingEntity(n.entityId);
+            const isActivelyWatched = isVisible && (isWatchedChat || isWatchedEntity);
+
+            if (isActivelyWatched && n.entityId) {
+              // User is actively in this chat or entity: auto-clear it immediately on server
+              notificationsApi.markEntityRead(n.entityId).catch(() => {});
+            }
+
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications', 'all'] });
             // Correct key — the sidebar badge query is ['chat', 'unread-total'].
             queryClient.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
             window.dispatchEvent(new CustomEvent('new_notification', { detail: n }));
-            // Bump tab title
-            bumpTabUnread();
+
+            // Bump tab title only if not actively watching the chat/entity
+            if (!isActivelyWatched && !isVisible) {
+              bumpTabUnread();
+            }
           }
         }
       )
@@ -265,7 +281,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       typingChannelRef.current = null;
       setConnected(false);
     };
-  }, [token, user, queryClient, dispatchMessage]);
+  }, [token, user, queryClient, dispatchMessage, bumpTabUnread]);
 
   // ── chatSend: POST to REST, then immediately dispatch the message ──
   // We do NOT rely solely on postgres_changes because Supabase RLS might
@@ -301,8 +317,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     try {
       await conversationsApi.markRead(conversationId);
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      // Refresh the sidebar unread badge — reading a chat must clear it.
+      // Refresh sidebar unread badge and notification bell badge
       queryClient.invalidateQueries({ queryKey: ['chat', 'unread-total'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'all'] });
     } catch (err) {
       console.error('[Chat] markRead failed:', err);
     }
