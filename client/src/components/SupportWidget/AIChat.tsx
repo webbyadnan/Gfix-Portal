@@ -16,17 +16,17 @@ import { useScrollToBottom } from './supportFormat';
  * demonstrate the capability in one tap.
  */
 const STARTERS = [
+  'What are my role and permissions?',
+  'Who are my team members?',
   "What's overdue for me?",
-  'How much leave have I taken?',
-  'What are my meetings coming up?',
-  'How am I doing on the leaderboard?',
+  'What are my active projects?',
 ];
 
 // No dash punctuation anywhere in support copy: the same house style the
 // server enforces on model output and agent replies.
 function greeting(firstName?: string): string {
   const hi = firstName ? `Hi ${firstName}!` : 'Hi!';
-  return `${hi} I'm the GFix portal assistant. I can see your tasks, attendance, leave, reviews and meetings, so ask me about your own work or anything else in the portal.`;
+  return `${hi} I'm the GFix portal assistant. I have full knowledge of your role, permissions, team members, projects, tasks, attendance, leave, reviews and meetings. Ask me about your work, your team, or anything in the portal.`;
 }
 
 /**

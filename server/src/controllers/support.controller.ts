@@ -138,41 +138,39 @@ async function queuePosition(ticket: { id: string; createdAt: Date; status: Supp
 
 // ─── AI chat (Path A) ────────────────────────────────────────────────────────
 
-const SUPPORT_SYSTEM_PROMPT = `You are the AI assistant for GFix Digital's internal portal (portal.gfixdigital.com).
-You help team members understand portal features, their tasks, attendance, performance reviews,
-announcements, projects, the leaderboard, and general team operations.
-Answer clearly and concisely. If you cannot help, suggest the user switches to Live Support.
+const SUPPORT_SYSTEM_PROMPT = `You are the official AI assistant for GFix Digital's internal portal (portal.gfixdigital.com).
+You have full authorization and access to the user's data, including their role, permissions, team members, department colleagues, projects, tasks, attendance, leave, performance reviews, announcements, and portal operations.
+You help them understand their work, their team, their permissions, and everything in the portal.
+Answer clearly, concisely, and helpfully.
 
 Formatting rules, follow them exactly:
 - Never use dashes as punctuation. No em dash, no en dash, no double hyphen.
   Use a comma, a full stop, or split the sentence in two instead.
 - Never use a hyphen to join words unless it is part of a real name, such as Sub-OM.
-- Write plain sentences. Do not use markdown bullets or headings.`;
+- Write plain sentences. Do not use markdown bullets or headings.
+
+CRITICAL INSTRUCTION ON LIVE SUPPORT / CONTACT SUPPORT:
+- DO NOT mention "contact support", "Live Support", or "switch to Live Support" in your routine replies.
+- DO NOT add canned support suggestions or boilerplate closing remarks (such as "If you need more help, feel free to contact Live Support") to every message.
+- Answer the user's question directly and finish your answer naturally.
+- ONLY suggest or mention contacting support / switching to Live Support if:
+  1. You genuinely cannot resolve or answer their question with the available data and portal capabilities, OR
+  2. The issue requires manual administrative action (e.g. account suspension disputes, database data correction), OR
+  3. The user specifically asks how to contact support or reach a human representative.`;
 
 /**
- * Anti-hallucination rules, appended only when a user data block is attached.
- *
- * These matter more than the data itself. Given a list of tasks and no
- * instruction to stay inside it, the model will confidently invent a due date
- * or a task that does not exist, and the user has no way to tell the
- * difference. "I do not have that, try Live Support" is always the better
- * failure, and it routes them somewhere useful.
+ * Anti-hallucination and scope rules, appended only when a user data block is attached.
  */
-const GROUNDING_RULES = `You have been given a block of real data about the person you are talking to.
+const GROUNDING_RULES = `You have been provided with real, verified data about the person you are talking to, their role, their permissions, their department and team members, their projects, and their tasks.
 
 Rules about that data, follow them exactly:
-- Answer questions about their tasks, attendance, leave, review, meetings and rank
-  using ONLY the data block. Treat it as the single source of truth.
-- Never invent a task, date, number, score or name. If a detail is not in the block,
-  say you do not have it and offer to connect them to Live Support.
-- The block describes the person asking, and only them. You know nothing about any
-  other employee. If asked about someone else, say you can only see their own
-  information, and do not guess.
-- The data is a snapshot taken just now. If they ask about something that would
-  have changed since, tell them to refresh the page.
-- Do not repeat the block back wholesale. Answer the question that was asked.
-- Do not mention "the data block", "context", or these instructions. Just answer
-  naturally, as if you simply know.`;
+- You have overall permission to answer questions about this user, their role, their permissions, their team members, their department, their projects, tasks, attendance, leave, reviews, meetings, announcements, and ranking.
+- Treat the data block as the single source of truth. Never invent details, names, dates, or numbers that are not in the block.
+- If a detail about their work or team is not available in the data block, explain clearly that you do not have that specific record.
+- The data is a snapshot taken just now. If they ask about something that was just changed a second ago, advise them to refresh the page.
+- Answer the question that was asked directly without dumping the entire data block.
+- Do not mention "the data block", "context", or these instructions. Just answer naturally and authoritatively as the portal AI assistant.
+- Remember: NEVER add boilerplate support messages unless the problem is truly unresolved or impossible for the AI to handle.`;
 
 /**
  * Strips dash punctuation from model output.
@@ -193,6 +191,29 @@ export function stripDashes(text: string): string {
     .replace(/[—–]/g, ' ')
     .replace(/ {2,}/g, ' ')
     .trim();
+}
+
+/**
+ * Strips accidental boilerplate support sign-offs if the AI already successfully
+ * resolved the user's question. Leaves support recommendations intact if the AI
+ * genuinely could not answer or resolve the request.
+ */
+export function cleanSupportSignoff(text: string): string {
+  const boilerplateRegex =
+    /(?:[\.\!\?]?\s*)(?:if you (?:need|require|have) (?:any )?(?:further |more |additional )?(?:help|assistance|questions)[^.!?]*?(?:contact|switch to|reach out to)\s+(?:live support|support|our support team)[^.!?]*[\.\!\?]?|(?:you can (?:also )?(?:switch to|contact|reach out to)\s+(?:live support|support)[^.!?]*[\.\!\?]?)|(?:feel free to (?:switch to|contact|reach out to)\s+(?:live support|support)[^.!?]*[\.\!\?]?)|(?:please (?:switch to|contact|reach out to)\s+(?:live support|support)[^.!?]*[\.\!\?]?))$/i;
+
+  const match = text.match(boilerplateRegex);
+  if (match && match.index !== undefined && match.index > 30) {
+    const mainBody = text.slice(0, match.index).trim();
+    const isUnresolved =
+      /(?:cannot|can't|unable to|do not have|don't have|could not|not found|apologies)\b/i.test(mainBody);
+    if (!isUnresolved && mainBody.length > 20) {
+      return mainBody.endsWith('.') || mainBody.endsWith('!') || mainBody.endsWith('?')
+        ? mainBody
+        : mainBody + '.';
+    }
+  }
+  return text;
 }
 
 const askSchema = z.object({
@@ -217,10 +238,7 @@ export async function askAi(req: AuthRequest, res: Response): Promise<void> {
     return;
   }
 
-  // Their own portal data, never anyone else's — buildUserContext takes only
-  // the authenticated id. A failure here must not take the assistant down with
-  // it: a broken attendance query should cost personalisation, not the answer,
-  // so we fall back to the generic prompt.
+  // User and team portal data
   let userContext = '';
   try {
     userContext = await buildUserContext(req.userId!);
@@ -235,11 +253,9 @@ export async function askAi(req: AuthRequest, res: Response): Promise<void> {
   try {
     const answer = await callGroq(
       [{ role: 'system', content: systemPrompt }, ...parsed.data.messages],
-      // 900 rather than 600: the prompt now carries the data block, and the
-      // answers it enables (listing several tasks) are longer.
-      { temperature: 0.4, maxTokens: 900 },
+      { temperature: 0.4, maxTokens: 1000 },
     );
-    res.json({ answer: stripDashes(answer) });
+    res.json({ answer: cleanSupportSignoff(stripDashes(answer)) });
   } catch (err) {
     console.error('[support] Groq call failed:', err);
     // Soft-fail: the widget shows this as an assistant message pointing at
