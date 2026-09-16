@@ -1,6 +1,7 @@
 import { Server as SocketIOServer } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import jwt from 'jsonwebtoken';
+import { Prisma } from '@prisma/client';
 import { prisma } from './lib/prisma';
 import { JWT_SECRET } from './lib/jwtSecret';
 import { verifyChannelAccess } from './lib/chatAccess';
@@ -198,9 +199,43 @@ export function initSocket(server: HttpServer) {
         if (!conv) return;
 
         if (payload.scope === 'all') {
-          await prisma.message.update({
+          // Hard delete from database, delete notifications, update conversation lastMessage
+          const msgToDelete = await prisma.message.findUnique({ where: { id: payload.messageId } });
+          if (msgToDelete?.content) {
+            const snippet = msgToDelete.content.slice(0, 40);
+            await prisma.notification.deleteMany({
+              where: {
+                entityId: payload.conversationId,
+                type: { in: ['CHAT_MESSAGE', 'CHAT_MENTION'] },
+                body: { contains: snippet },
+              },
+            }).catch(() => {});
+          }
+
+          await prisma.message.delete({
             where: { id: payload.messageId },
-            data: { deleted: true },
+          });
+
+          // Recalculate conversation.lastMessage
+          const latestRemaining = await prisma.message.findFirst({
+            where: { conversationId: payload.conversationId, deleted: false },
+            orderBy: { createdAt: 'desc' },
+          });
+
+          const newLastMessage = latestRemaining
+            ? {
+                content: latestRemaining.content ?? (latestRemaining.attachments ? '📎 Attachment' : ''),
+                senderId: latestRemaining.senderId,
+                createdAt: latestRemaining.createdAt.toISOString(),
+              }
+            : null;
+
+          await prisma.conversation.update({
+            where: { id: payload.conversationId },
+            data: {
+              lastMessage: newLastMessage ?? Prisma.JsonNull,
+              updatedAt: latestRemaining ? latestRemaining.createdAt : new Date(),
+            },
           });
         } else {
           const msg = await prisma.message.findUnique({ where: { id: payload.messageId } });

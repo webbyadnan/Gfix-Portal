@@ -63,9 +63,11 @@ function renderContentWithMentions(text: string, names: Set<string>): React.Reac
 
 function sortAndGroupByDay(msgs: MessageData[]) {
   // Sort chronologically first — critical to avoid duplicate date separators
-  const sorted = [...msgs].sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-  );
+  const sorted = [...msgs]
+    .filter((m) => !m.deleted)
+    .sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
   const result: { label: string; items: MessageData[] }[] = [];
   let last = '';
   for (const m of sorted) {
@@ -142,16 +144,9 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
 
   const reactionEntries = Object.entries(reactions).filter(([, users]) => users.length > 0);
 
-  // WhatsApp-style tombstone for messages deleted for everyone.
+  // Deleted messages are completely omitted from view.
   if (msg.deleted) {
-    return (
-      <div className={`wc-row ${isSelf ? 'wc-row--self' : ''}`}>
-        <div className={`wc-bubble wc-bubble--deleted ${isSelf ? 'wc-bubble--self' : ''}`}>
-          <span className="wc-deleted"><Ban size={13} /> This message was deleted</span>
-          <div className="wc-meta"><span className="wc-time">{fmtTime(msg.createdAt)}</span></div>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   const anyMenuOpen = pickerOpen || deleteMenuOpen || showActions;
@@ -528,22 +523,25 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     }
   }, [convId, qc]);
 
-  // Delete a message ('me' hides it for you; 'everyone' removes it for all).
+  // Delete a message ('me' hides it for you; 'everyone' removes it permanently for all).
   const handleMsgDelete = useCallback(async (messageId: string, scope: 'me' | 'everyone') => {
     if (!convId) return;
     qc.setQueryData(['conversation-messages', convId], (old: any) => {
       if (!old?.data?.messages) return old;
-      const messages = scope === 'everyone'
-        // Leave a "deleted" tombstone in place (WhatsApp-style).
-        ? old.data.messages.map((m: MessageData) =>
-            m.id === messageId ? { ...m, deleted: true, content: null, attachments: null, reactions: null } : m)
-        // Delete-for-me removes it from just this user's view.
-        : old.data.messages.filter((m: MessageData) => m.id !== messageId);
+      const messages = old.data.messages.filter((m: MessageData) => m.id !== messageId);
       return { ...old, data: { ...old.data, messages } };
     });
     try {
-      if (scope === 'everyone') await conversationsApi.deleteMessage(convId, messageId);
-      else await conversationsApi.deleteMessageForMe(convId, messageId);
+      if (scope === 'everyone') {
+        await conversationsApi.deleteMessage(convId, messageId);
+        qc.invalidateQueries({ queryKey: ['conversations'] });
+        qc.invalidateQueries({ queryKey: ['notifications'] });
+        qc.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+        qc.invalidateQueries({ queryKey: ['notifications', 'all'] });
+      } else {
+        await conversationsApi.deleteMessageForMe(convId, messageId);
+        qc.invalidateQueries({ queryKey: ['conversations'] });
+      }
     } catch {
       qc.invalidateQueries({ queryKey: ['conversation-messages', convId] });
       toast.error('Failed to delete the message.');
@@ -668,6 +666,19 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     const handler = (e: Event) => {
       const { conversationId: cid, message } = (e as CustomEvent).detail;
 
+      if (message?.deleted) {
+        qc.setQueryData(['conversation-messages', cid], (old: any) => {
+          if (!old?.data) return old;
+          const prev: MessageData[] = old.data.messages ?? [];
+          return { ...old, data: { ...old.data, messages: prev.filter((m) => m.id !== message.id) } };
+        });
+        qc.invalidateQueries({ queryKey: ['conversations'] });
+        qc.invalidateQueries({ queryKey: ['notifications'] });
+        qc.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+        qc.invalidateQueries({ queryKey: ['notifications', 'all'] });
+        return;
+      }
+
       qc.setQueryData(['conversation-messages', cid], (old: any) => {
         // Only patch a conversation that's already been loaded. Seeding a cache
         // for an unopened conversation is harmful: the messages query uses
@@ -713,8 +724,28 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
         )
       );
     };
+
+    const deleteHandler = (e: Event) => {
+      const { conversationId: cid, messageId } = (e as CustomEvent).detail;
+      if (cid) {
+        qc.setQueryData(['conversation-messages', cid], (old: any) => {
+          if (!old?.data) return old;
+          const prev: MessageData[] = old.data.messages ?? [];
+          return { ...old, data: { ...old.data, messages: prev.filter((m) => m.id !== messageId) } };
+        });
+      }
+      qc.invalidateQueries({ queryKey: ['conversations'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      qc.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      qc.invalidateQueries({ queryKey: ['notifications', 'all'] });
+    };
+
     window.addEventListener('chat:message', handler);
-    return () => window.removeEventListener('chat:message', handler);
+    window.addEventListener('chat:message-deleted', deleteHandler);
+    return () => {
+      window.removeEventListener('chat:message', handler);
+      window.removeEventListener('chat:message-deleted', deleteHandler);
+    };
   }, [qc]);
 
   // ── Input ─────────────────────────────────────────────────────
@@ -1087,7 +1118,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                       {dept ? (conv.department?.name ?? conv.name ?? 'Group') : (ou?.name ?? 'Unknown')}
                     </span>
                     <span className={`wc__conv-last ${unread > 0 ? 'wc__conv-last--unread' : ''}`}>
-                      {last
+                      {last && last.content
                         ? (last.senderId === user?.id
                           ? `You: ${(last.content ?? '').slice(0, 35)}`
                           : (last.content ?? '').slice(0, 35))

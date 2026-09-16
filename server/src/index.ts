@@ -46,6 +46,7 @@ import portalRoutes          from './routes/portal.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
 import { runSupportAutoClose } from './jobs/supportAutoClose';
+import { cleanupDeletedMessagesAndSync } from './controllers/conversations.controller';
 
 
 const app = express();
@@ -224,6 +225,18 @@ if (!isServerless) {
   };
 
   scheduleSupportAutoClose();
+
+  // Self-healing cleanup for deleted messages and out-of-sync conversation previews.
+  const CLEANUP_DELETED_INTERVAL_MS = 10 * 60 * 1000;
+  const scheduleDeletedMessagesCleanup = (): void => {
+    const run = () => {
+      cleanupDeletedMessagesAndSync().catch((err) => logger.error({ err }, '[cleanup] deleted messages sweep failed'));
+    };
+    run();
+    setInterval(run, CLEANUP_DELETED_INTERVAL_MS).unref();
+  };
+
+  scheduleDeletedMessagesCleanup();
 }
 
 export default app;

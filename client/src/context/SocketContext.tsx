@@ -209,7 +209,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         { event: 'INSERT', schema: 'public', table: 'messages' },
         async (payload) => {
           const newMsg = payload.new ? normaliseRow(payload.new) : null;
-          if (!newMsg) return;
+          if (!newMsg || newMsg.deleted) return;
 
           const sender = resolveSender(newMsg.senderId);
           const messageWithSender = { ...newMsg, sender };
@@ -225,12 +225,51 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         (payload) => {
           const m = payload.new ? normaliseRow(payload.new) : null;
           if (!m) return;
+          if (m.deleted) {
+            window.dispatchEvent(
+              new CustomEvent('chat:message-deleted', {
+                detail: { conversationId: m.conversationId, messageId: m.id },
+              })
+            );
+            queryClient.invalidateQueries({ queryKey: ['conversation-messages', m.conversationId] });
+            queryClient.invalidateQueries({ queryKey: ['conversations'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications', 'all'] });
+            return;
+          }
           const sender = resolveSender(m.senderId);
           window.dispatchEvent(
             new CustomEvent('chat:message', {
               detail: { conversationId: m.conversationId, message: { ...m, sender } },
             })
           );
+        }
+      )
+      .on(
+        // Message deletions (hard deleted from DB)
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'messages' },
+        (payload) => {
+          const oldMsg = payload.old ? normaliseRow(payload.old) : null;
+          const messageId = oldMsg?.id || (payload.old as any)?.id;
+          const conversationId = oldMsg?.conversationId || (payload.old as any)?.conversation_id;
+          if (messageId) {
+            window.dispatchEvent(
+              new CustomEvent('chat:message-deleted', {
+                detail: { conversationId, messageId },
+              })
+            );
+          }
+          if (conversationId) {
+            queryClient.invalidateQueries({ queryKey: ['conversation-messages', conversationId] });
+          } else {
+            queryClient.invalidateQueries({ queryKey: ['conversation-messages'] });
+          }
+          queryClient.invalidateQueries({ queryKey: ['conversations'] });
+          queryClient.invalidateQueries({ queryKey: ['notifications'] });
+          queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+          queryClient.invalidateQueries({ queryKey: ['notifications', 'all'] });
         }
       )
       .subscribe((status) => {
@@ -270,6 +309,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
               bumpTabUnread();
             }
           }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'notifications' },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['notifications'] });
+          queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+          queryClient.invalidateQueries({ queryKey: ['notifications', 'all'] });
         }
       )
       .subscribe();

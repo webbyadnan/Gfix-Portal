@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { sendPushToUser } from '../lib/webpush';
@@ -66,6 +67,9 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
         });
       }
     }
+
+    // Trigger self-healing cleanup in background so deleted messages and stale lastMessages are purged
+    cleanupDeletedMessagesAndSync().catch(() => {});
 
     // BUG FIX: was `deletedBy: { has: userId }` — should be NOT has
     const conversations = await prisma.conversation.findMany({
@@ -274,8 +278,7 @@ export async function getMessages(req: AuthRequest, res: Response): Promise<void
     const messages = await prisma.message.findMany({
       where: {
         conversationId: id,
-        // Deleted-for-everyone messages are kept and returned so the client can
-        // show a "This message was deleted" placeholder (WhatsApp-style).
+        deleted: false,
       },
       orderBy: { createdAt: 'desc' },
       take: limit * 2, // fetch slightly more to account for any JS-filtered out messages
@@ -574,7 +577,7 @@ export async function reactToMessage(req: AuthRequest, res: Response): Promise<v
 }
 
 // ─── DELETE /api/conversations/:id/messages/:messageId (delete for everyone) ─
-// Only the sender (or CEO/MD) can remove a message for everyone.
+// Permanently deletes from database, cleans up notifications, and updates conversation lastMessage.
 export async function deleteMessage(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
@@ -592,10 +595,61 @@ export async function deleteMessage(req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    await prisma.message.update({
+    // 1. Delete notifications related to this message/conversation
+    try {
+      if (message.content) {
+        const snippet = message.content.slice(0, 40);
+        await prisma.notification.deleteMany({
+          where: {
+            entityId: conversationId,
+            type: { in: ['CHAT_MESSAGE', 'CHAT_MENTION'] },
+            body: { contains: snippet },
+          },
+        });
+      } else {
+        await prisma.notification.deleteMany({
+          where: {
+            entityId: conversationId,
+            type: { in: ['CHAT_MESSAGE', 'CHAT_MENTION'] },
+            body: '📎 Attachment',
+            createdAt: {
+              gte: new Date(message.createdAt.getTime() - 20000),
+              lte: new Date(message.createdAt.getTime() + 20000),
+            },
+          },
+        });
+      }
+    } catch (notifErr) {
+      console.error('[conversations/deleteMessage] notification cleanup failed:', notifErr);
+    }
+
+    // 2. Permanently delete the message from the database
+    await prisma.message.delete({
       where: { id: messageId },
-      data: { deleted: true, content: null, attachments: undefined, replyTo: undefined },
     });
+
+    // 3. Recalculate and update conversation.lastMessage
+    const latestRemaining = await prisma.message.findFirst({
+      where: { conversationId, deleted: false },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const newLastMessage = latestRemaining
+      ? {
+          content: latestRemaining.content ?? (latestRemaining.attachments ? '📎 Attachment' : ''),
+          senderId: latestRemaining.senderId,
+          createdAt: latestRemaining.createdAt.toISOString(),
+        }
+      : null;
+
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        lastMessage: newLastMessage ?? Prisma.JsonNull,
+        updatedAt: latestRemaining ? latestRemaining.createdAt : new Date(),
+      },
+    });
+
     res.json({ success: true });
   } catch (err) {
     console.error('[conversations/deleteMessage]', err);
@@ -916,3 +970,74 @@ export async function getPinnedMessages(req: AuthRequest, res: Response): Promis
     res.status(500).json({ message: 'Internal server error' });
   }
 }
+
+/**
+ * Self-healing cleanup: permanently purges any soft-deleted messages from the DB,
+ * cleans up lingering chat notifications, and synchronizes conversation lastMessage
+ * pointers so deleted messages never show in conversation previews or notification trays.
+ */
+export async function cleanupDeletedMessagesAndSync(): Promise<void> {
+  try {
+    // 1. Find all soft-deleted messages
+    const deletedMessages = await prisma.message.findMany({
+      where: { deleted: true },
+      select: { id: true, conversationId: true, content: true },
+    });
+
+    if (deletedMessages.length > 0) {
+      for (const dm of deletedMessages) {
+        if (dm.content) {
+          const snippet = dm.content.slice(0, 40);
+          await prisma.notification.deleteMany({
+            where: {
+              entityId: dm.conversationId,
+              type: { in: ['CHAT_MESSAGE', 'CHAT_MENTION'] },
+              body: { contains: snippet },
+            },
+          });
+        }
+      }
+      await prisma.message.deleteMany({
+        where: { deleted: true },
+      });
+    }
+
+    // 2. Synchronize any conversation whose lastMessage is invalid or out of sync
+    const convs = await prisma.conversation.findMany({
+      select: { id: true, lastMessage: true },
+    });
+
+    for (const conv of convs) {
+      const latest = await prisma.message.findFirst({
+        where: { conversationId: conv.id, deleted: false },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      const expected = latest
+        ? {
+            content: latest.content ?? (latest.attachments ? '📎 Attachment' : ''),
+            senderId: latest.senderId,
+            createdAt: latest.createdAt.toISOString(),
+          }
+        : null;
+
+      const current = conv.lastMessage as any;
+      const isDifferent =
+        (!expected && current) ||
+        (expected && (!current || current.content !== expected.content || current.createdAt !== expected.createdAt));
+
+      if (isDifferent) {
+        await prisma.conversation.update({
+          where: { id: conv.id },
+          data: {
+            lastMessage: expected ?? Prisma.JsonNull,
+            updatedAt: latest ? latest.createdAt : undefined,
+          },
+        });
+      }
+    }
+  } catch (err) {
+    console.error('[conversations/cleanupDeletedMessagesAndSync]', err);
+  }
+}
+
