@@ -78,7 +78,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const { token, user } = await authApi.login(email, password);
-      login(token, user);
+      login(token, user, remember);
       toast.success(`Welcome back, ${user.name}.`);
       const home: Record<Role, string> = {
         CEO: '/ceo/dashboard',
@@ -139,8 +139,8 @@ export default function LoginPage() {
             transition={{ duration: 0.6, delay: 0.5 }}
           >
             <span className="auth-brand-pill"><Shield size={11} />Invite only</span>
-            <span className="auth-brand-pill">Role-based access</span>
-            <span className="auth-brand-pill">End-to-end encrypted</span>
+            <span className="auth-brand-pill">Role based access</span>
+            <span className="auth-brand-pill">End to end encrypted</span>
           </motion.div>
         </div>
 
