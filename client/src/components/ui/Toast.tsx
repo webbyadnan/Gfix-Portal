@@ -1,21 +1,23 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+﻿import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { CheckCircle, AlertCircle, Info, X } from 'lucide-react';
 import './Toast.css';
 
-type ToastType = 'success' | 'error' | 'info';
+type ToastType = 'success' | 'error' | 'info' | 'warning';
 
 interface Toast {
   id: number;
   message: string;
+  description?: string;
   type: ToastType;
   leaving?: boolean;
 }
 
 interface ToastContextValue {
-  toast: (message: string, type?: ToastType) => void;
-  success: (message: string) => void;
-  error: (message: string) => void;
-  info: (message: string) => void;
+  toast: (message: string, type?: ToastType, description?: string) => void;
+  success: (message: string, description?: string) => void;
+  error: (message: string, description?: string) => void;
+  info: (message: string, description?: string) => void;
+  warning: (message: string, description?: string) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -26,24 +28,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const dismiss = useCallback((id: number) => {
-    // Trigger the slide-out animation, then remove after it finishes.
     setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 320);
+    }, 260);
   }, []);
 
-  const addToast = useCallback((message: string, type: ToastType = 'info') => {
+  const addToast = useCallback((message: string, type: ToastType = 'info', description?: string) => {
     const id = ++nextId;
-    setToasts((prev) => [...prev, { id, message, type }]);
+    setToasts((prev) => [...prev, { id, message, description, type }]);
     setTimeout(() => dismiss(id), 4000);
   }, [dismiss]);
 
   const value: ToastContextValue = {
     toast: addToast,
-    success: (m) => addToast(m, 'success'),
-    error: (m) => addToast(m, 'error'),
-    info: (m) => addToast(m, 'info'),
+    success: (m, d) => addToast(m, 'success', d),
+    error: (m, d) => addToast(m, 'error', d),
+    info: (m, d) => addToast(m, 'info', d),
+    warning: (m, d) => addToast(m, 'warning', d),
   };
 
   return (
@@ -51,17 +53,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="toast-container" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast toast--${t.type}${t.leaving ? ' toast--leaving' : ''}`}>
-            <span className="toast__icon">
-              {t.type === 'success' && <CheckCircle size={16} />}
-              {t.type === 'error' && <AlertCircle size={16} />}
-              {t.type === 'info' && <Info size={16} />}
-            </span>
-            <span className="toast__message">{t.message}</span>
-            <button type="button" className="toast__close" onClick={() => dismiss(t.id)} aria-label="Dismiss">
-              <X size={14} />
-            </button>
-            {!t.leaving && <span className="toast__progress" />}
+          <div key={t.id} className={`toast toast--${t.type}${t.leaving ? ' toast--leaving' : ''}`} role={t.type === 'error' ? 'alert' : 'status'}>
+            <div className="toast__body">
+              <span className="toast__icon">
+                {t.type === 'success' && <CheckCircle size={20} />}
+                {t.type === 'error' && <AlertCircle size={20} />}
+                {t.type === 'info' && <Info size={20} />}
+                {t.type === 'warning' && <AlertCircle size={20} />}
+              </span>
+              <div className="toast__content">
+                <p className="toast__title">{t.message}</p>
+                {t.description && <p className="toast__message">{t.description}</p>}
+              </div>
+              <button type="button" className="toast__close" onClick={() => dismiss(t.id)} aria-label="Dismiss">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="toast__progress">
+              <div className="toast__progress-bar" />
+            </div>
           </div>
         ))}
       </div>
