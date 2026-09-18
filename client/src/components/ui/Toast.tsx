@@ -56,10 +56,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div key={t.id} className={`toast toast--${t.type}${t.leaving ? ' toast--leaving' : ''}`} role={t.type === 'error' ? 'alert' : 'status'}>
             <div className="toast__body">
               <span className="toast__icon">
-                {t.type === 'success' && <CheckCircle size={20} />}
-                {t.type === 'error' && <AlertCircle size={20} />}
-                {t.type === 'info' && <Info size={20} />}
-                {t.type === 'warning' && <AlertCircle size={20} />}
+                {t.type === 'success' && <CheckCircle size={22} />}
+                {t.type === 'error' && <AlertCircle size={22} />}
+                {t.type === 'info' && <Info size={22} />}
+                {t.type === 'warning' && <AlertCircle size={22} />}
               </span>
               <div className="toast__content">
                 <p className="toast__title">{t.message}</p>
