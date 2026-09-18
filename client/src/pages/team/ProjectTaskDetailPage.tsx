@@ -354,7 +354,7 @@ export default function ProjectTaskDetailPage() {
         <div className="task-panel">
           <div className="task-panel__head">Sub-tasks & Dependencies</div>
           <div className="task-panel__body">
-            <SubTasksList taskId={taskId!} isProjectTask canEdit={task.status !== 'DONE'} assigneeId={task.assigneeId} />
+            <SubTasksList taskId={taskId!} isProjectTask canEdit={task.status !== 'DONE'} assigneeId={task.assigneeId} parentTitle={task.title} parentDescription={task.description || undefined} />
             <div style={{ height: 1, background: 'var(--border)', margin: '16px 0' }} />
             <TaskDependencies taskId={taskId!} isProjectTask canEdit={isLeader || isAssignee} />
           </div>

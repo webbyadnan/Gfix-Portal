@@ -390,7 +390,7 @@ export default function TeamTaskDetail() {
         <div className="task-panel">
           <div className="task-panel__head">Breakdown & Prerequisites</div>
           <div className="task-panel__body">
-            <SubTasksList taskId={task.id} canEdit={!isDone && task.status !== 'CANCELLED'} assigneeId={task.assigneeId || undefined} />
+            <SubTasksList taskId={task.id} canEdit={!isDone && task.status !== 'CANCELLED'} assigneeId={task.assigneeId || undefined} parentTitle={task.title} parentDescription={task.description || undefined} />
             <div style={{ height: 1, background: 'var(--border)', margin: '16px 0' }} />
             <TaskDependencies taskId={task.id} canEdit={false} />
           </div>

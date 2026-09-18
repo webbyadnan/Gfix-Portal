@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
-import { Calendar, Clock, Video, Info } from 'lucide-react';
+import { Calendar, Clock, Video, Info, Sparkles, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GModal } from '../../components/ui/GModal';
 import { MeetingDescription } from '../../components/meetings/MeetingDescription';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
+import { aiDecomposeApi, type MeetingActionItem } from '../../api/aiDecompose';
+import { useToast } from '../../components/ui/Toast';
 import PageShell from '../../components/layout/PageShell';
 
 interface UserInfo {
@@ -22,6 +24,8 @@ interface Meeting {
   meetUrl?: string | null;
   scheduledAt: string;
   createdBy: UserInfo;
+  summary?: string | null;
+  actionItems?: MeetingActionItem[] | null;
 }
 
 // ── Grouping ─────────────────────────────────────────────────────────────────
@@ -132,13 +136,51 @@ function MeetingCard({ meeting, live, onDetails }: { meeting: Meeting; live: boo
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function MyMeetings() {
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
+  const [generatingAi, setGeneratingAi] = useState(false);
+  const [convertingId, setConvertingId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
   useClearEntityNotifications(selectedMeeting?.id);
+
   const { data: meetings, isLoading, isError } = useQuery<Meeting[]>({
     queryKey: ['my-meetings'],
     queryFn: () => apiClient.get('/api/meetings').then(res => res.data),
     // Keeps the "Happening now" bucket honest without a manual refresh.
     refetchInterval: 60_000,
   });
+
+  const handleGenerateAiSummary = async (meetingId: string) => {
+    setGeneratingAi(true);
+    try {
+      const res = await aiDecomposeApi.generateMeetingActionItems(meetingId);
+      queryClient.invalidateQueries({ queryKey: ['my-meetings'] });
+      setSelectedMeeting((prev) => (prev && prev.id === meetingId ? { ...prev, summary: res.data.summary, actionItems: res.data.actionItems } : prev));
+      toast.success('AI summary & action items generated');
+    } catch {
+      toast.error('Failed to generate AI summary');
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
+
+  const handleConvertActionItem = async (meetingId: string, actionItemId: string) => {
+    setConvertingId(actionItemId);
+    try {
+      await aiDecomposeApi.convertActionItemToTask(meetingId, { actionItemId });
+      queryClient.invalidateQueries({ queryKey: ['my-meetings'] });
+      setSelectedMeeting((prev) => {
+        if (!prev) return prev;
+        const updated = (prev.actionItems || []).map((it) => (it.id === actionItemId ? { ...it, status: 'CONVERTED' as const } : it));
+        return { ...prev, actionItems: updated };
+      });
+      toast.success('Action item converted into a Task!');
+    } catch {
+      toast.error('Failed to convert action item to task');
+    } finally {
+      setConvertingId(null);
+    }
+  };
 
   const grouped = useMemo(() => {
     if (!meetings) return [];
@@ -265,6 +307,63 @@ export default function MyMeetings() {
                 <GAvatar src={selectedMeeting.createdBy.avatarUrl} name={selectedMeeting.createdBy.name} size="sm" />
                 <span>{selectedMeeting.createdBy.name}</span>
               </div>
+            </div>
+
+            {/* AI Summary & Action Items Section */}
+            <div style={{ background: 'rgba(99, 102, 241, 0.05)', border: '1px solid rgba(99, 102, 241, 0.2)', borderRadius: 10, padding: 14, marginTop: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#6366f1', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Sparkles size={15} /> AI Meeting Intelligence
+                </span>
+                <button
+                  onClick={() => handleGenerateAiSummary(selectedMeeting.id)}
+                  disabled={generatingAi}
+                  style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#6366f1', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                >
+                  {generatingAi ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                  {generatingAi ? 'Analyzing…' : selectedMeeting.summary ? 'Re-generate' : 'Generate Action Items'}
+                </button>
+              </div>
+
+              {selectedMeeting.summary ? (
+                <div>
+                  <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 12, lineHeight: 1.5, background: 'var(--bg-surface)', padding: 8, borderRadius: 6 }}>
+                    {selectedMeeting.summary}
+                  </p>
+
+                  <h5 style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>Action Items</h5>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {selectedMeeting.actionItems && selectedMeeting.actionItems.length > 0 ? (
+                      selectedMeeting.actionItems.map((item) => (
+                        <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', background: 'var(--bg-surface)', borderRadius: 6, border: '1px solid var(--border)', fontSize: 12 }}>
+                          <div>
+                            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.title}</span>
+                            {item.assigneeName && <span style={{ color: 'var(--text-muted)', marginLeft: 6 }}>• Assign: {item.assigneeName}</span>}
+                          </div>
+                          {item.status === 'CONVERTED' ? (
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 11, color: '#22c55e', fontWeight: 600 }}>
+                              <CheckCircle2 size={12} /> Converted
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => handleConvertActionItem(selectedMeeting.id, item.id)}
+                              disabled={convertingId === item.id}
+                              style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', background: 'rgba(99, 102, 241, 0.12)', color: '#6366f1', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 11, fontWeight: 600 }}
+                            >
+                              {convertingId === item.id ? <Loader2 size={11} className="animate-spin" /> : <ArrowRight size={11} />}
+                              Convert to Task
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>No action items found in meeting notes.</p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>Click the button above to have AI summarize key takeaways and extract actionable tasks for attendees.</p>
+              )}
             </div>
 
             <div className="mt-4 pt-4 border-t border-border flex justify-end">

@@ -17,7 +17,8 @@ import {
   UserPlus, 
   MoreVertical,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  LayoutGrid
 } from 'lucide-react';
 import { ceoProjectsApi, type Project, type ProjectTask, type ProjectUser } from '../../api/ceoProjects';
 import { GCard } from '../../components/ui/GCard';
@@ -35,6 +36,7 @@ import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 import PageShell from '../../components/layout/PageShell';
 import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHeader';
 import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
+import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
 
 
 export default function CeoProjectDetail() {
@@ -81,6 +83,7 @@ export default function CeoProjectDetail() {
   // Task detail drawer state
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'board' | 'gantt'>('board');
 
   // Queries
   const { data: project, isLoading: projectLoading, error: projectError } = useQuery({
@@ -378,12 +381,33 @@ export default function CeoProjectDetail() {
                 />
 
 
-                {/* Section 3: Kanban Task Board */}
+                {/* Section 3: Kanban Task Board / Timeline */}
                 <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
-                      Task Board
-                    </h2>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="flex bg-[var(--bg-elevated)] p-1 rounded-lg border border-[var(--border)]">
+                        <button
+                          onClick={() => setViewMode('board')}
+                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                            viewMode === 'board'
+                              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <LayoutGrid size={13} /> Board
+                        </button>
+                        <button
+                          onClick={() => setViewMode('gantt')}
+                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                            viewMode === 'gantt'
+                              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <Calendar size={13} /> Timeline
+                        </button>
+                      </div>
+                    </div>
                     {!isArchived && (
                       <button 
                         onClick={handleOpenCreateTask} 
@@ -394,103 +418,113 @@ export default function CeoProjectDetail() {
                     )}
                   </div>
 
-                  {/* Columns */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
+                  {viewMode === 'gantt' ? (
+                    <ProjectGanttTimeline
+                      tasks={project.tasks}
+                      phases={project.phases}
+                      onTaskClick={(taskId) => {
+                        const t = project.tasks.find(x => x.id === taskId);
+                        if (t) handleOpenTaskDetail(t);
+                      }}
+                    />
+                  ) : (
+                    /* Columns */
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
 
-                    {/* Column: TO DO */}
-                    <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                      <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
-                          <span className="text-xs font-bold text-[var(--text-primary)] uppercase">To Do</span>
+                      {/* Column: TO DO */}
+                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
+                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">To Do</span>
+                          </div>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                            {todoTasks.length}
+                          </span>
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                          {todoTasks.length}
-                        </span>
-                      </div>
 
-                      <div className="flex flex-col gap-2">
-                        {todoTasks.length === 0 ? (
-                          <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                        ) : (
-                          todoTasks.map((t) => (
-                            <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Column: IN PROGRESS */}
-                    <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                      <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                          <span className="text-xs font-bold text-[var(--text-primary)] uppercase">In Progress</span>
+                        <div className="flex flex-col gap-2">
+                          {todoTasks.length === 0 ? (
+                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+                          ) : (
+                            todoTasks.map((t) => (
+                              <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
+                            ))
+                          )}
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                          {inProgressTasks.length}
-                        </span>
                       </div>
 
-                      <div className="flex flex-col gap-2">
-                        {inProgressTasks.length === 0 ? (
-                          <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                        ) : (
-                          inProgressTasks.map((t) => (
-                            <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Column: PENDING APPROVAL */}
-                    <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                      <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
-                          <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Pending</span>
+                      {/* Column: IN PROGRESS */}
+                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">In Progress</span>
+                          </div>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                            {inProgressTasks.length}
+                          </span>
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                          {pendingTasks.length}
-                        </span>
-                      </div>
 
-                      <div className="flex flex-col gap-2">
-                        {pendingTasks.length === 0 ? (
-                          <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                        ) : (
-                          pendingTasks.map((t) => (
-                            <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Column: DONE */}
-                    <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
-                      <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                          <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Done</span>
+                        <div className="flex flex-col gap-2">
+                          {inProgressTasks.length === 0 ? (
+                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+                          ) : (
+                            inProgressTasks.map((t) => (
+                              <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
+                            ))
+                          )}
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
-                          {doneTasks.length}
-                        </span>
                       </div>
 
-                      <div className="flex flex-col gap-2">
-                        {doneTasks.length === 0 ? (
-                          <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
-                        ) : (
-                          doneTasks.map((t) => (
-                            <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
-                          ))
-                        )}
+                      {/* Column: PENDING APPROVAL */}
+                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
+                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Pending</span>
+                          </div>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                            {pendingTasks.length}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          {pendingTasks.length === 0 ? (
+                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+                          ) : (
+                            pendingTasks.map((t) => (
+                              <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
+                            ))
+                          )}
+                        </div>
                       </div>
+
+                      {/* Column: DONE */}
+                      <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                        <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                            <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Done</span>
+                          </div>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                            {doneTasks.length}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          {doneTasks.length === 0 ? (
+                            <div className="py-8 text-center text-[11px] text-[var(--text-tertiary)] italic">No tasks</div>
+                          ) : (
+                            doneTasks.map((t) => (
+                              <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={!isArchived ? () => handleOpenEditTask(t) : undefined} />
+                            ))
+                          )}
+                        </div>
+                      </div>
+
                     </div>
-
-
-                  </div>
+                  )}
                 </div>
 
               </div>

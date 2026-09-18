@@ -516,7 +516,7 @@ export default function LeaderTaskDetail() {
           <div className="task-panel">
             <div className="task-panel__head">Sub-tasks & Dependencies</div>
             <div className="task-panel__body">
-              <SubTasksList taskId={id!} canEdit={task?.status !== 'CANCELLED' && task?.status !== 'DONE'} assigneeId={task?.assigneeId || undefined} />
+              <SubTasksList taskId={id!} canEdit={task?.status !== 'CANCELLED' && task?.status !== 'DONE'} assigneeId={task?.assigneeId || undefined} parentTitle={task?.title} parentDescription={task?.description || undefined} />
               <div style={{ height: 1, background: 'var(--border)', margin: '16px 0' }} />
               <TaskDependencies taskId={id!} canEdit={task?.status !== 'CANCELLED' && task?.status !== 'DONE'} />
             </div>

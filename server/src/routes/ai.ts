@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { verifyToken } from '../middleware/auth';
 import { summarizeTask, askTaskQuestion } from '../controllers/ai.controller';
 import { generateTask, requireTaskGenAccess } from '../controllers/aiTaskGenerator.controller';
+import { decomposeTask } from '../controllers/aiDecompose.controller';
 
 const router = Router();
 
@@ -11,6 +12,7 @@ router.use(verifyToken);
 
 router.get('/tasks/:taskId/summary', summarizeTask);
 router.post('/tasks/:taskId/ask', askTaskQuestion);
+router.post('/decompose-task', decomposeTask);
 
 // AI Task Generator — restricted to Leaders, OM, and executives.
 router.post('/tasks/generate', requireTaskGenAccess, generateTask);
