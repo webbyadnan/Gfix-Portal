@@ -173,6 +173,8 @@ model User {
   supportRatingsReceived  SupportRating[]  @relation("SupportRatingAgent")
   wikiPages               WikiPage[]       @relation("WikiPageAuthor")
   wikiEdits               WikiPageHistory[] @relation("WikiPageEditor")
+  serviceRequestsCreated  ServiceRequest[] @relation("ServiceRequestRequester")
+  serviceRequestsAssigned ServiceRequest[] @relation("ServiceRequestAssignee")
 
   @@map("users")
 }
@@ -207,6 +209,8 @@ model Department {
   tasks       Task[]
   channels    ChatChannel[]
   invites     InviteToken[]
+  serviceRequestsIncoming ServiceRequest[] @relation("ServiceRequestToDept")
+  serviceRequestsOutgoing ServiceRequest[] @relation("ServiceRequestFromDept")
 
   @@map("departments")
 }
@@ -687,6 +691,8 @@ model Meeting {
   // Optional: some meetings are in person, or the link is shared later.
   meetUrl      String?
   scheduledAt  DateTime
+  summary      String?          @db.Text
+  actionItems  Json?            // [{ id: string, title: string, assigneeId?: string, dueDate?: string, taskId?: string }]
   createdById  String
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
@@ -1021,3 +1027,52 @@ model WikiPageHistory {
   @@index([pageId, version])
   @@map("wiki_page_history")
 }
+
+// ─────────────────────────────────────────────
+// Inter-Department Service Requests
+// ─────────────────────────────────────────────
+
+enum ServiceRequestStatus {
+  PENDING
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+enum ServiceRequestPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model ServiceRequest {
+  id               String                 @id @default(cuid())
+  number           Int                    @unique @default(autoincrement())
+  title            String
+  description      String                 @db.Text
+  fromDepartmentId String
+  toDepartmentId   String
+  requesterId      String
+  assigneeId       String?
+  status           ServiceRequestStatus   @default(PENDING)
+  priority         ServiceRequestPriority @default(NORMAL)
+  dueDate          DateTime?
+  attachments      Json?                  // [{ url, type, name }]
+  resolutionNotes  String?                @db.Text
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  completedAt      DateTime?
+
+  fromDepartment   Department             @relation("ServiceRequestFromDept", fields: [fromDepartmentId], references: [id])
+  toDepartment     Department             @relation("ServiceRequestToDept", fields: [toDepartmentId], references: [id])
+  requester        User                   @relation("ServiceRequestRequester", fields: [requesterId], references: [id])
+  assignee         User?                  @relation("ServiceRequestAssignee", fields: [assigneeId], references: [id])
+
+  @@index([toDepartmentId, status])
+  @@index([fromDepartmentId])
+  @@index([requesterId])
+  @@map("service_requests")
+}
+

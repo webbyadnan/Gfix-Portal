@@ -40,7 +40,7 @@ const ceoSections: NavSection[] = [
       { label: 'Projects', to: '/ceo/projects', icon: FolderKanban },
       { label: 'Departments',  to: '/ceo/departments',   icon: Building2 }
   ] },
-  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }, { label: 'Support', to: '/ceo/support', icon: LifeBuoy }, { label: 'Certificates', to: '/om/certificates', icon: Award }, { label: 'Activity Log', to: '/ceo/activity', icon: History }] },
+  { title: 'Operations',    items: [{ label: 'Tasks',        to: '/ceo/tasks',         icon: CheckSquare }, { label: 'Service Requests', to: '/service-requests', icon: Layers }, { label: 'Leave/PTO', to: '/ceo/leave', icon: Sun }, { label: 'Support', to: '/ceo/support', icon: LifeBuoy }, { label: 'Certificates', to: '/om/certificates', icon: Award }, { label: 'Activity Log', to: '/ceo/activity', icon: History }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/ceo/announcements', icon: Megaphone, badgeKey: 'announcements' as const }, { label: 'Knowledge Base', to: '/wiki', icon: BookOpen }, { label: 'Chat', to: '/ceo/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/ceo/reviews',       icon: Star }, { label: 'Leaderboard', to: '/leaderboard', icon: Trophy }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
@@ -52,6 +52,7 @@ const leaderSections: NavSection[] = [
       { label: 'Projects', to: '/leader/projects', icon: FolderKanban },
       { label: 'Team Projects', to: '/team/projects', icon: FolderKanban },
       { label: 'Tasks', to: '/leader/tasks', icon: CheckSquare },
+      { label: 'Service Requests', to: '/service-requests', icon: Layers },
       { label: 'Leave/PTO', to: '/leader/leave', icon: Sun },
       { label: 'Team Leave History', to: '/leader/leave/history', icon: History }
   ] },
@@ -61,7 +62,7 @@ const leaderSections: NavSection[] = [
 
 const teamSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/team/dashboard',     icon: LayoutDashboard }] },
-  { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Projects', to: '/team/projects', icon: FolderKanban }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }] },
+  { title: 'Work',          items: [{ label: 'My Tasks',     to: '/team/tasks',         icon: CheckSquare }, { label: 'Service Requests', to: '/service-requests', icon: Layers }, { label: 'Projects', to: '/team/projects', icon: FolderKanban }, { label: 'Leave/PTO', to: '/team/leave', icon: Sun }] },
   { title: 'Communication', items: [{ label: 'Announcements',to: '/team/announcements', icon: Megaphone, badgeKey: 'announcements' as const }, { label: 'Knowledge Base', to: '/wiki', icon: BookOpen }, { label: 'Chat', to: '/team/chat', icon: MessageSquare, badgeKey: 'chat' }, { label: 'Meetings', to: '/meetings', icon: Calendar }, { label: 'Notifications', to: '/notifications', icon: Bell }] },
   { title: 'Performance',   items: [{ label: 'Reviews',      to: '/team/reviews',       icon: Star }, { label: 'My Profile', to: '/team/profile', icon: UserIcon }] },
 ];
@@ -73,6 +74,7 @@ const omSections: NavSection[] = [
       { label: 'Dashboard',      to: '/om/dashboard',      icon: LayoutDashboard },
       { label: 'Inbox',          to: '/om/chat',           icon: MessageSquare },
       { label: 'Tasks',          to: '/om/tasks',          icon: CheckSquare },
+      { label: 'Service Requests', to: '/service-requests', icon: Layers },
       { label: 'Projects',       to: '/om/projects',       icon: FolderKanban },
       { label: 'Knowledge Base', to: '/wiki',              icon: BookOpen },
       { label: 'Reports',        to: '/om/reports',        icon: FileBarChart },

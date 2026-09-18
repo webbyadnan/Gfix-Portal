@@ -190,4 +190,9 @@ router.delete('/:id', requireOM, async (req: AuthRequest, res, next) => {
   }
 });
 
+// AI Summary & Action Items
+import { generateMeetingActionItems, convertMeetingActionItem } from '../controllers/aiDecompose.controller';
+router.post('/:id/generate-action-items', generateMeetingActionItems);
+router.post('/:id/convert-action-item', convertMeetingActionItem);
+
 export default router;

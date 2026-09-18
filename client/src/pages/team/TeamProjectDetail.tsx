@@ -28,6 +28,8 @@ import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 import PageShell from '../../components/layout/PageShell';
 import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHeader';
 import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
+import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
+import { LayoutGrid } from 'lucide-react';
 
 
 export default function TeamProjectDetail() {
@@ -44,6 +46,7 @@ export default function TeamProjectDetail() {
   // Detail Drawer state
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'board' | 'gantt'>('board');
 
   // Form Drawer state
   const [formDrawerOpen, setFormDrawerOpen] = useState(false);
@@ -202,12 +205,34 @@ export default function TeamProjectDetail() {
                 />
 
 
-                {/* Kanban Board */}
+                {/* Task Board / Timeline */}
                 <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
-                      Task Board
-                    </h2>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="flex bg-[var(--bg-elevated)] p-1 rounded-lg border border-[var(--border)]">
+                        <button
+                          onClick={() => setViewMode('board')}
+                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                            viewMode === 'board'
+                              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <LayoutGrid size={13} /> Board
+                        </button>
+                        <button
+                          onClick={() => setViewMode('gantt')}
+                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                            viewMode === 'gantt'
+                              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <Calendar size={13} /> Timeline
+                        </button>
+                      </div>
+                    </div>
+
                     {!isArchived && isProjectManager && (
                       <button 
                         onClick={handleOpenCreateTask} 
@@ -218,53 +243,61 @@ export default function TeamProjectDetail() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
+                  {viewMode === 'gantt' ? (
+                    <ProjectGanttTimeline
+                      tasks={project.tasks}
+                      phases={project.phases}
+                      onTaskClick={handleOpenDetails}
+                    />
+                  ) : (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
 
-                    {/* TO DO */}
-                    <KanbanColumn title="To Do" color="bg-slate-500" count={todoTasks.length}>
-                      {todoTasks.map((t) => (
-                        <ProjectTaskCard 
-                          key={t.id} task={t}
-                          onClick={() => handleOpenDetails(t.id)}
-                          onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
-                        />
-                      ))}
-                    </KanbanColumn>
+                      {/* TO DO */}
+                      <KanbanColumn title="To Do" color="bg-slate-500" count={todoTasks.length}>
+                        {todoTasks.map((t) => (
+                          <ProjectTaskCard 
+                            key={t.id} task={t}
+                            onClick={() => handleOpenDetails(t.id)}
+                            onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
+                          />
+                        ))}
+                      </KanbanColumn>
 
-                    {/* IN PROGRESS */}
-                    <KanbanColumn title="In Progress" color="bg-amber-500" count={inProgressTasks.length}>
-                      {inProgressTasks.map((t) => (
-                        <ProjectTaskCard 
-                          key={t.id} task={t}
-                          onClick={() => handleOpenDetails(t.id)}
-                          onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
-                        />
-                      ))}
-                    </KanbanColumn>
+                      {/* IN PROGRESS */}
+                      <KanbanColumn title="In Progress" color="bg-amber-500" count={inProgressTasks.length}>
+                        {inProgressTasks.map((t) => (
+                          <ProjectTaskCard 
+                            key={t.id} task={t}
+                            onClick={() => handleOpenDetails(t.id)}
+                            onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
+                          />
+                        ))}
+                      </KanbanColumn>
 
-                    {/* PENDING APPROVAL */}
-                    <KanbanColumn title="Pending" color="bg-violet-500" count={pendingTasks.length}>
-                      {pendingTasks.map((t) => (
-                        <ProjectTaskCard 
-                          key={t.id} task={t}
-                          onClick={() => handleOpenDetails(t.id)}
-                          onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
-                        />
-                      ))}
-                    </KanbanColumn>
+                      {/* PENDING APPROVAL */}
+                      <KanbanColumn title="Pending" color="bg-violet-500" count={pendingTasks.length}>
+                        {pendingTasks.map((t) => (
+                          <ProjectTaskCard 
+                            key={t.id} task={t}
+                            onClick={() => handleOpenDetails(t.id)}
+                            onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
+                          />
+                        ))}
+                      </KanbanColumn>
 
-                    {/* DONE */}
-                    <KanbanColumn title="Done" color="bg-emerald-500" count={doneTasks.length}>
-                      {doneTasks.map((t) => (
-                        <ProjectTaskCard 
-                          key={t.id} task={t}
-                          onClick={() => handleOpenDetails(t.id)}
-                          onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
-                        />
-                      ))}
-                    </KanbanColumn>
+                      {/* DONE */}
+                      <KanbanColumn title="Done" color="bg-emerald-500" count={doneTasks.length}>
+                        {doneTasks.map((t) => (
+                          <ProjectTaskCard 
+                            key={t.id} task={t}
+                            onClick={() => handleOpenDetails(t.id)}
+                            onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined}
+                          />
+                        ))}
+                      </KanbanColumn>
 
-                  </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

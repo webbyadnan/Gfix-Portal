@@ -27,4 +27,35 @@ router.get('/my', verifyToken, async (req: AuthRequest, res) => {
   }
 });
 
+router.get('/', verifyToken, async (_req: AuthRequest, res) => {
+  try {
+    const departments = await prisma.department.findMany({
+      select: {
+        id: true,
+        name: true,
+        color: true,
+        _count: { select: { members: true } },
+      },
+      orderBy: { name: 'asc' },
+    });
+    res.json(departments);
+  } catch {
+    res.status(500).json({ message: 'Failed to fetch departments' });
+  }
+});
+
+router.get('/:id/members', verifyToken, async (req: AuthRequest, res) => {
+  try {
+    const id = req.params.id as string;
+    const members = await prisma.user.findMany({
+      where: { departmentId: id, isActive: true },
+      select: { id: true, name: true, avatarUrl: true, role: true },
+      orderBy: { name: 'asc' },
+    });
+    res.json(members);
+  } catch {
+    res.status(500).json({ message: 'Failed to fetch department members' });
+  }
+});
+
 export default router;

@@ -86,6 +86,7 @@ const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const WikiPage = lazy(() => import('./pages/wiki/WikiPage'));
 const WikiArticle = lazy(() => import('./pages/wiki/WikiArticle'));
 const WikiEditor = lazy(() => import('./pages/wiki/WikiEditor'));
+const ServiceRequestsPage = lazy(() => import('./pages/requests/ServiceRequestsPage'));
 
 // OM Pages
 const OmDashboard = lazy(() => import('./pages/om/OmDashboard'));
@@ -505,6 +506,9 @@ export default function App() {
               } />
               <Route path="/meetings" element={
                 <RequireAuth><MyMeetings /></RequireAuth>
+              } />
+              <Route path="/service-requests" element={
+                <RequireAuth><ServiceRequestsPage /></RequireAuth>
               } />
 
               {/* Knowledge Base / Wiki — accessible to all authenticated roles */}
