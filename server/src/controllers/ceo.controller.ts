@@ -782,6 +782,11 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
             uploadedBy: { select: { id: true, name: true, avatarUrl: true } },
           },
         },
+        subtasks: {
+          include: { assignee: { select: { id: true, name: true, avatarUrl: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+        parentTask: { select: { id: true, title: true, status: true } },
       },
     });
 
@@ -790,7 +795,16 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
       return;
     }
 
-    res.json(task);
+    // Resolve blockedBy task details
+    let blockedByTasks: { id: string; title: string; status: string }[] = [];
+    if (task.blockedBy.length > 0) {
+      blockedByTasks = await prisma.task.findMany({
+        where: { id: { in: task.blockedBy } },
+        select: { id: true, title: true, status: true },
+      });
+    }
+
+    res.json({ ...task, blockedByTasks });
   } catch (err) {
     console.error('[ceo/getTaskById]', err);
     res.status(500).json({ message: 'Internal server error' });

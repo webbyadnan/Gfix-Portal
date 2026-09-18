@@ -17,6 +17,8 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import PageShell from '../../components/layout/PageShell';
 import { ApproveTaskDialog } from '../../components/tasks/ApproveTaskDialog';
+import SubTasksList from '../../components/tasks/SubTasksList';
+import TaskDependencies from '../../components/tasks/TaskDependencies';
 
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
@@ -345,6 +347,16 @@ export default function ProjectTaskDetailPage() {
                 )}
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Sub-tasks & Dependencies */}
+        <div className="task-panel">
+          <div className="task-panel__head">Sub-tasks & Dependencies</div>
+          <div className="task-panel__body">
+            <SubTasksList taskId={taskId!} isProjectTask canEdit={task.status !== 'DONE'} assigneeId={task.assigneeId} />
+            <div style={{ height: 1, background: 'var(--border)', margin: '16px 0' }} />
+            <TaskDependencies taskId={taskId!} isProjectTask canEdit={isLeader || isAssignee} />
           </div>
         </div>
 
