@@ -83,6 +83,9 @@ const CreativeStudio = lazy(() => import('./pages/creative/CreativeStudio'));
 const MyMeetings = lazy(() => import('./pages/meetings/MyMeetings'));
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
+const WikiPage = lazy(() => import('./pages/wiki/WikiPage'));
+const WikiArticle = lazy(() => import('./pages/wiki/WikiArticle'));
+const WikiEditor = lazy(() => import('./pages/wiki/WikiEditor'));
 
 // OM Pages
 const OmDashboard = lazy(() => import('./pages/om/OmDashboard'));
@@ -502,6 +505,20 @@ export default function App() {
               } />
               <Route path="/meetings" element={
                 <RequireAuth><MyMeetings /></RequireAuth>
+              } />
+
+              {/* Knowledge Base / Wiki — accessible to all authenticated roles */}
+              <Route path="/wiki" element={
+                <RequireAuth><WikiPage /></RequireAuth>
+              } />
+              <Route path="/wiki/new" element={
+                <RequireAuth><WikiEditor /></RequireAuth>
+              } />
+              <Route path="/wiki/:id/edit" element={
+                <RequireAuth><WikiEditor /></RequireAuth>
+              } />
+              <Route path="/wiki/:slug" element={
+                <RequireAuth><WikiArticle /></RequireAuth>
               } />
 
               {/* ── Operations Manager panel ── */}

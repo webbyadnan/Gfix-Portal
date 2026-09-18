@@ -24,6 +24,8 @@ import { RichTextEditor } from '../../components/ui/RichTextEditor';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AssigneePicker } from '../../components/tasks/AssigneePicker';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
+import SubTasksList from '../../components/tasks/SubTasksList';
+import TaskDependencies from '../../components/tasks/TaskDependencies';
 
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
@@ -467,6 +469,16 @@ export default function CeoTaskDetail() {
               </div>
             </div>
           </form>
+
+          {/* Sub-tasks & Dependencies */}
+          <div className="task-panel" style={{ marginTop: 24 }}>
+            <div className="task-panel__head">Sub-tasks & Dependencies</div>
+            <div className="task-panel__body">
+              <SubTasksList taskId={id!} canEdit={task.status !== 'CANCELLED' && task.status !== 'DONE'} assigneeId={task.assigneeId || undefined} />
+              <div style={{ height: 1, background: 'var(--border)', margin: '16px 0' }} />
+              <TaskDependencies taskId={id!} canEdit={task.status !== 'CANCELLED' && task.status !== 'DONE'} />
+            </div>
+          </div>
 
           {/* AI Assistant */}
           <AiAssistant taskId={id!} />

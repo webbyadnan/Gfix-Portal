@@ -127,6 +127,11 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
             uploadedBy: { select: { id: true, name: true, avatarUrl: true } },
           },
         },
+        subtasks: {
+          include: { assignee: { select: { id: true, name: true, avatarUrl: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+        parentTask: { select: { id: true, title: true, status: true } },
       },
     });
 
@@ -140,7 +145,16 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
       return;
     }
 
-    res.json(task);
+    // Resolve blockedBy task details
+    let blockedByTasks: { id: string; title: string; status: string }[] = [];
+    if (task.blockedBy.length > 0) {
+      blockedByTasks = await prisma.task.findMany({
+        where: { id: { in: task.blockedBy } },
+        select: { id: true, title: true, status: true },
+      });
+    }
+
+    res.json({ ...task, blockedByTasks });
   } catch (err) {
     console.error('[tasks/getTaskById]', err);
     res.status(500).json({ message: 'Internal server error' });
@@ -194,6 +208,19 @@ export async function updateTaskStatus(req: AuthRequest, res: Response): Promise
         return;
       }
       effectiveNext = newStatus as TaskStatus;
+    }
+
+    // Block moving to IN_PROGRESS if any dependency task is not yet DONE
+    if (effectiveNext === TaskStatus.IN_PROGRESS && task.blockedBy.length > 0) {
+      const pendingBlockers = await prisma.task.count({
+        where: { id: { in: task.blockedBy }, status: { not: TaskStatus.DONE } },
+      });
+      if (pendingBlockers > 0) {
+        res.status(400).json({
+          message: `This task is blocked by ${pendingBlockers} unfinished task(s). Complete them first.`,
+        });
+        return;
+      }
     }
 
     // Submitting for approval requires at least one attachment uploaded by the

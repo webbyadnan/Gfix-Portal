@@ -1,6 +1,7 @@
 import { linkify } from '../../lib/linkify';
 import React, { useState } from 'react';
 import { Smile, MessageSquare, CornerDownRight, X, Loader2, Send, Edit2, Trash2 } from 'lucide-react';
+import VoiceNoteRecorder from '../ui/VoiceNoteRecorder';
 
 interface CommentAuthor {
   id: string;
@@ -166,9 +167,33 @@ export function CommentThread({
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
-                {linkify(c.body)}
-              </p>
+              <div>
+                {c.body.includes('[voice-note:') ? (
+                  (() => {
+                    const match = c.body.match(/\[voice-note:(https?:\/\/[^\]]+)\]/);
+                    const audioUrl = match ? match[1] : null;
+                    const textWithoutAudio = c.body.replace(/\[voice-note:[^\]]+\]/, '').trim();
+                    return (
+                      <div>
+                        {audioUrl && (
+                          <div className="my-1">
+                            <audio controls src={audioUrl} style={{ height: 32, maxWidth: 260 }} />
+                          </div>
+                        )}
+                        {textWithoutAudio && (
+                          <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                            {linkify(textWithoutAudio)}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                    {linkify(c.body)}
+                  </p>
+                )}
+              </div>
             )}
           </div>
 
@@ -330,7 +355,7 @@ export function CommentThread({
             value={commentBody}
             onChange={(e) => setCommentBody(e.target.value)}
             rows={2}
-            className="w-full text-xs bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 pr-10 focus:ring-1 focus:ring-[#ff8a3d] focus:border-[#ff8a3d] outline-none resize-none transition-all dark:text-slate-200"
+            className="w-full text-xs bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 pr-20 focus:ring-1 focus:ring-[#ff8a3d] focus:border-[#ff8a3d] outline-none resize-none transition-all dark:text-slate-200"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -338,17 +363,26 @@ export function CommentThread({
               }
             }}
           />
-          <button
-            onClick={handleSubmit}
-            disabled={!commentBody.trim() || isSubmitting}
-            className="absolute right-2 bottom-2 p-1.5 rounded-md bg-[#ff8a3d] text-white disabled:opacity-40 hover:bg-[#e0752d] transition-colors"
-          >
-            {isSubmitting ? (
-              <Loader2 size={13} className="animate-spin" />
-            ) : (
-              <Send size={13} />
-            )}
-          </button>
+          <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
+            <VoiceNoteRecorder
+              onSend={(att) => {
+                onSubmitComment(`[voice-note:${att.url}]`, replyTo?.id);
+                setReplyTo(null);
+              }}
+              disabled={isSubmitting}
+            />
+            <button
+              onClick={handleSubmit}
+              disabled={!commentBody.trim() || isSubmitting}
+              className="p-1.5 rounded-md bg-[#ff8a3d] text-white disabled:opacity-40 hover:bg-[#e0752d] transition-colors"
+            >
+              {isSubmitting ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Send size={13} />
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -171,6 +171,8 @@ model User {
   supportNotes            SupportNote[]
   supportRatingsGiven     SupportRating[]  @relation("SupportRatingUser")
   supportRatingsReceived  SupportRating[]  @relation("SupportRatingAgent")
+  wikiPages               WikiPage[]       @relation("WikiPageAuthor")
+  wikiEdits               WikiPageHistory[] @relation("WikiPageEditor")
 
   @@map("users")
 }
@@ -210,31 +212,39 @@ model Department {
 }
 
 model Task {
-  id           String     @id @default(cuid())
-  title        String
-  description  String?
-  status       TaskStatus @default(TODO)
-  priority     Int        @default(1) // 1=Low 2=Medium 3=High 4=Urgent
-  points       Int        @default(0)
-  dueDate      DateTime?
-  submittedAt  DateTime?  // set when status moves to PENDING_APPROVAL
-  cancelReason String?    // why the task was cancelled — shown to the assignee
-  cancelledAt  DateTime?
-  cancelledById String?   // who cancelled it (leader, OM or exec)
-  departmentId String?
-  createdById  String
-  assigneeId   String?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id            String     @id @default(cuid())
+  title         String
+  description   String?
+  status        TaskStatus @default(TODO)
+  priority      Int        @default(1) // 1=Low 2=Medium 3=High 4=Urgent
+  points        Int        @default(0)
+  dueDate       DateTime?
+  submittedAt   DateTime?  // set when status moves to PENDING_APPROVAL
+  cancelReason  String?    // why the task was cancelled — shown to the assignee
+  cancelledAt   DateTime?
+  cancelledById String?    // who cancelled it (leader, OM or exec)
+  departmentId  String?
+  createdById   String
+  assigneeId    String?
+  // Sub-task hierarchy: a task can have one parent and many children
+  parentTaskId  String?
+  // Dependency tracking: IDs of tasks that must be DONE before this one starts
+  blockedBy     String[]   @default([])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   department   Department?      @relation(fields: [departmentId], references: [id])
   createdBy    User             @relation("TaskCreator", fields: [createdById], references: [id])
   assignee     User?            @relation("TaskAssignee", fields: [assigneeId], references: [id])
   comments     TaskComment[]
   attachments  TaskAttachment[]
+  // Sub-task self-relation
+  parentTask   Task?            @relation("TaskSubtasks", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  subtasks     Task[]           @relation("TaskSubtasks")
 
   @@index([assigneeId])
   @@index([departmentId])
+  @@index([parentTaskId])
   @@map("tasks")
 }
 
@@ -563,25 +573,32 @@ enum ProjectTaskStatus {
 }
 
 model ProjectTask {
-  id          String            @id @default(cuid())
-  projectId   String
-  title       String
-  description String?
-  status      ProjectTaskStatus @default(TODO)
-  priority    Priority          // reuse the Priority enum
-  assigneeId  String
-  phaseId     String?
-  dueDate     DateTime?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  assignee    User              @relation("ProjectTaskAssignee", fields: [assigneeId], references: [id])
-  phase       ProjectPhase?     @relation(fields: [phaseId], references: [id], onDelete: SetNull)
-  comments    ProjectTaskComment[]
-  attachments ProjectTaskAttachment[]
+  id           String            @id @default(cuid())
+  projectId    String
+  title        String
+  description  String?
+  status       ProjectTaskStatus @default(TODO)
+  priority     Priority          // reuse the Priority enum
+  assigneeId   String
+  phaseId      String?
+  dueDate      DateTime?
+  // Sub-task hierarchy
+  parentTaskId String?
+  // Dependency tracking: IDs of project tasks that must be DONE before this starts
+  blockedBy    String[]          @default([])
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  project      Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee     User              @relation("ProjectTaskAssignee", fields: [assigneeId], references: [id])
+  phase        ProjectPhase?     @relation(fields: [phaseId], references: [id], onDelete: SetNull)
+  comments     ProjectTaskComment[]
+  attachments  ProjectTaskAttachment[]
+  parentTask   ProjectTask?      @relation("ProjectTaskSubtasks", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  subtasks     ProjectTask[]     @relation("ProjectTaskSubtasks")
 
   @@index([projectId])
   @@index([assigneeId])
+  @@index([parentTaskId])
   @@map("project_tasks")
 }
 
@@ -943,4 +960,64 @@ model CertificateReview {
 
   @@index([userId, createdAt])
   @@map("certificate_reviews")
+}
+
+// ─────────────────────────────────────────────
+// Knowledge Base / Internal Wiki
+// ─────────────────────────────────────────────
+
+enum WikiPageStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model WikiCategory {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  icon      String?    // emoji
+  color     String     @default("#6366f1")
+  createdAt DateTime   @default(now())
+  pages     WikiPage[]
+
+  @@map("wiki_categories")
+}
+
+model WikiPage {
+  id         String         @id @default(cuid())
+  title      String
+  slug       String         @unique
+  content    String         @db.Text
+  excerpt    String?
+  categoryId String?
+  authorId   String
+  status     WikiPageStatus @default(DRAFT)
+  isPinned   Boolean        @default(false)
+  viewCount  Int            @default(0)
+  version    Int            @default(1)
+  tags       String[]       @default([])
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  category   WikiCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author     User             @relation("WikiPageAuthor", fields: [authorId], references: [id])
+  history    WikiPageHistory[]
+
+  @@index([categoryId])
+  @@index([status, updatedAt])
+  @@map("wiki_pages")
+}
+
+model WikiPageHistory {
+  id        String   @id @default(cuid())
+  pageId    String
+  content   String   @db.Text
+  editedBy  String
+  version   Int
+  createdAt DateTime @default(now())
+
+  page      WikiPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  editor    User     @relation("WikiPageEditor", fields: [editedBy], references: [id])
+
+  @@index([pageId, version])
+  @@map("wiki_page_history")
 }

@@ -955,7 +955,8 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream);
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+      const rec = new MediaRecorder(stream, { mimeType });
       audioChunksRef.current = [];
       discardRef.current = false;
       rec.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunksRef.current.push(ev.data); };
@@ -963,11 +964,29 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
         rec.stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
         if (discardRef.current) { audioChunksRef.current = []; return; }
-        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        if (blob.size > 0) await uploadAndQueue(blob, `voice-${Date.now()}.webm`, 'audio/webm');
+        const blob = new Blob(audioChunksRef.current, { type: mimeType });
+        if (blob.size > 0) {
+          const ext = mimeType.includes('webm') ? 'webm' : 'mp4';
+          const name = `voice-${Date.now()}.${ext}`;
+          setUploading(true);
+          try {
+            const res = await uploadApi.uploadFile(blob, name);
+            const att = { url: res.url, type: mimeType, name: res.name || name };
+            if (!text.trim() && convId) {
+              chatSend(convId, undefined, replyTo ? { id: replyTo.id, senderId: replyTo.senderId, content: replyTo.content ?? '' } : null, [att]);
+              setReplyTo(null);
+            } else {
+              setPendingAtts((prev) => [...prev, att]);
+            }
+          } catch {
+            toast.error('Voice note upload failed.');
+          } finally {
+            setUploading(false);
+          }
+        }
       };
       recorderRef.current = rec;
-      rec.start();
+      rec.start(250);
       setRecording(true);
     } catch {
       toast.error('Could not access the microphone.');

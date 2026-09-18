@@ -22,6 +22,8 @@ import { RoleBadge } from '../../components/ui/RoleBadge';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import { AiAssistant } from '../../components/tasks/AiAssistant';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
+import SubTasksList from '../../components/tasks/SubTasksList';
+import TaskDependencies from '../../components/tasks/TaskDependencies';
 
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
@@ -381,6 +383,16 @@ export default function TeamTaskDetail() {
                 )}
               </div>
             )}
+          </div>
+        </div>
+
+        {/* ── Sub-tasks & Dependencies ── */}
+        <div className="task-panel">
+          <div className="task-panel__head">Breakdown & Prerequisites</div>
+          <div className="task-panel__body">
+            <SubTasksList taskId={task.id} canEdit={!isDone && task.status !== 'CANCELLED'} assigneeId={task.assigneeId || undefined} />
+            <div style={{ height: 1, background: 'var(--border)', margin: '16px 0' }} />
+            <TaskDependencies taskId={task.id} canEdit={false} />
           </div>
         </div>
 
