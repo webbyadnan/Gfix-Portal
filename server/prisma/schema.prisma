@@ -175,6 +175,7 @@ model User {
   wikiEdits               WikiPageHistory[] @relation("WikiPageEditor")
   serviceRequestsCreated  ServiceRequest[] @relation("ServiceRequestRequester")
   serviceRequestsAssigned ServiceRequest[] @relation("ServiceRequestAssignee")
+  projectNotes            ProjectNote[]    @relation("ProjectNoteAuthor")
 
   @@map("users")
 }
@@ -536,6 +537,7 @@ model Project {
   members       ProjectMember[]
   tasks         ProjectTask[]
   phases        ProjectPhase[]
+  notes         ProjectNote[]
   leader        User            @relation("ProjectLeader", fields: [leaderId], references: [id])
   createdBy     User            @relation("ProjectCreator", fields: [createdById], references: [id])
   chatChannel   ChatChannel?    @relation(fields: [chatChannelId], references: [id])
@@ -651,6 +653,33 @@ enum Priority {
   LOW
   MEDIUM
   HIGH
+}
+
+enum ProjectNoteType {
+  MESSAGE
+  ACCESS
+  ENV_FILE
+}
+
+model ProjectNote {
+  id          String          @id @default(cuid())
+  projectId   String
+  authorId    String
+  type        ProjectNoteType @default(MESSAGE)
+  title       String?
+  body        String?
+  fileUrl     String?
+  fileName    String?
+  fileSize    Int?
+  pinned      Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author      User            @relation("ProjectNoteAuthor", fields: [authorId], references: [id])
+
+  @@index([projectId, type])
+  @@map("project_notes")
 }
 
 // ─────────────────────────────────────────────

@@ -46,6 +46,7 @@ import portalRoutes          from './routes/portal.routes';
 import wikiRoutes            from './routes/wiki.routes';
 import taskDepsRoutes        from './routes/taskDependencies.routes';
 import serviceRequestsRoutes from './routes/serviceRequests.routes';
+import projectNotesRoutes     from './routes/projectNotes.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
 import { runSupportAutoClose } from './jobs/supportAutoClose';
@@ -176,6 +177,7 @@ app.use('/api/portal',           portalRoutes);
 app.use('/api/wiki',             wikiRoutes);
 app.use('/api',                  taskDepsRoutes);
 app.use('/api/service-requests', serviceRequestsRoutes);
+app.use('/api/projects',         projectNotesRoutes);
 
 import http from 'http';
 // import { initSocket } from './socket';

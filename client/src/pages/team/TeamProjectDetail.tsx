@@ -29,6 +29,7 @@ import PageShell from '../../components/layout/PageShell';
 import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHeader';
 import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
 import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
+import { ProjectHub } from '../../components/projects/ProjectHub';
 import { LayoutGrid } from 'lucide-react';
 
 
@@ -338,6 +339,14 @@ export default function TeamProjectDetail() {
                     })}
                   </div>
                 </GCard>
+
+                {/* Project Hub — Messages, Access & Env Files */}
+                <ProjectHub
+                  projectId={projectId}
+                  leaderId={project.leaderId}
+                  isArchived={project.status === 'ARCHIVED' || project.status === 'COMPLETED'}
+                />
+
               </div>
             </div>
           )}
