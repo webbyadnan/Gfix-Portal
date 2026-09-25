@@ -37,6 +37,7 @@ import PageShell from '../../components/layout/PageShell';
 import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHeader';
 import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
 import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
+import { ProjectHub } from '../../components/projects/ProjectHub';
 
 
 export default function CeoProjectDetail() {
@@ -631,6 +632,13 @@ export default function CeoProjectDetail() {
                     </button>
                   )}
                 </GCard>
+
+                {/* Project Hub — Messages, Access & Env Files */}
+                <ProjectHub
+                  projectId={projectId}
+                  leaderId={project.leaderId}
+                  isArchived={isArchived}
+                />
 
               </div>
 
