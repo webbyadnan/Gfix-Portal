@@ -3,6 +3,7 @@ import { verifyToken, requireRole, type AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { z } from 'zod';
 import { createNotification } from '../lib/notifications';
+import { sendSlackNotification } from '../lib/slack';
 
 const router = Router();
 
@@ -98,8 +99,21 @@ router.post('/', verifyToken, async (req: AuthRequest, res, next) => {
         body: `${leave.user?.name ?? 'A team member'} submitted a ${body.type.toLowerCase()} leave request.`,
         linkPath: '/om/leave',
         entityId: leave.id,
+        skipSlack: true,
       }).catch((err) => console.error('[leave/notify-om]', err));
     }
+
+    sendSlackNotification({
+      event: 'leaves',
+      title: 'New Leave Request Submitted',
+      body: `*${leave.user?.name ?? 'A team member'}* submitted a *${body.type}* leave request.\n*Reason:* ${body.reason}`,
+      linkPath: '/om/leave',
+      fields: [
+        { label: 'Type', value: body.type },
+        { label: 'Dates', value: `${new Date(body.startDate).toLocaleDateString()} to ${new Date(body.endDate).toLocaleDateString()}` },
+      ],
+      color: '#10b981',
+    }).catch(() => {});
 
     res.status(201).json(leave);
   } catch (error) {
@@ -140,6 +154,14 @@ router.patch('/:id/status', verifyToken, async (req: AuthRequest, res, next) => 
         reviewerId: req.userId!
       }
     });
+
+    sendSlackNotification({
+      event: 'leaves',
+      title: `Leave Request ${body.status === 'APPROVED' ? 'Approved ✅' : 'Rejected ❌'}`,
+      body: `*${leave.user?.name ?? 'Team Member'}*'s ${leave.type} leave request was *${body.status.toLowerCase()}*${body.reviewNote ? `\n*Note:* ${body.reviewNote}` : ''}.`,
+      linkPath: '/team/leave',
+      color: body.status === 'APPROVED' ? '#10b981' : '#ef4444',
+    }).catch(() => {});
 
     res.json(updated);
   } catch (error) {

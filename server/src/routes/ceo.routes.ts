@@ -52,6 +52,11 @@ import {
   setMaintenanceStatus,
   deleteProject,
 } from '../controllers/ceo.controller';
+import {
+  getSlackSettings,
+  updateSlackSettings,
+  testSlackConnection,
+} from '../controllers/slack.controller';
 
 const router = Router();
 
@@ -176,5 +181,10 @@ router.patch('/co-leader/revoke', ceoOnly, revokeCoLeader);
 // ─── Settings / Maintenance ─────────────────────────────────────────────────
 router.get('/settings/maintenance', execAuth, getMaintenanceStatus);
 router.post('/settings/maintenance', execAuth, setMaintenanceStatus);
+
+// ─── Settings / Slack Integration ───────────────────────────────────────────
+router.get('/settings/slack', execAuth, getSlackSettings);
+router.post('/settings/slack', execAuth, updateSlackSettings);
+router.post('/settings/slack/test', execAuth, testSlackConnection);
 
 export default router;

@@ -6,6 +6,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { apiClient } from '../../api/client';
 import FeatureFlagsPanel from '../../components/settings/FeatureFlagsPanel';
+import { SlackSettingsModal } from '../../components/settings/SlackSettingsModal';
+import { slackApi } from '../../api/slack';
 import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 import '../tasks.css';
@@ -146,6 +148,14 @@ export default function CeoSettings() {
   const [agentSearch, setAgentSearch] = useState('');
   const [showCoLeaderModal, setShowCoLeaderModal] = useState(false);
   const [coLeaderSearch, setCoLeaderSearch] = useState('');
+  const [showSlackModal, setShowSlackModal] = useState(false);
+
+  // Slack settings query
+  const { data: slackSettings } = useQuery({
+    queryKey: ['slack-settings'],
+    queryFn: slackApi.getSettings,
+    enabled: activeTab === 'integrations',
+  });
 
   // OM queries
   const { data: currentOM, isLoading: omLoading } = useQuery({
@@ -749,16 +759,94 @@ export default function CeoSettings() {
 
               {activeTab === 'integrations' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Third-Party Integrations</h3>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 10 }}>
-                    {['Slack Connection', 'Google Workspace'].map(name => (
-                      <div key={name} style={{ padding: 16, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)' }} />{name}
+                  <div>
+                    <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Third-Party Integrations</h3>
+                    <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '4px 0 0' }}>
+                      Connect external communication tools and workspaces to sync portal events in real-time.
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 4 }}>
+                    {/* Slack Card */}
+                    <div style={{ padding: 18, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span style={{
+                              width: 9,
+                              height: 9,
+                              borderRadius: '50%',
+                              background: slackSettings?.enabled && (slackSettings?.hasWebhook || slackSettings?.hasBotToken)
+                                ? 'var(--success)'
+                                : 'var(--text-tertiary)',
+                              boxShadow: slackSettings?.enabled && (slackSettings?.hasWebhook || slackSettings?.hasBotToken)
+                                ? '0 0 8px rgba(16, 185, 129, 0.4)'
+                                : 'none',
+                            }} />
+                            <span>Slack Integration</span>
+                          </div>
+                          <span style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            background: slackSettings?.enabled && (slackSettings?.hasWebhook || slackSettings?.hasBotToken)
+                              ? 'rgba(16, 185, 129, 0.12)'
+                              : 'var(--bg-surface-3)',
+                            color: slackSettings?.enabled && (slackSettings?.hasWebhook || slackSettings?.hasBotToken)
+                              ? 'var(--success)'
+                              : 'var(--text-tertiary)',
+                            border: `1px solid ${slackSettings?.enabled && (slackSettings?.hasWebhook || slackSettings?.hasBotToken) ? 'rgba(16, 185, 129, 0.25)' : 'var(--border)'}`,
+                          }}>
+                            {slackSettings?.enabled && (slackSettings?.hasWebhook || slackSettings?.hasBotToken)
+                              ? 'Connected'
+                              : 'Not Configured'}
+                          </span>
                         </div>
-                        <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 28, fontSize: 11, marginTop: 6 }}>Configure</button>
+                        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+                          Stream real-time task alerts, announcements, leaves, support tickets, and operations directly into your Slack workspace channels.
+                        </p>
                       </div>
-                    ))}
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                        <span style={{ fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'monospace' }}>
+                          {slackSettings?.maskedWebhookUrl || (slackSettings?.hasBotToken ? 'Bot Token Configured' : 'No Webhook Set')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowSlackModal(true)}
+                          className="tasks-btn tasks-btn--primary"
+                          style={{ width: 'auto', height: 30, fontSize: 11, padding: '0 14px' }}
+                        >
+                          Configure
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Google Workspace Placeholder */}
+                    <div style={{ padding: 18, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14, opacity: 0.6 }}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--text-tertiary)' }} />
+                            <span>Google Workspace</span>
+                          </div>
+                          <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', padding: '2px 8px', borderRadius: '999px', background: 'var(--bg-surface-3)', color: 'var(--text-tertiary)' }}>
+                            Coming Soon
+                          </span>
+                        </div>
+                        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+                          Sync company calendar meetings and Drive attachments directly with Google Workspace accounts.
+                        </p>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                        <button type="button" disabled className="tasks-btn tasks-btn--ghost" style={{ width: 'auto', height: 30, fontSize: 11, opacity: 0.5, cursor: 'not-allowed' }}>
+                          Configure
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1078,6 +1166,12 @@ export default function CeoSettings() {
           </div>
         </div>
       )}
+      {/* ── Slack Settings Modal ────────────────────────────────────────── */}
+      <SlackSettingsModal
+        open={showSlackModal}
+        onClose={() => setShowSlackModal(false)}
+        onSaved={() => qc.invalidateQueries({ queryKey: ['slack-settings'] })}
+      />
     </>
   );
 }
