@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { AnnouncementCardSkeleton } from '../../components/ui/Skeleton';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { useToast } from '../../components/ui/Toast';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 import '../phase6.css';
@@ -42,6 +43,7 @@ export default function AnnouncementsList() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
+  const [showClearAllConfirm, setShowClearAllConfirm] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['announcements', 'list', 1],
@@ -330,11 +332,7 @@ export default function AnnouncementsList() {
 
               {totalCount > 0 && (
                 <button
-                  onClick={() => {
-                    if (window.confirm('Clear all announcements from your view?')) {
-                      clearAllMutation.mutate();
-                    }
-                  }}
+                  onClick={() => setShowClearAllConfirm(true)}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -376,6 +374,16 @@ export default function AnnouncementsList() {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={showClearAllConfirm}
+        title="Clear Announcements"
+        message="Clear all announcements from your view?"
+        confirmLabel={clearAllMutation.isPending ? 'Clearing…' : 'Clear All'}
+        isPending={clearAllMutation.isPending}
+        onConfirm={() => { setShowClearAllConfirm(false); clearAllMutation.mutate(); }}
+        onCancel={() => setShowClearAllConfirm(false)}
+      />
     </PageShell>
   );
 }

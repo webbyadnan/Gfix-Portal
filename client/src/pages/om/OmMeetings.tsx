@@ -6,6 +6,7 @@ import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { MeetingDescription } from '../../components/meetings/MeetingDescription';
 import { GDatePicker } from '../../components/ui/GDatePicker';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
@@ -30,6 +31,7 @@ export default function OmMeetings() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
+  const [meetingToDelete, setMeetingToDelete] = useState<Meeting | null>(null);
 
   // Form State
   const [title, setTitle] = useState('');
@@ -309,11 +311,7 @@ export default function OmMeetings() {
                         {meeting.title}
                       </h3>
                       <button 
-                        onClick={() => {
-                          if (window.confirm('Are you sure you want to cancel this meeting?')) {
-                            deleteMutation.mutate(meeting.id);
-                          }
-                        }}
+                        onClick={() => setMeetingToDelete(meeting)}
                         className="text-text-muted hover:text-red-500 transition-colors shrink-0"
                         title="Cancel Meeting"
                       >
@@ -363,6 +361,19 @@ export default function OmMeetings() {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={!!meetingToDelete}
+        title="Cancel Meeting"
+        message="Are you sure you want to cancel this meeting?"
+        confirmLabel={deleteMutation.isPending ? 'Cancelling…' : 'Cancel Meeting'}
+        isPending={deleteMutation.isPending}
+        onConfirm={() => {
+          if (meetingToDelete) deleteMutation.mutate(meetingToDelete.id);
+          setMeetingToDelete(null);
+        }}
+        onCancel={() => setMeetingToDelete(null)}
+      />
     </PageShell>
   );
 }
