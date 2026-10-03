@@ -30,6 +30,7 @@ import TaskDependencies from '../../components/tasks/TaskDependencies';
 import { useAttachmentUploadManager } from '../../components/tasks/useAttachmentUploadManager';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import { ApproveTaskDialog } from '../../components/tasks/ApproveTaskDialog';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
@@ -89,6 +90,7 @@ export default function CeoTaskDetail() {
   const [addingLink,    setAddingLink]    = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [showApproveDialog, setShowApproveDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [rejectReason,     setRejectReason]     = useState('');
 
   const { data: task, isLoading, isError } = useQuery({
@@ -278,9 +280,7 @@ export default function CeoTaskDetail() {
   };
 
   const handleDelete = () => {
-    if (window.confirm('Are you sure you want to delete this task? This action cannot be undone.')) {
-      deleteMutation.mutate();
-    }
+    setShowDeleteDialog(true);
   };
 
   if (isError) return <NotFound />;
@@ -633,6 +633,16 @@ export default function CeoTaskDetail() {
         taskTitle={task.title}
         assigneeName={task.assignee?.name}
         points={task.points}
+      />
+
+      <ConfirmDialog
+        open={showDeleteDialog}
+        title="Delete Task"
+        message="Are you sure you want to delete this task? This action cannot be undone."
+        confirmLabel={deleteMutation.isPending ? 'Deleting…' : 'Delete Task'}
+        isPending={deleteMutation.isPending}
+        onConfirm={() => { setShowDeleteDialog(false); deleteMutation.mutate(); }}
+        onCancel={() => setShowDeleteDialog(false)}
       />
     </>
   );

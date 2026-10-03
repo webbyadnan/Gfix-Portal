@@ -2,6 +2,7 @@ import { linkify } from '../../lib/linkify';
 import React, { useState } from 'react';
 import { Smile, MessageSquare, CornerDownRight, X, Loader2, Send, Edit2, Trash2 } from 'lucide-react';
 import VoiceNoteRecorder from '../ui/VoiceNoteRecorder';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 interface CommentAuthor {
   id: string;
@@ -47,6 +48,7 @@ export function CommentThread({
   const [showEmojiPickerFor, setShowEmojiPickerFor] = useState<string | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState('');
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   const getInitials = (name?: string) => {
     if (!name) return '?';
@@ -293,9 +295,7 @@ export function CommentThread({
                   </button>
                   <button
                     onClick={() => {
-                      if (window.confirm('Delete this comment?') && onDeleteComment) {
-                        onDeleteComment(c.id);
-                      }
+                      if (onDeleteComment) setDeleteTargetId(c.id);
                     }}
                     className="flex items-center gap-0.5 text-slate-500 hover:text-red-500 transition-colors p-0.5"
                     title="Delete"
@@ -320,6 +320,7 @@ export function CommentThread({
   };
 
   return (
+    <>
     <div className="space-y-4">
       {/* Comments List */}
       <div className="max-h-[380px] overflow-y-auto pr-1">
@@ -386,5 +387,18 @@ export function CommentThread({
         </div>
       </div>
     </div>
+
+    <ConfirmDialog
+      open={!!deleteTargetId}
+      title="Delete Comment"
+      message="Delete this comment?"
+      confirmLabel="Delete"
+      onConfirm={() => {
+        if (deleteTargetId && onDeleteComment) onDeleteComment(deleteTargetId);
+        setDeleteTargetId(null);
+      }}
+      onCancel={() => setDeleteTargetId(null)}
+    />
+    </>
   );
 }
