@@ -160,7 +160,7 @@ export function CommentThread({
                       }
                       setEditingCommentId(null);
                     }}
-                    className="text-xs px-2 py-1 bg-accent text-white rounded"
+                    className="text-xs px-2 py-1 bg-brand text-white rounded"
                   >
                     Save
                   </button>
