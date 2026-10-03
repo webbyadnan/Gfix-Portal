@@ -11,6 +11,7 @@ import { useSidebar } from '../../context/SidebarContext';
 import type { Role } from '../../types';
 import { GAvatar } from '../ui/GAvatar';
 import { GTooltip } from '../ui/GTooltip';
+import { roleLabel } from '../../lib/roleLabel';
 import {
   LayoutDashboard, Building2, Users, CheckSquare,
   Calendar, Trophy, Megaphone, Star, MessageSquare, Bell,
@@ -396,7 +397,7 @@ export default function Sidebar() {
         {showFull && (
           <div className="sidebar__user-info">
             <p className="sidebar__user-name">{user.name}</p>
-            <span className="sidebar__user-role-badge">{user.role}</span>
+            <span className="sidebar__user-role-badge">{roleLabel(user)}</span>
           </div>
         )}
       </div>

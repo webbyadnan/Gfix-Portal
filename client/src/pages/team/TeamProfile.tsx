@@ -18,6 +18,7 @@ import type { MyDepartmentInfo } from '../../api/departments';
 import type { TaskCounts } from '../../types';
 import { apiClient } from '../../api/client';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { roleLabel } from '../../lib/roleLabel';
 import { InstallAppButton, EnableNotificationsButton } from '../../components/pwa/InstallApp';
 import { useMotion, fadeUp, stagger } from '../../lib/motion';
 import PageShell from '../../components/layout/PageShell';
@@ -175,9 +176,9 @@ export default function TeamProfile() {
 
             <div className="gfix-profile__info">
               <h2 className="gfix-profile__name">{name}</h2>
-              <div className="gfix-profile__title">{user?.role}{dept?.departmentName ? ` \u00b7 ${dept.departmentName}` : ''}</div>
+              <div className="gfix-profile__title">{roleLabel(user)}{dept?.departmentName ? ` \u00b7 ${dept.departmentName}` : ''}</div>
               <div className="gfix-profile__pills">
-                <span className="gfix-profile-pill gfix-profile-pill--team"><Users size={12} /> Team</span>
+                <span className="gfix-profile-pill gfix-profile-pill--team"><Users size={12} /> {user?.isCoLeader && user?.role === 'TEAM' ? 'Co-Leader' : 'Team'}</span>
                 {dept?.departmentName && <span className="gfix-profile-pill gfix-profile-pill--dept"><Building2 size={12} /> {dept.departmentName}</span>}
               </div>
               <div className="gfix-profile__meta-row">
@@ -265,7 +266,7 @@ export default function TeamProfile() {
                   <Building2 size={16} className="gfix-profile-field__icon" />
                   <div className="gfix-profile-field__content">
                     <div className="gfix-profile-field__label">Role / Department</div>
-                    <div className="gfix-profile-field__value">{dept?.departmentName || user?.role}</div>
+                    <div className="gfix-profile-field__value">{dept?.departmentName || roleLabel(user)}</div>
                   </div>
                 </div>
               </div>
