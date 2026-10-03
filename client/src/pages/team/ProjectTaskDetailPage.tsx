@@ -11,7 +11,7 @@ import { getApiErrorMessage } from '../../lib/apiError';
 import { projectTasksApi, type ProjectTaskFull } from '../../api/projectTasks';
 import { useAuth } from '../../hooks/useAuth';
 import { CommentThread } from '../../components/tasks/CommentThread';
-import { AttachmentItem } from '../../components/tasks/AttachmentPreview';
+import { AttachmentList } from '../../components/tasks/AttachmentList';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
@@ -353,13 +353,11 @@ export default function ProjectTaskDetailPage() {
           <div className="task-panel__head">Attachments</div>
           <div className="task-panel__body">
 
-            {task.attachments && task.attachments.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {task.attachments.map((att) => <AttachmentItem key={att.id} att={att} onDelete={handleDeleteAttachment} />)}
-              </div>
-            ) : (
-              <p style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>No attachments yet.</p>
-            )}
+            <AttachmentList
+              attachments={task.attachments ?? []}
+              currentUserId={currentUserId}
+              onDelete={handleDeleteAttachment}
+            />
 
             <input type="file" style={{ display: 'none' }} id="project-task-file-upload" multiple onChange={handleFileUpload} />
             <button
@@ -411,6 +409,24 @@ export default function ProjectTaskDetailPage() {
               onToggleReaction={async (commentId, emoji) => {
                 await projectTasksApi.toggleReaction(taskId!, commentId, emoji);
                 invalidate();
+              }}
+              onEditComment={async (commentId, body) => {
+                try {
+                  await projectTasksApi.editComment(taskId!, commentId, body);
+                  invalidate();
+                  toast.success('Comment updated');
+                } catch (err) {
+                  toast.error(getApiErrorMessage(err, 'Failed to edit comment'));
+                }
+              }}
+              onDeleteComment={async (commentId) => {
+                try {
+                  await projectTasksApi.deleteComment(taskId!, commentId);
+                  invalidate();
+                  toast.success('Comment deleted');
+                } catch (err) {
+                  toast.error(getApiErrorMessage(err, 'Failed to delete comment'));
+                }
               }}
             />
           </div>
