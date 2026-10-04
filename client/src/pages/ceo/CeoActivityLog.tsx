@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   History,
@@ -11,25 +11,17 @@ import {
   RefreshCw,
   Users,
   Activity,
-  LogIn,
   Eye,
-  Info,
   Award,
   ShieldCheck,
   Calendar,
-  Clock,
   Globe,
   Monitor,
   Copy,
   Check,
-  Filter,
   UserX,
-  Sparkles,
-  Laptop,
   Terminal,
   Layers,
-  CheckCircle2,
-  AlertTriangle,
   FileText,
 } from 'lucide-react';
 import { activityApi, type ActivityQuery, type ActivityLogEntry } from '../../api/activity';
@@ -91,24 +83,6 @@ function fmtDateTime(iso: string) {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-}
-
-function fmtDateOnly(iso: string) {
-  const d = new Date(iso);
-  return d.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
-function fmtTimeOnly(iso: string) {
-  const d = new Date(iso);
-  return d.toLocaleTimeString(undefined, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -818,12 +792,14 @@ export default function CeoActivityLog() {
                   : 'New organizational activity records will automatically stream into this immutable log.'
               }
               action={
-                hasFilters
-                  ? {
-                      label: 'Clear Filters',
-                      onClick: resetFilters,
-                    }
-                  : undefined
+                hasFilters ? (
+                  <button
+                    onClick={resetFilters}
+                    className="mt-2 px-3 py-1.5 rounded-xl bg-[var(--bg-surface-2)] hover:bg-[var(--bg-surface-3)] text-xs font-semibold text-[var(--accent)] border border-[var(--border)] transition-colors"
+                  >
+                    Clear All Filters
+                  </button>
+                ) : undefined
               }
             />
           </GCard>
