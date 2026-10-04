@@ -38,6 +38,8 @@ import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHead
 import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
 import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
 import { ProjectHub } from '../../components/projects/ProjectHub';
+import { TeamStatus } from '../../components/projects/TeamStatus';
+import { ContributionPanel } from '../../components/projects/ContributionPanel';
 
 
 export default function CeoProjectDetail() {
@@ -304,6 +306,15 @@ export default function CeoProjectDetail() {
   const pendingTasks = project?.tasks.filter((t) => t.status === 'PENDING_APPROVAL') || [];
   const doneTasks = project?.tasks.filter((t) => t.status === 'DONE') || [];
 
+  // Open tasks whose due date has passed
+  const overdueTaskCount = (project?.tasks ?? []).filter(
+    (t) =>
+      t.status !== 'DONE' &&
+      (t.status as string) !== 'CANCELLED' &&
+      t.dueDate &&
+      new Date(t.dueDate).getTime() < Date.now(),
+  ).length;
+
   return (
     <>
       <PageShell title={project?.title || 'Project Detail'}>
@@ -532,6 +543,19 @@ export default function CeoProjectDetail() {
 
               {/* Right Side: Members Panel */}
               <div className="flex flex-col gap-6">
+
+                {project.contribution && (
+                  <>
+                    <TeamStatus
+                      deadline={project.deadline}
+                      createdAt={project.createdAt}
+                      progress={project.progress}
+                      overdueCount={overdueTaskCount}
+                      contribution={project.contribution}
+                    />
+                    <ContributionPanel contribution={project.contribution} />
+                  </>
+                )}
 
                 {/* Section 2: Members Panel */}
                 <GCard className="p-5 flex flex-col gap-4">
