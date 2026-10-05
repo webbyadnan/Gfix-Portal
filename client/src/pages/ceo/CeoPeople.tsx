@@ -48,11 +48,20 @@ function StatusDot({ status }: { status: UserListItem['status'] }) {
   );
 }
 
-function RoleBadge({ role }: { role: UserListItem['role'] }) {
+/**
+ * Co-Leader is stored as `role: TEAM` + `isCoLeader: true`, but the directory
+ * presents it as its own role. Single source of truth for that projection.
+ */
+function displayRole(p: Pick<UserListItem, 'role' | 'isCoLeader'>): UserListItem['role'] | 'CO-LEADER' {
+  return p.isCoLeader && p.role === 'TEAM' ? 'CO-LEADER' : p.role;
+}
+
+function RoleBadge({ role }: { role: UserListItem['role'] | 'CO-LEADER' }) {
   const config = {
     CEO: { label: 'CEO', bg: 'bg-purple-500/10 text-purple-600 border-purple-500/20' },
     MD: { label: 'MD', bg: 'bg-indigo-500/10 text-indigo-600 border-indigo-500/20' },
     LEADER: { label: 'Leader', bg: 'bg-blue-500/10 text-blue-600 border-blue-500/20' },
+    'CO-LEADER': { label: 'Co-Leader', bg: 'bg-cyan-500/10 text-cyan-600 border-cyan-500/20' },
     TEAM: { label: 'Team', bg: 'bg-slate-500/10 text-slate-600 border-slate-500/20' },
   };
   const cfg = config[role] || config.TEAM;
@@ -87,7 +96,7 @@ export default function CeoPeople() {
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editAvatarUrl, setEditAvatarUrl] = useState('');
-  const [editRole, setEditRole] = useState<'CEO' | 'MD' | 'LEADER' | 'TEAM'>('TEAM');
+  const [editRole, setEditRole] = useState<'CEO' | 'MD' | 'LEADER' | 'TEAM' | 'CO-LEADER'>('TEAM');
   const [editDeptId, setEditDeptId] = useState('');
   const [editStatus, setEditStatus] = useState<'ACTIVE' | 'SUSPENDED'>('ACTIVE');
   const [editPassword, setEditPassword] = useState('');
@@ -261,7 +270,7 @@ export default function CeoPeople() {
     setEditName(p.name ?? '');
     setEditEmail(p.email ?? '');
     setEditAvatarUrl(p.avatarUrl ?? '');
-    setEditRole(p.role as any);
+    setEditRole(displayRole(p) as any);
     setEditDeptId(p.departmentId ?? departments?.find((d) => d.name === p.departmentName)?.id ?? '');
     setEditStatus((p.status as any) === 'INVITED' ? 'ACTIVE' : (p.status as any));
     setEditPassword('');
@@ -446,7 +455,7 @@ export default function CeoPeople() {
                         </div>
 
                         <div className="flex items-center justify-between pt-3 border-t border-[var(--border)]">
-                          <RoleBadge role={p.role} />
+                          <RoleBadge role={displayRole(p)} />
 
                           <div className="flex items-center gap-1.5">
                             {!isSelf && p.status !== 'INVITED' && (
@@ -672,10 +681,18 @@ export default function CeoPeople() {
                   className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)]"
                 >
                   <option value="TEAM">Team Member</option>
+                  {editingUser?.status !== 'INVITED' && (
+                    <option value="CO-LEADER">Co-Leader (department tasks)</option>
+                  )}
                   <option value="LEADER">Leader</option>
                   <option value="MD">Managing Director (MD)</option>
                   <option value="CEO">CEO</option>
                 </select>
+                {editingUser?.status !== 'INVITED' && (
+                  <p className="text-[10px] text-[var(--text-tertiary)] leading-snug">
+                    Co-Leaders get task-level powers scoped to their department — no team management, reviews, or projects.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">

@@ -1,12 +1,5 @@
 import React from 'react';
-
-export interface UserRoleInfo {
-  role?: string | null;
-  isCoLeader?: boolean | null;
-  isOM?: boolean | null;
-  isSubOM?: boolean | null;
-  isSupportAgent?: boolean | null;
-}
+import type { UserRoleInfo } from '../../lib/roleLabel';
 
 export function getRoleBadgeInfo(user?: UserRoleInfo | null): { label: string; style: React.CSSProperties } | null {
   if (!user) return null;

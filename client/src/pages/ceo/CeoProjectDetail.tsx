@@ -21,6 +21,7 @@ import {
   LayoutGrid
 } from 'lucide-react';
 import { ceoProjectsApi, type Project, type ProjectTask, type ProjectUser } from '../../api/ceoProjects';
+import { projectTasksApi } from '../../api/projectTasks';
 import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GBadge } from '../../components/ui/GBadge';
@@ -38,6 +39,7 @@ import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHead
 import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
 import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
 import { ProjectHub } from '../../components/projects/ProjectHub';
+import { TaskAttachmentsField } from '../../components/projects/TaskAttachmentsField';
 
 
 export default function CeoProjectDetail() {
@@ -80,6 +82,8 @@ export default function CeoProjectDetail() {
   const [taskStatus, setTaskStatus] = useState<'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE'>('TODO');
   const [taskPhaseId, setTaskPhaseId] = useState<string>('');
   const [submittingTask, setSubmittingTask] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
 
   // Task detail drawer state
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
@@ -220,6 +224,7 @@ export default function CeoProjectDetail() {
     setTaskDueDate('');
     setTaskPhaseId('');
     setTaskStatus('TODO');
+    setPendingFiles([]);
     setDrawerOpen(true);
   };
 
@@ -233,6 +238,7 @@ export default function CeoProjectDetail() {
     setTaskDueDate(task.dueDate ? task.dueDate.split('T')[0] : '');
     setTaskPhaseId(task.phaseId || '');
     setTaskStatus(task.status as any);
+    setPendingFiles([]);
     setDrawerOpen(true);
   };
 
@@ -257,9 +263,10 @@ export default function CeoProjectDetail() {
 
     try {
       setSubmittingTask(true);
+      let savedTaskId = '';
       if (selectedTask === null) {
         // Create Task
-        await ceoProjectsApi.createTask(projectId, {
+        const newTask = await ceoProjectsApi.createTask(projectId, {
           title: taskTitle.trim(),
           description: taskDescription.trim() || undefined,
           priority: taskPriority,
@@ -267,6 +274,7 @@ export default function CeoProjectDetail() {
           assigneeId: taskAssigneeId,
           phaseId: taskPhaseId || null,
         });
+        savedTaskId = newTask.id;
         toast.success('Task created successfully.');
       } else {
         // Edit Task
@@ -279,8 +287,23 @@ export default function CeoProjectDetail() {
           status: taskStatus,
           phaseId: taskPhaseId || null,
         });
+        savedTaskId = selectedTask.id;
         toast.success('Task updated successfully.');
       }
+
+      if (pendingFiles.length > 0 && savedTaskId) {
+        setUploadingFiles(true);
+        const results = await Promise.allSettled(
+          pendingFiles.map((f) => projectTasksApi.uploadFile(savedTaskId, f))
+        );
+        setUploadingFiles(false);
+        const failed = results.filter((r) => r.status === 'rejected').length;
+        if (failed > 0) {
+          toast.error(`${failed} of ${pendingFiles.length} attachment(s) failed to upload.`);
+        }
+        setPendingFiles([]);
+      }
+
       qc.invalidateQueries({ queryKey: ['ceo', 'project', projectId] });
       setDrawerOpen(false);
     } catch (err: any) {
@@ -803,6 +826,16 @@ export default function CeoProjectDetail() {
                         <option value="DONE">Done</option>
                       </select>
                     </div>
+                  )}
+
+                  {/* Attachments */}
+                  {!isArchived && (
+                    <TaskAttachmentsField
+                      files={pendingFiles}
+                      onFilesChange={setPendingFiles}
+                      uploading={uploadingFiles}
+                      disabled={submittingTask}
+                    />
                   )}
                 </div>
 
