@@ -4,7 +4,7 @@ import type { AuthUser } from '../types';
 interface AuthContextValue {
   user: AuthUser | null;
   token: string | null;
-  login: (token: string, user: AuthUser) => void;
+  login: (token: string, user: AuthUser, remember?: boolean) => void;
   logout: () => void;
   isLoading: boolean;
 }
@@ -20,8 +20,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const savedToken = localStorage.getItem('gfix_token');
-    const savedUser = localStorage.getItem('gfix_user');
+    const savedToken = localStorage.getItem('gfix_token') || sessionStorage.getItem('gfix_token');
+    const savedUser = localStorage.getItem('gfix_user') || sessionStorage.getItem('gfix_user');
 
     const syncProfile = async () => {
       try {
@@ -51,9 +51,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = (newToken: string, newUser: AuthUser) => {
-    localStorage.setItem('gfix_token', newToken);
-    localStorage.setItem('gfix_user', JSON.stringify(newUser));
+  const login = (newToken: string, newUser: AuthUser, remember = true) => {
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem('gfix_token', newToken);
+    storage.setItem('gfix_user', JSON.stringify(newUser));
     setToken(newToken);
     setUser(newUser);
     connectSocket(newToken);
@@ -62,6 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     localStorage.removeItem('gfix_token');
     localStorage.removeItem('gfix_user');
+    sessionStorage.removeItem('gfix_token');
+    sessionStorage.removeItem('gfix_user');
     setToken(null);
     setUser(null);
     disconnectSocket();

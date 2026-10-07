@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { teamProjectsApi } from '../../api/teamProjects';
+import { projectTasksApi } from '../../api/projectTasks';
 import { type Project, type ProjectTask } from '../../api/ceoProjects';
 import { GCard } from '../../components/ui/GCard';
 import { GAvatar } from '../../components/ui/GAvatar';
@@ -30,6 +31,7 @@ import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHead
 import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
 import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
 import { ProjectHub } from '../../components/projects/ProjectHub';
+import { TaskAttachmentsField } from '../../components/projects/TaskAttachmentsField';
 import { LayoutGrid } from 'lucide-react';
 
 
@@ -62,6 +64,8 @@ export default function TeamProjectDetail() {
   const [taskStatus, setTaskStatus] = useState<'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE'>('TODO');
   const [taskPhaseId, setTaskPhaseId] = useState<string>('');
   const [submittingTask, setSubmittingTask] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
 
   const { data: project, isLoading: projectLoading, error: projectError } = useQuery({
     queryKey: ['team', 'project', projectId],
@@ -87,6 +91,7 @@ export default function TeamProjectDetail() {
     setTaskDueDate('');
     setTaskPhaseId('');
     setTaskStatus('TODO');
+    setPendingFiles([]);
     setFormDrawerOpen(true);
   };
 
@@ -103,6 +108,7 @@ export default function TeamProjectDetail() {
     setTaskDueDate(task.dueDate ? task.dueDate.split('T')[0] : '');
     setTaskPhaseId(task.phaseId || '');
     setTaskStatus(task.status as any);
+    setPendingFiles([]);
     setFormDrawerOpen(true);
   };
 
@@ -121,8 +127,9 @@ export default function TeamProjectDetail() {
 
     try {
       setSubmittingTask(true);
+      let savedTaskId = '';
       if (selectedTask === null) {
-        await teamProjectsApi.createTask(projectId, {
+        const newTask = await teamProjectsApi.createTask(projectId, {
           title: taskTitle.trim(),
           description: taskDescription.trim() || undefined,
           priority: taskPriority,
@@ -130,6 +137,7 @@ export default function TeamProjectDetail() {
           assigneeId: taskAssigneeId,
           phaseId: taskPhaseId || null,
         });
+        savedTaskId = newTask.id;
         toast.success('Task created successfully.');
       } else {
         await teamProjectsApi.updateTask(projectId, selectedTask.id, {
@@ -141,8 +149,23 @@ export default function TeamProjectDetail() {
           status: taskStatus,
           phaseId: taskPhaseId || null,
         });
+        savedTaskId = selectedTask.id;
         toast.success('Task updated successfully.');
       }
+
+      if (pendingFiles.length > 0 && savedTaskId) {
+        setUploadingFiles(true);
+        const results = await Promise.allSettled(
+          pendingFiles.map((f) => projectTasksApi.uploadFile(savedTaskId, f))
+        );
+        setUploadingFiles(false);
+        const failed = results.filter((r) => r.status === 'rejected').length;
+        if (failed > 0) {
+          toast.error(`${failed} of ${pendingFiles.length} attachment(s) failed to upload.`);
+        }
+        setPendingFiles([]);
+      }
+
       qc.invalidateQueries({ queryKey: ['team', 'project', projectId] });
       setFormDrawerOpen(false);
     } catch (err: any) {
@@ -496,6 +519,16 @@ export default function TeamProjectDetail() {
                         <option value="DONE">Done</option>
                       </select>
                     </div>
+                  )}
+
+                  {/* Attachments */}
+                  {!isArchived && (
+                    <TaskAttachmentsField
+                      files={pendingFiles}
+                      onFilesChange={setPendingFiles}
+                      uploading={uploadingFiles}
+                      disabled={submittingTask}
+                    />
                   )}
                 </div>
 

@@ -397,6 +397,7 @@ export async function getPeople(req: AuthRequest, res: Response): Promise<void> 
       email: u.email,
       avatarUrl: u.avatarUrl,
       role: u.role,
+      isCoLeader: u.isCoLeader,
       departmentId: u.departmentId || null,
       departmentName: u.department?.name || null,
       departmentColor: u.department?.color || null,
@@ -409,6 +410,7 @@ export async function getPeople(req: AuthRequest, res: Response): Promise<void> 
       email: inv.email,
       avatarUrl: null,
       role: inv.role,
+      isCoLeader: false,
       departmentId: inv.departmentId || null,
       departmentName: inv.department?.name || null,
       departmentColor: inv.department?.color || null,
@@ -603,14 +605,8 @@ export async function updateUser(req: AuthRequest, res: Response): Promise<void>
       dataToUpdate.passwordHash = await bcrypt.hash(password, 12);
     }
 
-    if (role !== undefined) {
-      if (role !== 'CEO' && role !== 'MD' && role !== 'LEADER' && role !== 'TEAM') {
-        res.status(400).json({ message: 'Invalid role.' });
-        return;
-      }
-      dataToUpdate.role = role;
-    }
-
+    // Department is resolved before role so the Co-Leader checks below can see
+    // the department that will actually be in effect after this update.
     if (departmentId !== undefined) {
       if (departmentId === null || departmentId === '') {
         dataToUpdate.departmentId = null;
@@ -622,6 +618,49 @@ export async function updateUser(req: AuthRequest, res: Response): Promise<void>
         }
         dataToUpdate.departmentId = departmentId;
       }
+    }
+
+    if (role !== undefined) {
+      if (role !== 'CEO' && role !== 'MD' && role !== 'LEADER' && role !== 'TEAM' && role !== 'CO-LEADER') {
+        res.status(400).json({ message: 'Invalid role.' });
+        return;
+      }
+
+      // Co-Leader is deliberately a flag stacked on the TEAM role rather than
+      // its own Role enum value (see schema User.isCoLeader): task-only leader
+      // powers scoped to their department — no team management, reviews,
+      // projects, or leave.
+      const wantsCoLeader = role === 'CO-LEADER';
+
+      if (wantsCoLeader) {
+        if (isInvite) {
+          res.status(400).json({
+            message: 'Co-Leader can only be assigned once the member has joined. Invite them as a Team Member first.',
+          });
+          return;
+        }
+        const effectiveDeptId =
+          departmentId !== undefined
+            ? (departmentId === null || departmentId === '' ? null : departmentId)
+            : (targetUser?.departmentId ?? null);
+        if (!effectiveDeptId) {
+          res.status(400).json({
+            message: 'Co-Leader powers are scoped to a department — assign a department first.',
+          });
+          return;
+        }
+        // Mirrors assignCoLeader: an OM/Sub-OM already has org-wide access, so
+        // stacking a dept-scoped task role on top would change nothing.
+        if (targetUser?.isOM || targetUser?.isSubOM) {
+          res.status(400).json({
+            message: 'Operations Managers cannot also be Co-Leaders.',
+          });
+          return;
+        }
+      }
+
+      dataToUpdate.role = wantsCoLeader ? 'TEAM' : role;
+      dataToUpdate.isCoLeader = wantsCoLeader;
     }
 
     if (status !== undefined) {
@@ -676,15 +715,38 @@ export async function updateUser(req: AuthRequest, res: Response): Promise<void>
       }
     });
 
-    // Audit: role change and/or activation state change
+    // Audit: role change and/or Co-Leader appointment/revocation
+    const displayRole = (r: string, coLeader?: boolean) =>
+      coLeader && r === 'TEAM' ? 'CO-LEADER' : r;
+
+    if (targetUser && dataToUpdate.isCoLeader !== undefined && dataToUpdate.isCoLeader !== targetUser.isCoLeader) {
+      await logActivity({
+        actorId: ceoId,
+        action: dataToUpdate.isCoLeader
+          ? ACTIVITY_ACTIONS.CO_LEADER_ASSIGNED
+          : ACTIVITY_ACTIONS.CO_LEADER_REVOKED,
+        targetType: 'USER',
+        targetId: targetUserId,
+        summary: dataToUpdate.isCoLeader
+          ? `Appointed ${updatedUser.name} as Co-Leader of ${updatedUser.department?.name ?? 'their department'}`
+          : `Revoked Co-Leader role from ${updatedUser.name}`,
+        metadata: {
+          targetName: updatedUser.name,
+          departmentId: updatedUser.departmentId,
+        },
+      });
+    }
+
     if (targetUser && dataToUpdate.role !== undefined && dataToUpdate.role !== targetUser.role) {
+      const from = displayRole(targetUser.role, targetUser.isCoLeader);
+      const to = displayRole(dataToUpdate.role, dataToUpdate.isCoLeader);
       await logActivity({
         actorId: ceoId,
         action: ACTIVITY_ACTIONS.USER_ROLE_CHANGED,
         targetType: 'USER',
         targetId: targetUserId,
-        summary: `Changed ${updatedUser.name}'s role from ${targetUser.role} to ${dataToUpdate.role}`,
-        metadata: { targetName: updatedUser.name, from: targetUser.role, to: dataToUpdate.role },
+        summary: `Changed ${updatedUser.name}'s role from ${from} to ${to}`,
+        metadata: { targetName: updatedUser.name, from, to },
       });
     }
     if (targetUser && dataToUpdate.isActive !== undefined && dataToUpdate.isActive !== targetUser.isActive) {
@@ -709,6 +771,7 @@ export async function updateUser(req: AuthRequest, res: Response): Promise<void>
         email: updatedUser.email,
         avatarUrl: updatedUser.avatarUrl,
         role: updatedUser.role,
+        isCoLeader: updatedUser.isCoLeader,
         departmentName: updatedUser.department?.name || null,
         departmentColor: updatedUser.department?.color || null,
         status: updatedUser.isActive ? 'ACTIVE' : 'SUSPENDED',

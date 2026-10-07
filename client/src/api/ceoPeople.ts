@@ -6,6 +6,12 @@ export interface UserListItem {
   email: string;
   avatarUrl: string | null;
   role: 'CEO' | 'MD' | 'LEADER' | 'TEAM';
+  /**
+   * Co-Leader is a flag stacked on the TEAM role rather than its own enum
+   * value. When true and `role === 'TEAM'`, this member should be presented
+   * and edited as "Co-Leader".
+   */
+  isCoLeader?: boolean;
   departmentId?: string | null;
   departmentName: string | null;
   departmentColor: string | null;
@@ -39,7 +45,7 @@ export const ceoPeopleApi = {
     email?: string;
     avatarUrl?: string | null;
     password?: string;
-    role?: 'CEO' | 'MD' | 'LEADER' | 'TEAM';
+    role?: 'CEO' | 'MD' | 'LEADER' | 'TEAM' | 'CO-LEADER';
     departmentId?: string | null;
     status?: 'ACTIVE' | 'SUSPENDED';
   }): Promise<void> => {

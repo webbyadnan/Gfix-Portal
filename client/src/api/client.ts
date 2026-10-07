@@ -10,7 +10,7 @@ export const apiClient = axios.create({
 
 // Attach JWT and Timezone Offset on every request
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('gfix_token');
+  const token = localStorage.getItem('gfix_token') || sessionStorage.getItem('gfix_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   config.headers['x-timezone-offset'] = new Date().getTimezoneOffset().toString();
   return config;

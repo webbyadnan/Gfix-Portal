@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Sparkles, Loader2, RefreshCw, Eraser } from 'lucide-react';
 import { useToast } from '../ui/Toast';
 import { useAuth } from '../../hooks/useAuth';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { generateTaskFromDescription, buildTaskFromAI, type AppliedTaskFields } from '../../lib/ai/taskGenerator';
 import type { TaskGenLanguage } from '../../api/ai';
 import './AITaskGenerator.css';
@@ -53,6 +54,7 @@ export function AITaskGenerator({
   const [problemText, setProblemText] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasGenerated, setHasGenerated] = useState(false);
+  const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false);
   const snapshotRef = useRef<Snapshot | null>(null);
   const toast = useToast();
   const { user } = useAuth();
@@ -93,7 +95,10 @@ export function AITaskGenerator({
         current.description !== s.description ||
         current.priority !== s.priority ||
         current.dueDate !== s.dueDate);
-    if (edited && !window.confirm('This will replace your edits. Continue?')) return;
+    if (edited) {
+      setShowRegenerateConfirm(true);
+      return;
+    }
     runGenerate();
   };
 
@@ -112,6 +117,7 @@ export function AITaskGenerator({
   const counterColor = tooShort ? 'var(--warning)' : 'var(--text-tertiary)';
 
   return (
+    <>
     <div className="ai-taskgen">
       <div className="ai-taskgen__head">
         <div className="ai-taskgen__title">
@@ -190,5 +196,16 @@ export function AITaskGenerator({
         )}
       </div>
     </div>
+
+    <ConfirmDialog
+      open={showRegenerateConfirm}
+      title="Regenerate Task"
+      message="This will replace your edits. Continue?"
+      confirmLabel="Regenerate"
+      variant="default"
+      onConfirm={() => { setShowRegenerateConfirm(false); runGenerate(); }}
+      onCancel={() => setShowRegenerateConfirm(false)}
+    />
+    </>
   );
 }
