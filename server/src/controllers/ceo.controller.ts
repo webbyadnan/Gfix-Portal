@@ -14,6 +14,7 @@ import { awardTaskPoints } from '../lib/taskPoints';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 import { rejectIfSuspended } from '../lib/assignGuard';
 import { invalidate as invalidateCache } from '../lib/cache';
+import { computeContributions } from '../lib/projectContribution';
 
 
 // GET /api/ceo/dashboard
@@ -1438,7 +1439,17 @@ export async function getProjectDetail(req: AuthRequest, res: Response): Promise
       return;
     }
 
-    res.json(project);
+    const contribution = computeContributions(
+      project.tasks,
+      project.members.map((m) => ({
+        id: m.user.id,
+        name: m.user.name,
+        avatarUrl: m.user.avatarUrl,
+        role: m.user.role,
+      })),
+    );
+
+    res.json({ ...project, contribution });
   } catch (err) {
     console.error('[ceo/getProjectDetail]', err);
     res.status(500).json({ message: 'Internal server error' });
