@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { TaskStatus } from '@prisma/client';
-import { awardTaskPoints } from '../lib/taskPoints';
+import { awardTaskPoints, readTzOffset } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 import { buildOverdueWhere, NOT_OVERDUE_STATUSES } from '../lib/taskQuery';
@@ -251,7 +251,13 @@ export async function updateTaskStatus(req: AuthRequest, res: Response): Promise
       });
 
       if (effectiveNext === TaskStatus.DONE && task.points > 0) {
-        await awardTaskPoints(tx, { userId, taskId: id, points: task.points });
+        await awardTaskPoints(tx, {
+          userId,
+          taskId: id,
+          points: task.points,
+          dueDate: task.dueDate,
+          tzOffsetMinutes: readTzOffset(req.headers),
+        });
       }
 
       return result;
@@ -313,7 +319,7 @@ export async function bulkUpdateTaskStatus(req: AuthRequest, res: Response): Pro
 
     const tasks = await prisma.task.findMany({
       where: { id: { in: taskIds } },
-      select: { id: true, status: true, title: true, assigneeId: true, points: true, createdById: true },
+      select: { id: true, status: true, title: true, assigneeId: true, points: true, createdById: true, dueDate: true },
     });
 
     const results: { id: string; ok: boolean; reason?: string; from?: TaskStatus; to?: TaskStatus }[] = [];
@@ -347,7 +353,13 @@ export async function bulkUpdateTaskStatus(req: AuthRequest, res: Response): Pro
         await prisma.$transaction(async (tx) => {
           await tx.task.update({ where: { id: t.id }, data: { status: nextStatus } });
           if (nextStatus === TaskStatus.DONE && t.points > 0) {
-            await awardTaskPoints(tx, { userId, taskId: t.id, points: t.points });
+            await awardTaskPoints(tx, {
+              userId,
+              taskId: t.id,
+              points: t.points,
+              dueDate: t.dueDate,
+              tzOffsetMinutes: readTzOffset(req.headers),
+            });
           }
         });
         results.push({ id: t.id, ok: true, from: t.status, to: nextStatus });

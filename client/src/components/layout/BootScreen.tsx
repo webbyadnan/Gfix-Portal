@@ -3,11 +3,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { EASE_OUT, fadeUp, scaleIn, stagger, useMotion } from '../../lib/motion';
 import './BootScreen.css';
 
-// Same ImageKit mark the Sidebar and LoginPage use, so the splash and the app
-// share one logo. The tile falls back to a styled "G" monogram if the images
-// can't load (offline cold start, slow CDN).
-const LOGO_DARK = 'https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png';
-const LOGO_LIGHT = 'https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670';
+// Same mark the Sidebar and LoginPage use, so the splash and the app share one
+// logo. Served from public/ so a cold start never depends on a remote CDN; the
+// tile only falls back to a styled "G" monogram if the image still fails.
+const LOGO_DARK = '/Logo%202%20Black%20Theme.png';
+const LOGO_LIGHT = '/Logo%202%20White%20Theme.png';
 
 // Onboarding copy — a short, factual handshake with the boot stages the auth
 // gate actually runs (token check → profile sync → socket connect → done).

@@ -6,7 +6,7 @@ import { fetchTaskList, buildOverdueWhere } from '../lib/taskQuery';
 
 import { aggregateRanks, getCurrentCycleDates } from '../lib/rankHelper';
 import { TaskStatus } from '@prisma/client';
-import { awardTaskPoints } from '../lib/taskPoints';
+import { awardTaskPoints, readTzOffset } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { sendTaskAssignmentEmail } from '../lib/mailer';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
@@ -511,6 +511,8 @@ export async function approveTask(req: AuthRequest, res: Response): Promise<void
           userId: task.assigneeId!,
           taskId: id,
           points: task.points,
+          dueDate: task.dueDate,
+          tzOffsetMinutes: readTzOffset(req.headers),
         });
       }
 
@@ -743,12 +745,16 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
         },
       });
 
-      // Award points when status moves TO Done (and wasn't already Done)
+      // Award points when status moves TO Done (and wasn't already Done).
+      // Judged against the due date that was actually persisted, so a leader
+      // who extends the deadline and completes in the same call is on time.
       if (nextStatus === TaskStatus.DONE && prevStatus !== TaskStatus.DONE) {
         await awardTaskPoints(tx, {
           userId:  nextAssignee!, // points go to the (possibly new) assignee
           taskId:  id,
           points:  pointsValue,
+          dueDate: saved.dueDate,
+          tzOffsetMinutes: readTzOffset(req.headers),
         });
       }
 

@@ -35,8 +35,8 @@ export default function ResetPasswordPage() {
           <div className="auth-left-inner">
             <div className="auth-wordmark">
               <div className="auth-wordmark-row">
-                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
-                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
+                <img src="/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
+                <img src="/Logo%202%20White%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
               </div>
               <span className="auth-logo-sub">Internal Portal</span>
             </div>
@@ -69,8 +69,8 @@ export default function ResetPasswordPage() {
           <div className="auth-left-inner">
             <div className="auth-wordmark">
               <div className="auth-wordmark-row">
-                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
-                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
+                <img src="/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
+                <img src="/Logo%202%20White%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
               </div>
               <span className="auth-logo-sub">Internal Portal</span>
             </div>
@@ -90,8 +90,8 @@ export default function ResetPasswordPage() {
           <div className="auth-left-inner">
             <div className="auth-wordmark">
               <div className="auth-wordmark-row">
-                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
-                <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
+                <img src="/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
+                <img src="/Logo%202%20White%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
               </div>
               <span className="auth-logo-sub">Internal Portal</span>
             </div>
@@ -156,8 +156,8 @@ export default function ResetPasswordPage() {
         <div className="auth-left-inner">
           <div className="auth-wordmark">
             <div className="auth-wordmark-row">
-              <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
-              <img src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
+              <img src="/Logo%202%20Black%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--dark" style={{ height: 100 }} />
+              <img src="/Logo%202%20White%20Theme.png" alt="GFix Digital" className="auth-logo-img auth-logo-img--light" style={{ height: 100 }} />
             </div>
             <span className="auth-logo-sub">Internal Portal</span>
           </div>

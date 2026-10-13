@@ -10,7 +10,7 @@ import { fetchTaskList } from '../lib/taskQuery';
 import { Role, TaskStatus } from '@prisma/client';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { sendProjectAssignmentEmail, sendTaskAssignmentEmail } from '../lib/mailer';
-import { awardTaskPoints } from '../lib/taskPoints';
+import { awardTaskPoints, readTzOffset } from '../lib/taskPoints';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 import { rejectIfSuspended } from '../lib/assignGuard';
 import { invalidate as invalidateCache } from '../lib/cache';
@@ -2874,12 +2874,16 @@ export async function updateCeoTask(req: AuthRequest, res: Response): Promise<vo
         },
       });
 
-      // Award points when status moves TO Done (and wasn't already Done)
+      // Award points when status moves TO Done (and wasn't already Done).
+      // Judged against the due date that was actually persisted, so a CEO who
+      // extends the deadline and completes in the same call is on time.
       if (nextStatus === TaskStatus.DONE && prevStatus !== TaskStatus.DONE && nextAssignee) {
         await awardTaskPoints(tx, {
           userId:  nextAssignee,
           taskId:  id,
           points:  pointsValue,
+          dueDate: saved.dueDate,
+          tzOffsetMinutes: readTzOffset(req.headers),
         });
       }
 
@@ -3029,6 +3033,8 @@ export async function approveCeoTask(req: AuthRequest, res: Response): Promise<v
           userId: task.assigneeId,
           taskId: id,
           points: task.points,
+          dueDate: task.dueDate,
+          tzOffsetMinutes: readTzOffset(req.headers),
         });
       }
 

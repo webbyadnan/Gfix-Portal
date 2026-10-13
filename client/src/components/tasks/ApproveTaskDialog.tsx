@@ -1,5 +1,6 @@
-import { CheckCircle2, Loader2, Award, User, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Loader2, Award, User, ShieldCheck, Clock } from 'lucide-react';
 import { GModal } from '../ui/GModal';
+import { isTaskOverdue } from '../../lib/overdue';
 
 interface ApproveTaskDialogProps {
   open: boolean;
@@ -9,6 +10,7 @@ interface ApproveTaskDialogProps {
   taskTitle?: string;
   assigneeName?: string;
   points?: number;
+  dueDate?: string | null;
 }
 
 /**
@@ -23,8 +25,15 @@ export function ApproveTaskDialog({
   taskTitle,
   assigneeName,
   points,
+  dueDate,
 }: ApproveTaskDialogProps) {
   if (!open) return null;
+
+  // Completed late = no points. The server applies the same rule in
+  // awardTaskPoints(), so this is display-only — it cannot be relied on to
+  // decide. No status is passed on purpose: PENDING_APPROVAL is excluded from
+  // the overdue badge, but the points rule still has to fire for it.
+  const late = isTaskOverdue(dueDate);
 
   return (
     <GModal
@@ -95,7 +104,9 @@ export function ApproveTaskDialog({
               Ready to approve this task?
             </h4>
             <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-              Confirming approval will mark the task as <strong>Completed</strong> and notify the assignee.
+              {late && (points ?? 0) > 0
+                ? 'This task is past its due date, so it will be marked Completed with no points for the assignee.'
+                : 'Confirming approval will mark the task as Completed and notify the assignee.'}
             </p>
           </div>
         </div>
@@ -125,7 +136,13 @@ export function ApproveTaskDialog({
                   <span>Submitted by <strong>{assigneeName}</strong></span>
                 </div>
               )}
-              {typeof points === 'number' && points > 0 && (
+              {late && (points ?? 0) > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, color: 'var(--danger)' }}>
+                  <Clock size={13} />
+                  <span>Overdue, 0 Points</span>
+                </div>
+              )}
+              {!late && typeof points === 'number' && points > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, color: 'var(--warning)' }}>
                   <Award size={13} />
                   <span>+{points} Points</span>

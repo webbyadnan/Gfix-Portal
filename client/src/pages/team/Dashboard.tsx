@@ -15,6 +15,7 @@ import { GEmptyState } from '../../components/ui/GEmptyState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { LiveClock } from '../../components/shared/LiveClock';
 import { getTimeOfDay } from '../../lib/greeting';
+import { formatMonthCycle } from '../../lib/monthCycle';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -173,8 +174,8 @@ export default function TeamDashboard() {
   });
 
   const { data: pointsSummary } = useQuery({
-    queryKey: ['points', 'me', 'summary'],
-    queryFn: pointsApi.getMySummary,
+    queryKey: ['points', 'me', 'monthly'],
+    queryFn: pointsApi.getMyMonthlySummary,
     staleTime: 5 * 60_000,
   });
 
@@ -236,9 +237,11 @@ export default function TeamDashboard() {
                 bgVariant={overdueCount > 0 ? 'bg-red-500' : 'bg-green-500'}
               />
               <StatCard
-                label="Weekly Points"
-                value={pointsSummary?.weeklyPoints ?? '—'}
-                meta={pointsSummary && pointsSummary.tasksCompleted > 0 ? `From ${pointsSummary.tasksCompleted} completed tasks` : 'Keep it up!'}
+                label="Monthly Points"
+                value={pointsSummary?.monthlyPoints ?? '—'}
+                meta={pointsSummary
+                  ? `${pointsSummary.tasksCompleted > 0 ? `From ${pointsSummary.tasksCompleted} tasks` : 'No points yet'} · ${formatMonthCycle(pointsSummary.month)}`
+                  : 'Current cycle'}
                 icon={Sparkles}
                 color="#8b5cf6"
                 bgVariant="bg-purple-500"
