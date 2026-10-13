@@ -41,6 +41,7 @@ import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTime
 import { ProjectHub } from '../../components/projects/ProjectHub';
 import { TeamStatus } from '../../components/projects/TeamStatus';
 import { ContributionPanel } from '../../components/projects/ContributionPanel';
+import { TaskAttachmentsField } from '../../components/projects/TaskAttachmentsField';
 
 
 export default function CeoProjectDetail() {
