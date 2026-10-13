@@ -712,6 +712,7 @@ export default function LeaderTaskDetail() {
         taskTitle={task?.title}
         assigneeName={task?.assignee?.name}
         points={task?.points}
+        dueDate={task?.dueDate}
       />
     </>
   );
