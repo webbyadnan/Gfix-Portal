@@ -38,11 +38,14 @@ export interface ProjectTask {
   projectId: string;
   title: string;
   description: string | null;
-  status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
+  status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'CANCELLED';
   priority: 'LOW' | 'MEDIUM' | 'HIGH';
   assigneeId: string;
   phaseId?: string | null;
   dueDate: string | null;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
+  cancelledById?: string | null;
   createdAt: string;
   updatedAt: string;
   assignee: ProjectMemberUser;
@@ -179,12 +182,21 @@ export const ceoProjectsApi = {
       priority?: 'LOW' | 'MEDIUM' | 'HIGH';
       dueDate?: string | null;
       assigneeId?: string;
-      status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
+      status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'CANCELLED';
       phaseId?: string | null;
     }
   ): Promise<ProjectTask> => {
     const { data } = await apiClient.patch<ProjectTask>(`/api/ceo/projects/${id}/tasks/${taskId}`, payload);
     return data;
+  },
+
+  cancelTask: async (taskId: string, reason: string): Promise<ProjectTask> => {
+    const { data } = await apiClient.patch<ProjectTask>(`/api/project-tasks/${taskId}/cancel`, { reason });
+    return data;
+  },
+
+  deleteTask: async (taskId: string): Promise<void> => {
+    await apiClient.delete(`/api/project-tasks/${taskId}`);
   },
 
   deleteProject: async (id: string): Promise<void> => {

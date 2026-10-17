@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { imagekit } from '../lib/imagekit';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { awardTaskPoints } from '../lib/taskPoints';
+import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 
 // Who can access a project task:
 //   - Anyone in the project's `members` list (leader + members)
@@ -612,9 +613,149 @@ export async function deleteProjectTaskAttachment(req: AuthRequest, res: Respons
   }
 }
 
+// ── PATCH /api/project-tasks/:taskId/cancel ──────────────────────────────────
+export async function cancelProjectTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const { taskId } = req.params as { taskId: string };
+    const { reason } = req.body as { reason?: string };
+
+    const trimmed = (reason ?? '').trim();
+    if (!trimmed) {
+      res.status(400).json({ message: 'A cancellation reason is required.' });
+      return;
+    }
+    if (trimmed.length > 500) {
+      res.status(400).json({ message: 'Keep the reason under 500 characters.' });
+      return;
+    }
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: {
+        project: { include: { members: true } },
+        assignee: { select: { id: true, name: true, role: true, email: true } },
+      },
+    });
+
+    if (!task) {
+      res.status(404).json({ message: 'Task not found' });
+      return;
+    }
+
+    const isExec = userRole === 'CEO' || userRole === 'MD';
+    const isOps = req.isOM === true || req.isSubOM === true;
+    const isLeader = task.project.leaderId === userId;
+
+    if (!isExec && !isOps && !isLeader && userRole !== 'LEADER' && !req.isCoLeader) {
+      res.status(403).json({ message: 'You cannot cancel this task.' });
+      return;
+    }
+
+    if ((task.status as string) === 'CANCELLED') {
+      res.status(400).json({ message: 'This task is already cancelled.' });
+      return;
+    }
+
+    if (task.status === 'DONE') {
+      res.status(400).json({ message: 'A completed task cannot be cancelled.' });
+      return;
+    }
+
+    const updated = await prisma.projectTask.update({
+      where: { id: taskId },
+      data: {
+        status: 'CANCELLED',
+        cancelReason: trimmed,
+        cancelledAt: new Date(),
+        cancelledById: userId,
+      },
+      include: projectTaskFullInclude,
+    });
+
+    // Recompute project progress
+    await recomputeProjectProgress(task.projectId);
+
+    // Notify assignee
+    if (task.assigneeId && task.assigneeId !== userId) {
+      const actor = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+      const path = roleBasePath(task.assignee?.role ?? 'TEAM');
+      await createNotification({
+        userId: task.assigneeId,
+        type: 'TASK_ASSIGNED',
+        title: `Project task cancelled: ${task.title}`,
+        body: `${actor?.name ?? 'A manager'} cancelled this task. Reason: ${trimmed}`,
+        linkPath: `${path}/projects/${task.projectId}`,
+        entityId: taskId,
+      }).catch(() => {});
+    }
+
+    await logActivity({
+      actorId: userId,
+      action: ACTIVITY_ACTIONS.TASK_CANCELLED,
+      targetType: 'PROJECT_TASK',
+      targetId: taskId,
+      summary: `Cancelled project task "${task.title}" — ${trimmed}`,
+      metadata: {
+        taskTitle: task.title,
+        reason: trimmed,
+        projectId: task.projectId,
+        assigneeName: task.assignee?.name ?? null,
+      },
+    }).catch(() => {});
+
+    res.json(updated);
+  } catch (err) {
+    console.error('[projectTasks/cancelProjectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ── DELETE /api/project-tasks/:taskId ────────────────────────────────────────
+export async function deleteProjectTask(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const userRole = req.userRole!;
+    const { taskId } = req.params as { taskId: string };
+
+    const task = await prisma.projectTask.findUnique({
+      where: { id: taskId },
+      include: {
+        project: { include: { members: true } },
+      },
+    });
+
+    if (!task) {
+      res.status(404).json({ message: 'Task not found' });
+      return;
+    }
+
+    const isExec = userRole === 'CEO' || userRole === 'MD';
+    const isOps = req.isOM === true || req.isSubOM === true;
+    const isLeader = task.project.leaderId === userId;
+
+    if (!isExec && !isOps && !isLeader && userRole !== 'LEADER' && !req.isCoLeader) {
+      res.status(403).json({ message: 'You cannot delete this task.' });
+      return;
+    }
+
+    await prisma.projectTask.delete({
+      where: { id: taskId },
+    });
+
+    await recomputeProjectProgress(task.projectId);
+
+    res.json({ message: 'Task deleted successfully' });
+  } catch (err) {
+    console.error('[projectTasks/deleteProjectTask]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 // ── Helper ────────────────────────────────────────────────────────────────────
 async function recomputeProjectProgress(projectId: string): Promise<void> {
-  const totalTasks = await prisma.projectTask.count({ where: { projectId } });
+  const totalTasks = await prisma.projectTask.count({ where: { projectId, status: { not: 'CANCELLED' } } });
   if (totalTasks === 0) {
     await prisma.project.update({ where: { id: projectId }, data: { progress: 0 } });
     return;

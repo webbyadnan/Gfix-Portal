@@ -46,7 +46,11 @@ export function ProjectTaskCard({ task, onClick, onEdit, index = 0 }: ProjectTas
       className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border)] hover:border-[var(--border-bright)] rounded-xl shadow-[var(--shadow-xs)] hover:shadow-[var(--shadow-md)] cursor-pointer transition-all duration-200 flex flex-col gap-2.5 group relative overflow-hidden"
     >
       <div className="flex items-start justify-between gap-1.5">
-        <h4 className="text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-snug group-hover:text-[var(--accent)] transition-colors">
+        <h4 className={`text-xs font-semibold line-clamp-2 leading-snug transition-colors ${
+          task.status === 'CANCELLED'
+            ? 'line-through text-[var(--text-tertiary)]'
+            : 'text-[var(--text-primary)] group-hover:text-[var(--accent)]'
+        }`}>
           {task.title}
         </h4>
         {onEdit && (
@@ -90,6 +94,11 @@ export function ProjectTaskCard({ task, onClick, onEdit, index = 0 }: ProjectTas
           {task.status === 'PENDING_APPROVAL' && (
             <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase border text-violet-500 bg-violet-500/10 border-violet-500/20 flex items-center gap-1">
               <AlertCircle size={9} /> Review
+            </span>
+          )}
+          {task.status === 'CANCELLED' && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase border text-rose-500 bg-rose-500/10 border-rose-500/20 flex items-center gap-1">
+              Cancelled
             </span>
           )}
           {task.phaseId && (

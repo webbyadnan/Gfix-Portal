@@ -38,7 +38,7 @@ export const teamProjectsApi = {
       description?: string | null;
       priority?: 'LOW' | 'MEDIUM' | 'HIGH';
       dueDate?: string | null;
-      status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
+      status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'CANCELLED';
       phaseId?: string | null;
       assigneeId?: string;
     }
@@ -46,4 +46,10 @@ export const teamProjectsApi = {
     const { data } = await apiClient.patch<ProjectTask>(`/api/team/projects/${id}/tasks/${taskId}`, payload);
     return data;
   },
+
+  cancelTask: async (taskId: string, reason: string): Promise<ProjectTask> => {
+    const { data } = await apiClient.patch<ProjectTask>(`/api/project-tasks/${taskId}/cancel`, { reason });
+    return data;
+  },
 };
+

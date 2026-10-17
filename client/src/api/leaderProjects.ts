@@ -34,11 +34,20 @@ export const leaderProjectsApi = {
       priority?: 'LOW' | 'MEDIUM' | 'HIGH';
       dueDate?: string | null;
       assigneeId?: string;
-      status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE';
+      status?: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'CANCELLED';
       phaseId?: string | null;
     }
   ): Promise<ProjectTask> => {
     const { data } = await apiClient.patch<ProjectTask>(`/api/leader/projects/${id}/tasks/${taskId}`, payload);
     return data;
+  },
+
+  cancelTask: async (taskId: string, reason: string): Promise<ProjectTask> => {
+    const { data } = await apiClient.patch<ProjectTask>(`/api/project-tasks/${taskId}/cancel`, { reason });
+    return data;
+  },
+
+  deleteTask: async (taskId: string): Promise<void> => {
+    await apiClient.delete(`/api/project-tasks/${taskId}`);
   },
 };

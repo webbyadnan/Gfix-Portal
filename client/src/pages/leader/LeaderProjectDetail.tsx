@@ -34,6 +34,8 @@ import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
 import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
 import { ProjectHub } from '../../components/projects/ProjectHub';
 import { TaskAttachmentsField } from '../../components/projects/TaskAttachmentsField';
+import { CancelTaskDialog } from '../../components/tasks/CancelTaskDialog';
+import { OverdueWarningBanner } from '../../components/tasks/OverdueWarningBanner';
 
 
 export default function LeaderProjectDetail() {
@@ -49,6 +51,8 @@ export default function LeaderProjectDetail() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null); // null = Creating a task
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [cancellingTask, setCancellingTask] = useState(false);
 
   // Form states - Task
   const [taskTitle, setTaskTitle] = useState('');
@@ -56,7 +60,7 @@ export default function LeaderProjectDetail() {
   const [taskPriority, setTaskPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
   const [taskAssigneeId, setTaskAssigneeId] = useState('');
   const [taskDueDate, setTaskDueDate] = useState('');
-  const [taskStatus, setTaskStatus] = useState<'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE'>('TODO');
+  const [taskStatus, setTaskStatus] = useState<'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'CANCELLED'>('TODO');
   const [taskPhaseId, setTaskPhaseId] = useState<string>('');
   const [submittingTask, setSubmittingTask] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -195,11 +199,28 @@ export default function LeaderProjectDetail() {
     }
   };
 
+  const handleCancelTask = async (reason: string) => {
+    if (!selectedTask) return;
+    try {
+      setCancellingTask(true);
+      await leaderProjectsApi.cancelTask(selectedTask.id, reason);
+      toast.success('Task cancelled successfully.');
+      setShowCancelDialog(false);
+      setDrawerOpen(false);
+      qc.invalidateQueries({ queryKey: ['leader', 'project', projectId] });
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to cancel task.');
+    } finally {
+      setCancellingTask(false);
+    }
+  };
+
   // Group tasks by status
   const todoTasks = project?.tasks.filter((t) => t.status === 'TODO') || [];
   const inProgressTasks = project?.tasks.filter((t) => t.status === 'IN_PROGRESS') || [];
   const pendingTasks = project?.tasks.filter((t) => t.status === 'PENDING_APPROVAL') || [];
   const doneTasks = project?.tasks.filter((t) => t.status === 'DONE') || [];
+  const cancelledTasks = project?.tasks.filter((t) => (t.status as string) === 'CANCELLED') || [];
 
   // Open tasks whose due date has passed. Cancelled and done work is excluded —
   // a missed date on abandoned work isn't a problem anyone can act on.
@@ -317,7 +338,7 @@ export default function LeaderProjectDetail() {
                     />
                   ) : (
                     /* Columns */
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-start">
+                    <div className={`grid grid-cols-1 sm:grid-cols-2 ${cancelledTasks.length > 0 ? 'xl:grid-cols-5 md:grid-cols-3' : 'md:grid-cols-4'} gap-3 items-start`}>
 
                       {/* Column: TO DO */}
                       <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
@@ -410,6 +431,27 @@ export default function LeaderProjectDetail() {
                           )}
                         </div>
                       </div>
+
+                      {/* Column: CANCELLED */}
+                      {cancelledTasks.length > 0 && (
+                        <div className="flex flex-col gap-3 p-3 bg-[var(--bg-surface-2)]/40 border border-[var(--border)]/50 rounded-xl min-h-[350px]">
+                          <div className="flex items-center justify-between border-b border-[var(--border)]/60 pb-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                              <span className="text-xs font-bold text-[var(--text-primary)] uppercase">Cancelled</span>
+                            </div>
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-surface-3)] text-[var(--text-secondary)]">
+                              {cancelledTasks.length}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-col gap-2">
+                            {cancelledTasks.map((t) => (
+                              <ProjectTaskCard key={t.id} task={t} onClick={() => handleOpenTaskDetail(t)} onEdit={isProjectManager ? () => handleOpenEditTask(t) : undefined} />
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                     </div>
                   )}
@@ -523,7 +565,7 @@ export default function LeaderProjectDetail() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'tween', duration: 0.22, ease: 'easeOut' }}
-              className="fixed right-0 top-0 bottom-0 w-[450px] bg-[var(--bg-surface)] border-l border-[var(--border)] shadow-2xl z-[9991] flex flex-col"
+              className="fixed right-0 top-0 bottom-0 w-full sm:w-[450px] max-w-full bg-[var(--bg-surface)] border-l border-[var(--border)] shadow-2xl z-[9991] flex flex-col"
             >
               <form onSubmit={handleSaveTask} className="flex flex-col h-full">
                 {/* Header */}
@@ -542,6 +584,18 @@ export default function LeaderProjectDetail() {
 
                 {/* Scrollable Form Body */}
                 <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+                  {/* Cancelled Task Banner */}
+                  {selectedTask && (selectedTask.status as string) === 'CANCELLED' && (
+                    <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex flex-col gap-1">
+                      <div className="font-semibold flex items-center gap-1.5">
+                        <AlertCircle size={14} /> Task Cancelled
+                      </div>
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        {selectedTask.cancelReason ? `Reason: ${selectedTask.cancelReason}` : 'This task has been cancelled.'}
+                      </p>
+                    </div>
+                  )}
+
                   {/* Task Title */}
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
@@ -550,7 +604,7 @@ export default function LeaderProjectDetail() {
                     <input 
                       type="text" 
                       required
-                      disabled={isArchived || !isProjectManager}
+                      disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
                       placeholder="e.g. Design landing page wireframes"
                       value={taskTitle}
                       onChange={(e) => setTaskTitle(e.target.value)}
@@ -565,7 +619,7 @@ export default function LeaderProjectDetail() {
                     </label>
                     <textarea 
                       placeholder="Describe what needs to be done..."
-                      disabled={isArchived || !isProjectManager}
+                      disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
                       value={taskDescription}
                       onChange={(e) => setTaskDescription(e.target.value)}
                       rows={4}
@@ -573,21 +627,44 @@ export default function LeaderProjectDetail() {
                     />
                   </div>
 
-                  {/* Priority */}
-                  <div className="flex flex-col gap-1 w-1/2">
-                    <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
-                      Priority
-                    </label>
-                    <select 
-                      className="input bg-[var(--bg-base)]" 
-                      value={taskPriority}
-                      disabled={isArchived || !isProjectManager}
-                      onChange={(e) => setTaskPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')}
-                    >
-                      <option value="LOW">Low</option>
-                      <option value="MEDIUM">Medium</option>
-                      <option value="HIGH">High</option>
-                    </select>
+                  {/* Priority & Status */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                        Priority
+                      </label>
+                      <select 
+                        className="input bg-[var(--bg-base)]" 
+                        value={taskPriority}
+                        disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
+                        onChange={(e) => setTaskPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')}
+                      >
+                        <option value="LOW">Low</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="HIGH">High</option>
+                      </select>
+                    </div>
+
+                    {selectedTask && (
+                      <div className="flex flex-col gap-1">
+                        <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
+                          Status
+                        </label>
+                        <select 
+                          value={taskStatus}
+                          disabled={isArchived || (selectedTask.status as string) === 'CANCELLED'}
+                          onChange={(e) => setTaskStatus(e.target.value as any)}
+                          className="input bg-[var(--bg-base)]"
+                        >
+                          <option value="TODO">To Do</option>
+                          <option value="IN_PROGRESS">In Progress</option>
+                          <option value="DONE">Done</option>
+                          {(selectedTask.status as string) === 'CANCELLED' && (
+                            <option value="CANCELLED">Cancelled</option>
+                          )}
+                        </select>
+                      </div>
+                    )}
                   </div>
 
                   {/* Assignee (Project members only) */}
@@ -598,7 +675,7 @@ export default function LeaderProjectDetail() {
                     <select 
                       className="input bg-[var(--bg-base)] text-xs" 
                       value={taskAssigneeId}
-                      disabled={isArchived || !isProjectManager}
+                      disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
                       onChange={(e) => setTaskAssigneeId(e.target.value)}
                     >
                       <option value="" disabled>Select project member...</option>
@@ -608,6 +685,7 @@ export default function LeaderProjectDetail() {
                         </option>
                       ))}
                     </select>
+                    <OverdueWarningBanner userId={taskAssigneeId} className="mt-2" />
                   </div>
 
                   {/* Due Date */}
@@ -619,7 +697,7 @@ export default function LeaderProjectDetail() {
                       value={taskDueDate}
                       onChange={setTaskDueDate}
                       placeholder="Select due date"
-                      disabled={isArchived || !isProjectManager}
+                      disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
                     />
                   </div>
 
@@ -631,7 +709,7 @@ export default function LeaderProjectDetail() {
                       </label>
                       <select 
                         value={taskPhaseId}
-                        disabled={isArchived || !isProjectManager}
+                        disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
                         onChange={(e) => setTaskPhaseId(e.target.value)}
                         className="input bg-[var(--bg-base)] text-xs"
                       >
@@ -641,25 +719,6 @@ export default function LeaderProjectDetail() {
                             {p.title}
                           </option>
                         ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* Task Status (Only shown if editing) */}
-                    {selectedTask && (
-                      <div className="flex flex-col gap-1 w-1/2">
-                        <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
-                          Status
-                        </label>
-                        <select 
-                          value={taskStatus}
-                          disabled={isArchived}
-                          onChange={(e) => setTaskStatus(e.target.value as any)}
-                          className="input bg-[var(--bg-base)]"
-                        >
-                        <option value="TODO">To Do</option>
-                        <option value="IN_PROGRESS">In Progress</option>
-                        <option value="DONE">Done</option>
                       </select>
                     </div>
                   )}
@@ -676,23 +735,36 @@ export default function LeaderProjectDetail() {
                 </div>
 
                 {/* Footer (Hide if read-only) */}
-                <div className="p-4 border-t border-[var(--border)] flex justify-end gap-2 bg-[var(--bg-surface-2)]">
-                  <button 
-                    type="button" 
-                    onClick={() => setDrawerOpen(false)}
-                    className="btn btn--ghost h-9 px-4 text-xs"
-                  >
-                    {isArchived ? 'Close' : 'Cancel'}
-                  </button>
-                  {!isArchived && (
+                <div className="p-4 border-t border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--bg-surface-2)]">
+                  <div>
+                    {selectedTask && isProjectManager && !isArchived && (selectedTask.status as string) !== 'CANCELLED' && selectedTask.status !== 'DONE' && (
+                      <button 
+                        type="button" 
+                        onClick={() => setShowCancelDialog(true)}
+                        className="px-3 py-1.5 text-xs font-medium text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 border border-rose-500/30 rounded-lg transition-colors"
+                      >
+                        Cancel Task
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
                     <button 
-                      type="submit" 
-                      className="btn btn--primary h-9 px-4 text-xs"
-                      disabled={submittingTask}
+                      type="button" 
+                      onClick={() => setDrawerOpen(false)}
+                      className="btn btn--ghost h-9 px-4 text-xs"
                     >
-                      {submittingTask ? 'Saving…' : 'Save Changes'}
+                      {isArchived || (selectedTask?.status as string) === 'CANCELLED' ? 'Close' : 'Cancel'}
                     </button>
-                  )}
+                    {!isArchived && (selectedTask?.status as string) !== 'CANCELLED' && (
+                      <button 
+                        type="submit" 
+                        className="btn btn--primary h-9 px-4 text-xs"
+                        disabled={submittingTask}
+                      >
+                        {submittingTask ? 'Saving…' : 'Save Changes'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </form>
             </motion.div>
@@ -758,6 +830,15 @@ export default function LeaderProjectDetail() {
           </div>
         </div>
       </GModal>
+
+      {/* Modal: Cancel Task */}
+      <CancelTaskDialog
+        open={showCancelDialog}
+        onClose={() => setShowCancelDialog(false)}
+        onConfirm={handleCancelTask}
+        loading={cancellingTask}
+        taskTitle={selectedTask?.title || ''}
+      />
 
     </>
   );

@@ -28,6 +28,7 @@ import { GDatePicker } from '../../components/ui/GDatePicker';
 import { GTimePicker } from '../../components/ui/GTimePicker';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskWizardStepper } from '../../components/tasks/TaskWizardStepper';
+import { OverdueWarningBanner } from '../../components/tasks/OverdueWarningBanner';
 import PageShell from '../../components/layout/PageShell';
 import '../tasks.css';
 
@@ -473,6 +474,8 @@ export default function LeaderTaskCreate() {
                         );
                       })}
                     </div>
+
+                    <OverdueWarningBanner userId={assigneeId} />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
