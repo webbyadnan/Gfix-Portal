@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
+import { getCurrentCycleMonthKey, monthCycleDates } from '../lib/rankHelper';
 
 // GET /api/points/me/summary — returns points earned this calendar week (Mon–Sun)
 // Source: PointsLog (same table the Leaderboard reads) so both surfaces are consistent.
@@ -45,6 +46,49 @@ export async function getMyPointsSummary(req: AuthRequest, res: Response): Promi
     });
   } catch (err) {
     console.error('[points/getMyPointsSummary]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/points/me/monthly — points earned in the current month CYCLE (14th → 13th).
+// Same window the leaderboard and task month filters use, so the dashboard number
+// always agrees with the member's own leaderboard row.
+export async function getMyMonthlyPoints(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+
+    const month = getCurrentCycleMonthKey();
+    const { from, to } = monthCycleDates(month);
+    // The initial portal cycle has no lower bound ("everything up to Aug 13").
+    const gte = from ?? new Date(0);
+
+    const [net, awarded] = await prisma.$transaction([
+      // Net points: every log entry in the window, including TASK_REVERTED negatives.
+      prisma.pointsLog.aggregate({
+        where: { userId, createdAt: { gte, lte: to } },
+        _sum: { amount: true },
+      }),
+      // Tasks that actually earned points (a completed-late task writes no row,
+      // so it is correctly excluded here too).
+      prisma.pointsLog.count({
+        where: {
+          userId,
+          sourceType: 'TASK',
+          amount: { gt: 0 },
+          createdAt: { gte, lte: to },
+        },
+      }),
+    ]);
+
+    res.json({
+      monthlyPoints:  net._sum.amount ?? 0,
+      tasksCompleted: awarded,
+      month,
+      cycleStart: gte.toISOString(),
+      cycleEnd:   to.toISOString(),
+    });
+  } catch (err) {
+    console.error('[points/getMyMonthlyPoints]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

@@ -355,12 +355,12 @@ export default function Sidebar() {
       <div className="sidebar__logo">
         <div className="sidebar__logo-wordmark">
           <img
-            src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png"
+            src="/Logo%202%20Black%20Theme.png"
             alt="GFix Digital"
             className="sidebar__logo-img sidebar__logo-img--dark"
           />
           <img
-            src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202.png?updatedAt=1778654364670"
+            src="/Logo%202%20White%20Theme.png"
             alt="GFix Digital"
             className="sidebar__logo-img sidebar__logo-img--light"
           />

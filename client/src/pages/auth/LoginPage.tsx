@@ -116,7 +116,7 @@ export default function LoginPage() {
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
           >
             <img
-              src="https://ik.imagekit.io/vveiuli91/Pictures/Logo%202%20Black%20Theme.png"
+              src="/Logo%202%20Black%20Theme.png"
               alt="GFix Digital"
               className="auth-brand-img"
             />

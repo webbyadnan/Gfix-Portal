@@ -423,6 +423,10 @@ export default function TeamTaskList() {
 
                         {group.tasks.map((task) => {
                           const overdue = isTaskOverdue(task.dueDate, task.status);
+                          // DONE drops out of the overdue badge, so re-check with
+                          // no status to catch a task finished late — those earn
+                          // no points and the member should see why.
+                          const completedLate = task.status === 'DONE' && isTaskOverdue(task.dueDate);
                           const isSelected = selected.has(task.id);
                           
                           return (
@@ -491,6 +495,11 @@ export default function TeamTaskList() {
                                     <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${getStatusColor(overdue ? 'OVERDUE' : task.status)}`}>
                                       {task.status.replace(/_/g, ' ')}
                                     </span>
+                                    {completedLate && (
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border text-amber-400 bg-amber-500/10 border-amber-500/30" title="Completed late, no points earned">
+                                        Late
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -507,6 +516,11 @@ export default function TeamTaskList() {
                                 <span className={`text-[10px] font-mono px-2 py-1 rounded-md font-bold uppercase tracking-wider border ${getStatusColor(overdue ? 'OVERDUE' : task.status)}`}>
                                   {task.status.replace(/_/g, ' ')}
                                 </span>
+                                {completedLate && (
+                                  <span className="mt-1 inline-block text-[9px] font-mono px-2 py-0.5 rounded-md font-bold uppercase tracking-wider border text-amber-400 bg-amber-500/10 border-amber-500/30" title="Completed late, no points earned">
+                                    Late
+                                  </span>
+                                )}
                               </div>
 
                               <div className="w-32 text-right hidden sm:block">

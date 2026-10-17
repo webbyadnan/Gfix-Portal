@@ -11,6 +11,7 @@ import { useAppMutation } from '../../hooks/useAppMutation';
 import { getApiErrorMessage } from '../../lib/apiError';
 import { tasksApi } from '../../api/tasks';
 import { formatTaskDue } from '../../lib/taskDates';
+import { isTaskOverdue } from '../../lib/overdue';
 import { taskCommentsApi } from '../../api/taskComments';
 import { taskAttachmentsApi } from '../../api/taskAttachments';
 import { useAuth } from '../../hooks/useAuth';
@@ -251,6 +252,16 @@ export default function TeamTaskDetail() {
                 <p className="task-cancelled-note__reason">
                   {task.cancelReason?.trim() || 'No reason was given.'}
                 </p>
+              </div>
+            )}
+
+            {/* Late-completion notice — points are forfeited when a task is
+                finished after its due date, so say so where the member will
+                actually look rather than only in their weekly total. */}
+            {isDone && isTaskOverdue(task.dueDate) && (
+              <div className="task-late-note">
+                <Clock size={14} />
+                <span>Completed after the due date, so no points were earned for this task.</span>
               </div>
             )}
 
