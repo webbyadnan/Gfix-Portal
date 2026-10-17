@@ -20,4 +20,8 @@ router.patch('/:id/status',  verifyToken, updateTaskStatus);
 // PATCH /api/tasks/:id/cancel     — cancel with a required reason
 router.patch('/:id/cancel',  verifyToken, cancelTask);
 
+// GET /api/tasks/users/:userId/overdue-status
+import { getUserOverdueStatusController } from '../controllers/penalties.controller';
+router.get('/users/:userId/overdue-status', verifyToken, getUserOverdueStatusController);
+
 export default router;

@@ -17,6 +17,7 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import PageShell from '../../components/layout/PageShell';
 import { ApproveTaskDialog } from '../../components/tasks/ApproveTaskDialog';
+import { CancelTaskDialog } from '../../components/tasks/CancelTaskDialog';
 import SubTasksList from '../../components/tasks/SubTasksList';
 import TaskDependencies from '../../components/tasks/TaskDependencies';
 
@@ -29,6 +30,7 @@ const STATUS_LABEL: Record<string, string> = {
   IN_PROGRESS: 'In Progress',
   PENDING_APPROVAL: 'Pending Approval',
   DONE: 'Done',
+  CANCELLED: 'Cancelled',
 };
 const STEPS = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'] as const;
 const NEXT_ACTION: Partial<Record<string, { label: string; next: ProjectTaskFull['status'] }>> = {
@@ -56,6 +58,8 @@ function NotFound() {
     </PageShell>
   );
 }
+
+
 
 function RejectDialog({
   onConfirm,
@@ -112,6 +116,7 @@ export default function ProjectTaskDetailPage() {
   const [uploading, setUploading] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [showApproveDialog, setShowApproveDialog] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
 
   const roleBase = currentUserRole === 'CEO' || currentUserRole === 'MD' ? 'ceo'
     : currentUserRole === 'LEADER' ? 'leader' : 'team';
@@ -144,6 +149,12 @@ export default function ProjectTaskDetailPage() {
     mutationFn: (reason: string) => projectTasksApi.reject(taskId!, reason),
     successMessage: 'Task sent back for changes.',
     onSuccess: () => { invalidate(); setShowRejectDialog(false); },
+  });
+
+  const cancelMutation = useAppMutation({
+    mutationFn: (reason: string) => projectTasksApi.cancel(taskId!, reason),
+    successMessage: 'Task cancelled. The assignee has been notified.',
+    onSuccess: () => { invalidate(); setShowCancelDialog(false); },
   });
 
   const commentMutation = useAppMutation({
@@ -199,6 +210,7 @@ export default function ProjectTaskDetailPage() {
   const isLeader = projectLeaderId === currentUserId || currentUserRole === 'CEO';
   const nextAction = NEXT_ACTION[task.status];
   const isDone = task.status === 'DONE';
+  const isCancelled = task.status === 'CANCELLED';
   const isPendingApproval = task.status === 'PENDING_APPROVAL';
 
   return (
@@ -211,6 +223,14 @@ export default function ProjectTaskDetailPage() {
           isPending={rejectMutation.isPending}
         />
       )}
+
+      <CancelTaskDialog
+        open={showCancelDialog}
+        onConfirm={(r) => cancelMutation.mutate(r)}
+        onCancel={() => setShowCancelDialog(false)}
+        isPending={cancelMutation.isPending}
+        taskTitle={task.title}
+      />
 
       <div className="task-detail">
         <Link to={`/${roleBase}/projects/${projectId}`} className="task-detail__back">
@@ -260,7 +280,25 @@ export default function ProjectTaskDetailPage() {
 
             <div className="task-card__divider" />
 
-            {isDone ? (
+            {isCancelled ? (
+              <div className="task-cancelled-note">
+                <div className="task-cancelled-note__head">
+                  <span>This task was cancelled</span>
+                  {task.cancelledAt && (
+                    <span className="task-cancelled-note__when">
+                      {new Date(task.cancelledAt).toLocaleDateString(undefined, {
+                        month: 'long',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  )}
+                </div>
+                <p className="task-cancelled-note__reason">
+                  {task.cancelReason?.trim() || 'No reason was given.'}
+                </p>
+              </div>
+            ) : isDone ? (
               <div className="task-banner task-banner--success">
                 <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
                 <div>
@@ -343,6 +381,21 @@ export default function ProjectTaskDetailPage() {
                         Request Changes
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {/* Leader cancel action */}
+                {isLeader && !isCancelled && !isDone && (
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowCancelDialog(true)}
+                      disabled={cancelMutation.isPending}
+                      className="tasks-btn tasks-btn--ghost"
+                      style={{ width: 'auto', color: 'var(--danger)', fontSize: 12 }}
+                    >
+                      Cancel task
+                    </button>
                   </div>
                 )}
               </div>

@@ -14,6 +14,8 @@ import {
   uploadProjectTaskAttachment,
   addProjectTaskDriveLink,
   deleteProjectTaskAttachment,
+  cancelProjectTask,
+  deleteProjectTask,
 } from '../controllers/projectTasks.controller';
 import { upload } from '../lib/upload';
 
@@ -23,11 +25,13 @@ router.use(verifyToken);
 
 // Task detail
 router.get('/:taskId',                          getProjectTaskDetail);
+router.delete('/:taskId',                       deleteProjectTask);
 
-// Status (assignee moves TODO→IN_PROGRESS→PENDING_APPROVAL; leader approves/rejects)
+// Status (assignee moves TODO→IN_PROGRESS→PENDING_APPROVAL; leader approves/rejects/cancels)
 router.patch('/:taskId/status',                 updateProjectTaskStatus);
 router.patch('/:taskId/approve',                approveProjectTask);
 router.patch('/:taskId/reject',                 rejectProjectTask);
+router.patch('/:taskId/cancel',                 cancelProjectTask);
 
 // Comments
 router.get('/:taskId/comments',                 getProjectTaskComments);

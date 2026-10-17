@@ -1364,7 +1364,7 @@ export async function createProject(req: AuthRequest, res: Response): Promise<vo
 // Helper to compute and update project progress
 async function recomputeProjectProgress(tx: any, projectId: string): Promise<number> {
   const totalTasks = await tx.projectTask.count({
-    where: { projectId }
+    where: { projectId, status: { not: 'CANCELLED' } }
   });
 
   if (totalTasks === 0) {

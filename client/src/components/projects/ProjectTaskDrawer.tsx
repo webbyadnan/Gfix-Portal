@@ -16,6 +16,7 @@ import { projectTasksApi, type ProjectTaskFull } from '../../api/projectTasks';
 import { GAvatar } from '../ui/GAvatar';
 import { GStatusBadge, GPriorityBadge } from '../ui/GStatusBadge';
 import { ApproveTaskDialog } from '../tasks/ApproveTaskDialog';
+import { CancelTaskDialog } from '../tasks/CancelTaskDialog';
 
 import { useAttachmentUploadManager } from '../tasks/useAttachmentUploadManager';
 import { getApiErrorMessage } from '../../lib/apiError';
@@ -24,12 +25,12 @@ import { AttachmentList } from '../tasks/AttachmentList';
 import { TaskDetailSkeleton } from '../ui/Skeleton';
 import '../../pages/tasks.css';
 
-// ─── Status helpers ──────────────────────────────────────────────────────────
 const STATUS_LABEL: Record<string, string> = {
   TODO: 'To Do',
   IN_PROGRESS: 'In Progress',
   PENDING_APPROVAL: 'Pending Approval',
   DONE: 'Done',
+  CANCELLED: 'Cancelled',
 };
 
 const STEPS = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'] as const;
@@ -43,6 +44,7 @@ function formatDate(iso: string | null | undefined) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 }
+
 
 // ─── Reject Dialog ───────────────────────────────────────────────────────────
 function RejectDialog({
@@ -112,6 +114,7 @@ export function ProjectTaskDrawer({
   const [driveLinkUrl, setDriveLinkUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
 
   const qKey = ['project-task', taskId];
   const invalidate = () => {
@@ -141,6 +144,12 @@ export function ProjectTaskDrawer({
     mutationFn: (reason: string) => projectTasksApi.reject(taskId, reason),
     successMessage: 'Task sent back for changes.',
     onSuccess: () => { invalidate(); setShowRejectDialog(false); },
+  });
+
+  const cancelMutation = useAppMutation({
+    mutationFn: (reason: string) => projectTasksApi.cancel(taskId, reason),
+    successMessage: 'Task cancelled. The assignee has been notified.',
+    onSuccess: () => { invalidate(); setShowCancelDialog(false); },
   });
 
   const commentMutation = useAppMutation({
@@ -186,6 +195,7 @@ export function ProjectTaskDrawer({
   const nextAction = task ? NEXT_ACTION[task.status] : null;
   const isPendingApproval = task?.status === 'PENDING_APPROVAL';
   const isDone = task?.status === 'DONE';
+  const isCancelled = task?.status === 'CANCELLED';
 
   return (
     <>
@@ -196,6 +206,14 @@ export function ProjectTaskDrawer({
           isPending={rejectMutation.isPending}
         />
       )}
+
+      <CancelTaskDialog
+        open={showCancelDialog}
+        onConfirm={(r) => cancelMutation.mutate(r)}
+        onCancel={() => setShowCancelDialog(false)}
+        isPending={cancelMutation.isPending}
+        taskTitle={task?.title}
+      />
 
       <div className="flex flex-col h-full overflow-hidden">
         {/* Header */}
@@ -269,7 +287,25 @@ export function ProjectTaskDrawer({
                   <div className="task-card__divider" />
 
                   {/* Status flow */}
-                  {isDone ? (
+                  {isCancelled ? (
+                    <div className="task-cancelled-note">
+                      <div className="task-cancelled-note__head">
+                        <span>This task was cancelled</span>
+                        {task.cancelledAt && (
+                          <span className="task-cancelled-note__when">
+                            {new Date(task.cancelledAt).toLocaleDateString(undefined, {
+                              month: 'long',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })}
+                          </span>
+                        )}
+                      </div>
+                      <p className="task-cancelled-note__reason">
+                        {task.cancelReason?.trim() || 'No reason was given.'}
+                      </p>
+                    </div>
+                  ) : isDone ? (
                     <div className="task-banner task-banner--success">
                       <div className="task-banner__icon"><CheckCircle2 size={22} /></div>
                       <div>
@@ -357,6 +393,21 @@ export function ProjectTaskDrawer({
                               Request Changes
                             </button>
                           </div>
+                        </div>
+                      )}
+
+                      {/* Leader cancel action */}
+                      {isLeader && !isCancelled && !isDone && (
+                        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}>
+                          <button
+                            type="button"
+                            onClick={() => setShowCancelDialog(true)}
+                            disabled={cancelMutation.isPending}
+                            className="tasks-btn tasks-btn--ghost"
+                            style={{ width: 'auto', color: 'var(--danger)', fontSize: 12 }}
+                          >
+                            Cancel task
+                          </button>
                         </div>
                       )}
                     </div>

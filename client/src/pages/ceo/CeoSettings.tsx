@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor, ShieldCheck, Search, X, Wrench, LifeBuoy } from 'lucide-react';
+import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor, ShieldCheck, Search, X, Wrench, LifeBuoy, Scale } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../components/ui/Toast';
 import { useTheme } from '../../context/ThemeContext';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { apiClient } from '../../api/client';
 import FeatureFlagsPanel from '../../components/settings/FeatureFlagsPanel';
+import OverduePenaltiesPanel from '../../components/settings/OverduePenaltiesPanel';
 import { SlackSettingsModal } from '../../components/settings/SlackSettingsModal';
 import { slackApi } from '../../api/slack';
 import PageShell from '../../components/layout/PageShell';
@@ -131,7 +132,7 @@ export default function CeoSettings() {
   const [orgName, setOrgName] = useState('GFix Digital');
   const [domain, setDomain] = useState('gfixdigital.com');
   const [timezone, setTimezone] = useState('UTC+5 (Pakistan Standard Time)');
-  const [activeTab, setActiveTab] = useState<'org' | 'billing' | 'integrations'>('org');
+  const [activeTab, setActiveTab] = useState<'org' | 'billing' | 'integrations' | 'penalties'>('org');
   const [isSaving, setIsSaving] = useState(false);
   const { theme, setTheme } = useTheme();
 
@@ -397,6 +398,12 @@ export default function CeoSettings() {
                 style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
                 onClick={() => setActiveTab('integrations')}>
                 <Puzzle size={13} /> Integrations
+              </button>
+              <button type="button"
+                className={`settings-nav__item ${activeTab === 'penalties' ? 'settings-nav__item--active' : 'settings-nav__item--dim'}`}
+                style={{ border: 'none', background: 'none', textAlign: 'left', width: '100%' }}
+                onClick={() => setActiveTab('penalties')}>
+                <Scale size={13} /> Overdue & Penalties
               </button>
             </nav>
 
@@ -850,6 +857,8 @@ export default function CeoSettings() {
                   </div>
                 </div>
               )}
+
+              {activeTab === 'penalties' && <OverduePenaltiesPanel />}
             </div>
           </div>
         </div>
