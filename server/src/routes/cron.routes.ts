@@ -63,16 +63,4 @@ router.all('/support-auto-close', async (_req: Request, res: Response) => {
   }
 });
 
-// POST/GET /api/cron/overdue-check — call once or twice a day
-import { runOverdueSweep } from '../lib/overdueManager';
-router.all('/overdue-check', async (_req: Request, res: Response) => {
-  try {
-    const summary = await runOverdueSweep();
-    res.json({ ok: true, job: 'overdue-check', ranAt: new Date().toISOString(), summary });
-  } catch (err) {
-    logger.error({ err }, '[cron] overdue-check failed');
-    res.status(500).json({ ok: false, message: 'Job failed' });
-  }
-});
-
 export default router;

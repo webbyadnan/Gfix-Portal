@@ -35,7 +35,6 @@ import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTime
 import { ProjectHub } from '../../components/projects/ProjectHub';
 import { TaskAttachmentsField } from '../../components/projects/TaskAttachmentsField';
 import { CancelTaskDialog } from '../../components/tasks/CancelTaskDialog';
-import { OverdueWarningBanner } from '../../components/tasks/OverdueWarningBanner';
 
 
 export default function LeaderProjectDetail() {
@@ -685,7 +684,6 @@ export default function LeaderProjectDetail() {
                         </option>
                       ))}
                     </select>
-                    <OverdueWarningBanner userId={taskAssigneeId} className="mt-2" />
                   </div>
 
                   {/* Due Date */}
