@@ -42,7 +42,6 @@ import { ProjectHub } from '../../components/projects/ProjectHub';
 import { TeamStatus } from '../../components/projects/TeamStatus';
 import { ContributionPanel } from '../../components/projects/ContributionPanel';
 import { TaskAttachmentsField } from '../../components/projects/TaskAttachmentsField';
-import { OverdueWarningBanner } from '../../components/tasks/OverdueWarningBanner';
 import { CancelTaskDialog } from '../../components/tasks/CancelTaskDialog';
 
 
@@ -876,7 +875,6 @@ export default function CeoProjectDetail() {
                         </option>
                       ))}
                     </select>
-                    <OverdueWarningBanner userId={taskAssigneeId} className="mt-2" />
                   </div>
 
                   {/* Phase (Optional) */}

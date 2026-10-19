@@ -51,7 +51,6 @@ import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
 import { runSupportAutoClose } from './jobs/supportAutoClose';
 import { cleanupDeletedMessagesAndSync } from './controllers/conversations.controller';
-import { runOverdueSweep } from './lib/overdueManager';
 
 
 const app = express();
@@ -246,20 +245,6 @@ if (!isServerless) {
   };
 
   scheduleDeletedMessagesCleanup();
-
-  // Overdue tasks sweep (Tiers 1-4: nudges, point decay, strikes, fine calculation).
-  // Runs every 6 hours.
-  const OVERDUE_SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000;
-  const scheduleOverdueSweep = (): void => {
-    const run = () => {
-      runOverdueSweep().catch((err) => logger.error({ err }, '[overdue-sweep] periodic run failed'));
-    };
-    // Delay first run slightly (10s) after startup to let server settle
-    setTimeout(run, 10000).unref();
-    setInterval(run, OVERDUE_SWEEP_INTERVAL_MS).unref();
-  };
-
-  scheduleOverdueSweep();
 }
 
 export default app;

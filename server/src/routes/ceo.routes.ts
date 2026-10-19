@@ -187,21 +187,4 @@ router.get('/settings/slack', execAuth, getSlackSettings);
 router.post('/settings/slack', execAuth, updateSlackSettings);
 router.post('/settings/slack/test', execAuth, testSlackConnection);
 
-// ─── Settings / Overdue & Penalties (Tiers 1, 2, 3, 4) ──────────────────────
-import {
-  getPenaltySettingsController,
-  updatePenaltySettingsController,
-  getPenaltiesListController,
-  waivePenaltyController,
-  runOverdueSweepController,
-  getUserOverdueStatusController,
-} from '../controllers/penalties.controller';
-
-router.get('/penalties/settings', execAuth, getPenaltySettingsController);
-router.patch('/penalties/settings', execAuth, updatePenaltySettingsController);
-router.get('/penalties', execAuth, getPenaltiesListController);
-router.patch('/penalties/:id/waive', execAuth, waivePenaltyController);
-router.post('/penalties/run-sweep', execAuth, runOverdueSweepController);
-router.get('/users/:userId/overdue-status', execAuth, getUserOverdueStatusController);
-
 export default router;
