@@ -35,3 +35,23 @@ export function isTaskOverdue(
   );
   return endOfDueDay.getTime() < Date.now();
 }
+
+/**
+ * A project is overdue once its deadline has fully passed while it is still
+ * ACTIVE. COMPLETED and ARCHIVED are never overdue — the work is finished or
+ * shelved, so a passed deadline reports nothing anyone can act on.
+ *
+ * This used to be copy-pasted into ProjectCard and three KPI blocks with an
+ * instant-based comparison, which flagged a project overdue at 00:00 of its own
+ * due day. It now shares the end-of-day rule above so a project due "today" is
+ * not overdue while its day is still running, and so project and task overdue
+ * can no longer drift apart — taskQuery.ts:30-33 records what happened the last
+ * time two definitions of "overdue" diverged.
+ */
+export function isProjectOverdue(project: {
+  deadline?: string | Date | null;
+  status?: string | null;
+}): boolean {
+  if (!project.deadline || project.status !== 'ACTIVE') return false;
+  return isTaskOverdue(project.deadline);
+}

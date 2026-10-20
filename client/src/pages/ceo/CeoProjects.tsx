@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { Plus, FolderOpen, Search, Check, X, ShieldAlert, Layers } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, FolderOpen, Search, Check, X, ShieldAlert, Layers, LayoutList, LayoutGrid } from 'lucide-react';
 import { ceoProjectsApi, type ProjectUser, type Project } from '../../api/ceoProjects';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { GEmptyState } from '../../components/ui/GEmptyState';
@@ -13,16 +13,43 @@ import { GDatePicker } from '../../components/ui/GDatePicker';
 import PageShell from '../../components/layout/PageShell';
 import { ProjectKpiStats } from '../../components/projects/ProjectKpiStats';
 import { ProjectCard } from '../../components/projects/ProjectCard';
+import { ProjectList } from '../../components/projects/ProjectList';
+import { isProjectOverdue } from '../../lib/overdue';
+import { readPersistedViewMode, persistViewMode } from '../../hooks/usePersistedViewMode';
 import { motion, AnimatePresence } from 'framer-motion';
+
+type ProjectsTab = 'ACTIVE' | 'COMPLETED' | 'ARCHIVED' | 'OVERDUE';
+type ProjectsView = 'grid' | 'list';
 
 export default function CeoProjects() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
 
-  const [activeTab, setActiveTab] = useState<'ACTIVE' | 'ARCHIVED' | 'COMPLETED'>('ACTIVE');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<ProjectsTab>('ACTIVE');
   const [searchQuery, setSearchQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+
+  // View lives in the URL so it survives refresh, back-button and sharing —
+  // same pattern the task page uses for ?view=list|kanban.
+  // View lives in the URL so it survives refresh, back-button and sharing —
+  // same pattern the task page uses for ?view=list|kanban. A fresh navigation
+  // (no ?view= in the URL) falls back to the last chosen view rather than
+  // silently resetting to grid.
+  const urlView = searchParams.get('view');
+  const view: ProjectsView =
+    urlView === 'list' || urlView === 'grid'
+      ? urlView
+      : readPersistedViewMode<ProjectsView>('gfix-projects-view', ['grid', 'list'], 'grid');
+
+  const handleViewChange = (next: ProjectsView) => {
+    persistViewMode('gfix-projects-view', next);
+    setSearchParams((prev) => {
+      prev.set('view', next);
+      return prev;
+    });
+  };
 
   // Form states
   const [title, setTitle] = useState('');
@@ -36,10 +63,14 @@ export default function CeoProjects() {
   const [submitting, setSubmitting] = useState(false);
   const [validationError, setValidationError] = useState('');
 
+  // An overdue project is by definition still ACTIVE, so the OVERDUE tab fetches
+  // the active set and narrows it client-side below.
+  const apiStatus = activeTab === 'OVERDUE' ? 'ACTIVE' : activeTab;
+
   // Fetch projects
   const { data: projects = [], isLoading: projectsLoading, error: projectsError } = useQuery({
-    queryKey: ['ceo', 'projects', activeTab],
-    queryFn: () => ceoProjectsApi.getProjects(activeTab),
+    queryKey: ['ceo', 'projects', apiStatus],
+    queryFn: () => ceoProjectsApi.getProjects(apiStatus),
   });
 
   // Fetch users when modal is open
@@ -55,25 +86,28 @@ export default function CeoProjects() {
     const active = projects.filter((p) => p.status === 'ACTIVE').length;
     const completed = projects.filter((p) => p.status === 'COMPLETED').length;
     const archived = projects.filter((p) => p.status === 'ARCHIVED').length;
-    const overdueTasks = projects.reduce((acc, p) => {
-      const isOverdue = p.deadline && new Date(p.deadline) < new Date() && p.status === 'ACTIVE';
-      return acc + (isOverdue ? 1 : 0);
-    }, 0);
+    const overdueTasks = projects.filter(isProjectOverdue).length;
 
     return { total, active, completed, archived, overdueTasks };
   }, [projects]);
 
+  // Tab scope first, then search within it
+  const tabProjects = useMemo(() => {
+    if (activeTab === 'OVERDUE') return projects.filter(isProjectOverdue);
+    return projects;
+  }, [projects, activeTab]);
+
   // Filtered projects by search query
   const filteredProjects = useMemo(() => {
-    if (!searchQuery.trim()) return projects;
+    if (!searchQuery.trim()) return tabProjects;
     const q = searchQuery.toLowerCase();
-    return projects.filter(
+    return tabProjects.filter(
       (p) =>
         p.title.toLowerCase().includes(q) ||
         (p.description && p.description.toLowerCase().includes(q)) ||
         (p.leader && p.leader.name.toLowerCase().includes(q))
     );
-  }, [projects, searchQuery]);
+  }, [tabProjects, searchQuery]);
 
   const handleLeaderSelect = (user: ProjectUser) => {
     setLeader(user);
@@ -227,29 +261,63 @@ export default function CeoProjects() {
               >
                 Archived
               </button>
+              <button
+                className={`tab-btn ${activeTab === 'OVERDUE' ? 'tab-btn--active' : ''}`}
+                onClick={() => setActiveTab('OVERDUE')}
+              >
+                Overdue{kpiStats.overdueTasks > 0 && ` (${kpiStats.overdueTasks})`}
+              </button>
             </div>
 
-            {/* Search Input */}
-            <div className="relative min-w-[240px]">
-              <Search
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
-              />
-              <input
-                type="text"
-                placeholder="Search projects or leads..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="input search-input"
-              />
-              {searchQuery && (
+            <div className="flex items-center gap-3">
+              {/* Search Input */}
+              <div className="relative min-w-[240px]">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
+                />
+                <input
+                  type="text"
+                  placeholder="Search projects or leads..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="input search-input"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+
+              {/* View Toggle */}
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] shrink-0">
                 <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                  onClick={() => handleViewChange('grid')}
+                  className={`p-1.5 rounded-md transition-all ${
+                    view === 'grid'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                      : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title="Card View"
                 >
-                  <X size={12} />
+                  <LayoutGrid size={16} />
                 </button>
-              )}
+                <button
+                  onClick={() => handleViewChange('list')}
+                  className={`p-1.5 rounded-md transition-all ${
+                    view === 'list'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                      : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title="List View"
+                >
+                  <LayoutList size={16} />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -267,6 +335,8 @@ export default function CeoProjects() {
               title={
                 searchQuery
                   ? 'No matching projects found'
+                  : activeTab === 'OVERDUE'
+                  ? 'No overdue projects'
                   : activeTab === 'ACTIVE'
                   ? 'No active projects'
                   : activeTab === 'COMPLETED'
@@ -276,6 +346,8 @@ export default function CeoProjects() {
               description={
                 searchQuery
                   ? `No project matched "${searchQuery}".`
+                  : activeTab === 'OVERDUE'
+                  ? 'Nothing is past its deadline. All active projects are on schedule.'
                   : activeTab === 'ACTIVE'
                   ? 'Create a new project to get started.'
                   : activeTab === 'COMPLETED'
@@ -290,6 +362,21 @@ export default function CeoProjects() {
                   </button>
                 )
               }
+            />
+          ) : view === 'list' ? (
+            <ProjectList
+              projects={filteredProjects.map((project) => ({
+                id: project.id,
+                title: project.title,
+                description: project.description,
+                status: project.status,
+                progress: project.progress,
+                deadline: project.deadline,
+                leader: project.leader,
+                members: project.members.map((m) => m.user),
+                phases: project.phases,
+              }))}
+              basePath="/ceo/projects"
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

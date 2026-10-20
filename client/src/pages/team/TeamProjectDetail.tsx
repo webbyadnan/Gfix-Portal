@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { 
@@ -32,7 +32,17 @@ import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
 import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
 import { ProjectHub } from '../../components/projects/ProjectHub';
 import { TaskAttachmentsField } from '../../components/projects/TaskAttachmentsField';
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGrid, List as ListIcon } from 'lucide-react';
+import { ProjectTaskList } from '../../components/projects/ProjectTaskList';
+import { isTaskOverdue } from '../../lib/overdue';
+import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
+import { TaskStatusTabs } from '../../components/tasks/TaskStatusTabs';
+import {
+  filterTasksByStatus,
+  countTasksByStatus,
+  STATUS_FILTER_VALUES,
+  type StatusFilter,
+} from '../../lib/taskStatusFilter';
 import { CancelTaskDialog } from '../../components/tasks/CancelTaskDialog';
 
 
@@ -50,7 +60,22 @@ export default function TeamProjectDetail() {
   // Detail Drawer state
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'board' | 'gantt'>('board');
+  // Board / List / Timeline survives navigation, reload, and re-login — see
+  // usePersistedViewMode. Key is shared by all three role variants of this page
+  // because a user only ever sees one of them.
+  const [viewMode, setViewMode] = usePersistedViewMode<'board' | 'list' | 'gantt'>(
+    'gfix-project-task-view',
+    ['board', 'list', 'gantt'],
+    'board',
+  );
+
+  // Status filter — persisted for the same reason the view toggle is: losing it
+  // on navigation would silently reset work the user deliberately scoped.
+  const [statusTab, setStatusTab] = usePersistedViewMode<StatusFilter>(
+    'gfix-project-task-status',
+    STATUS_FILTER_VALUES,
+    'ALL',
+  );
 
   // Form Drawer state
   const [formDrawerOpen, setFormDrawerOpen] = useState(false);
@@ -194,12 +219,40 @@ export default function TeamProjectDetail() {
     }
   };
 
-  // Group tasks by status
-  const todoTasks = project?.tasks.filter((t) => t.status === 'TODO') || [];
-  const inProgressTasks = project?.tasks.filter((t) => t.status === 'IN_PROGRESS') || [];
-  const pendingTasks = project?.tasks.filter((t) => t.status === 'PENDING_APPROVAL') || [];
-  const doneTasks = project?.tasks.filter((t) => t.status === 'DONE') || [];
-  const cancelledTasks = project?.tasks.filter((t) => (t.status as string) === 'CANCELLED') || [];
+  // Memoised on project.tasks (a stable reference from the query cache) —
+  // `project?.tasks || []` would allocate a fresh array every render and defeat
+  // every memo below it.
+  const allTasks = useMemo(() => project?.tasks || [], [project?.tasks]);
+
+  // Counts come from the full set so the other badges stay meaningful — see
+  // countTasksByStatus in lib/taskStatusFilter.
+  const statusCounts = useMemo(() => countTasksByStatus(allTasks), [allTasks]);
+
+  // Scope every view — board columns, list rows, and timeline bars — to the
+  // active tab, exactly as TaskList scopes its kanban and list together.
+  const tasks = filterTasksByStatus(allTasks, statusTab);
+
+  const todoTasks = tasks.filter((t) => t.status === 'TODO');
+  const inProgressTasks = tasks.filter((t) => t.status === 'IN_PROGRESS');
+  const pendingTasks = tasks.filter((t) => t.status === 'PENDING_APPROVAL');
+  const doneTasks = tasks.filter((t) => t.status === 'DONE');
+  const cancelledTasks = tasks.filter((t) => (t.status as string) === 'CANCELLED');
+
+  // Flat list order: overdue first, then open work by nearest due date, with
+  // finished/cancelled work pushed to the bottom where it is still findable but
+  // no longer competes with work that needs action.
+  const listTasks = [...tasks].sort((a, b) => {
+    const aOver = isTaskOverdue(a.dueDate, a.status) ? 0 : 1;
+    const bOver = isTaskOverdue(b.dueDate, b.status) ? 0 : 1;
+    if (aOver !== bOver) return aOver - bOver;
+    const aSettled = a.status === 'DONE' || a.status === 'CANCELLED' ? 1 : 0;
+    const bSettled = b.status === 'DONE' || b.status === 'CANCELLED' ? 1 : 0;
+    if (aSettled !== bSettled) return aSettled - bSettled;
+    if (!a.dueDate && !b.dueDate) return 0;
+    if (!a.dueDate) return 1;
+    if (!b.dueDate) return -1;
+    return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+  });
 
   const invalidateKeys = [['team', 'project', projectId]];
 
@@ -251,6 +304,14 @@ export default function TeamProjectDetail() {
 
                 {/* Task Board / Timeline */}
                 <div className="flex flex-col gap-4">
+                  {/* Status filter — same pill track as the My Tasks page, and
+                      it scopes the board, list, and timeline alike. */}
+                  <TaskStatusTabs
+                    activeTab={statusTab}
+                    onChange={setStatusTab}
+                    counts={statusCounts}
+                  />
+
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2">
                       <div className="flex bg-[var(--bg-elevated)] p-1 rounded-lg border border-[var(--border)]">
@@ -263,6 +324,16 @@ export default function TeamProjectDetail() {
                           }`}
                         >
                           <LayoutGrid size={13} /> Board
+                        </button>
+                        <button
+                          onClick={() => setViewMode('list')}
+                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                            viewMode === 'list'
+                              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <ListIcon size={13} /> List
                         </button>
                         <button
                           onClick={() => setViewMode('gantt')}
@@ -289,9 +360,16 @@ export default function TeamProjectDetail() {
 
                   {viewMode === 'gantt' ? (
                     <ProjectGanttTimeline
-                      tasks={project.tasks}
+                      tasks={tasks}
                       phases={project.phases}
                       onTaskClick={handleOpenDetails}
+                    />
+                  ) : viewMode === 'list' ? (
+                    <ProjectTaskList
+                      tasks={listTasks}
+                      activeTab={statusTab}
+                      onTaskClick={handleOpenDetails}
+                      onEdit={isProjectManager ? handleOpenEditTask : undefined}
                     />
                   ) : (
                     <div className={`grid grid-cols-1 sm:grid-cols-2 ${cancelledTasks.length > 0 ? 'xl:grid-cols-5 md:grid-cols-3' : 'md:grid-cols-4'} gap-3 items-start`}>
