@@ -140,7 +140,12 @@ export async function getTaskById(req: AuthRequest, res: Response): Promise<void
       return;
     }
 
-    if (task.assigneeId !== userId) {
+    // Assignee OR creator. The comment fan-out and the pending-approval
+    // notification both deliberately notify the creator (comments.controller.ts
+    // and tasks.controller.ts below), so rejecting creators strands those
+    // notifications on the task-detail not-found page. Status mutations below
+    // stay assignee-only on purpose — a creator may read the task, not move it.
+    if (task.assigneeId !== userId && task.createdById !== userId) {
       res.status(403).json({ message: 'Access denied' });
       return;
     }

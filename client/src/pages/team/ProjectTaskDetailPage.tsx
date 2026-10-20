@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, CheckCircle2, Clock, Calendar,
-  AlertCircle, Paperclip, Send, Loader2, Link2, Trash2,
+  AlertCircle, Paperclip, Send, Loader2, Link2, Trash2, Ban,
 } from 'lucide-react';
 import { useToast } from '../../components/ui/Toast';
 import { useAppMutation } from '../../hooks/useAppMutation';
@@ -14,6 +14,7 @@ import { CommentThread } from '../../components/tasks/CommentThread';
 import { AttachmentList } from '../../components/tasks/AttachmentList';
 import { GStatusBadge, GPriorityBadge } from '../../components/ui/GStatusBadge';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { RoleBadge } from '../../components/ui/RoleBadge';
 import { TaskDetailSkeleton } from '../../components/ui/Skeleton';
 import PageShell from '../../components/layout/PageShell';
 import { ApproveTaskDialog } from '../../components/tasks/ApproveTaskDialog';
@@ -160,7 +161,9 @@ export default function ProjectTaskDetailPage() {
   const commentMutation = useAppMutation({
     mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) =>
       projectTasksApi.createComment(taskId!, body, replyToId),
-    successMessage: 'Comment added!',
+    // Suppress success toast — matches TaskDetail: the comment appearing
+    // instantly in the thread is the feedback.
+    showSuccessToast: false,
     onSuccess: () => { invalidate(); },
   });
 
@@ -241,15 +244,18 @@ export default function ProjectTaskDetailPage() {
         <div className="task-card">
           <div className="task-card__head">
             <h1 className="task-card__title">{task.title}</h1>
-            <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-              <GStatusBadge status={task.status} />
-              <GPriorityBadge priority={task.priority} />
-            </div>
+            {/* Priority lives in the meta grid below, exactly as on the Task
+                detail page — showing it twice made the head crowded. */}
+            <GStatusBadge status={task.status} />
           </div>
 
           <div className="task-card__body">
+            {/* Description — same DOM shape as TaskDetail so
+                `.task-card__desc p` typography applies identically. */}
             {task.description ? (
-              <p className="task-card__desc">{task.description}</p>
+              <div className="task-card__desc">
+                <p>{task.description}</p>
+              </div>
             ) : (
               <p className="task-card__desc task-card__desc--empty">No description provided.</p>
             )}
@@ -271,9 +277,10 @@ export default function ProjectTaskDetailPage() {
               </div>
               <div>
                 <div className="task-meta-item__label">Assignee</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
                   <span className="task-meta-item__value">{task.assignee.name}</span>
+                  <RoleBadge user={task.assignee} />
                 </div>
               </div>
             </div>
@@ -283,11 +290,12 @@ export default function ProjectTaskDetailPage() {
             {isCancelled ? (
               <div className="task-cancelled-note">
                 <div className="task-cancelled-note__head">
+                  <Ban size={14} />
                   <span>This task was cancelled</span>
                   {task.cancelledAt && (
                     <span className="task-cancelled-note__when">
                       {new Date(task.cancelledAt).toLocaleDateString(undefined, {
-                        month: 'long',
+                        month: 'short',
                         day: 'numeric',
                         year: 'numeric',
                       })}

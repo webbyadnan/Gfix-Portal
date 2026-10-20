@@ -8,13 +8,14 @@
 import { useState, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  X, CheckCircle2, Clock, Calendar, Paperclip, Send, Loader2,
+  X, CheckCircle2, Clock, Calendar, Paperclip, Loader2, Ban,
 } from 'lucide-react';
 import { useToast } from '../ui/Toast';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { projectTasksApi, type ProjectTaskFull } from '../../api/projectTasks';
 import { GAvatar } from '../ui/GAvatar';
 import { GStatusBadge, GPriorityBadge } from '../ui/GStatusBadge';
+import { RoleBadge } from '../ui/RoleBadge';
 import { ApproveTaskDialog } from '../tasks/ApproveTaskDialog';
 import { CancelTaskDialog } from '../tasks/CancelTaskDialog';
 
@@ -155,7 +156,9 @@ export function ProjectTaskDrawer({
   const commentMutation = useAppMutation({
     mutationFn: ({ body, replyToId }: { body: string; replyToId?: string }) =>
       projectTasksApi.createComment(taskId, body, replyToId),
-    successMessage: 'Comment added!',
+    // Suppress success toast — matches TaskDetail: the comment appearing
+    // instantly in the thread is the feedback.
+    showSuccessToast: false,
     onSuccess: () => { invalidate(); },
   });
 
@@ -245,41 +248,46 @@ export function ProjectTaskDrawer({
               <div className="task-card">
                 <div className="task-card__head">
                   <h2 className="task-card__title">{task.title}</h2>
-                  <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                    <GStatusBadge status={task.status} />
-                    <GPriorityBadge priority={task.priority} />
-                  </div>
+                  {/* Priority lives in the meta grid below, exactly as on the
+                      Task detail page — showing it twice made the head crowded. */}
+                  <GStatusBadge status={task.status} />
                 </div>
 
                 <div className="task-card__body">
-                  {/* Description */}
+                  {/* Description — same DOM shape as the Task detail page so
+                      `.task-card__desc p` typography applies identically. */}
                   {task.description ? (
-                    <p className="task-card__desc">{task.description}</p>
+                    <div className="task-card__desc">
+                      <p>{task.description}</p>
+                    </div>
                   ) : (
                     <p className="task-card__desc task-card__desc--empty">No description provided.</p>
                   )}
 
                   <div className="task-card__divider" />
 
-                  {/* Meta grid */}
+                  {/* Meta grid — same fields in the same order as TaskDetail.
+                      Two columns rather than four because the drawer is only
+                      480px wide; the full page keeps the 4-column default. */}
                   <div className="task-card__meta-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
                     <div>
                       <div className="task-meta-item__label"><Clock size={11} /> Due date</div>
                       <div className="task-meta-item__value">{formatDate(task.dueDate)}</div>
                     </div>
                     <div>
-                      <div className="task-meta-item__label"><Calendar size={11} /> Created</div>
-                      <div className="task-meta-item__value">{formatDate(task.createdAt)}</div>
-                    </div>
-                    <div>
                       <div className="task-meta-item__label">Priority</div>
                       <div><GPriorityBadge priority={task.priority} /></div>
                     </div>
                     <div>
+                      <div className="task-meta-item__label"><Calendar size={11} /> Created</div>
+                      <div className="task-meta-item__value">{formatDate(task.createdAt)}</div>
+                    </div>
+                    <div>
                       <div className="task-meta-item__label">Assignee</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <GAvatar size="xs" name={task.assignee.name} src={task.assignee.avatarUrl} />
                         <span className="task-meta-item__value">{task.assignee.name}</span>
+                        <RoleBadge user={task.assignee} />
                       </div>
                     </div>
                   </div>
@@ -290,11 +298,12 @@ export function ProjectTaskDrawer({
                   {isCancelled ? (
                     <div className="task-cancelled-note">
                       <div className="task-cancelled-note__head">
+                        <Ban size={14} />
                         <span>This task was cancelled</span>
                         {task.cancelledAt && (
                           <span className="task-cancelled-note__when">
                             {new Date(task.cancelledAt).toLocaleDateString(undefined, {
-                              month: 'long',
+                              month: 'short',
                               day: 'numeric',
                               year: 'numeric',
                             })}
@@ -455,7 +464,7 @@ export function ProjectTaskDrawer({
                     />
                     <input
                       type="url"
-                      placeholder="Drive URL"
+                      placeholder="Google Drive link"
                       value={driveLinkUrl}
                       onChange={(e) => setDriveLinkUrl(e.target.value)}
                       className="attach-text-input attach-text-input--url"
@@ -466,7 +475,7 @@ export function ProjectTaskDrawer({
                       onClick={handleAddDriveLink}
                       disabled={!driveLinkName.trim() || !driveLinkUrl.trim()}
                     >
-                      Add
+                      Add link
                     </button>
                   </div>
                 </div>

@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Calendar, Crown, CheckCircle2, ChevronRight, Layers, Clock } from 'lucide-react';
 import { GAvatar } from '../ui/GAvatar';
 import { GBadge } from '../ui/GBadge';
+import { isProjectOverdue } from '../../lib/overdue';
 
 export interface ProjectCardData {
   id: string;
@@ -41,7 +42,7 @@ interface ProjectCardProps {
 export function ProjectCard({ project, onClick, index = 0, roleBadgeText }: ProjectCardProps) {
   const roundedProgress = Math.min(100, Math.max(0, Math.round(project.progress || 0)));
 
-  const isOverdue = project.deadline && new Date(project.deadline) < new Date() && project.status === 'ACTIVE';
+  const isOverdue = isProjectOverdue(project);
   
   const formattedDeadline = project.deadline
     ? new Date(project.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
