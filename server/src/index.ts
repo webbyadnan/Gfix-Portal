@@ -47,10 +47,13 @@ import wikiRoutes            from './routes/wiki.routes';
 import taskDepsRoutes        from './routes/taskDependencies.routes';
 import serviceRequestsRoutes from './routes/serviceRequests.routes';
 import projectNotesRoutes     from './routes/projectNotes.routes';
+import expoRoutes            from './routes/expo.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
 import { runSupportAutoClose } from './jobs/supportAutoClose';
 import { cleanupDeletedMessagesAndSync } from './controllers/conversations.controller';
+import { runExpoOverdueCheck } from './jobs/expoOverdue';
+import { runExpoReminders } from './jobs/expoReminders';
 
 
 const app = express();
@@ -178,6 +181,7 @@ app.use('/api/wiki',             wikiRoutes);
 app.use('/api',                  taskDepsRoutes);
 app.use('/api/service-requests', serviceRequestsRoutes);
 app.use('/api/projects',         projectNotesRoutes);
+app.use('/api/expo',             expoRoutes);
 
 import http from 'http';
 // import { initSocket } from './socket';
@@ -202,6 +206,8 @@ if (!isServerless) {
   server.listen(PORT, () => {
     logger.info({ port: PORT, env: isProd ? 'production' : 'development' }, 'GFix Portal API started');
   });
+
+  if (process.env.DISABLE_BACKGROUND_JOBS !== 'true') {
 
   // Inactivity sweep: runs once on boot, then every 24h. `.unref()` means a
   // single-job process can still exit cleanly during shutdown. Safe to run
@@ -233,7 +239,6 @@ if (!isServerless) {
   };
 
   scheduleSupportAutoClose();
-
   // Self-healing cleanup for deleted messages and out-of-sync conversation previews.
   const CLEANUP_DELETED_INTERVAL_MS = 10 * 60 * 1000;
   const scheduleDeletedMessagesCleanup = (): void => {
@@ -245,6 +250,14 @@ if (!isServerless) {
   };
 
   scheduleDeletedMessagesCleanup();
+
+  const runExpoCheck = () => runExpoOverdueCheck().catch(err => logger.error({ err }, '[expo] overdue sweep failed'));
+  runExpoCheck();
+  setInterval(runExpoCheck, 60 * 60 * 1000).unref();
+  const runExpoAlerts = () => runExpoReminders().catch(err => logger.error({ err }, '[expo] reminder sweep failed'));
+  runExpoAlerts();
+  setInterval(runExpoAlerts, 60 * 60 * 1000).unref();
+  }
 }
 
 export default app;

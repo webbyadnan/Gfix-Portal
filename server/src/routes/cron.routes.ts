@@ -2,6 +2,8 @@ import { Router, Request, Response } from 'express';
 import { logger } from '../lib/logger';
 import { runInactivityCheck } from '../jobs/inactivityCheck';
 import { runSupportAutoClose } from '../jobs/supportAutoClose';
+import { runExpoOverdueCheck } from '../jobs/expoOverdue';
+import { runExpoReminders } from '../jobs/expoReminders';
 
 const router = Router();
 
@@ -61,6 +63,14 @@ router.all('/support-auto-close', async (_req: Request, res: Response) => {
     logger.error({ err }, '[cron] support-auto-close failed');
     res.status(500).json({ ok: false, message: 'Job failed' });
   }
+});
+router.all('/expo-overdue', async (_req: Request, res: Response) => {
+  try { await runExpoOverdueCheck(); res.json({ ok: true, job: 'expo-overdue' }); }
+  catch (err) { logger.error({ err }, '[cron] expo-overdue failed'); res.status(500).json({ ok: false }); }
+});
+router.all('/expo-reminders', async (_req: Request, res: Response) => {
+  try { await runExpoReminders(); res.json({ ok: true, job: 'expo-reminders' }); }
+  catch (err) { logger.error({ err }, '[cron] expo-reminders failed'); res.status(500).json({ ok: false }); }
 });
 
 export default router;

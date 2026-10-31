@@ -75,6 +75,7 @@ const TeamLeavePage = lazy(() => import('./pages/team/TeamLeavePage'));
 const TeamProjects = lazy(() => import('./pages/team/TeamProjects'));
 const TeamProjectDetail = lazy(() => import('./pages/team/TeamProjectDetail'));
 const ProjectTaskDetailPage = lazy(() => import('./pages/team/ProjectTaskDetailPage'));
+const MalakandExpo = lazy(() => import('./pages/expo/MalakandExpo'));
 
 // Creative Studio — accessible by all roles
 const CreativeStudio = lazy(() => import('./pages/creative/CreativeStudio'));
@@ -315,6 +316,7 @@ export default function App() {
               {/* Pure redirects, kept outside the layout so they don't paint a
                   frame of empty chrome on the way through. */}
               <Route path="/" element={<RequireAuth><RoleRedirect /></RequireAuth>} />
+              <Route path="/malakand-expo" element={<RequireAuth><MalakandExpo /></RequireAuth>} />
               <Route path="/ceo" element={<Navigate to="/ceo/dashboard" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
 

@@ -16,16 +16,23 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     console.error('401 - No token provided for URL:', req.originalUrl);
-    res.status(401).json({ message: 'No token provided' });
+    res.status(401).json({ code: 'SESSION_MISSING', message: 'No token provided' });
     return;
   }
 
   const token = authHeader.slice(7);
+  let payload: { userId: string; role: string };
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as {
+    payload = jwt.verify(token, JWT_SECRET) as {
       userId: string;
       role: string;
     };
+  } catch (err) {
+    console.error('401 - Invalid token for URL:', req.originalUrl, err);
+    res.status(401).json({ code: 'SESSION_INVALID', message: 'Invalid or expired token' });
+    return;
+  }
+  try {
     req.userId = payload.userId;
     req.userRole = payload.role;
 
@@ -35,6 +42,10 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
       where: { id: payload.userId },
       select: { isOM: true, isSubOM: true, isSupportAgent: true, isCoLeader: true, isActive: true } as any,
     });
+    if (!dbUser) {
+      res.status(401).json({ code: 'SESSION_INVALID', message: 'Account no longer exists' });
+      return;
+    }
 
     // Suspension has to bite immediately. JWTs are stateless, so a suspended
     // user keeps a structurally valid token until it expires — without this
@@ -58,10 +69,8 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
 
     next();
   } catch (err) {
-    console.error('401 - Invalid token for URL:', req.originalUrl);
-    console.error('Token length:', token.length);
-    console.error('Error details:', err);
-    res.status(401).json({ message: 'Invalid or expired token' });
+    console.error('503 - Could not verify account for URL:', req.originalUrl, err);
+    res.status(503).json({ code: 'AUTH_DATABASE_UNAVAILABLE', message: 'Account verification is temporarily unavailable. Please retry.' });
   }
 }
 

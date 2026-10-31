@@ -1,0 +1,4 @@
+ALTER TABLE "expo_tasks"
+  ADD COLUMN IF NOT EXISTS "submissionUrl" TEXT,
+  ADD COLUMN IF NOT EXISTS "reviewFeedback" TEXT,
+  ADD COLUMN IF NOT EXISTS "reviewedAt" TIMESTAMP(3);

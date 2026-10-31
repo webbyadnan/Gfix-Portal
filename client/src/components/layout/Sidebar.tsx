@@ -104,6 +104,11 @@ const subOmSections: NavSection[] = omSections.map((section) => ({
 const sectionsMap: Record<Role, NavSection[]> = {
   CEO: ceoSections, MD: ceoSections, LEADER: leaderSections, TEAM: teamSections,
 };
+for (const sections of new Set(Object.values(sectionsMap))) {
+  sections.splice(1, 0, { title: 'Special event', items: [{ label: 'Malakand Expo', to: '/malakand-expo', icon: Layers }] });
+}
+omSections.splice(1, 0, { title: 'Special event', items: [{ label: 'Malakand Expo', to: '/malakand-expo', icon: Layers }] });
+subOmSections.splice(1, 0, { title: 'Special event', items: [{ label: 'Malakand Expo', to: '/malakand-expo', icon: Layers }] });
 
 // Tooltip wrapper — only active when collapsed
 function MaybeTooltip({ label, collapsed, children }: { label: string; collapsed: boolean; children: React.ReactElement }) {
@@ -238,6 +243,12 @@ export default function Sidebar() {
       return { showLeaderProjects: hasLeaderProjects, showTeamProjects: memberOnlyProjects.length > 0 };
     },
   });
+  const { data: expoAccess } = useQuery({
+    queryKey: ['expo-access', user?.id],
+    enabled: !!user,
+    staleTime: 60_000,
+    queryFn: async () => (await apiClient.get<{ isMember: boolean }>('/api/expo/access')).data,
+  });
   const showLeaderProjects = projectVis?.showLeaderProjects ?? false;
   const showTeamProjects = projectVis?.showTeamProjects ?? false;
 
@@ -246,7 +257,7 @@ export default function Sidebar() {
   useEffect(() => {
     if (!user) return;
     const sections = sectionsMap[user.role] ?? [];
-    prefetchRoleRoutes(sections.flatMap(s => s.items.map(i => i.to)));
+    prefetchRoleRoutes(sections.flatMap(s => s.items.filter(i => i.to !== '/malakand-expo').map(i => i.to)));
   }, [user?.role]);
 
   if (!user) return null;
@@ -275,6 +286,7 @@ export default function Sidebar() {
   if ((user.isOM || user.isSubOM) && omView === 'operations') {
     activeSections = user.isOM ? omSections : subOmSections;
   }
+  if (!expoAccess?.isMember) activeSections = activeSections.filter(section => section.title !== 'Special event');
 
   // A Support Agent keeps their ordinary role menu, so the queue has to be
   // added into it. They have no Operations view to switch to, which is the

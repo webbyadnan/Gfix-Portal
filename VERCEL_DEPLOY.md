@@ -13,6 +13,11 @@ stay that way.
 
 ## 1. Backend project (`server/`)
 
+The Expo tables are already applied to the connected Supabase database. For a
+new database, apply the targeted SQL files in order (`expo-only.sql`,
+`expo-task-review.sql`, then `expo-task-events.sql`) before deploying the API.
+The build command compiles TypeScript and does not change the database schema.
+
 1. In Vercel: **Add New → Project**, import this GitHub repo.
 2. **Root Directory**: `server`
 3. Framework preset: **Other** (it's an Express app under `api/`, not a
@@ -66,6 +71,8 @@ routes exist for an external scheduler to call:
 
 - `POST /api/cron/inactivity-check` — call **once a day**
 - `POST /api/cron/support-auto-close` — call **every 1 minute**
+- `POST /api/cron/expo-overdue` — call **every hour** to record missed Malakand Expo deadlines and remove members after their third missed task.
+- `POST /api/cron/expo-reminders` — call **every hour** for 48-hour assignee reminders and 24-hour assignee/leadership alerts.
 
 Both require the header `Authorization: Bearer <CRON_SECRET>` (the same
 value you set in step 1.5).

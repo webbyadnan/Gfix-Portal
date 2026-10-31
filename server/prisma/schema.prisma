@@ -575,6 +575,154 @@ model Project {
   @@map("projects")
 }
 
+enum ExpoRole {
+  MANAGER
+  ASSISTANT_MANAGER
+  LEADER
+  MEMBER
+}
+
+enum ExpoTaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+
+model ExpoMember {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  role      ExpoRole @default(MEMBER)
+  workstream String?
+  joinedAt  DateTime @default(now())
+  agreedAt  DateTime?
+  agreementVersion String?
+  agreementText String? @db.Text
+  workingDays Json?
+  workStart String?
+  workEnd String?
+  timeZone String?
+  signatureData String? @db.Text
+  overdueCount Int @default(0)
+  removedAt DateTime?
+  removedReason String?
+  @@map("expo_members")
+}
+
+model ExpoTask {
+  id          String         @id @default(cuid())
+  title       String
+  description String?
+  workstream  String
+  assigneeId  String
+  createdById String
+  status      ExpoTaskStatus @default(TODO)
+  priority    String         @default("NORMAL")
+  dueDate     DateTime?
+  overdueRecordedAt DateTime?
+  acceptanceStatus String @default("PENDING")
+  acceptedAt DateTime?
+  changeRequest String? @db.Text
+  changeRequestedAt DateTime?
+  blockerReason String? @db.Text
+  blockerRaisedAt DateTime?
+  blockerResolvedAt DateTime?
+  reminder48SentAt DateTime?
+  reminder24SentAt DateTime?
+  linkUrl     String?
+  linkLabel   String?
+  submissionUrl String?
+  reviewFeedback String? @db.Text
+  reviewedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  events      ExpoTaskEvent[]
+  @@index([assigneeId])
+  @@map("expo_tasks")
+}
+
+model ExpoTaskEvent {
+  id        String   @id @default(cuid())
+  taskId    String
+  actorId   String
+  action    String
+  detail    String?  @db.Text
+  createdAt DateTime @default(now())
+  task      ExpoTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  @@index([taskId, createdAt])
+  @@map("expo_task_events")
+}
+
+model ExpoResource {
+  id          String   @id @default(cuid())
+  title       String
+  url         String
+  category    String
+  createdById String
+  createdAt   DateTime @default(now())
+  @@map("expo_resources")
+}
+
+model ExpoExpense {
+  id          String   @id @default(cuid())
+  title       String
+  amount      Float
+  category    String
+  status      String   @default("PENDING")
+  linkUrl     String?
+  createdById String
+  createdAt   DateTime @default(now())
+  @@map("expo_expenses")
+}
+
+model ExpoRequest {
+  id String @id @default(cuid())
+  userId String
+  kind String
+  startAt DateTime?
+  endAt DateTime?
+  reason String @db.Text
+  proofUrl String?
+  status String @default("PENDING")
+  reviewedById String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId])
+  @@map("expo_requests")
+}
+
+model ExpoDecision {
+  id String @id @default(cuid())
+  title String
+  detail String @db.Text
+  workstream String?
+  evidenceUrl String?
+  decidedById String
+  createdAt DateTime @default(now())
+  @@map("expo_decisions")
+}
+
+model ExpoBudget {
+  id String @id @default(cuid())
+  workstream String @unique
+  amount Float
+  updatedById String
+  updatedAt DateTime @updatedAt
+  @@map("expo_budgets")
+}
+
+model ExpoShiftNeed {
+  id String @id @default(cuid())
+  workstream String
+  day String
+  startTime String
+  endTime String
+  minimumPeople Int @default(1)
+  createdById String
+  createdAt DateTime @default(now())
+  @@map("expo_shift_needs")
+}
+
 model ProjectPhase {
   id          String        @id @default(cuid())
   projectId   String

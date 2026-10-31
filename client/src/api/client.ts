@@ -23,7 +23,8 @@ apiClient.interceptors.response.use(
     const isAuthRequest = err.config?.url?.includes('/auth/login') || err.config?.url?.includes('/auth/accept-invite');
     const onAuthPage = window.location.pathname === '/login' || window.location.pathname.startsWith('/accept-invite');
 
-    if (err.response?.status === 401 && !isAuthRequest && !onAuthPage) {
+    const authCode = err.response?.data?.code;
+    if (err.response?.status === 401 && ['SESSION_INVALID', 'SESSION_MISSING', 'ACCOUNT_SUSPENDED'].includes(authCode) && !isAuthRequest && !onAuthPage) {
       localStorage.removeItem('gfix_token');
       localStorage.removeItem('gfix_user');
       // A suspended account gets the real reason. Without this the forced
@@ -33,7 +34,7 @@ apiClient.interceptors.response.use(
       window.location.href = suspended ? '/login?suspended=1' : '/login';
     }
 
-    if (err.response?.status === 503) {
+    if (err.response?.status === 503 && err.response?.data?.maintenance === true) {
       if (!document.getElementById('maintenance-overlay')) {
         const overlay = document.createElement('div');
         overlay.id = 'maintenance-overlay';
