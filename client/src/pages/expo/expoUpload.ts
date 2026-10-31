@@ -1,4 +1,4 @@
-import { apiClient } from '../../api/client';
+import { expoApiClient } from '../../api/client';
 
 const allowedExtensions = new Set(['txt', 'docx', 'doc', 'xls', 'pdf']);
 const maxBytes = 10 * 1024 * 1024;
@@ -9,6 +9,6 @@ export async function uploadExpoReference(file: File): Promise<{ url: string; na
   if (file.size > maxBytes) throw new Error('File must be 10 MB or smaller.');
   const form = new FormData();
   form.append('file', file);
-  const { data } = await apiClient.post<{ url: string; name: string }>('/api/expo/reference-upload', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  const { data } = await expoApiClient.post<{ url: string; name: string }>('/api/expo/reference-upload', form, { headers: { 'Content-Type': 'multipart/form-data' } });
   return data;
 }

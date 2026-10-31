@@ -19,7 +19,7 @@ import {
   FileBarChart, CalendarCheck, BellRing, Mail, ChevronDown, Layers, History,
   PanelLeftClose, PanelLeftOpen, LifeBuoy, ShieldCheck, Award, BookOpen
 } from 'lucide-react';
-import { apiClient } from '../../api/client';
+import { apiClient, expoApiClient } from '../../api/client';
 import { prefetchPath, prefetchRoleRoutes } from '../../lib/routePrefetch';
 import './Sidebar.css';
 
@@ -247,7 +247,7 @@ export default function Sidebar() {
     queryKey: ['expo-access', user?.id],
     enabled: !!user,
     staleTime: 60_000,
-    queryFn: async () => (await apiClient.get<{ isMember: boolean }>('/api/expo/access')).data,
+    queryFn: async () => (await expoApiClient.get<{ isMember: boolean }>('/api/expo/access')).data,
   });
   const showLeaderProjects = projectVis?.showLeaderProjects ?? false;
   const showTeamProjects = projectVis?.showTeamProjects ?? false;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, Check, Menu, Plus, X } from 'lucide-react';
-import { apiClient } from '../../api/client';
+import { expoApiClient } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
 import './malakand-expo.css';
 import ExpoAgreement from './ExpoAgreement';
@@ -32,7 +32,7 @@ export default function MalakandExpo() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data, isLoading, error } = useQuery({ queryKey: ['malakand-expo'], queryFn: async () => (await apiClient.get<Data>('/api/expo')).data, staleTime: 30_000 });
+  const { data, isLoading, error } = useQuery({ queryKey: ['malakand-expo'], queryFn: async () => (await expoApiClient.get<Data>('/api/expo')).data, staleTime: 30_000 });
   const [tab, setTab] = useState<'overview' | 'tasks' | 'people' | 'coverage' | 'decisions' | 'links' | 'finance' | 'requests'>('overview');
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get('tab');
@@ -53,7 +53,7 @@ export default function MalakandExpo() {
   const [filter, setFilter] = useState('All workstreams');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const mutation = useMutation({ mutationFn: async ({ method, path, body }: { method: 'post' | 'patch' | 'delete'; path: string; body?: object }) => (await apiClient[method](path, body)).data, onSuccess: (result: { emailSent?: boolean; notificationSent?: boolean }, variables) => { queryClient.invalidateQueries({ queryKey: ['malakand-expo'] }); setModal(null); if (variables.path === '/api/expo/tasks') { setDeadlineDate(''); setDeadlineTime('17:00'); setReferenceFile(null); } setFeedback(variables.path === '/api/expo/members' ? !result.notificationSent ? 'Member added, but the in-app notification could not be created.' : !result.emailSent ? 'Member added and notified in the portal, but the email could not be sent.' : 'Member added. Email and portal notification sent.' : variables.path === '/api/expo/tasks' ? result.notificationSent ? 'Task assigned. The assignee was notified.' : 'Task assigned, but the instant notification could not be sent.' : 'Saved.'); }, onError: (e) => setFeedback(errorText(e)) });
+  const mutation = useMutation({ mutationFn: async ({ method, path, body }: { method: 'post' | 'patch' | 'delete'; path: string; body?: object }) => (await expoApiClient[method](path, body)).data, onSuccess: (result: { emailSent?: boolean; notificationSent?: boolean }, variables) => { queryClient.invalidateQueries({ queryKey: ['malakand-expo'] }); setModal(null); if (variables.path === '/api/expo/tasks') { setDeadlineDate(''); setDeadlineTime('17:00'); setReferenceFile(null); } setFeedback(variables.path === '/api/expo/members' ? !result.notificationSent ? 'Member added, but the in-app notification could not be created.' : !result.emailSent ? 'Member added and notified in the portal, but the email could not be sent.' : 'Member added. Email and portal notification sent.' : variables.path === '/api/expo/tasks' ? result.notificationSent ? 'Task assigned. The assignee was notified.' : 'Task assigned, but the instant notification could not be sent.' : 'Saved.'); }, onError: (e) => setFeedback(errorText(e)) });
   const save = (method: 'post' | 'patch' | 'delete', path: string, body?: object) => { setFeedback(''); mutation.mutate({ method, path, body }); };
   const memberMap = useMemo(() => new Map(data?.members?.map(m => [m.userId, m]) ?? []), [data]);
   const visibleTasks = data?.tasks?.filter(t => filter === 'All workstreams' || t.workstream === filter) ?? [];

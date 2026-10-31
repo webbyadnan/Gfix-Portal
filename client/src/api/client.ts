@@ -2,22 +2,35 @@
 import axios from 'axios';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+const EXPO_BASE_URL = import.meta.env.PROD
+  ? (import.meta.env.VITE_EXPO_API_URL || 'https://gfix-portal-backend.vercel.app')
+  : BASE_URL;
 
 export const apiClient = axios.create({
   baseURL: BASE_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 
+// Expo can deploy independently from the persistent Railway API. Keeping a
+// dedicated production origin prevents a queued Railway deployment from
+// hiding the project or blocking its workflows.
+export const expoApiClient = axios.create({
+  baseURL: EXPO_BASE_URL,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+const clients = [apiClient, expoApiClient];
+
 // Attach JWT and Timezone Offset on every request
-apiClient.interceptors.request.use((config) => {
+clients.forEach(client => client.interceptors.request.use((config) => {
   const token = localStorage.getItem('gfix_token') || sessionStorage.getItem('gfix_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   config.headers['x-timezone-offset'] = new Date().getTimezoneOffset().toString();
   return config;
-});
+}));
 
 // On 401 → clear token and redirect to login; on 503 → show maintenance overlay
-apiClient.interceptors.response.use(
+clients.forEach(client => client.interceptors.response.use(
   (res) => res,
   (err) => {
     const isAuthRequest = err.config?.url?.includes('/auth/login') || err.config?.url?.includes('/auth/accept-invite');
@@ -73,5 +86,5 @@ apiClient.interceptors.response.use(
 
     return Promise.reject(err);
   }
-);
+));
 
