@@ -20,11 +20,13 @@ const AGREEMENT_VERSION = '2026-10-31';
 const AGREEMENT_TEXT = `Malakand Expo participation agreement (${AGREEMENT_VERSION}). I will keep the working days and hours I choose below, communicate availability changes promptly, and complete or raise blockers on assigned work before its deadline. Three overdue assigned tasks may end my participation in this project. For planned leave, I will submit a request at least 24 hours before it begins. To withdraw from the project, I will submit a clear reason and a supporting link for management review. Unexpected emergencies can be explained in a request; management will review the circumstances before making a decision. My drawn signature records my acknowledgment of these project expectations and my selected schedule.`;
 
 async function access(req: AuthRequest) {
-  const identity = await prisma.user.findUnique({ where: { id: req.userId! }, select: { email: true } });
-  if (identity?.email.toLowerCase() === 'adnanxdev@gmail.com') {
-    await prisma.expoMember.upsert({ where: { userId: req.userId! }, create: { userId: req.userId!, role: 'MANAGER' }, update: { role: 'MANAGER', removedAt: null, removedReason: null } });
-  }
-  const membership = await prisma.expoMember.findUnique({ where: { userId: req.userId! } });
+  // Membership is assigned explicitly by a manager. Avoid a write on every
+  // Expo request: it delayed initial loads and kept the database connection
+  // busy even when the user was only opening the sidebar.
+  const membership = await prisma.expoMember.findUnique({
+    where: { userId: req.userId! },
+    select: { role: true, workstream: true, agreedAt: true, removedAt: true },
+  });
   return { role: membership && !membership.removedAt ? membership.role : null, workstream: membership?.workstream ?? null, agreedAt: membership?.agreedAt ?? null };
 }
 const canManage = (role: ExpoRole | null) => role === 'MANAGER' || role === 'ASSISTANT_MANAGER';

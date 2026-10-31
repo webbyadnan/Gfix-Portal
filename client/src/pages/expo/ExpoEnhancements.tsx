@@ -31,15 +31,28 @@ export function TaskActions({ task, userId, role, myStream }: { task: TaskAction
   const [busy, setBusy] = useState(false);
   const mine = task.assigneeId === userId;
   const lead = task.assigneeId !== userId && (role === 'MANAGER' || role === 'ASSISTANT_MANAGER' || role === 'LEADER' && myStream === task.workstream);
-  const act = async (method:'post'|'patch', path:string, data:object) => { setBusy(true); setError(''); try { await expoApiClient[method](path,data); await client.invalidateQueries({queryKey:['malakand-expo']}); setReason(''); } catch(e) { setError(message(e)); } finally { setBusy(false); } };
+  const updateTaskLocally = (patch: Record<string, unknown>) => client.setQueriesData({ queryKey: ['malakand-expo'] }, (workspace: { tasks?: TaskActionTask[] } | undefined) => workspace ? { ...workspace, tasks: workspace.tasks?.map(item => item.id === task.id ? { ...item, ...patch } : item) } : workspace);
+  const act = async (method:'post'|'patch', path:string, data:Record<string, unknown>) => {
+    setBusy(true); setError('');
+    const snapshots = client.getQueriesData({ queryKey: ['malakand-expo'] });
+    const now = new Date().toISOString();
+    if (path.endsWith('/status')) updateTaskLocally(data);
+    else if (path.endsWith('/acceptance')) updateTaskLocally(method === 'post' ? { acceptanceStatus: data.decision } : { ...data, acceptanceStatus: 'PENDING', changeRequest: null });
+    else if (path.endsWith('/blocker')) updateTaskLocally(method === 'post' ? { blockerReason: data.reason, blockerRaisedAt: now, blockerResolvedAt: null } : { blockerResolvedAt: now });
+    try { await expoApiClient[method](path,data); await client.invalidateQueries({queryKey:['malakand-expo']}); setReason(''); }
+    catch(e) { snapshots.forEach(([key, value]) => client.setQueryData(key, value)); setError(message(e)); }
+    finally { setBusy(false); }
+  };
   const submitForReview = async () => {
     setBusy(true); setError('');
+    const snapshots = client.getQueriesData({ queryKey: ['malakand-expo'] });
     try {
       const evidence = submissionFile ? (await uploadExpoReference(submissionFile)).url : submissionUrl;
+      updateTaskLocally({ status: 'REVIEW', submissionUrl: evidence });
       await expoApiClient.patch(`/api/expo/tasks/${task.id}/status`, { status: 'REVIEW', submissionUrl: evidence });
       await client.invalidateQueries({ queryKey: ['malakand-expo'] });
       setSubmissionFile(null);
-    } catch (error) { setError(message(error)); }
+    } catch (error) { snapshots.forEach(([key, value]) => client.setQueryData(key, value)); setError(message(error)); }
     finally { setBusy(false); }
   };
   return <div className="expo-task-actions"><button type="button" className="expo-inline-link" onClick={()=>setOpen(v=>!v)}>{open?'Hide actions':'Task actions'} <ArrowUpRight size={13}/></button>{open && <div className="expo-task-action-body">

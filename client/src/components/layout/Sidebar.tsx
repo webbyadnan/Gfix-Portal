@@ -116,6 +116,16 @@ function MaybeTooltip({ label, collapsed, children }: { label: string; collapsed
   return <GTooltip content={label} side="right">{children}</GTooltip>;
 }
 
+type ExpoAccessCache = { isMember: true; updatedAt: number };
+const expoAccessCacheKey = (userId: string) => `gfix-expo-access:${userId}`;
+const readExpoAccessCache = (userId?: string): ExpoAccessCache | undefined => {
+  if (!userId) return undefined;
+  try {
+    const cached = JSON.parse(localStorage.getItem(expoAccessCacheKey(userId)) || 'null') as ExpoAccessCache | null;
+    return cached?.isMember && Number.isFinite(cached.updatedAt) ? cached : undefined;
+  } catch { return undefined; }
+};
+
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const toast = useToast();
@@ -243,11 +253,23 @@ export default function Sidebar() {
       return { showLeaderProjects: hasLeaderProjects, showTeamProjects: memberOnlyProjects.length > 0 };
     },
   });
+  const cachedExpoAccess = readExpoAccessCache(user?.id);
   const { data: expoAccess } = useQuery({
     queryKey: ['expo-access', user?.id],
     enabled: !!user,
-    staleTime: 60_000,
-    queryFn: async () => (await expoApiClient.get<{ isMember: boolean }>('/api/expo/access')).data,
+    initialData: cachedExpoAccess ? { isMember: true } : undefined,
+    initialDataUpdatedAt: cachedExpoAccess?.updatedAt,
+    staleTime: 5 * 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const access = (await expoApiClient.get<{ isMember: boolean }>('/api/expo/access')).data;
+      try {
+        if (access.isMember && user?.id) localStorage.setItem(expoAccessCacheKey(user.id), JSON.stringify({ isMember: true, updatedAt: Date.now() }));
+        else if (user?.id) localStorage.removeItem(expoAccessCacheKey(user.id));
+      } catch { /* Storage is optional; the API response remains authoritative. */ }
+      return access;
+    },
   });
   const showLeaderProjects = projectVis?.showLeaderProjects ?? false;
   const showTeamProjects = projectVis?.showTeamProjects ?? false;

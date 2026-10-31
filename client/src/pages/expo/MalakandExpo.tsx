@@ -21,6 +21,19 @@ type Resource = { id: string; title: string; url: string; category: string };
 type Expense = { id: string; title: string; amount: number; category: string; status: string; linkUrl: string | null };
 type ExpoRequest = { id: string; userId: string; kind: string; reason: string; proofUrl: string | null; startAt: string | null; endAt: string | null; status: string; createdAt: string };
 type Data = { me: { role: Role; workstream: string | null; agreedAt: string | null }; agreement: { version: string; text: string }; streams: string[]; members: Member[]; archivedMembers: Member[]; tasks: Task[]; resources: Resource[]; expenses: Expense[]; requests: ExpoRequest[]; decisions: { id:string;title:string;detail:string;workstream:string|null;evidenceUrl:string|null;decidedById:string;createdAt:string }[]; budgets: {id:string;workstream:string;amount:number}[]; shiftNeeds:{id:string;workstream:string;day:string;startTime:string;endTime:string;minimumPeople:number}[]; users: User[]; overall: { total: number; completed: number; overdue: number } };
+type WorkspaceCache = { data: Data; updatedAt: number };
+const workspaceCacheKey = (userId: string) => `gfix-expo-workspace:${userId}`;
+const readWorkspaceCache = (userId?: string): WorkspaceCache | undefined => {
+  if (!userId) return undefined;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(workspaceCacheKey(userId)) || 'null') as WorkspaceCache | null;
+    return cached?.data && Number.isFinite(cached.updatedAt) ? cached : undefined;
+  } catch { return undefined; }
+};
+const writeWorkspaceCache = (userId: string | undefined, data: Data) => {
+  if (!userId) return;
+  try { sessionStorage.setItem(workspaceCacheKey(userId), JSON.stringify({ data, updatedAt: Date.now() })); } catch { /* Storage is optional. */ }
+};
 const statusLabel: Record<Status, string> = { TODO: 'To do', IN_PROGRESS: 'In progress', REVIEW: 'Pending approval', DONE: 'Done' };
 const roleLabel: Record<Role, string> = { MANAGER: 'Manager', ASSISTANT_MANAGER: 'Assistant manager', LEADER: 'Leader', MEMBER: 'Team member' };
 const fmt = (date: string | null) => date ? new Date(date).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'No date';
@@ -32,7 +45,21 @@ export default function MalakandExpo() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data, isLoading, error } = useQuery({ queryKey: ['malakand-expo'], queryFn: async () => (await expoApiClient.get<Data>('/api/expo')).data, staleTime: 30_000 });
+  const cachedWorkspace = readWorkspaceCache(user?.id);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['malakand-expo', user?.id],
+    enabled: !!user,
+    initialData: cachedWorkspace?.data,
+    initialDataUpdatedAt: cachedWorkspace?.updatedAt,
+    staleTime: 2 * 60_000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const workspace = (await expoApiClient.get<Data>('/api/expo')).data;
+      writeWorkspaceCache(user?.id, workspace);
+      return workspace;
+    },
+  });
   const [tab, setTab] = useState<'overview' | 'tasks' | 'people' | 'coverage' | 'decisions' | 'links' | 'finance' | 'requests'>('overview');
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get('tab');

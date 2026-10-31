@@ -2,19 +2,21 @@
 import axios from 'axios';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
-const EXPO_BASE_URL = import.meta.env.PROD
-  ? (import.meta.env.VITE_EXPO_API_URL || 'https://gfix-portal-backend.vercel.app')
-  : BASE_URL;
+const EXPO_FALLBACK_URL = 'https://gfix-portal-backend.vercel.app';
 
 export const apiClient = axios.create({
   baseURL: BASE_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Expo uses the current serverless API while the persistent Railway service
-// is deploying, so membership checks and project workflows stay available.
+// Expo normally uses the same persistent API as the rest of the portal. The
+// serverless deployment is only a failover while Railway is rolling out code.
 export const expoApiClient = axios.create({
-  baseURL: EXPO_BASE_URL,
+  baseURL: BASE_URL,
+  headers: { 'Content-Type': 'application/json' },
+});
+const expoFallbackClient = axios.create({
+  baseURL: EXPO_FALLBACK_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -86,4 +88,15 @@ clients.forEach(client => client.interceptors.response.use(
     return Promise.reject(err);
   }
 ));
+
+// Railway keeps database connections warm and is the fast path. During a
+// deployment it can briefly serve the older API, which has no Expo routes.
+// Retry only those unavailable routes against the current serverless release.
+expoApiClient.interceptors.response.use(undefined, async (error) => {
+  const request = error.config as (typeof error.config & { __expoFallback?: boolean }) | undefined;
+  const status = error.response?.status as number | undefined;
+  const canFallback = import.meta.env.PROD && request && !request.__expoFallback && (!status || status === 404 || status >= 500);
+  if (!canFallback) return Promise.reject(error);
+  return expoFallbackClient.request({ ...request, baseURL: EXPO_FALLBACK_URL, __expoFallback: true });
+});
 

@@ -638,6 +638,7 @@ model ExpoTask {
   updatedAt   DateTime       @updatedAt
   events      ExpoTaskEvent[]
   @@index([assigneeId])
+  @@index([workstream, dueDate])
   @@map("expo_tasks")
 }
 
