@@ -11,9 +11,8 @@ export const apiClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Expo can deploy independently from the persistent Railway API. Keeping a
-// dedicated production origin prevents a queued Railway deployment from
-// hiding the project or blocking its workflows.
+// Expo uses the current serverless API while the persistent Railway service
+// is deploying, so membership checks and project workflows stay available.
 export const expoApiClient = axios.create({
   baseURL: EXPO_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
