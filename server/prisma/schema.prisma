@@ -654,6 +654,20 @@ model ExpoTaskEvent {
   @@map("expo_task_events")
 }
 
+model ExpoAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String?
+  workstream String?
+  detail     String?  @db.Text
+  createdAt  DateTime @default(now())
+  @@index([createdAt])
+  @@index([workstream, createdAt])
+  @@map("expo_audit_logs")
+}
+
 model ExpoResource {
   id          String   @id @default(cuid())
   title       String

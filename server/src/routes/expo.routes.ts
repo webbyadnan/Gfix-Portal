@@ -30,6 +30,8 @@ async function access(req: AuthRequest) {
   return { role: membership && !membership.removedAt ? membership.role : null, workstream: membership?.workstream ?? null, agreedAt: membership?.agreedAt ?? null };
 }
 const canManage = (role: ExpoRole | null) => role === 'MANAGER' || role === 'ASSISTANT_MANAGER';
+const audit = (entry: { actorId: string; action: string; entityType: string; entityId?: string | null; workstream?: string | null; detail?: string | null }) =>
+  prisma.expoAuditLog.create({ data: entry }).catch(error => console.error('[expo/audit]', error));
 const expoFileTypes = new Set(['.txt', '.docx', '.doc', '.xls', '.pdf']);
 const expoFileUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: (_req, file, cb) => {
   const ext = path.extname(file.originalname || '').toLowerCase();
@@ -100,7 +102,9 @@ router.post('/requests', async (req: AuthRequest, res) => {
       startAt = new Date(req.body.startAt); endAt = new Date(req.body.endAt);
       if (isNaN(startAt.getTime()) || isNaN(endAt.getTime()) || startAt.getTime() < Date.now() + 24 * 3600000 || endAt <= startAt) return void fail(res, 'Planned leave must be submitted at least 24 hours before it starts, with a valid end time.');
     }
-    res.json(await prisma.expoRequest.create({ data: { userId: req.userId!, kind, reason, proofUrl, startAt, endAt } }));
+    const request = await prisma.expoRequest.create({ data: { userId: req.userId!, kind, reason, proofUrl, startAt, endAt } });
+    await audit({ actorId: req.userId!, action: 'REQUEST_SUBMITTED', entityType: 'REQUEST', entityId: request.id, detail: kind });
+    res.json(request);
   } catch { fail(res, 'Could not submit request.', 500); }
 });
 router.patch('/requests/:id', async (req: AuthRequest, res) => {
@@ -113,6 +117,7 @@ router.patch('/requests/:id', async (req: AuthRequest, res) => {
     if (!request || request.status !== 'PENDING') return void fail(res, 'Pending request not found.', 404);
     const updated = await prisma.expoRequest.update({ where: { id: request.id }, data: { status: req.body.status, reviewedById: req.userId!, reviewedAt: new Date() } });
     if (request.kind === 'WITHDRAWAL' && req.body.status === 'APPROVED') await prisma.expoMember.update({ where: { userId: request.userId }, data: { removedAt: new Date(), removedReason: 'Approved withdrawal' } });
+    await audit({ actorId: req.userId!, action: `REQUEST_${req.body.status}`, entityType: 'REQUEST', entityId: request.id, detail: request.kind });
     res.json(updated);
   } catch { fail(res, 'Could not review request.', 500); }
 });
@@ -122,7 +127,7 @@ router.get('/', async (req: AuthRequest, res) => {
     const me = await access(req);
     if (!me.role) return void fail(res, 'You are not part of Malakand Expo.', 403);
     if (!me.agreedAt) return void res.json({ me, agreement: { version: AGREEMENT_VERSION, text: AGREEMENT_TEXT } });
-    const [members, users, allTasks, resources, expenses, decisions, budgets, shiftNeeds, streams, archivedMembers] = await Promise.all([
+    const [members, users, allTasks, resources, expenses, decisions, budgets, shiftNeeds, streams, archivedMembers, auditLog] = await Promise.all([
       prisma.expoMember.findMany({ where: { removedAt: null }, orderBy: { joinedAt: 'asc' } }),
       prisma.user.findMany({ where: { isActive: true }, select: { id: true, name: true, email: true, avatarUrl: true } }),
       prisma.expoTask.findMany({ orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }], include: { events: { orderBy: { createdAt: 'asc' } } } }),
@@ -133,6 +138,7 @@ router.get('/', async (req: AuthRequest, res) => {
       prisma.expoShiftNeed.findMany({ orderBy: [{ day: 'asc' }, { startTime: 'asc' }] }),
       getStreams(),
       me.role === 'MANAGER' ? prisma.expoMember.findMany({ where: { removedAt: { not: null } }, orderBy: { removedAt: 'desc' } }) : Promise.resolve([]),
+      me.role === 'MANAGER' ? prisma.expoAuditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 250 }) : Promise.resolve([]),
     ]);
     const visibleTasks = me.role === 'LEADER' ? allTasks.filter(t => t.workstream === me.workstream) : me.role === 'MEMBER' ? allTasks.filter(t => t.assigneeId === req.userId) : allTasks;
     const people = new Map(users.map(u => [u.id, u]));
@@ -145,10 +151,13 @@ router.get('/', async (req: AuthRequest, res) => {
     const visibleShiftNeeds = me.role === 'MEMBER' ? [] : me.role === 'LEADER' ? shiftNeeds.filter(n => n.workstream === me.workstream) : shiftNeeds;
     const archivedUsers = archivedMembers.length ? await prisma.user.findMany({ where: { id: { in: archivedMembers.map(member => member.userId) } }, select: { id: true, name: true, email: true, avatarUrl: true } }) : [];
     const archivedPeople = new Map(archivedUsers.map(user => [user.id, user]));
+    const auditActors = new Map(users.map(person => [person.id, person]));
+    const taskAudit = me.role === 'MANAGER' ? allTasks.flatMap(task => task.events.map(event => ({ id: `task-${event.id}`, actorId: event.actorId, action: event.action, entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title, createdAt: event.createdAt }))) : [];
+    const auditTrail = [...taskAudit, ...auditLog].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 300).map(entry => ({ ...entry, actor: auditActors.get(entry.actorId) ?? null }));
     res.json({ me, agreement: { version: AGREEMENT_VERSION, text: AGREEMENT_TEXT }, streams: visibleStreams, members: roster.map(m => {
       const canSeeSchedule = canManage(me.role) || m.userId === req.userId || me.role === 'LEADER' && m.workstream === me.workstream;
       return {...m, signatureData: canManage(me.role) || m.userId === req.userId ? m.signatureData : null, workingDays: canSeeSchedule ? m.workingDays : null, workStart: canSeeSchedule ? m.workStart : null, workEnd: canSeeSchedule ? m.workEnd : null, timeZone: canSeeSchedule ? m.timeZone : null };
-    }), archivedMembers: archivedMembers.map(member => ({ ...member, user: archivedPeople.get(member.userId) ?? null })), tasks: visibleTasks, resources: visibleResources, expenses, requests, decisions: visibleDecisions, budgets, shiftNeeds: visibleShiftNeeds, users: me.role === 'MANAGER' ? users : [], overall: { total: visibleTasks.length, completed: visibleTasks.filter(t => t.status === 'DONE').length, overdue: visibleTasks.filter(t => t.dueDate && t.dueDate < new Date() && t.status !== 'DONE').length } });
+    }), archivedMembers: archivedMembers.map(member => ({ ...member, user: archivedPeople.get(member.userId) ?? null })), tasks: visibleTasks, resources: visibleResources, expenses, requests, decisions: visibleDecisions, budgets, shiftNeeds: visibleShiftNeeds, users: me.role === 'MANAGER' ? users : [], auditTrail, overall: { total: visibleTasks.length, completed: visibleTasks.filter(t => t.status === 'DONE').length, overdue: visibleTasks.filter(t => t.dueDate && t.dueDate < new Date() && t.status !== 'DONE').length } });
   } catch (error) { console.error('[expo/get]', error); fail(res, 'Could not load the Expo workspace.', 500); }
 });
 
@@ -163,6 +172,7 @@ router.post('/members', async (req: AuthRequest, res) => {
     if (role === 'LEADER' && !streams.includes(workstream)) return void fail(res, 'Leaders need a workstream.');
     const previous = await prisma.expoMember.findUnique({ where: { userId } });
     const member = await prisma.expoMember.upsert({ where: { userId }, create: { userId, role, workstream: streams.includes(workstream) ? workstream : null }, update: { role, workstream: streams.includes(workstream) ? workstream : null, removedAt: null, removedReason: null, overdueCount: 0 } });
+    await audit({ actorId: req.userId!, action: previous ? 'MEMBER_UPDATED' : 'MEMBER_ADDED', entityType: 'MEMBER', entityId: member.id, workstream: member.workstream, detail: `${role} · ${userId}` });
     const target = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } });
     const sender = await prisma.user.findUnique({ where: { id: req.userId }, select: { name: true } });
     const projectRole = role.replaceAll('_',' ').toLowerCase();
@@ -190,6 +200,7 @@ router.delete('/members/:userId', async (req: AuthRequest, res) => {
     if (me.role !== 'MANAGER') return void fail(res, 'Manager access required.', 403);
     if (req.params.userId === req.userId) return void fail(res, 'You cannot remove yourself.');
     await prisma.expoMember.update({ where: { userId: String(req.params.userId) }, data: { removedAt: new Date(), removedReason: 'Removed by manager' } });
+    await audit({ actorId: req.userId!, action: 'MEMBER_REMOVED', entityType: 'MEMBER', entityId: String(req.params.userId), detail: 'Removed from Malakand Expo' });
     res.json({ ok: true });
   } catch { fail(res, 'Could not remove member.', 500); }
 });
@@ -209,6 +220,7 @@ router.post('/tasks', async (req: AuthRequest, res) => {
     if (dueDate && isNaN(dueDate.getTime())) return void fail(res, 'Invalid due date.');
     if (req.body.linkUrl && !url(req.body.linkUrl)) return void fail(res, 'Use a valid HTTP or HTTPS link.');
     const task = await prisma.expoTask.create({ data: { title, description: clean(req.body.description, 4000) || null, workstream, assigneeId, createdById: req.userId!, priority: ['LOW', 'NORMAL', 'HIGH', 'URGENT'].includes(req.body.priority) ? req.body.priority : 'NORMAL', dueDate, linkUrl: url(req.body.linkUrl), linkLabel: clean(req.body.linkLabel) || null, events: { create: { actorId: req.userId!, action: 'ASSIGNED', detail: `Assigned to ${assigneeId}` } } } });
+    await audit({ actorId: req.userId!, action: 'TASK_ASSIGNED', entityType: 'TASK', entityId: task.id, workstream, detail: title });
     let notificationSent = true;
     try {
       await createNotification({ userId: assigneeId, type: 'TASK_ASSIGNED', title: 'New Malakand Expo task', body: `${title} · ${workstream}${dueDate ? ` · Due ${dueDate.toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}` : ''}`, linkPath: `/malakand-expo?tab=tasks&task=${encodeURIComponent(task.id)}`, entityId: task.id });
@@ -248,6 +260,7 @@ router.patch('/tasks/:id/status', async (req: AuthRequest, res) => {
     const action = status === 'REVIEW' ? 'SUBMITTED' : task.status === 'REVIEW' ? status === 'DONE' ? 'APPROVED' : 'CHANGES_REQUESTED' : 'STARTED';
     const detail = action === 'SUBMITTED' ? data.submissionUrl : action === 'CHANGES_REQUESTED' ? data.reviewFeedback : null;
     const updated = await prisma.expoTask.update({ where: { id: task.id }, data: { ...data, events: { create: { actorId: req.userId!, action, detail } } } });
+    await audit({ actorId: req.userId!, action: `TASK_${action}`, entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
     if (status === 'REVIEW') {
       const reviewers = await prisma.expoMember.findMany({ where: { removedAt: null, OR: [{ role: { in: ['MANAGER','ASSISTANT_MANAGER'] } }, { role: 'LEADER', workstream: task.workstream }] }, select: { userId: true } });
       const results = await Promise.allSettled(reviewers.filter(m => m.userId !== req.userId).map(m => notifyTaskUser(m.userId, task.id, 'REVIEW', 'Expo task submitted for approval', `“${task.title}” is ready for your review.`)));
@@ -267,7 +280,9 @@ router.post('/resources', async (req: AuthRequest, res) => {
     const streams = await getStreams();
     if (!title || !link || !['General', ...streams].includes(category)) return void fail(res, 'Choose a valid category and link.');
     if (category === 'Finance' && me.role !== 'MANAGER') return void fail(res, 'Manager access required for finance links.', 403);
-    res.json(await prisma.expoResource.create({ data: { title, url: link, category, createdById: req.userId! } }));
+    const resource = await prisma.expoResource.create({ data: { title, url: link, category, createdById: req.userId! } });
+    await audit({ actorId: req.userId!, action: 'RESOURCE_ADDED', entityType: 'RESOURCE', entityId: resource.id, workstream: category === 'General' ? null : category, detail: title });
+    res.json(resource);
   } catch { fail(res, 'Could not add link.', 500); }
 });
 router.post('/expenses', async (req: AuthRequest, res) => {
@@ -278,7 +293,9 @@ router.post('/expenses', async (req: AuthRequest, res) => {
     const title = clean(req.body.title), category = clean(req.body.category), amount = Number(req.body.amount);
     if (!title || !(await getStreams()).includes(category) || !Number.isFinite(amount) || amount <= 0) return void fail(res, 'Enter a title, department category and positive amount.');
     if (req.body.linkUrl && !url(req.body.linkUrl)) return void fail(res, 'Use a valid link.');
-    res.json(await prisma.expoExpense.create({ data: { title, category, amount, linkUrl: url(req.body.linkUrl), createdById: req.userId! } }));
+    const expense = await prisma.expoExpense.create({ data: { title, category, amount, linkUrl: url(req.body.linkUrl), createdById: req.userId! } });
+    await audit({ actorId: req.userId!, action: 'EXPENSE_RECORDED', entityType: 'EXPENSE', entityId: expense.id, workstream: category, detail: `${title} · ${amount}` });
+    res.json(expense);
   } catch { fail(res, 'Could not add expense.', 500); }
 });
 router.patch('/expenses/:id', async (req: AuthRequest, res) => {
@@ -296,7 +313,9 @@ router.patch('/expenses/:id', async (req: AuthRequest, res) => {
         if ((approved._sum.amount ?? 0) + expense.amount > budget.amount) return void fail(res, 'This approval exceeds the workstream budget. Raise the budget first.');
       }
     }
-    res.json(await prisma.expoExpense.update({ where: { id: String(req.params.id) }, data: { status: req.body.status } }));
+    const updated = await prisma.expoExpense.update({ where: { id: String(req.params.id) }, data: { status: req.body.status } });
+    await audit({ actorId: req.userId!, action: `EXPENSE_${req.body.status}`, entityType: 'EXPENSE', entityId: updated.id, workstream: updated.category, detail: updated.title });
+    res.json(updated);
   } catch { fail(res, 'Could not update expense.', 500); }
 });
 
@@ -314,6 +333,7 @@ router.post('/tasks/:id/acceptance', async (req: AuthRequest, res) => {
     if (!['ACCEPTED','CHANGE_REQUESTED'].includes(decision)) return void fail(res, 'Choose accept or request a change.');
     if (decision === 'CHANGE_REQUESTED' && reason.length < 15) return void fail(res, 'Explain the requested change in at least 15 characters.');
     const updated = await prisma.expoTask.update({ where: { id: task.id }, data: { acceptanceStatus: decision, acceptedAt: decision === 'ACCEPTED' ? new Date() : null, changeRequest: decision === 'CHANGE_REQUESTED' ? reason : null, changeRequestedAt: decision === 'CHANGE_REQUESTED' ? new Date() : null, events: { create: { actorId: req.userId!, action: decision, detail: decision === 'CHANGE_REQUESTED' ? reason : null } } } });
+    await audit({ actorId: req.userId!, action: `TASK_${decision}`, entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
     if (decision === 'CHANGE_REQUESTED') await notifyTaskUser(task.createdById, task.id, 'REVIEW', 'Expo task change requested', `A change was requested for “${task.title}”: ${reason}`).catch(error => console.error('[expo/change request notification]', error));
     res.json(updated);
   } catch (error) { console.error('[expo/acceptance]', error); fail(res, 'Could not save response.', 500); }
@@ -328,6 +348,7 @@ router.patch('/tasks/:id/acceptance', async (req: AuthRequest, res) => {
     if (dueDate && isNaN(dueDate.getTime())) return void fail(res, 'Invalid deadline.');
     const description = req.body.description === undefined ? task.description : clean(req.body.description, 4000);
     const updated = await prisma.expoTask.update({ where: { id: task.id }, data: { dueDate, description, acceptanceStatus: 'PENDING', changeRequest: null, changeRequestedAt: null, reminder48SentAt: null, reminder24SentAt: null, events: { create: { actorId: req.userId!, action: 'ASSIGNMENT_UPDATED', detail: 'Assignment revised after change request' } } } });
+    await audit({ actorId: req.userId!, action: 'TASK_ASSIGNMENT_UPDATED', entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
     await notifyTaskUser(task.assigneeId, task.id, 'TASK_ASSIGNED', 'Expo assignment updated', `“${task.title}” was updated. Please review and accept it.`).catch(error => console.error('[expo/assignment update notification]', error));
     res.json(updated);
   } catch (error) { console.error('[expo/acceptance review]', error); fail(res, 'Could not update assignment.', 500); }
@@ -340,6 +361,7 @@ router.post('/tasks/:id/blocker', async (req: AuthRequest, res) => {
     const reason = clean(req.body.reason, 2000);
     if (reason.length < 15 || task.blockerRaisedAt && !task.blockerResolvedAt) return void fail(res, 'Give a clear reason, or resolve the existing blocker first.');
     const updated = await prisma.expoTask.update({ where: { id: task.id }, data: { blockerReason: reason, blockerRaisedAt: new Date(), blockerResolvedAt: null, events: { create: { actorId: req.userId!, action: 'BLOCKED', detail: reason } } } });
+    await audit({ actorId: req.userId!, action: 'TASK_BLOCKED', entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
     const leaders = await prisma.expoMember.findMany({ where: { removedAt: null, OR: [{ role: { in: ['MANAGER','ASSISTANT_MANAGER'] } }, { role: 'LEADER', workstream: task.workstream }] }, select: { userId: true } });
     const results = await Promise.allSettled(leaders.filter(m => m.userId !== req.userId).map(m => notifyTaskUser(m.userId, task.id, 'REVIEW', 'Expo task blocked', `“${task.title}” is blocked: ${reason}`)));
     results.forEach(result => { if (result.status === 'rejected') console.error('[expo/blocker notification]', result.reason); });
@@ -352,7 +374,9 @@ router.patch('/tasks/:id/blocker', async (req: AuthRequest, res) => {
     const task = await prisma.expoTask.findUnique({ where: { id: String(req.params.id) } });
     if (!task || !canManage(me.role) && !(me.role === 'LEADER' && task.workstream === me.workstream) && task.assigneeId !== req.userId) return void fail(res, 'Task access denied.', 403);
     if (!task.blockerRaisedAt || task.blockerResolvedAt) return void fail(res, 'No open blocker.');
-    res.json(await prisma.expoTask.update({ where: { id: task.id }, data: { blockerResolvedAt: new Date(), events: { create: { actorId: req.userId!, action: 'BLOCKER_RESOLVED' } } } }));
+    const updated = await prisma.expoTask.update({ where: { id: task.id }, data: { blockerResolvedAt: new Date(), events: { create: { actorId: req.userId!, action: 'BLOCKER_RESOLVED' } } } });
+    await audit({ actorId: req.userId!, action: 'TASK_BLOCKER_RESOLVED', entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
+    res.json(updated);
   } catch { fail(res, 'Could not resolve blocker.', 500); }
 });
 
@@ -365,7 +389,9 @@ router.post('/decisions', async (req: AuthRequest, res) => {
     if (!title || detail.length < 10 || workstream && !streams.includes(workstream)) return void fail(res, 'Enter a title, detail and valid workstream.');
     if (me.role === 'LEADER' && workstream !== me.workstream) return void fail(res, 'Use your own workstream.', 403);
     if (req.body.evidenceUrl && !url(req.body.evidenceUrl)) return void fail(res, 'Use a valid evidence link.');
-    res.json(await prisma.expoDecision.create({ data: { title, detail, workstream: workstream || null, evidenceUrl: url(req.body.evidenceUrl), decidedById: req.userId! } }));
+    const decision = await prisma.expoDecision.create({ data: { title, detail, workstream: workstream || null, evidenceUrl: url(req.body.evidenceUrl), decidedById: req.userId! } });
+    await audit({ actorId: req.userId!, action: 'DECISION_RECORDED', entityType: 'DECISION', entityId: decision.id, workstream: decision.workstream, detail: title });
+    res.json(decision);
   } catch { fail(res, 'Could not save decision.', 500); }
 });
 router.put('/budgets/:workstream', async (req: AuthRequest, res) => {
@@ -376,7 +402,9 @@ router.put('/budgets/:workstream', async (req: AuthRequest, res) => {
     const workstream = String(req.params.workstream), amount = Number(req.body.amount);
     const streams = await getStreams();
     if (!streams.includes(workstream) || !Number.isFinite(amount) || amount < 0) return void fail(res, 'Choose a valid workstream and budget.');
-    res.json(await prisma.expoBudget.upsert({ where: { workstream }, create: { workstream, amount, updatedById: req.userId! }, update: { amount, updatedById: req.userId! } }));
+    const budget = await prisma.expoBudget.upsert({ where: { workstream }, create: { workstream, amount, updatedById: req.userId! }, update: { amount, updatedById: req.userId! } });
+    await audit({ actorId: req.userId!, action: 'BUDGET_SET', entityType: 'BUDGET', entityId: budget.id, workstream, detail: `${amount}` });
+    res.json(budget);
   } catch { fail(res, 'Could not save budget.', 500); }
 });
 router.post('/shift-needs', async (req: AuthRequest, res) => {
@@ -386,14 +414,18 @@ router.post('/shift-needs', async (req: AuthRequest, res) => {
     const workstream = clean(req.body.workstream), day = clean(req.body.day), startTime = clean(req.body.startTime), endTime = clean(req.body.endTime), minimumPeople = Number(req.body.minimumPeople);
     const streams = await getStreams();
     if (!streams.includes(workstream) || !['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(day) || !/^\d\d:\d\d$/.test(startTime) || !/^\d\d:\d\d$/.test(endTime) || endTime <= startTime || !Number.isInteger(minimumPeople) || minimumPeople < 1 || minimumPeople > 100) return void fail(res, 'Choose valid coverage hours and staffing.');
-    res.json(await prisma.expoShiftNeed.create({ data: { workstream, day, startTime, endTime, minimumPeople, createdById: req.userId! } }));
+    const need = await prisma.expoShiftNeed.create({ data: { workstream, day, startTime, endTime, minimumPeople, createdById: req.userId! } });
+    await audit({ actorId: req.userId!, action: 'COVERAGE_ADDED', entityType: 'COVERAGE', entityId: need.id, workstream, detail: `${day} ${startTime}–${endTime} · ${minimumPeople} required` });
+    res.json(need);
   } catch { fail(res, 'Could not add coverage need.', 500); }
 });
 router.delete('/shift-needs/:id', async (req: AuthRequest, res) => {
   try {
     const me = await signedAccess(req, res); if (!me) return;
     if (!canManage(me.role)) return void fail(res, 'Management access required.', 403);
-    await prisma.expoShiftNeed.delete({ where: { id: String(req.params.id) } }); res.json({ ok: true });
+    const need = await prisma.expoShiftNeed.delete({ where: { id: String(req.params.id) } });
+    await audit({ actorId: req.userId!, action: 'COVERAGE_REMOVED', entityType: 'COVERAGE', entityId: need.id, workstream: need.workstream, detail: `${need.day} ${need.startTime}–${need.endTime}` });
+    res.json({ ok: true });
   } catch { fail(res, 'Could not remove coverage need.', 500); }
 });
 export default router;
