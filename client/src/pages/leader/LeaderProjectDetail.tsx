@@ -14,6 +14,7 @@ import {
   LayoutGrid
 } from 'lucide-react';
 import { leaderProjectsApi } from '../../api/leaderProjects';
+import { apiClient } from '../../api/client';
 import { projectTasksApi } from '../../api/projectTasks';
 import { type Project, type ProjectTask } from '../../api/ceoProjects';
 import { GCard } from '../../components/ui/GCard';
@@ -52,6 +53,11 @@ export default function LeaderProjectDetail() {
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null); // null = Creating a task
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [cancellingTask, setCancellingTask] = useState(false);
+  const [memberModal, setMemberModal] = useState<'add' | 'remove' | null>(null);
+  const [memberToRemove, setMemberToRemove] = useState<{ id: string; name: string } | null>(null);
+  const [newMemberId, setNewMemberId] = useState('');
+  const [removalReason, setRemovalReason] = useState('');
+  const [savingMember, setSavingMember] = useState(false);
 
   // Form states - Task
   const [taskTitle, setTaskTitle] = useState('');
@@ -80,6 +86,15 @@ export default function LeaderProjectDetail() {
 
   const isArchived = project?.status === 'ARCHIVED' || project?.status === 'COMPLETED';
   const isProjectManager = project?.leader?.id === user?.id;
+  const { data: departmentMembers = [] } = useQuery({
+    queryKey: ['leader', 'team-members'],
+    queryFn: async () => (await apiClient.get<{ id: string; name: string; email: string; isPending?: boolean }[]>('/api/leader/team/members')).data,
+    enabled: !!isProjectManager && !isArchived,
+  });
+  const addableMembers = departmentMembers.filter(member => !member.isPending && !project?.members.some(existing => existing.userId === member.id));
+  const refreshProject = () => qc.invalidateQueries({ queryKey: ['leader', 'project', projectId] });
+  const addMember = async () => { if (!newMemberId) return; try { setSavingMember(true); await leaderProjectsApi.addMember(projectId, newMemberId); await refreshProject(); setNewMemberId(''); setMemberModal(null); toast.success('Member added to the project.'); } catch (err: any) { toast.error(err.response?.data?.message || 'Could not add member.'); } finally { setSavingMember(false); } };
+  const removeMember = async () => { if (!memberToRemove || removalReason.trim().length < 10) { toast.error('Enter a removal reason of at least 10 characters.'); return; } try { setSavingMember(true); await leaderProjectsApi.removeMember(projectId, memberToRemove.id, removalReason.trim()); await refreshProject(); setMemberToRemove(null); setRemovalReason(''); setMemberModal(null); toast.success('Member removed and reason recorded.'); } catch (err: any) { toast.error(err.response?.data?.message || 'Could not remove member.'); } finally { setSavingMember(false); } };
 
   // Complete Project
   const handleCompleteProject = async () => {
@@ -482,9 +497,13 @@ export default function LeaderProjectDetail() {
                     <h2 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
                       Project Members
                     </h2>
+                    {isProjectManager && !isArchived && (
+                      <button type="button" onClick={() => setMemberModal('add')} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--accent)] hover:text-[var(--accent-hover)]">
+                        <Plus size={13} /> Add member
+                      </button>
+                    )}
                   </div>
 
-                  {/* Member List (Read-only, no remove buttons) */}
                   <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto pr-1">
                     {project.members.map((member) => {
                       const isLeader = project.leaderId === member.userId;
@@ -525,6 +544,11 @@ export default function LeaderProjectDetail() {
                               )}
                             </div>
                           </div>
+                          {isProjectManager && !isArchived && !isLeader && (
+                            <button type="button" onClick={() => { setMemberToRemove({ id: member.userId, name: member.user.name }); setRemovalReason(''); setMemberModal('remove'); }} className="text-[10px] font-bold uppercase tracking-wide text-rose-500 hover:text-rose-400 px-2 py-1 rounded border border-rose-500/20 hover:border-rose-500/50">
+                              Remove
+                            </button>
+                          )}
                         </div>
                       );
                     })}
@@ -837,6 +861,16 @@ export default function LeaderProjectDetail() {
         loading={cancellingTask}
         taskTitle={selectedTask?.title || ''}
       />
+
+      <GModal open={memberModal === 'add'} onClose={() => setMemberModal(null)} title="Add project member" footer={<><button type="button" onClick={() => setMemberModal(null)} className="btn-secondary">Cancel</button><button type="button" disabled={!newMemberId || savingMember} onClick={addMember} className="btn-primary">{savingMember ? 'Adding…' : 'Add member'}</button></>}>
+        <p className="text-sm text-[var(--text-secondary)] mb-4">Choose an active member from your department. They will gain access to this project and its tasks.</p>
+        <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">Department member<select value={newMemberId} onChange={event => setNewMemberId(event.target.value)} className="input mt-2 w-full"><option value="">Select member</option>{addableMembers.map(member => <option value={member.id} key={member.id}>{member.name} — {member.email}</option>)}</select></label>
+      </GModal>
+
+      <GModal open={memberModal === 'remove'} onClose={() => setMemberModal(null)} title="Remove project member" footer={<><button type="button" onClick={() => setMemberModal(null)} className="btn-secondary">Cancel</button><button type="button" disabled={savingMember || removalReason.trim().length < 10} onClick={removeMember} className="btn-danger">{savingMember ? 'Removing…' : 'Remove member'}</button></>}>
+        <p className="text-sm text-[var(--text-secondary)] mb-4">{memberToRemove?.name} will lose project and project-chat access. This removal reason is recorded in the activity log.</p>
+        <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">Removal reason<textarea value={removalReason} onChange={event => setRemovalReason(event.target.value)} rows={4} className="input mt-2 w-full resize-none" placeholder="Explain why this member is being removed…" /></label>
+      </GModal>
 
     </>
   );
