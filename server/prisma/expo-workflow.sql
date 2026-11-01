@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS "expo_meetings" ("id" TEXT NOT NULL, "title" TEXT NOT NULL, "scheduledAt" TIMESTAMP(3) NOT NULL, "meetingUrl" TEXT NOT NULL, "agenda" TEXT, "createdById" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "expo_meetings_pkey" PRIMARY KEY ("id"));
+CREATE INDEX IF NOT EXISTS "expo_meetings_scheduledAt_idx" ON "expo_meetings"("scheduledAt");
+CREATE TABLE IF NOT EXISTS "expo_meeting_attendance" ("id" TEXT NOT NULL, "meetingId" TEXT NOT NULL, "userId" TEXT NOT NULL, "status" TEXT NOT NULL DEFAULT 'PRESENT', "note" TEXT, "recordedById" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "expo_meeting_attendance_pkey" PRIMARY KEY ("id"));
+CREATE UNIQUE INDEX IF NOT EXISTS "expo_meeting_attendance_meetingId_userId_key" ON "expo_meeting_attendance"("meetingId", "userId");
+CREATE TABLE IF NOT EXISTS "expo_suggestions" ("id" TEXT NOT NULL, "userId" TEXT NOT NULL, "title" TEXT NOT NULL, "detail" TEXT NOT NULL, "status" TEXT NOT NULL DEFAULT 'PENDING', "managerNote" TEXT, "reviewedById" TEXT, "reviewedAt" TIMESTAMP(3), "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "expo_suggestions_pkey" PRIMARY KEY ("id"));
+CREATE INDEX IF NOT EXISTS "expo_suggestions_userId_createdAt_idx" ON "expo_suggestions"("userId", "createdAt");
+CREATE TABLE IF NOT EXISTS "expo_support_tickets" ("id" TEXT NOT NULL, "userId" TEXT NOT NULL, "title" TEXT NOT NULL, "detail" TEXT NOT NULL, "status" TEXT NOT NULL DEFAULT 'OPEN', "managerNote" TEXT, "updatedById" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "expo_support_tickets_pkey" PRIMARY KEY ("id"));
+CREATE INDEX IF NOT EXISTS "expo_support_tickets_userId_updatedAt_idx" ON "expo_support_tickets"("userId", "updatedAt");
+ALTER TABLE "expo_expenses" ADD COLUMN IF NOT EXISTS "reviewReason" TEXT;

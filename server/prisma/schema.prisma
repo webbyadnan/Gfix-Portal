@@ -684,6 +684,7 @@ model ExpoExpense {
   amount      Float
   category    String
   status      String   @default("PENDING")
+  reviewReason String? @db.Text
   linkUrl     String?
   createdById String
   createdAt   DateTime @default(now())
@@ -736,6 +737,61 @@ model ExpoShiftNeed {
   createdById String
   createdAt DateTime @default(now())
   @@map("expo_shift_needs")
+}
+
+model ExpoMeeting {
+  id          String   @id @default(cuid())
+  title       String
+  scheduledAt DateTime
+  meetingUrl  String
+  agenda      String?  @db.Text
+  createdById String
+  createdAt   DateTime @default(now())
+  attendances ExpoMeetingAttendance[]
+  @@index([scheduledAt])
+  @@map("expo_meetings")
+}
+
+model ExpoMeetingAttendance {
+  id        String   @id @default(cuid())
+  meetingId String
+  userId    String
+  status    String   @default("PRESENT")
+  note      String?  @db.Text
+  recordedById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  meeting   ExpoMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  @@unique([meetingId, userId])
+  @@map("expo_meeting_attendance")
+}
+
+model ExpoSuggestion {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  detail      String   @db.Text
+  status      String   @default("PENDING")
+  managerNote String?  @db.Text
+  reviewedById String?
+  reviewedAt DateTime?
+  createdAt   DateTime @default(now())
+  @@index([userId, createdAt])
+  @@map("expo_suggestions")
+}
+
+model ExpoSupportTicket {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  detail      String   @db.Text
+  status      String   @default("OPEN")
+  managerNote String?  @db.Text
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([userId, updatedAt])
+  @@map("expo_support_tickets")
 }
 
 model ProjectPhase {
