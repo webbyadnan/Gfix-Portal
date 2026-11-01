@@ -17,6 +17,9 @@ export const leaderProjectsApi = {
     return data;
   },
 
+  addMember: async (id: string, userId: string): Promise<void> => { await apiClient.post(`/api/leader/projects/${id}/members`, { userId }); },
+  removeMember: async (id: string, userId: string, reason: string): Promise<void> => { await apiClient.delete(`/api/leader/projects/${id}/members/${userId}`, { data: { reason } }); },
+
   createTask: async (
     id: string,
     payload: { title: string; description?: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; dueDate?: string | null; assigneeId: string; phaseId?: string | null }

@@ -171,6 +171,50 @@ export async function getLeaderProjectDetail(req: AuthRequest, res: Response): P
   }
 }
 
+// POST /api/leader/projects/:id/members
+export async function addLeaderProjectMember(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const projectId = String(req.params.id), leaderId = req.userId!;
+    const userId = String(req.body.userId || '');
+    if (!userId) return void res.status(400).json({ message: 'Choose a team member.' });
+    const [project, leader, member] = await Promise.all([
+      prisma.project.findUnique({ where: { id: projectId }, include: { members: true } }),
+      prisma.user.findUnique({ where: { id: leaderId }, select: { departmentId: true } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, role: true, isActive: true, departmentId: true } }),
+    ]);
+    if (!project) return void res.status(404).json({ message: 'Project not found.' });
+    if (project.leaderId !== leaderId) return void res.status(403).json({ message: 'Only the project leader can manage project members.' });
+    if (project.status !== 'ACTIVE') return void res.status(400).json({ message: 'Members cannot be changed after a project is closed.' });
+    if (!member?.isActive || !leader?.departmentId || member.departmentId !== leader.departmentId || !['TEAM', 'LEADER'].includes(member.role)) return void res.status(400).json({ message: 'Choose an active member of your department.' });
+    if (project.members.some(item => item.userId === userId)) return void res.status(400).json({ message: 'This user is already on the project.' });
+    await prisma.projectMember.create({ data: { projectId, userId } });
+    await logActivity({ actorId: leaderId, action: ACTIVITY_ACTIONS.PROJECT_MEMBER_ADDED, targetType: 'PROJECT', targetId: projectId, summary: `Leader added ${member.name} to project "${project.title}"`, metadata: { addedUserId: userId, addedName: member.name } });
+    res.status(201).json({ ok: true });
+  } catch (error) { console.error('[leader/addProjectMember]', error); res.status(500).json({ message: 'Could not add project member.' }); }
+}
+
+// DELETE /api/leader/projects/:id/members/:userId
+export async function removeLeaderProjectMember(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const projectId = String(req.params.id), userId = String(req.params.userId), leaderId = req.userId!;
+    const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+    if (reason.length < 10) return void res.status(400).json({ message: 'Give a clear removal reason of at least 10 characters.' });
+    const project = await prisma.project.findUnique({ where: { id: projectId }, include: { members: { include: { user: { select: { name: true } } } } } });
+    if (!project) return void res.status(404).json({ message: 'Project not found.' });
+    if (project.leaderId !== leaderId) return void res.status(403).json({ message: 'Only the project leader can manage project members.' });
+    if (project.status !== 'ACTIVE') return void res.status(400).json({ message: 'Members cannot be changed after a project is closed.' });
+    if (userId === leaderId) return void res.status(400).json({ message: 'The project leader cannot be removed.' });
+    const member = project.members.find(item => item.userId === userId);
+    if (!member) return void res.status(404).json({ message: 'This user is not on the project.' });
+    await prisma.$transaction(async tx => {
+      await tx.projectMember.delete({ where: { projectId_userId: { projectId, userId } } });
+      if (project.chatChannelId) await tx.chatMember.deleteMany({ where: { channelId: project.chatChannelId, userId } });
+    });
+    await logActivity({ actorId: leaderId, action: ACTIVITY_ACTIONS.PROJECT_MEMBER_REMOVED, targetType: 'PROJECT', targetId: projectId, summary: `Leader removed ${member.user.name} from project "${project.title}": ${reason}`, metadata: { removedUserId: userId, removedName: member.user.name, reason } });
+    res.json({ ok: true });
+  } catch (error) { console.error('[leader/removeProjectMember]', error); res.status(500).json({ message: 'Could not remove project member.' }); }
+}
+
 // POST /api/leader/projects/:id/tasks
 export async function createLeaderProjectTask(req: AuthRequest, res: Response): Promise<void> {
   try {

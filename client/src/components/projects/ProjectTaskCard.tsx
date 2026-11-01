@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Calendar, AlertCircle, Layers } from 'lucide-react';
 import { GAvatar } from '../ui/GAvatar';
+import { isTaskOverdue } from '../../lib/overdue';
 
 export interface ProjectTaskData {
   id: string;
@@ -25,6 +26,9 @@ interface ProjectTaskCardProps {
 }
 
 export function ProjectTaskCard({ task, onClick, onEdit, index = 0 }: ProjectTaskCardProps) {
+  // Pass an active status deliberately so Pending Approval is also flagged once
+  // its deadline passes; completed and cancelled work remains excluded.
+  const overdue = !!task.dueDate && !['DONE', 'CANCELLED'].includes(task.status) && isTaskOverdue(task.dueDate, 'TODO');
   const getPriorityColor = (p: string) => {
     switch (p) {
       case 'HIGH':
@@ -89,6 +93,11 @@ export function ProjectTaskCard({ task, onClick, onEdit, index = 0 }: ProjectTas
                 month: 'short',
                 day: 'numeric',
               })}
+            </span>
+          )}
+          {overdue && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase border text-rose-500 bg-rose-500/10 border-rose-500/30 flex items-center gap-1">
+              <AlertCircle size={9} /> Overdue
             </span>
           )}
           {task.status === 'PENDING_APPROVAL' && (

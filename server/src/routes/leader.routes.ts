@@ -7,7 +7,7 @@ import {
   getLeaderReviewsOverview, createLeaderReview, getMemberDetail, approveTask, rejectTask,
   listCoLeadersForLeader, assignCoLeaderForLeader, revokeCoLeaderForLeader,
 } from '../controllers/leader.controller';
-import { getLeaderProjects, getLeaderProjectDetail, createLeaderProjectTask, updateLeaderProjectTask, updateLeaderProjectStatus } from '../controllers/leaderProjects.controller';
+import { getLeaderProjects, getLeaderProjectDetail, createLeaderProjectTask, updateLeaderProjectTask, updateLeaderProjectStatus, addLeaderProjectMember, removeLeaderProjectMember } from '../controllers/leaderProjects.controller';
 
 const router = Router();
 
@@ -78,6 +78,9 @@ router.get('/projects', requireRole(['LEADER']), getLeaderProjects);
 
 // GET /api/leader/projects/:id
 router.get('/projects/:id', requireRole(['LEADER']), getLeaderProjectDetail);
+
+router.post('/projects/:id/members', requireRole(['LEADER']), addLeaderProjectMember);
+router.delete('/projects/:id/members/:userId', requireRole(['LEADER']), removeLeaderProjectMember);
 
 // POST /api/leader/projects/:id/tasks
 router.post('/projects/:id/tasks', requireRole(['LEADER']), createLeaderProjectTask);
