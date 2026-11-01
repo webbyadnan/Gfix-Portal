@@ -26,12 +26,37 @@ type ExpoTicket = { id:string; userId:string; title:string; detail:string; statu
 type AuditEntry = { id: string; actorId: string; action: string; entityType: string; entityId: string | null; workstream: string | null; detail: string | null; createdAt: string; actor: Pick<User, 'name' | 'email'> | null };
 type Data = { me: { role: Role; workstream: string | null; agreedAt: string | null }; agreement: { version: string; text: string }; streams: string[]; members: Member[]; archivedMembers: Member[]; tasks: Task[]; resources: Resource[]; expenses: Expense[]; requests: ExpoRequest[]; decisions: { id:string;title:string;detail:string;workstream:string|null;evidenceUrl:string|null;decidedById:string;createdAt:string }[]; budgets: {id:string;workstream:string;amount:number}[]; shiftNeeds:{id:string;workstream:string;day:string;startTime:string;endTime:string;minimumPeople:number}[]; meetings:ExpoMeeting[]; suggestions:ExpoSuggestion[]; tickets:ExpoTicket[]; users: User[]; auditTrail: AuditEntry[]; overall: { total: number; completed: number; overdue: number } };
 type WorkspaceCache = { data: Data; updatedAt: number };
+
+// The API is deployed independently from the portal. A partial response or a
+// session cache created before a new collection existed must still render.
+const normalizeWorkspace = (workspace: Partial<Data>): Data => ({
+  ...workspace,
+  streams: Array.isArray(workspace.streams) ? workspace.streams : [],
+  members: Array.isArray(workspace.members) ? workspace.members : [],
+  archivedMembers: Array.isArray(workspace.archivedMembers) ? workspace.archivedMembers : [],
+  tasks: Array.isArray(workspace.tasks) ? workspace.tasks : [],
+  resources: Array.isArray(workspace.resources) ? workspace.resources : [],
+  expenses: Array.isArray(workspace.expenses) ? workspace.expenses : [],
+  requests: Array.isArray(workspace.requests) ? workspace.requests : [],
+  decisions: Array.isArray(workspace.decisions) ? workspace.decisions : [],
+  budgets: Array.isArray(workspace.budgets) ? workspace.budgets : [],
+  shiftNeeds: Array.isArray(workspace.shiftNeeds) ? workspace.shiftNeeds : [],
+  meetings: Array.isArray(workspace.meetings) ? workspace.meetings : [],
+  suggestions: Array.isArray(workspace.suggestions) ? workspace.suggestions : [],
+  tickets: Array.isArray(workspace.tickets) ? workspace.tickets : [],
+  users: Array.isArray(workspace.users) ? workspace.users : [],
+  auditTrail: Array.isArray(workspace.auditTrail) ? workspace.auditTrail : [],
+  overall: workspace.overall ?? { total: 0, completed: 0, overdue: 0 },
+}) as Data;
+
 const workspaceCacheKey = (userId: string) => `gfix-expo-workspace:${userId}`;
 const readWorkspaceCache = (userId?: string): WorkspaceCache | undefined => {
   if (!userId) return undefined;
   try {
     const cached = JSON.parse(sessionStorage.getItem(workspaceCacheKey(userId)) || 'null') as WorkspaceCache | null;
-    return cached?.data && Number.isFinite(cached.updatedAt) ? cached : undefined;
+    return cached?.data && Number.isFinite(cached.updatedAt)
+      ? { ...cached, data: normalizeWorkspace(cached.data) }
+      : undefined;
   } catch { return undefined; }
 };
 const writeWorkspaceCache = (userId: string | undefined, data: Data) => {
@@ -59,7 +84,7 @@ export default function MalakandExpo() {
     retry: 1,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const workspace = (await expoApiClient.get<Data>('/api/expo')).data;
+      const workspace = normalizeWorkspace((await expoApiClient.get<Partial<Data>>('/api/expo')).data);
       writeWorkspaceCache(user?.id, workspace);
       return workspace;
     },
