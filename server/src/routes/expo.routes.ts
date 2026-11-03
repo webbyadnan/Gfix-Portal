@@ -81,7 +81,11 @@ router.post('/agreement', async (req: AuthRequest, res) => {
     if (!me.role) return void fail(res, 'Expo access required.', 403);
     if (me.agreedAt) return void fail(res, 'Agreement is already signed.');
     const days = req.body.workingDays;
-    const start = clean(req.body.workStart), end = clean(req.body.workEnd), timeZone = clean(req.body.timeZone, 80);
+    // Accept the explicit fields and the schedule object sent by the
+    // agreement form. This keeps the agreement flow reliable while a client
+    // refreshes between portal releases.
+    const hours = req.body.workingHours;
+    const start = clean(req.body.workStart ?? hours?.start), end = clean(req.body.workEnd ?? hours?.end), timeZone = clean(req.body.timeZone, 80);
     const signature = req.body.signatureData;
     if (!Array.isArray(days) || !days.includes('Sat') || !days.includes('Sun') || days.some(d => !['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(d))) return void fail(res, 'Saturday and Sunday are required project availability days.');
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end) || end <= start) return void fail(res, 'Choose valid start and end times.');
