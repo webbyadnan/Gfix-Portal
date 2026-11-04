@@ -7,14 +7,15 @@
 .expo-rail{padding:22px 18px}
 .expo-brand-row{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
 .expo-brand-row .expo-back{margin:0 0 44px}
-.expo-mark{display:block;width:154px;max-width:100%;height:auto;max-height:58px;object-fit:contain;object-position:left center;margin:0 0 52px}
+.expo-mark{display:block;width:72px;height:72px;max-width:100%;object-fit:contain;justify-content: center;margin:0 auto 30px}
+@media(min-width:951px){.expo-mark{transform:translateX(-4px)}}
 .expo-menu-toggle{display:none}
 .expo-rail nav button{padding:14px 2px;gap:12px;font-size:13px;line-height:1.2}
 .expo-main{min-width:0}
 .expo-app button,.expo-app a,.expo-agreement button{touch-action:manipulation}
 @media(max-width:950px){
   .expo-app{display:block}
-  .expo-rail{position:sticky;top:0;z-index:60;height:auto;min-height:0;padding:11px 4vw;display:block;box-shadow:0 1px 0 #335148}
+  .expo-rail{position:sticky;top:0;z-index:130;height:auto;min-height:0;padding:11px 4vw;display:block;box-shadow:0 1px 0 #335148}
   .expo-brand-row{display:flex;flex-direction:row;align-items:center;gap:12px;min-height:42px;width:100%}
   .expo-mark{order:1;width:122px;height:40px;max-height:40px;margin:0;object-position:left center}
   .expo-brand-row .expo-back{order:2;display:inline-flex;align-items:center;margin:0 0 0 auto;white-space:nowrap;font-size:12px}
@@ -138,7 +139,11 @@
 .expo-notifications-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 17px;border-bottom:1px solid var(--ex-line)}
 .expo-notifications-head strong{font-size:15px;letter-spacing:-.02em}
 .expo-notifications-head>div{display:flex;align-items:center;gap:8px}
-.expo-notifications-head button{border:0;background:none;color:#426c54;font-size:11px}
+.expo-notifications-head button{border:0;border-radius:4px;background:none;padding:4px 6px;color:#426c54;font-size:11px;font-weight:600}
+.expo-notifications-head button:hover{background:#e7efe7}
+.expo-notifications-head .expo-notifications-clear{color:#9a3e34}
+.expo-notifications-head .expo-notifications-clear:hover{background:#f2e2df}
+.expo-notifications-head button:disabled{opacity:.5;cursor:not-allowed}
 .expo-notifications-push,.expo-notifications-all{width:100%;padding:12px 17px;border:0;border-bottom:1px solid var(--ex-line);background:#e7efe7;color:#24563c;text-align:left;font-size:11px;font-weight:700}
 .expo-notifications-all{border-top:1px solid var(--ex-line);border-bottom:0;background:#f9fbf7}
 .expo-notifications-error{margin:0;padding:10px 17px;color:#9a3e34;font-size:11px}
