@@ -2,7 +2,7 @@
 
 **Stack (Foundation  v2)**
 - Frontend: Vite + React + TypeScript + React Router
-- Backend: Express + TypeScript
+- Backend: Express + TypeScript\
 - DB/Auth/Realtime: Supabase + Prisma
 
 ## Sj jah
