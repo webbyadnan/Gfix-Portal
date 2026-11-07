@@ -16,7 +16,7 @@ type Expense = { amount: number; category: string; status: string };
 const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const message = (e: unknown) => e instanceof Error ? e.message : 'Action failed.';
 
-export function TaskActions({ task, userId, role, myStream }: { task: TaskActionTask; userId: string; role: string; myStream: string | null }) {
+export function TaskActions({ task, userId, role, myStream, memberMap }: { task: TaskActionTask; userId: string; role: string; myStream: string | null; memberMap?: Map<string, { user?: { name?: string } | null }> }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -65,15 +65,21 @@ export function TaskActions({ task, userId, role, myStream }: { task: TaskAction
     {mine && task.acceptanceStatus !== 'ACCEPTED' && <div className="expo-inline-actions"><button disabled={busy} onClick={()=>act('post',`/api/expo/tasks/${task.id}/acceptance`,{decision:'ACCEPTED'})}>Accept task</button><input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Request a change to scope or deadline"/><button disabled={busy||reason.trim().length<15} onClick={()=>act('post',`/api/expo/tasks/${task.id}/acceptance`,{decision:'CHANGE_REQUESTED',reason})}>Request change</button></div>}
     {task.changeRequest && <div className="expo-issue"><b>Change requested:</b> {task.changeRequest}{lead && <div className="expo-inline-actions"><GDatePicker label="Revised deadline" value={dueDate} onChange={setDueDate}/><GTimePicker label="Revised time" value={dueTime} onChange={setDueTime}/><input value={description} onChange={e=>setDescription(e.target.value)} placeholder="Updated task brief"/><button disabled={busy} onClick={()=>act('patch',`/api/expo/tasks/${task.id}/acceptance`,{dueDate:dueDate?new Date(`${dueDate}T${dueTime||'17:00'}`).toISOString():null,description})}>Apply update</button></div>}</div>}
     {task.blockerRaisedAt && !task.blockerResolvedAt ? <div className="expo-issue"><b>Blocked:</b> {task.blockerReason} {(mine||lead) && <button disabled={busy} onClick={()=>act('patch',`/api/expo/tasks/${task.id}/blocker`,{})}>Resolve blocker</button>}</div> : mine && <div className="expo-inline-actions"><input value={reason} onChange={e=>setReason(e.target.value)} placeholder="What is blocking the task?"/><button disabled={busy||reason.trim().length<15} onClick={()=>act('post',`/api/expo/tasks/${task.id}/blocker`,{reason})}>Raise blocker</button></div>}
-    <TaskActivity events={task.events ?? []} userId={userId}/>
+    <TaskActivity events={task.events ?? []} userId={userId} memberMap={memberMap}/>
     {error && <p role="alert" className="expo-inline-error">{error}</p>}
   </div>}</div>;
 }
 
 const eventLabels: Record<string, string> = { ASSIGNED: 'Assigned', ACCEPTED: 'Accepted', CHANGE_REQUESTED: 'Assignment change requested', ASSIGNMENT_UPDATED: 'Assignment updated', STARTED: 'Started', SUBMITTED: 'Submitted for approval', APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested', BLOCKED: 'Blocker raised', BLOCKER_RESOLVED: 'Blocker resolved' };
 
-function TaskActivity({ events, userId }: { events: TaskEvent[]; userId: string }) {
-  return <div className="expo-task-activity"><strong>Activity history</strong>{events.length ? <ol>{events.map(event => <li key={event.id}><b>{eventLabels[event.action] || event.action.replaceAll('_', ' ').toLowerCase()}</b> · {event.actorId === userId ? 'You' : 'Team'} · <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>{event.detail && <div>{/^https?:\/\//i.test(event.detail) ? <a href={event.detail} target="_blank" rel="noopener noreferrer">Evidence link <ArrowUpRight size={13}/></a> : event.detail}</div>}</li>)}</ol> : <p>No activity recorded yet.</p>}</div>;
+function TaskActivity({ events, userId, memberMap }: { events: TaskEvent[]; userId: string; memberMap?: Map<string, { user?: { name?: string } | null }> }) {
+  const detailFor = (event: TaskEvent) => {
+    if (!event.detail) return null;
+    const match = /^Assigned to (.+)$/.exec(event.detail);
+    const memberName = match ? memberMap?.get(match[1])?.user?.name : null;
+    return memberName ? `Assigned to ${memberName}` : event.detail;
+  };
+  return <div className="expo-task-activity"><strong>Activity history</strong>{events.length ? <ol>{events.map(event => { const detail = detailFor(event); return <li key={event.id}><b>{eventLabels[event.action] || event.action.replaceAll('_', ' ').toLowerCase()}</b> · {event.actorId === userId ? 'You' : 'Team'} · <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>{detail && <div>{/^https?:\/\//i.test(detail) ? <a href={detail} target="_blank" rel="noopener noreferrer">Evidence link <ArrowUpRight size={13}/></a> : detail}</div>}</li>; })}</ol> : <p>No activity recorded yet.</p>}</div>;
 }
 
 export function PendingApprovalsQueue({ tasks, memberMap, userId, role, myStream }: { tasks: TaskActionTask[]; memberMap: Map<string, { user?: { name?: string } | null }>; userId: string; role: string; myStream: string | null }) {

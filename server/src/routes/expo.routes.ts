@@ -226,7 +226,8 @@ router.post('/tasks', async (req: AuthRequest, res) => {
     const dueDate = req.body.dueDate ? new Date(req.body.dueDate) : null;
     if (dueDate && isNaN(dueDate.getTime())) return void fail(res, 'Invalid due date.');
     if (req.body.linkUrl && !url(req.body.linkUrl)) return void fail(res, 'Use a valid HTTP or HTTPS link.');
-    const task = await prisma.expoTask.create({ data: { title, description: clean(req.body.description, 4000) || null, workstream, assigneeId, createdById: req.userId!, priority: ['LOW', 'NORMAL', 'HIGH', 'URGENT'].includes(req.body.priority) ? req.body.priority : 'NORMAL', dueDate, linkUrl: url(req.body.linkUrl), linkLabel: clean(req.body.linkLabel) || null, events: { create: { actorId: req.userId!, action: 'ASSIGNED', detail: `Assigned to ${assigneeId}` } } } });
+    const assigneeUser = await prisma.user.findUnique({ where: { id: assigneeId }, select: { name: true } });
+    const task = await prisma.expoTask.create({ data: { title, description: clean(req.body.description, 4000) || null, workstream, assigneeId, createdById: req.userId!, priority: ['LOW', 'NORMAL', 'HIGH', 'URGENT'].includes(req.body.priority) ? req.body.priority : 'NORMAL', dueDate, linkUrl: url(req.body.linkUrl), linkLabel: clean(req.body.linkLabel) || null, events: { create: { actorId: req.userId!, action: 'ASSIGNED', detail: `Assigned to ${assigneeUser?.name || 'team member'}` } } } });
     await audit({ actorId: req.userId!, action: 'TASK_ASSIGNED', entityType: 'TASK', entityId: task.id, workstream, detail: title });
     let notificationSent = true;
     try {
