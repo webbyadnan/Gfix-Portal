@@ -65,7 +65,13 @@ router.post('/reference-upload', async (req: AuthRequest, res, next) => {
   } catch (error) { console.error('[expo/reference upload]', error); fail(res, 'Could not upload file.', 500); }
 });
 router.get('/access', async (req: AuthRequest, res) => {
-  try { res.json({ isMember: !!(await access(req)).role }); }
+  try {
+    // The sidebar uses this on every device to decide whether to show the
+    // private event link. Never allow a browser, PWA, or proxy to reuse a
+    // stale membership response after a manager has added someone.
+    res.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
+    res.json({ isMember: !!(await access(req)).role });
+  }
   catch { fail(res, 'Could not check Expo access.', 500); }
 });
 async function signedAccess(req: AuthRequest, res: Response) {

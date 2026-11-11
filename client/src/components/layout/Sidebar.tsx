@@ -259,11 +259,18 @@ export default function Sidebar() {
     enabled: !!user,
     initialData: cachedExpoAccess ? { isMember: true } : undefined,
     initialDataUpdatedAt: cachedExpoAccess?.updatedAt,
-    staleTime: 5 * 60_000,
-    retry: false,
-    refetchOnWindowFocus: false,
+    // Membership can be granted while the portal is already open. Do not let
+    // one transient mobile-network failure hide the event link for a session.
+    staleTime: 60_000,
+    retry: 3,
+    retryDelay: attempt => Math.min(1_000 * 2 ** attempt, 8_000),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchInterval: query => query.state.data?.isMember ? false : 30_000,
     queryFn: async () => {
-      const access = (await expoApiClient.get<{ isMember: boolean }>('/api/expo/access')).data;
+      const access = (await expoApiClient.get<{ isMember: boolean }>('/api/expo/access', {
+        headers: { 'Cache-Control': 'no-store' },
+      })).data;
       try {
         if (access.isMember && user?.id) localStorage.setItem(expoAccessCacheKey(user.id), JSON.stringify({ isMember: true, updatedAt: Date.now() }));
         else if (user?.id) localStorage.removeItem(expoAccessCacheKey(user.id));
