@@ -587,6 +587,7 @@ enum ExpoTaskStatus {
   IN_PROGRESS
   REVIEW
   DONE
+  CANCELLED
 }
 
 model ExpoMember {

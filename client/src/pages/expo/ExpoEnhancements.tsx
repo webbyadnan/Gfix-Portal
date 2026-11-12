@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, Plus, X } from 'lucide-react';
 import { expoApiClient } from '../../api/client';
-import { uploadExpoReference } from './expoUpload';
+import { uploadExpoTaskAttachment } from './expoUpload';
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { GTimePicker } from '../../components/ui/GTimePicker';
 
@@ -27,6 +27,7 @@ export function TaskActions({ task, userId, role, myStream, memberMap }: { task:
   const [submissionUrl, setSubmissionUrl] = useState(task.submissionUrl || '');
   const [submissionFile, setSubmissionFile] = useState<File | null>(null);
   const [reviewReason, setReviewReason] = useState('');
+  const [comment, setComment] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const mine = task.assigneeId === userId;
@@ -47,7 +48,7 @@ export function TaskActions({ task, userId, role, myStream, memberMap }: { task:
     setBusy(true); setError('');
     const snapshots = client.getQueriesData({ queryKey: ['malakand-expo'] });
     try {
-      const evidence = submissionFile ? (await uploadExpoReference(submissionFile)).url : submissionUrl;
+      const evidence = submissionFile ? (await uploadExpoTaskAttachment(submissionFile)).url : submissionUrl;
       updateTaskLocally({ status: 'REVIEW', submissionUrl: evidence });
       await expoApiClient.patch(`/api/expo/tasks/${task.id}/status`, { status: 'REVIEW', submissionUrl: evidence });
       await client.invalidateQueries({ queryKey: ['malakand-expo'] });
@@ -55,22 +56,34 @@ export function TaskActions({ task, userId, role, myStream, memberMap }: { task:
     } catch (error) { snapshots.forEach(([key, value]) => client.setQueryData(key, value)); setError(message(error)); }
     finally { setBusy(false); }
   };
+  const postComment = async () => {
+    if (!comment.trim()) return;
+    setBusy(true); setError('');
+    try {
+      await expoApiClient.post(`/api/expo/tasks/${task.id}/comments`, { comment: comment.trim() });
+      setComment('');
+      await client.invalidateQueries({ queryKey: ['malakand-expo'] });
+    } catch (error) { setError(message(error)); }
+    finally { setBusy(false); }
+  };
   return <div className="expo-task-actions"><button type="button" className="expo-inline-link" onClick={()=>setOpen(v=>!v)}>{open?'Hide actions':'Task actions'} <ArrowUpRight size={13}/></button>{open && <div className="expo-task-action-body">
     <p><b>Assignment:</b> {task.acceptanceStatus === 'ACCEPTED' ? 'Accepted' : task.acceptanceStatus === 'CHANGE_REQUESTED' ? 'Change requested' : 'Awaiting acceptance'}</p>
+    {(role === 'MANAGER' || role === 'LEADER' && myStream === task.workstream) && <label className="expo-manual-status">Task status<select value={task.status} disabled={busy} onChange={event => act('patch', `/api/expo/tasks/${task.id}/status`, { status: event.target.value, manual: true })}><option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option><option value="REVIEW">Pending approval</option><option value="DONE">Done</option><option value="CANCELLED">Cancelled</option></select></label>}
     {mine && task.status === 'TODO' && task.acceptanceStatus === 'ACCEPTED' && <button disabled={busy} onClick={()=>act('patch',`/api/expo/tasks/${task.id}/status`,{status:'IN_PROGRESS'})}>Start task</button>}
-    {mine && task.status === 'IN_PROGRESS' && <div className="expo-submission"><label>Evidence link for approval<input type="url" value={submissionUrl} onChange={e=>setSubmissionUrl(e.target.value)} placeholder="https://"/></label><label>Or attach a file<input type="file" accept=".txt,.docx,.doc,.xls,.pdf" onChange={e=>setSubmissionFile(e.target.files?.[0] ?? null)}/><small>TXT, DOCX, DOC, XLS or PDF · Up to 10 MB</small></label><button disabled={busy||(!submissionFile&&!/^https?:\/\//i.test(submissionUrl))} onClick={submitForReview}>{busy ? 'Submitting…' : 'Submit for approval'}</button></div>}
+    {mine && task.status === 'IN_PROGRESS' && <div className="expo-submission"><label>Evidence link for approval<input type="url" value={submissionUrl} onChange={e=>setSubmissionUrl(e.target.value)} placeholder="https://"/></label><label>Or attach a file or image<input type="file" accept="image/jpeg,image/png,image/webp,.txt,.docx,.doc,.xls,.pdf" onChange={e=>setSubmissionFile(e.target.files?.[0] ?? null)}/><small>JPG, PNG, WebP, TXT, DOCX, DOC, XLS or PDF · Up to 10 MB</small></label><button disabled={busy||(!submissionFile&&!/^https?:\/\//i.test(submissionUrl))} onClick={submitForReview}>{busy ? 'Submitting…' : 'Submit for approval'}</button></div>}
     {task.submissionUrl && <p><b>Submitted evidence:</b> <a href={task.submissionUrl} target="_blank" rel="noopener noreferrer">Open link <ArrowUpRight size={13}/></a></p>}
     {task.reviewFeedback && <div className="expo-issue"><b>Changes requested:</b> {task.reviewFeedback}</div>}
     {lead && task.status === 'REVIEW' && <div className="expo-review-actions"><button disabled={busy} onClick={()=>act('patch',`/api/expo/tasks/${task.id}/status`,{status:'DONE'})}>Approve task</button><label>Changes needed<input value={reviewReason} onChange={e=>setReviewReason(e.target.value)} placeholder="Explain what should change"/></label><button disabled={busy||reviewReason.trim().length<10} onClick={()=>act('patch',`/api/expo/tasks/${task.id}/status`,{status:'IN_PROGRESS',reason:reviewReason})}>Request changes</button></div>}
     {mine && task.acceptanceStatus !== 'ACCEPTED' && <div className="expo-inline-actions"><button disabled={busy} onClick={()=>act('post',`/api/expo/tasks/${task.id}/acceptance`,{decision:'ACCEPTED'})}>Accept task</button><input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Request a change to scope or deadline"/><button disabled={busy||reason.trim().length<15} onClick={()=>act('post',`/api/expo/tasks/${task.id}/acceptance`,{decision:'CHANGE_REQUESTED',reason})}>Request change</button></div>}
     {task.changeRequest && <div className="expo-issue"><b>Change requested:</b> {task.changeRequest}{lead && <div className="expo-inline-actions"><GDatePicker label="Revised deadline" value={dueDate} onChange={setDueDate}/><GTimePicker label="Revised time" value={dueTime} onChange={setDueTime}/><input value={description} onChange={e=>setDescription(e.target.value)} placeholder="Updated task brief"/><button disabled={busy} onClick={()=>act('patch',`/api/expo/tasks/${task.id}/acceptance`,{dueDate:dueDate?new Date(`${dueDate}T${dueTime||'17:00'}`).toISOString():null,description})}>Apply update</button></div>}</div>}
     {task.blockerRaisedAt && !task.blockerResolvedAt ? <div className="expo-issue"><b>Blocked:</b> {task.blockerReason} {(mine||lead) && <button disabled={busy} onClick={()=>act('patch',`/api/expo/tasks/${task.id}/blocker`,{})}>Resolve blocker</button>}</div> : mine && <div className="expo-inline-actions"><input value={reason} onChange={e=>setReason(e.target.value)} placeholder="What is blocking the task?"/><button disabled={busy||reason.trim().length<15} onClick={()=>act('post',`/api/expo/tasks/${task.id}/blocker`,{reason})}>Raise blocker</button></div>}
+    <div className="expo-task-comment"><label>Comment on this task<textarea value={comment} onChange={event=>setComment(event.target.value)} placeholder="Share an update, question, or feedback" maxLength={2000}/></label><button type="button" disabled={busy || !comment.trim()} onClick={postComment}>Post comment</button></div>
     <TaskActivity events={task.events ?? []} userId={userId} memberMap={memberMap}/>
     {error && <p role="alert" className="expo-inline-error">{error}</p>}
   </div>}</div>;
 }
 
-const eventLabels: Record<string, string> = { ASSIGNED: 'Assigned', ACCEPTED: 'Accepted', CHANGE_REQUESTED: 'Assignment change requested', ASSIGNMENT_UPDATED: 'Assignment updated', STARTED: 'Started', SUBMITTED: 'Submitted for approval', APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested', BLOCKED: 'Blocker raised', BLOCKER_RESOLVED: 'Blocker resolved' };
+const eventLabels: Record<string, string> = { ASSIGNED: 'Assigned', ACCEPTED: 'Accepted', CHANGE_REQUESTED: 'Assignment change requested', ASSIGNMENT_UPDATED: 'Assignment updated', STARTED: 'Started', SUBMITTED: 'Submitted for approval', APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested', BLOCKED: 'Blocker raised', BLOCKER_RESOLVED: 'Blocker resolved', COMMENT: 'Comment', STATUS_UPDATED: 'Status updated' };
 
 function TaskActivity({ events, userId, memberMap }: { events: TaskEvent[]; userId: string; memberMap?: Map<string, { user?: { name?: string } | null }> }) {
   const detailFor = (event: TaskEvent) => {

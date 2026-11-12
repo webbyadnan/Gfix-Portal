@@ -64,6 +64,45 @@ router.post('/reference-upload', async (req: AuthRequest, res, next) => {
     res.json({ url: result.url, name: result.name, size: result.size, fileId: result.fileId });
   } catch (error) { console.error('[expo/reference upload]', error); fail(res, 'Could not upload file.', 500); }
 });
+
+// Task briefs and submissions can include a visual reference as well as the
+// document formats allowed for the shared reference library.
+const expoTaskAttachmentTypes = new Set([...expoFileTypes, '.jpg', '.jpeg', '.png', '.webp']);
+const expoTaskAttachmentUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: (_req, file, cb) => {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (!expoTaskAttachmentTypes.has(ext)) return cb(new Error('Choose a JPG, PNG, WebP, TXT, DOCX, DOC, XLS or PDF file.'));
+  cb(null, true);
+} });
+router.post('/task-attachment-upload', async (req: AuthRequest, res, next) => {
+  try { if (await signedAccess(req, res)) next(); }
+  catch (error) { console.error('[expo/task attachment access]', error); fail(res, 'Could not verify Expo access.', 500); }
+}, (req: AuthRequest, res, next) => {
+  expoTaskAttachmentUpload.single('file')(req, res, error => {
+    if (error) return void fail(res, error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE' ? 'File must be 10 MB or smaller.' : error.message || 'Upload rejected.');
+    next();
+  });
+}, async (req: AuthRequest, res) => {
+  try {
+    const file = req.file;
+    if (!file) return void fail(res, 'Choose a task attachment.');
+    const ext = path.extname(file.originalname).toLowerCase();
+    const bytes = file.buffer;
+    const isPdf = bytes.subarray(0, 5).toString() === '%PDF-';
+    const isZip = bytes.subarray(0, 2).toString() === 'PK';
+    const isOle = bytes.subarray(0, 8).equals(Buffer.from([0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1]));
+    const isJpeg = bytes.subarray(0, 3).equals(Buffer.from([0xff,0xd8,0xff]));
+    const isPng = bytes.subarray(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
+    const isWebp = bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP';
+    let validText = false;
+    if (ext === '.txt' && !bytes.includes(0)) {
+      try { new TextDecoder('utf-8', { fatal: true }).decode(bytes); validText = true; } catch { /* invalid text */ }
+    }
+    const valid = (ext === '.pdf' && isPdf) || (ext === '.docx' && isZip) || (['.doc', '.xls'].includes(ext) && isOle) || validText || (['.jpg', '.jpeg'].includes(ext) && isJpeg) || (ext === '.png' && isPng) || (ext === '.webp' && isWebp);
+    if (!valid) return void fail(res, 'The attachment content does not match its file type.');
+    const result = await imagekit.upload({ file: bytes, fileName: path.basename(file.originalname), folder: '/gfix-portal/expo/task-attachments' });
+    res.json({ url: result.url, name: result.name, size: result.size, fileId: result.fileId });
+  } catch (error) { console.error('[expo/task attachment upload]', error); fail(res, 'Could not upload task attachment.', 500); }
+});
 router.get('/access', async (req: AuthRequest, res) => {
   try {
     // The sidebar uses this on every device to decide whether to show the
@@ -242,6 +281,21 @@ router.post('/tasks', async (req: AuthRequest, res) => {
     res.json({ ...task, notificationSent });
   } catch (error) { console.error('[expo/task]', error); fail(res, 'Could not create task.', 500); }
 });
+router.post('/tasks/:id/comments', async (req: AuthRequest, res) => {
+  try {
+    const me = await signedAccess(req, res);
+    if (!me) return;
+    const task = await prisma.expoTask.findUnique({ where: { id: String(req.params.id) } });
+    if (!task || !me.role) return void fail(res, 'Task not found.', 404);
+    const canAccess = task.assigneeId === req.userId || canManage(me.role) || me.role === 'LEADER' && task.workstream === me.workstream;
+    if (!canAccess) return void fail(res, 'You cannot comment on this task.', 403);
+    const detail = clean(req.body.comment, 2000);
+    if (!detail) return void fail(res, 'Write a comment before posting.');
+    const event = await prisma.expoTaskEvent.create({ data: { taskId: task.id, actorId: req.userId!, action: 'COMMENT', detail } });
+    await audit({ actorId: req.userId!, action: 'TASK_COMMENTED', entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
+    res.json(event);
+  } catch (error) { console.error('[expo/task comment]', error); fail(res, 'Could not post comment.', 500); }
+});
 router.patch('/tasks/:id/status', async (req: AuthRequest, res) => {
   try {
     const me = await signedAccess(req, res);
@@ -249,10 +303,17 @@ router.patch('/tasks/:id/status', async (req: AuthRequest, res) => {
     const task = await prisma.expoTask.findUnique({ where: { id: String(req.params.id) } });
     if (!task || !me.role) return void fail(res, 'Task not found.', 404);
     const status = req.body.status as ExpoTaskStatus;
-    if (!['TODO', 'IN_PROGRESS', 'REVIEW', 'DONE'].includes(status)) return void fail(res, 'Invalid status.');
+    if (!['TODO', 'IN_PROGRESS', 'REVIEW', 'DONE', 'CANCELLED'].includes(status)) return void fail(res, 'Invalid status.');
     const assignee = task.assigneeId === req.userId;
     const reviewer = task.assigneeId !== req.userId && (canManage(me.role) || me.role === 'LEADER' && task.workstream === me.workstream);
     const data: { status: ExpoTaskStatus; submissionUrl?: string | null; reviewFeedback?: string | null; reviewedAt?: Date | null } = { status };
+    const manualController = me.role === 'MANAGER' || me.role === 'LEADER' && task.workstream === me.workstream;
+    if (req.body.manual === true) {
+      if (!manualController) return void fail(res, 'Only a manager or the workstream leader can manually change task status.', 403);
+      const updated = await prisma.expoTask.update({ where: { id: task.id }, data: { status, events: { create: { actorId: req.userId!, action: 'STATUS_UPDATED', detail: `Status changed to ${String(status).replace(/_/g, ' ').toLowerCase()}` } } } });
+      await audit({ actorId: req.userId!, action: 'TASK_STATUS_UPDATED', entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
+      return void res.json(updated);
+    }
     if (status === 'IN_PROGRESS' && task.status === 'TODO') {
       if (!assignee || task.acceptanceStatus !== 'ACCEPTED') return void fail(res, 'Accept your assignment before starting work.', 403);
     } else if (status === 'REVIEW' && task.status === 'IN_PROGRESS') {
