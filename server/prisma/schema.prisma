@@ -232,6 +232,7 @@ model Task {
   cancelledAt   DateTime?
   cancelledById String?    // who cancelled it (leader, OM or exec)
   isExpoTask   Boolean    @default(false) // Malakand Expo work uses the standard portal workflow
+  expoLegacyTaskId String? @unique // source Expo task, retained to make the one-time migration safe to rerun
   lastOverduePenalizedAt DateTime?
   departmentId  String?
   createdById   String
