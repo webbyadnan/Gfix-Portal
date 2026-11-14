@@ -5,6 +5,7 @@ export interface TaskListParams {
   status?: string;
   page?: number;
   pageSize?: number;
+  scope?: 'expo';
 }
 
 export const tasksApi = {

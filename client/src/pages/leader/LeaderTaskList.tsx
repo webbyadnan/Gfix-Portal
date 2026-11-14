@@ -81,6 +81,7 @@ export default function LeaderTaskList() {
   const activeStatus = searchParams.get('status') || '';
   const assignee = searchParams.get('assignee') || 'all';
   const month = searchParams.get('month') || 'all';
+  const expoOnly = searchParams.get('scope') === 'expo';
   const page = parseInt(searchParams.get('page') || '1', 10);
   const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
   const [deletingTask, setDeletingTask] = useState<DeptTask | null>(null);
@@ -101,13 +102,14 @@ export default function LeaderTaskList() {
   });
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['leader', 'tasks', activeStatus, assignee, month, page],
+    queryKey: ['leader', 'tasks', activeStatus, assignee, month, expoOnly, page],
     queryFn: () => leaderTasksApi.getDeptTasks({
       status: activeStatus || undefined,
       assigneeId: assignee,
       page,
       pageSize: PAGE_SIZE,
       month,
+      scope: expoOnly ? 'expo' : undefined,
     }),
     staleTime: 30_000,
   });
@@ -155,6 +157,13 @@ export default function LeaderTaskList() {
       return prev;
     });
   }
+  function toggleExpoFilter() {
+    setSearchParams(prev => {
+      if (expoOnly) prev.delete('scope'); else prev.set('scope', 'expo');
+      prev.set('page', '1');
+      return prev;
+    });
+  }
   const setPage = (newPage: number | ((p: number) => number)) => {
     setSearchParams(prev => {
       const p = typeof newPage === 'function' ? newPage(page) : newPage;
@@ -171,7 +180,7 @@ export default function LeaderTaskList() {
 
   // Optimistic — card moves instantly; API in background; rollback on error.
   const handleTaskMove = async (taskId: string, newStatus: TaskStatus) => {
-    const key = ['leader', 'tasks', activeStatus, assignee, month, page] as const;
+    const key = ['leader', 'tasks', activeStatus, assignee, month, expoOnly, page] as const;
     const prev = qc.getQueryData<typeof data>(key);
     qc.setQueryData(key, (old: typeof data) => {
       if (!old) return old;
@@ -249,6 +258,7 @@ export default function LeaderTaskList() {
                 options={(members ?? []).filter(m => !m.isPending).map(m => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl }))}
                 onChange={handleAssigneeChange}
               />
+              <button type="button" className={`tasks-btn ${expoOnly ? 'tasks-btn--primary' : 'tasks-btn--ghost'}`} onClick={toggleExpoFilter}>Expo{data?.expoCount ? ` · ${data.expoCount}` : ''}</button>
               <button className="tasks-btn tasks-btn--primary" onClick={() => navigate('/leader/tasks/new')}>
                 <Plus size={15} /> Create Task
               </button>

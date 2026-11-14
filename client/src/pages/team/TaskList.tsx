@@ -136,6 +136,7 @@ export default function TeamTaskList() {
   const toast = useToast();
   
   const activeTab = (searchParams.get('tab') as StatusFilter) || 'ALL';
+  const expoOnly = searchParams.get('scope') === 'expo';
 
   // Only the All and Done tabs carry submitted work; on To-do or Overdue the
   // column would be an empty dash on every row.
@@ -147,8 +148,8 @@ export default function TeamTaskList() {
   const [bulkPending, setBulkPending] = useState(false);
 
   const { data, isLoading, isFetching } = useQuery({
-    queryKey: ['tasks', 'list', activeTab, page],
-    queryFn: () => tasksApi.getMyTasks({ status: activeTab, page, pageSize: PAGE_SIZE }),
+    queryKey: ['tasks', 'list', activeTab, expoOnly, page],
+    queryFn: () => tasksApi.getMyTasks({ status: activeTab, scope: expoOnly ? 'expo' : undefined, page, pageSize: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   });
 
@@ -156,6 +157,13 @@ export default function TeamTaskList() {
     if (tab === activeTab) return;
     setSearchParams(prev => {
       prev.set('tab', tab);
+      prev.set('page', '1');
+      return prev;
+    });
+  }
+  function toggleExpoFilter() {
+    setSearchParams(prev => {
+      if (expoOnly) prev.delete('scope'); else prev.set('scope', 'expo');
       prev.set('page', '1');
       return prev;
     });
@@ -177,7 +185,7 @@ export default function TeamTaskList() {
   };
 
   const handleTaskMove = async (taskId: string, newStatus: Task['status']) => {
-    const key = ['tasks', 'list', activeTab, page] as const;
+    const key = ['tasks', 'list', activeTab, expoOnly, page] as const;
     const prev = qc.getQueryData<typeof data>(key);
     qc.setQueryData(key, (old: typeof data) => {
       if (!old) return old;
@@ -211,7 +219,7 @@ export default function TeamTaskList() {
     }
   };
 
-  useEffect(() => { setSelected(new Set()); }, [activeTab, page]);
+  useEffect(() => { setSelected(new Set()); }, [activeTab, expoOnly, page]);
 
   const toggleSelect = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -333,6 +341,10 @@ export default function TeamTaskList() {
                   );
                 })}
               </div>
+
+              <button type="button" onClick={toggleExpoFilter} className={`mx-1 rounded-xl border px-3 py-2 text-[11px] font-extrabold tracking-[0.06em] transition-colors ${expoOnly ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'}`}>
+                EXPO {data?.expoCount ? `· ${data.expoCount}` : ''}
+              </button>
 
               {/* View Toggle */}
               <div className="flex items-center gap-1 p-1 bg-[var(--bg-surface-2)] rounded-xl border border-[var(--border-subtle)] mr-1">

@@ -87,6 +87,7 @@ export async function fetchTaskList({
   pageSize = 20,
   tzOffsetMinutes = 0,
   month,
+  scope,
 }: {
   departmentId?: string;
   status?: string;
@@ -96,6 +97,8 @@ export async function fetchTaskList({
   tzOffsetMinutes?: number;
   /** YYYY-MM cycle key, or "all" / omitted for no month filter */
   month?: string;
+  /** Optional task collection filter used by the regular task pages. */
+  scope?: 'expo';
 }) {
   const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'CANCELLED'];
 
@@ -118,6 +121,7 @@ export async function fetchTaskList({
     ...(departmentId && departmentId !== 'all' ? { departmentId } : {}),
     ...(assigneeId ? { assigneeId } : {}),
     ...(monthWhere ? monthWhere : {}),
+    ...(scope === 'expo' ? { isExpoTask: true } : {}),
   };
 
   const where: Prisma.TaskWhereInput = { ...baseWhere };
@@ -151,7 +155,13 @@ export async function fetchTaskList({
 
   const overdueWhere = buildOverdueWhere(baseWhere, tzOffsetMinutes);
 
-  const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount] =
+  const expoBaseWhere: Prisma.TaskWhereInput = {
+    ...(departmentId && departmentId !== 'all' ? { departmentId } : {}),
+    ...(assigneeId ? { assigneeId } : {}),
+    ...(monthWhere ? monthWhere : {}),
+    isExpoTask: true,
+  };
+  const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount, expoCount] =
     await prisma.$transaction([
       prisma.task.findMany({
         where,
@@ -168,6 +178,7 @@ export async function fetchTaskList({
       prisma.task.count({ where: { ...baseWhere, status: TaskStatus.DONE } }),
       prisma.task.count({ where: overdueWhere }),
       prisma.task.count({ where: { ...baseWhere, status: TaskStatus.CANCELLED } }),
+      prisma.task.count({ where: expoBaseWhere }),
     ]);
 
   return {
@@ -193,5 +204,6 @@ export async function fetchTaskList({
       overdue: overdueCount,
       cancelled: cancelledCount,
     },
+    expoCount,
   };
 }

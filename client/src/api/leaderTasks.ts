@@ -47,6 +47,7 @@ export interface DeptTasksResponse {
   month?: string;
   availableMonths?: string[];
   dateRange?: { from: string | null; to: string | null } | null;
+  expoCount?: number;
 }
 
 export const leaderTasksApi = {
@@ -56,6 +57,7 @@ export const leaderTasksApi = {
     page?: number;
     pageSize?: number;
     month?: string;
+    scope?: 'expo';
   }): Promise<DeptTasksResponse> => {
     const { data } = await apiClient.get<DeptTasksResponse>('/api/leader/tasks', {
       params: {
@@ -64,6 +66,7 @@ export const leaderTasksApi = {
         ...(params.page     ? { page:     params.page     } : {}),
         ...(params.pageSize ? { pageSize: params.pageSize } : {}),
         ...(params.month && params.month !== 'all' ? { month: params.month } : {}),
+        ...(params.scope === 'expo' ? { scope: 'expo' } : {}),
       },
     });
     return data;

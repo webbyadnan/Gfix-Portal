@@ -176,4 +176,5 @@ export interface Paginated<T> {
   pageSize: number;
   doneCount?: number;
   counts?: TaskCounts;
+  expoCount?: number;
 }

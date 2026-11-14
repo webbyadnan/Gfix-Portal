@@ -27,6 +27,7 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
       status,
       page: pageStr,
       pageSize: pageSizeStr,
+      scope,
     } = req.query as Record<string, string | undefined>;
 
     const page     = Math.max(1, parseInt(pageStr     ?? '1',  10));
@@ -40,7 +41,9 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
     const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
     const todayEnd = new Date(`${todayStr}T23:59:59.999Z`);
 
-    const where: Record<string, unknown> = { assigneeId: userId };
+    const baseWhere: Record<string, unknown> = { assigneeId: userId };
+    if (scope === 'expo') baseWhere.isExpoTask = true;
+    const where: Record<string, unknown> = { ...baseWhere };
 
     if (dueToday === 'true') {
       where.dueDate = { lte: todayEnd };
@@ -67,19 +70,20 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
 
     // Counts for every task-page tab, computed against the full "assigned to me"
     // set (not the active status filter) so badges are stable across tabs.
-    const overdueWhere = buildOverdueWhere({ assigneeId: userId }, offsetMinutes);
+    const overdueWhere = buildOverdueWhere(baseWhere, offsetMinutes);
 
-    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount] =
+    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount, expoCount] =
       await prisma.$transaction([
         prisma.task.findMany({ where, orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }], select, skip, take: pageSize }),
         prisma.task.count({ where }),
-        prisma.task.count({ where: { assigneeId: userId } }),
-        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.TODO } }),
-        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.IN_PROGRESS } }),
-        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.PENDING_APPROVAL } }),
-        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.DONE } }),
+        prisma.task.count({ where: baseWhere }),
+        prisma.task.count({ where: { ...baseWhere, status: TaskStatus.TODO } }),
+        prisma.task.count({ where: { ...baseWhere, status: TaskStatus.IN_PROGRESS } }),
+        prisma.task.count({ where: { ...baseWhere, status: TaskStatus.PENDING_APPROVAL } }),
+        prisma.task.count({ where: { ...baseWhere, status: TaskStatus.DONE } }),
         prisma.task.count({ where: overdueWhere }),
-        prisma.task.count({ where: { assigneeId: userId, status: TaskStatus.CANCELLED } }),
+        prisma.task.count({ where: { ...baseWhere, status: TaskStatus.CANCELLED } }),
+        prisma.task.count({ where: { assigneeId: userId, isExpoTask: true } }),
       ]);
 
     res.json({
@@ -96,6 +100,7 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
         overdue: overdueCount,
         cancelled: cancelledCount,
       },
+      expoCount,
     });
   } catch (err) {
     console.error('[tasks/getMyTasks]', err);
