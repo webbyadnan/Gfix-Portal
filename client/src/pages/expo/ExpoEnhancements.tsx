@@ -83,7 +83,7 @@ export function TaskActions({ task, userId, role, myStream, memberMap }: { task:
   </div>}</div>;
 }
 
-const eventLabels: Record<string, string> = { ASSIGNED: 'Assigned', ACCEPTED: 'Accepted', CHANGE_REQUESTED: 'Assignment change requested', ASSIGNMENT_UPDATED: 'Assignment updated', STARTED: 'Started', SUBMITTED: 'Submitted for approval', APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested', BLOCKED: 'Blocker raised', BLOCKER_RESOLVED: 'Blocker resolved', COMMENT: 'Comment', STATUS_UPDATED: 'Status updated' };
+const eventLabels: Record<string, string> = { ASSIGNED: 'Assigned', ACCEPTED: 'Accepted', CHANGE_REQUESTED: 'Assignment change requested', ASSIGNMENT_UPDATED: 'Assignment updated', STARTED: 'Started', SUBMITTED: 'Submitted for approval', APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested', BLOCKED: 'Blocker raised', BLOCKER_RESOLVED: 'Blocker resolved', COMMENT: 'Comment', STATUS_UPDATED: 'Status updated', AUTO_CANCELLED: 'Cancelled automatically', CANCELLED: 'Cancelled' };
 
 function TaskActivity({ events, userId, memberMap }: { events: TaskEvent[]; userId: string; memberMap?: Map<string, { user?: { name?: string } | null }> }) {
   const detailFor = (event: TaskEvent) => {
