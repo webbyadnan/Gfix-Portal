@@ -33,6 +33,7 @@ interface NavSection {
   title: string;
   items: NavItem[];
 }
+type ExpoAccess = { isMember: boolean; isManager: boolean };
 
 const ceoSections: NavSection[] = [
   { title: 'Overview',      items: [{ label: 'Dashboard',    to: '/ceo/dashboard',     icon: LayoutDashboard }] },
@@ -268,7 +269,7 @@ export default function Sidebar() {
     refetchOnWindowFocus: 'always',
     refetchInterval: query => query.state.data?.isMember ? false : 30_000,
     queryFn: async () => {
-      const access = (await expoApiClient.get<{ isMember: boolean }>('/api/expo/access', {
+      const access = (await expoApiClient.get<ExpoAccess>('/api/expo/access', {
         headers: { 'Cache-Control': 'no-store' },
       })).data;
       try {
