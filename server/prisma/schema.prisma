@@ -231,6 +231,7 @@ model Task {
   cancelReason  String?    // why the task was cancelled — shown to the assignee
   cancelledAt   DateTime?
   cancelledById String?    // who cancelled it (leader, OM or exec)
+  isExpoTask   Boolean    @default(false) // Malakand Expo work uses the standard portal workflow
   lastOverduePenalizedAt DateTime?
   departmentId  String?
   createdById   String
@@ -254,6 +255,7 @@ model Task {
   @@index([assigneeId])
   @@index([departmentId])
   @@index([parentTaskId])
+  @@index([isExpoTask])
   @@map("tasks")
 }
 

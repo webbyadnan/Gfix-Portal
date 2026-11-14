@@ -116,7 +116,7 @@ function MaybeTooltip({ label, collapsed, children }: { label: string; collapsed
   return <GTooltip content={label} side="right">{children}</GTooltip>;
 }
 
-type ExpoAccessCache = { isMember: true; updatedAt: number };
+type ExpoAccessCache = { isMember: true; isManager?: boolean; updatedAt: number };
 const expoAccessCacheKey = (userId: string) => `gfix-expo-access:${userId}`;
 const readExpoAccessCache = (userId?: string): ExpoAccessCache | undefined => {
   if (!userId) return undefined;
@@ -257,7 +257,7 @@ export default function Sidebar() {
   const { data: expoAccess } = useQuery({
     queryKey: ['expo-access', user?.id],
     enabled: !!user,
-    initialData: cachedExpoAccess ? { isMember: true } : undefined,
+    initialData: cachedExpoAccess ? { isMember: true, isManager: cachedExpoAccess.isManager === true } : undefined,
     initialDataUpdatedAt: cachedExpoAccess?.updatedAt,
     // Membership can be granted while the portal is already open. Do not let
     // one transient mobile-network failure hide the event link for a session.
@@ -272,7 +272,7 @@ export default function Sidebar() {
         headers: { 'Cache-Control': 'no-store' },
       })).data;
       try {
-        if (access.isMember && user?.id) localStorage.setItem(expoAccessCacheKey(user.id), JSON.stringify({ isMember: true, updatedAt: Date.now() }));
+        if (access.isMember && user?.id) localStorage.setItem(expoAccessCacheKey(user.id), JSON.stringify({ isMember: true, isManager: access.isManager === true, updatedAt: Date.now() }));
         else if (user?.id) localStorage.removeItem(expoAccessCacheKey(user.id));
       } catch { /* Storage is optional; the API response remains authoritative. */ }
       return access;
@@ -315,7 +315,7 @@ export default function Sidebar() {
   if ((user.isOM || user.isSubOM) && omView === 'operations') {
     activeSections = user.isOM ? omSections : subOmSections;
   }
-  if (!expoAccess?.isMember) activeSections = activeSections.filter(section => section.title !== 'Special event');
+  if (!expoAccess?.isManager) activeSections = activeSections.filter(section => section.title !== 'Special event');
 
   // A Support Agent keeps their ordinary role menu, so the queue has to be
   // added into it. They have no Operations view to switch to, which is the

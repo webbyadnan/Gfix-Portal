@@ -16,6 +16,7 @@ export interface LeaderTaskDetail {
   departmentId: string | null;
   createdAt: string;
   updatedAt: string;
+  isExpoTask?: boolean;
   assignee: {
     id: string;
     name: string;
@@ -55,6 +56,7 @@ export interface CreateTaskPayload {
   points:       number;
   priority:     Priority;
   assigneeId?:  string;
+  isExpoTask?:  boolean;
 }
 
 export const leaderTaskDetailApi = {

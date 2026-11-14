@@ -847,13 +847,14 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
     }
 
     const { departmentId } = leader;
-    const { title, description, dueDate, points, priority, assigneeId } = req.body as {
+    const { title, description, dueDate, points, priority, assigneeId, isExpoTask } = req.body as {
       title:       string;
       description?: string;
       dueDate:     string;
       points:      number;
       priority?:   string;
       assigneeId?: string;
+      isExpoTask?: boolean;
     };
 
     if (!title?.trim()) {
@@ -899,6 +900,7 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
         departmentId,
         createdById: leaderId,
         assigneeId: assigneeId || null,
+        isExpoTask: isExpoTask === true,
       },
     });
 
@@ -911,14 +913,14 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
         await createNotification({
           userId: assigneeId,
           type: 'TASK_ASSIGNED',
-          title: 'New task assigned to you',
-          body: title.trim(),
+          title: isExpoTask ? 'New Malakand Expo task' : 'New task assigned to you',
+          body: `${isExpoTask ? 'Malakand Expo · ' : ''}${title.trim()}`,
           linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
           entityId: task.id,
         });
 
-        // Send task assignment email in the background
-        sendTaskAssignmentEmail({
+        // Expo assignments are intentionally in-app and web-push only.
+        if (!isExpoTask) sendTaskAssignmentEmail({
           toEmail: assignee.email,
           toName: assignee.name,
           taskTitle: task.title,
@@ -936,8 +938,8 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
       action: ACTIVITY_ACTIONS.TASK_CREATED,
       targetType: 'TASK',
       targetId: task.id,
-      summary: `Created task "${task.title}"`,
-      metadata: { taskTitle: task.title, assigneeId },
+      summary: `Created ${isExpoTask ? 'Malakand Expo ' : ''}task "${task.title}"`,
+      metadata: { taskTitle: task.title, assigneeId, isExpoTask: isExpoTask === true },
     });
 
     res.status(201).json(task);

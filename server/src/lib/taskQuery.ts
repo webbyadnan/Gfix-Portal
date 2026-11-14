@@ -143,6 +143,7 @@ export async function fetchTaskList({
     priority:    true,
     createdAt:   true,
     updatedAt:   true,
+    isExpoTask:  true,
     assignee:    { select: { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true } },
     createdBy:   { select: { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true } },
     department:  { select: { name: true, color: true } },

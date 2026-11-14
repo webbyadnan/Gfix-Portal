@@ -470,6 +470,7 @@ export default function TeamTaskList() {
                                   }`}>
                                     {task.title}
                                   </span>
+                                  {(task as any).isExpoTask && <span className="mt-1 inline-flex w-fit rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-extrabold tracking-[0.08em] text-emerald-600 dark:text-emerald-400">MALAKAND EXPO</span>}
                                   {(task.createdBy || task.assignee) && (
                                     <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[var(--text-tertiary)]">
                                       {task.createdBy ? (

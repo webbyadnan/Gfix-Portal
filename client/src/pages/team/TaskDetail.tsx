@@ -228,7 +228,7 @@ export default function TeamTaskDetail() {
         {/* ── Main task card ── */}
         <div className="task-card">
           <div className="task-card__head">
-            <h1 className="task-card__title">{task.title}</h1>
+            <div><h1 className="task-card__title">{task.title}</h1>{(task as any).isExpoTask && <span className="mt-2 inline-flex rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-extrabold tracking-[0.1em] text-emerald-700 dark:text-emerald-400">MALAKAND EXPO TASK</span>}</div>
             <GStatusBadge status={task.status} />
           </div>
 

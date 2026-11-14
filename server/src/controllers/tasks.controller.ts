@@ -60,7 +60,7 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
 
     const select = {
       id: true, title: true, status: true, priority: true,
-      points: true, dueDate: true, createdAt: true, updatedAt: true, submittedAt: true,
+      points: true, dueDate: true, createdAt: true, updatedAt: true, submittedAt: true, isExpoTask: true,
       assignee: { select: userRoleSelect },
       createdBy: { select: userRoleSelect },
     };

@@ -33,6 +33,7 @@ export interface DeptTask {
   } | null;
   createdAt?: string;
   updatedAt?: string;
+  isExpoTask?: boolean;
 }
 
 export interface DeptTasksResponse {

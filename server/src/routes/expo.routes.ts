@@ -109,7 +109,8 @@ router.get('/access', async (req: AuthRequest, res) => {
     // private event link. Never allow a browser, PWA, or proxy to reuse a
     // stale membership response after a manager has added someone.
     res.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
-    res.json({ isMember: !!(await access(req)).role });
+    const me = await access(req);
+    res.json({ isMember: !!me.role, isManager: canManage(me.role) });
   }
   catch { fail(res, 'Could not check Expo access.', 500); }
 });
@@ -176,10 +177,12 @@ router.get('/', async (req: AuthRequest, res) => {
     const me = await access(req);
     if (!me.role) return void fail(res, 'You are not part of Malakand Expo.', 403);
     if (!me.agreedAt) return void res.json({ me, agreement: { version: AGREEMENT_VERSION, text: AGREEMENT_TEXT } });
-    const [members, users, allTasks, resources, expenses, decisions, budgets, shiftNeeds, streams, archivedMembers, auditLog, meetings] = await Promise.all([
+    if (!canManage(me.role)) return void fail(res, 'Malakand Expo management access is required. Use My Tasks for assigned Expo work.', 403);
+    const [members, users, allTasks, portalTasks, resources, expenses, decisions, budgets, shiftNeeds, streams, archivedMembers, auditLog, meetings] = await Promise.all([
       prisma.expoMember.findMany({ where: { removedAt: null }, orderBy: { joinedAt: 'asc' } }),
       prisma.user.findMany({ where: { isActive: true }, select: { id: true, name: true, email: true, avatarUrl: true } }),
       prisma.expoTask.findMany({ orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }], include: { events: { orderBy: { createdAt: 'asc' } } } }),
+      prisma.task.findMany({ where: { isExpoTask: true }, orderBy: [{ dueDate: 'asc' }, { updatedAt: 'desc' }], select: { id: true, title: true, status: true, priority: true, dueDate: true, assignee: { select: { id: true, name: true } }, createdBy: { select: { id: true, name: true } } } }),
       prisma.expoResource.findMany({ orderBy: { createdAt: 'desc' } }),
       me.role === 'MANAGER' ? prisma.expoExpense.findMany({ orderBy: { createdAt: 'desc' } }) : canManage(me.role) || me.role === 'LEADER' ? prisma.expoExpense.findMany({ where: { createdById: req.userId }, orderBy: { createdAt: 'desc' } }) : Promise.resolve([]),
       prisma.expoDecision.findMany({ orderBy: { createdAt: 'desc' } }),
@@ -190,17 +193,17 @@ router.get('/', async (req: AuthRequest, res) => {
       me.role === 'MANAGER' ? prisma.expoAuditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 250 }) : Promise.resolve([]),
       prisma.expoMeeting.findMany({ orderBy: { scheduledAt: 'desc' }, include: { attendances: true } }),
     ]);
-    const visibleTasks = me.role === 'LEADER' ? allTasks.filter(t => t.workstream === me.workstream) : me.role === 'MEMBER' ? allTasks.filter(t => t.assigneeId === req.userId) : allTasks;
+    const visibleTasks = allTasks;
     const people = new Map(users.map(u => [u.id, u]));
-    const visibleMembers = me.role === 'LEADER' ? members.filter(m => m.workstream === me.workstream) : me.role === 'MEMBER' ? members.filter(m => m.userId === req.userId) : members;
+    const visibleMembers = members;
     const roster = visibleMembers.map(m => ({ ...m, user: people.get(m.userId) ?? null, assigned: visibleTasks.filter(t => t.assigneeId === m.userId).length, completed: visibleTasks.filter(t => t.assigneeId === m.userId && t.status === 'DONE').length }));
-    const requests = canManage(me.role) ? await prisma.expoRequest.findMany({ orderBy: { createdAt: 'desc' } }) : await prisma.expoRequest.findMany({ where: { userId: req.userId }, orderBy: { createdAt: 'desc' } });
+    const requests = await prisma.expoRequest.findMany({ orderBy: { createdAt: 'desc' } });
     const suggestions = me.role === 'MANAGER' ? await prisma.expoSuggestion.findMany({ orderBy: { createdAt: 'desc' } }) : await prisma.expoSuggestion.findMany({ where: { userId: req.userId }, orderBy: { createdAt: 'desc' } });
-    const tickets = canManage(me.role) ? await prisma.expoSupportTicket.findMany({ orderBy: { updatedAt: 'desc' } }) : await prisma.expoSupportTicket.findMany({ where: { userId: req.userId }, orderBy: { updatedAt: 'desc' } });
-    const visibleStreams = me.role === 'LEADER' ? streams.filter(s => s === me.workstream) : me.role === 'MEMBER' ? [] : streams;
-    const visibleResources = me.role === 'MEMBER' ? [] : me.role === 'LEADER' ? resources.filter(r => r.category === me.workstream || r.category === 'General') : me.role === 'ASSISTANT_MANAGER' ? resources.filter(r => r.category !== 'Finance') : resources;
-    const visibleDecisions = me.role === 'MEMBER' ? [] : me.role === 'LEADER' ? decisions.filter(d => d.workstream === me.workstream) : decisions;
-    const visibleShiftNeeds = me.role === 'MEMBER' ? [] : me.role === 'LEADER' ? shiftNeeds.filter(n => n.workstream === me.workstream) : shiftNeeds;
+    const tickets = await prisma.expoSupportTicket.findMany({ orderBy: { updatedAt: 'desc' } });
+    const visibleStreams = streams;
+    const visibleResources = me.role === 'ASSISTANT_MANAGER' ? resources.filter(r => r.category !== 'Finance') : resources;
+    const visibleDecisions = decisions;
+    const visibleShiftNeeds = shiftNeeds;
     const archivedUsers = archivedMembers.length ? await prisma.user.findMany({ where: { id: { in: archivedMembers.map(member => member.userId) } }, select: { id: true, name: true, email: true, avatarUrl: true } }) : [];
     const archivedPeople = new Map(archivedUsers.map(user => [user.id, user]));
     const auditActors = new Map(users.map(person => [person.id, person]));
@@ -209,7 +212,7 @@ router.get('/', async (req: AuthRequest, res) => {
     res.json({ me, agreement: { version: AGREEMENT_VERSION, text: AGREEMENT_TEXT }, streams: visibleStreams, members: roster.map(m => {
       const canSeeSchedule = canManage(me.role) || m.userId === req.userId || me.role === 'LEADER' && m.workstream === me.workstream;
       return {...m, signatureData: canManage(me.role) || m.userId === req.userId ? m.signatureData : null, workingDays: canSeeSchedule ? m.workingDays : null, workStart: canSeeSchedule ? m.workStart : null, workEnd: canSeeSchedule ? m.workEnd : null, timeZone: canSeeSchedule ? m.timeZone : null };
-    }), archivedMembers: archivedMembers.map(member => ({ ...member, user: archivedPeople.get(member.userId) ?? null })), tasks: visibleTasks, resources: visibleResources, expenses, requests, decisions: visibleDecisions, budgets, shiftNeeds: visibleShiftNeeds, meetings, suggestions, tickets, users: me.role === 'MANAGER' ? users : [], auditTrail, overall: { total: visibleTasks.length, completed: visibleTasks.filter(t => t.status === 'DONE').length, overdue: visibleTasks.filter(t => t.dueDate && t.dueDate < new Date() && t.status !== 'DONE').length } });
+    }), archivedMembers: archivedMembers.map(member => ({ ...member, user: archivedPeople.get(member.userId) ?? null })), tasks: visibleTasks, portalTasks, resources: visibleResources, expenses, requests, decisions: visibleDecisions, budgets, shiftNeeds: visibleShiftNeeds, meetings, suggestions, tickets, users: me.role === 'MANAGER' ? users : [], auditTrail, overall: { total: visibleTasks.length, completed: visibleTasks.filter(t => t.status === 'DONE').length, overdue: visibleTasks.filter(t => t.dueDate && t.dueDate < new Date() && t.status !== 'DONE').length } });
   } catch (error) { console.error('[expo/get]', error); fail(res, 'Could not load the Expo workspace.', 500); }
 });
 

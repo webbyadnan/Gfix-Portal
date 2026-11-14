@@ -329,7 +329,7 @@ export default function LeaderTaskList() {
                           const overdue = isOverdue(task);
                           return (
                         <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/leader/tasks/${task.id}`)}>
-                          <td style={{ maxWidth: 280 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: task.status === 'CANCELLED' ? 'line-through' : undefined, color: task.status === 'CANCELLED' ? 'var(--text-tertiary)' : undefined }}>{task.title}</span></td>
+                          <td style={{ maxWidth: 280 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: task.status === 'CANCELLED' ? 'line-through' : undefined, color: task.status === 'CANCELLED' ? 'var(--text-tertiary)' : undefined }}>{task.title}</span>{task.isExpoTask && <span style={{ display: 'inline-block', marginTop: 5, padding: '2px 7px', borderRadius: 999, background: '#dcfce7', color: '#166534', fontSize: 10, fontWeight: 800, letterSpacing: '.04em' }}>MALAKAND EXPO</span>}</td>
                           <td><GPriorityBadge priority={task.priority} /></td>
                           <td>
                             <div className="td-assignee" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

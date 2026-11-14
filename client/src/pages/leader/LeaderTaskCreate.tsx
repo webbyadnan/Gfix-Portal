@@ -59,6 +59,7 @@ export default function LeaderTaskCreate() {
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [assigneeSearch, setAssigneeSearch] = useState('');
+  const [isExpoTask, setIsExpoTask] = useState(false);
 
   const { data: members } = useQuery({
     queryKey: ['leader', 'team', 'members'],
@@ -165,6 +166,7 @@ export default function LeaderTaskCreate() {
         points: 10,
         priority,
         assigneeId: assigneeId || undefined,
+        isExpoTask,
       });
 
       if (pendingFiles.length > 0) {
@@ -260,6 +262,18 @@ export default function LeaderTaskCreate() {
                       onChange={(e) => setTitle(e.target.value)}
                       className="input bg-[var(--bg-base)] text-sm font-medium h-11"
                     />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">Task type</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button type="button" onClick={() => setIsExpoTask(false)} className={`rounded-xl border p-3 text-left transition-colors ${!isExpoTask ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]' : 'border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)]'}`}>
+                        <strong className="block text-sm">Regular task</strong><span className="text-xs">Standard department work.</span>
+                      </button>
+                      <button type="button" onClick={() => setIsExpoTask(true)} className={`rounded-xl border p-3 text-left transition-colors ${isExpoTask ? 'border-emerald-500 bg-emerald-500/10 text-[var(--text-primary)]' : 'border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)]'}`}>
+                        <strong className="block text-sm">Malakand Expo task</strong><span className="text-xs">Uses the normal portal task flow and carries an Expo badge.</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-2">
