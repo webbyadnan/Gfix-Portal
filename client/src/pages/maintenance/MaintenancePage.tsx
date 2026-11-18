@@ -27,6 +27,7 @@ export default function MaintenancePage() {
           <p className="maintenance-lead">
             Our team is completing an urgent security and infrastructure update.
             The portal is unavailable on every device while this work is in progress.
+            Access will return only after all protection checks are complete.
           </p>
 
           <aside className="maintenance-advisory" aria-label="Security advice">
