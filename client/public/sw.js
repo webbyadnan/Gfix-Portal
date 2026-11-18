@@ -9,7 +9,7 @@
 //  - Everything else (notably the cross-origin API): left untouched — passes
 //    straight through to the network, never cached.
 
-const CACHE = 'gfix-portal-maintenance-v2';
+const CACHE = 'gfix-portal-v3';
 const ASSET_RE = /\/assets\/.*\.(?:js|css|woff2?|ttf|png|jpe?g|svg|webp|gif)$/;
 
 self.addEventListener('install', () => {

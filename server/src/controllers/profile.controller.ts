@@ -3,6 +3,12 @@ import bcrypt from 'bcryptjs';
 import { AuthRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 
+const SECURITY_NOTICE_VERSION = 'security-update-2026-11';
+
+function securityNoticeKey(userId: string): string {
+  return `notice:${SECURITY_NOTICE_VERSION}:${userId}`;
+}
+
 // GET /api/profile/me
 export async function getMyProfile(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -114,5 +120,41 @@ export async function changePassword(req: AuthRequest, res: Response): Promise<v
   } catch (err) {
     console.error('[profile/changePassword]', err);
     res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// GET /api/profile/notices/security-update-2026-11
+// The acknowledgement is stored server-side so the notice remains one-time
+// across every browser and device used by the same portal account.
+export async function getSecurityNoticeStatus(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const setting = await prisma.systemSetting.findUnique({
+      where: { key: securityNoticeKey(req.userId!) },
+      select: { value: true },
+    });
+
+    res.json({ acknowledged: setting?.value === 'acknowledged' });
+  } catch (err) {
+    console.error('[profile/getSecurityNoticeStatus]', err);
+    res.status(500).json({ message: 'Could not load notice status' });
+  }
+}
+
+// POST /api/profile/notices/security-update-2026-11/acknowledge
+export async function acknowledgeSecurityNotice(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    await prisma.systemSetting.upsert({
+      where: { key: securityNoticeKey(req.userId!) },
+      update: { value: 'acknowledged' },
+      create: {
+        key: securityNoticeKey(req.userId!),
+        value: 'acknowledged',
+      },
+    });
+
+    res.json({ acknowledged: true });
+  } catch (err) {
+    console.error('[profile/acknowledgeSecurityNotice]', err);
+    res.status(500).json({ message: 'Could not save notice acknowledgement' });
   }
 }

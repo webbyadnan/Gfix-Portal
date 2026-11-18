@@ -16,6 +16,7 @@ import BootScreen from './components/layout/BootScreen';
 import { InstallPromptPopup } from './components/pwa/InstallApp';
 import type { Role } from './types';
 import VersionChecker from './components/layout/VersionChecker';
+import PostIncidentNotice from './components/security/PostIncidentNotice';
 
 // Auth pages stay static — they're the entry point, needed on first paint.
 import LoginPage from './pages/auth/LoginPage';
@@ -285,6 +286,7 @@ export default function App() {
             <ChatProvider>
             <RealtimeProvider>
               <VersionChecker />
+              <PostIncidentNotice />
               <BrowserRouter>
                 <Toaster
                   position="bottom-right"
