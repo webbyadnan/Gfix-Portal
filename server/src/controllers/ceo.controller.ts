@@ -794,6 +794,10 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
     const departmentId = req.query.departmentId as string | undefined;
     const assigneeId = req.query.assigneeId as string | undefined;
     const month = req.query.month as string | undefined;
+    const search = req.query.q as string | undefined;
+    const priority = req.query.priority ? parseInt(req.query.priority as string, 10) : undefined;
+    const scope = req.query.scope === 'expo' ? 'expo' : undefined;
+    const createdById = req.query.ownership === 'created' ? req.userId : undefined;
 
     const tzOffsetMinutes = parseInt(req.headers['x-timezone-offset'] as string || '0', 10);
 
@@ -805,6 +809,10 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
       pageSize,
       tzOffsetMinutes,
       month,
+      search,
+      priority,
+      scope,
+      createdById,
     });
 
     // Done count for the current scope.
@@ -2716,7 +2724,7 @@ export async function revokeCoLeader(req: AuthRequest, res: Response): Promise<v
 export async function createCeoTask(req: AuthRequest, res: Response): Promise<void> {
   try {
     const creatorId = req.userId!;
-    const { title, description, dueDate, points, priority, assigneeId, departmentId } = req.body as {
+    const { title, description, dueDate, points, priority, assigneeId, departmentId, isExpoTask } = req.body as {
       title:       string;
       description?: string;
       dueDate:     string;
@@ -2724,6 +2732,7 @@ export async function createCeoTask(req: AuthRequest, res: Response): Promise<vo
       priority?:   string;
       assigneeId?: string;
       departmentId?: string;
+      isExpoTask?: boolean;
     };
 
     if (!title?.trim()) {
@@ -2774,6 +2783,7 @@ export async function createCeoTask(req: AuthRequest, res: Response): Promise<vo
         departmentId: finalDeptId,
         createdById: creatorId,
         assigneeId: assigneeId || null,
+        isExpoTask: isExpoTask === true,
       },
     });
 
@@ -2792,21 +2802,23 @@ export async function createCeoTask(req: AuthRequest, res: Response): Promise<vo
           await createNotification({
             userId: assigneeId,
             type: 'TASK_ASSIGNED',
-            title: 'New task assigned to you',
-            body: title.trim(),
+            title: isExpoTask ? 'New Malakand Expo task' : 'New task assigned to you',
+            body: `${isExpoTask ? 'Malakand Expo · ' : ''}${title.trim()}`,
             linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
             entityId: task.id,
           });
-          await sendTaskAssignmentEmail({
-            toEmail: assignee.email,
-            toName: assignee.name,
-            taskTitle: task.title,
-            taskDescription: task.description,
-            taskDeadline: task.dueDate,
-            taskPriority: priority || 'MEDIUM',
-            taskId: task.id,
-            taskRole: assignee.role,
-          });
+          if (!isExpoTask) {
+            await sendTaskAssignmentEmail({
+              toEmail: assignee.email,
+              toName: assignee.name,
+              taskTitle: task.title,
+              taskDescription: task.description,
+              taskDeadline: task.dueDate,
+              taskPriority: priority || 'MEDIUM',
+              taskId: task.id,
+              taskRole: assignee.role,
+            });
+          }
         } catch (err) {
           console.error('[ceo/createCeoTask] background notify failed:', err);
         }

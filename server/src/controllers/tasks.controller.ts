@@ -28,6 +28,8 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
       page: pageStr,
       pageSize: pageSizeStr,
       scope,
+      q,
+      priority: priorityStr,
     } = req.query as Record<string, string | undefined>;
 
     const page     = Math.max(1, parseInt(pageStr     ?? '1',  10));
@@ -43,6 +45,9 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
 
     const baseWhere: Record<string, unknown> = { assigneeId: userId };
     if (scope === 'expo') baseWhere.isExpoTask = true;
+    if (q?.trim()) baseWhere.title = { contains: q.trim(), mode: 'insensitive' };
+    const priority = parseInt(priorityStr ?? '', 10);
+    if (priority >= 1 && priority <= 4) baseWhere.priority = priority;
     const where: Record<string, unknown> = { ...baseWhere };
 
     if (dueToday === 'true') {
@@ -64,8 +69,10 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
     const select = {
       id: true, title: true, status: true, priority: true,
       points: true, dueDate: true, createdAt: true, updatedAt: true, submittedAt: true, isExpoTask: true,
+      assigneeId: true, departmentId: true,
       assignee: { select: userRoleSelect },
       createdBy: { select: userRoleSelect },
+      department: { select: { id: true, name: true, color: true } },
     };
 
     // Counts for every task-page tab, computed against the full "assigned to me"
@@ -96,6 +103,7 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
         all: allCount,
         todo: todoCount,
         inProgress: inProgressCount,
+        pendingApproval: pendingApprovalCount,
         done: doneCount,
         overdue: overdueCount,
         cancelled: cancelledCount,

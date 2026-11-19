@@ -9,4 +9,5 @@ email-template.html
 *backup_data.json
 neon_backup_data.json
 .playwright-mcp/
+tmp/
 server/expo-api.log

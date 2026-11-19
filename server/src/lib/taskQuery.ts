@@ -88,6 +88,9 @@ export async function fetchTaskList({
   tzOffsetMinutes = 0,
   month,
   scope,
+  search,
+  priority,
+  createdById,
 }: {
   departmentId?: string;
   status?: string;
@@ -99,6 +102,9 @@ export async function fetchTaskList({
   month?: string;
   /** Optional task collection filter used by the regular task pages. */
   scope?: 'expo';
+  search?: string;
+  priority?: number;
+  createdById?: string;
 }) {
   const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'CANCELLED'];
 
@@ -122,6 +128,9 @@ export async function fetchTaskList({
     ...(assigneeId ? { assigneeId } : {}),
     ...(monthWhere ? monthWhere : {}),
     ...(scope === 'expo' ? { isExpoTask: true } : {}),
+    ...(search?.trim() ? { title: { contains: search.trim(), mode: 'insensitive' as const } } : {}),
+    ...(priority ? { priority } : {}),
+    ...(createdById ? { createdById } : {}),
   };
 
   const where: Prisma.TaskWhereInput = { ...baseWhere };
@@ -148,6 +157,8 @@ export async function fetchTaskList({
     createdAt:   true,
     updatedAt:   true,
     isExpoTask:  true,
+    assigneeId:  true,
+    departmentId: true,
     assignee:    { select: { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true } },
     createdBy:   { select: { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true } },
     department:  { select: { name: true, color: true } },

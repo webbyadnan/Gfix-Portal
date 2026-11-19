@@ -202,7 +202,7 @@ router.get('/users', async (_req: AuthRequest, res, next) => {
         where: { isActive: true },
         select: {
           id: true, name: true, email: true, avatarUrl: true, role: true,
-          department: { select: { name: true, color: true } },
+          department: { select: { id: true, name: true, color: true } },
         },
         orderBy: { name: 'asc' },
       }),
@@ -547,7 +547,7 @@ router.get('/reports/tasks', async (req: AuthRequest, res, next) => {
 // GET /api/om/tasks?departmentId=&status=&assigneeId=&page=&pageSize=&month=
 router.get('/tasks', async (req: AuthRequest, res, next) => {
   try {
-    const { departmentId, status, assigneeId, page: pageStr, pageSize: pageSizeStr, month } = req.query as Record<string, string | undefined>;
+    const { departmentId, status, assigneeId, page: pageStr, pageSize: pageSizeStr, month, q, priority: priorityStr, scope, ownership } = req.query as Record<string, string | undefined>;
     const page = Math.max(1, parseInt(pageStr ?? '1', 10));
     const pageSize = Math.min(200, parseInt(pageSizeStr ?? '20', 10));
     const skip = (page - 1) * pageSize;
@@ -566,6 +566,11 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
     const baseWhere: any = { ...(monthWhere ?? {}) };
     if (departmentId) baseWhere.departmentId = departmentId;
     if (assigneeId) baseWhere.assigneeId = assigneeId;
+    if (q?.trim()) baseWhere.title = { contains: q.trim(), mode: 'insensitive' };
+    const priority = parseInt(priorityStr ?? '', 10);
+    if (priority >= 1 && priority <= 4) baseWhere.priority = priority;
+    if (scope === 'expo') baseWhere.isExpoTask = true;
+    if (ownership === 'created') baseWhere.createdById = req.userId;
 
     const overdueWhere: any = buildOverdueWhere(baseWhere, tzOffsetMinutes);
 

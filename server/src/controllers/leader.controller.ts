@@ -246,6 +246,9 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
     const assigneeId = req.query.assigneeId as string | undefined;
     const month = req.query.month as string | undefined;
     const scope = req.query.scope === 'expo' ? 'expo' : undefined;
+    const search = req.query.q as string | undefined;
+    const priority = req.query.priority ? parseInt(req.query.priority as string, 10) : undefined;
+    const createdById = req.query.ownership === 'created' ? userId : undefined;
 
     const leader = await prisma.user.findUnique({
       where:  { id: userId },
@@ -268,6 +271,9 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
       tzOffsetMinutes,
       month,
       scope,
+      search,
+      priority,
+      createdById,
     });
 
     // Done count for the current scope (whole dept, or filtered by assignee / month).
