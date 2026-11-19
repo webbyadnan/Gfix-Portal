@@ -289,6 +289,7 @@ export async function getDeptTasks(req: AuthRequest, res: Response): Promise<voi
       month: result.month,
       availableMonths: result.availableMonths,
       dateRange: result.dateRange,
+      expoCount: result.expoCount,
     });
   } catch (err) {
     console.error('[leader/getDeptTasks]', err);

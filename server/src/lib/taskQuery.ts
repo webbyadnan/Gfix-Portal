@@ -1,6 +1,7 @@
 import { prisma } from './prisma';
 import { TaskStatus, Prisma } from '@prisma/client';
 import { resolveMonthFilter } from './rankHelper';
+import { ensureExpoTasksInPortal } from './expoTaskBridge';
 
 /**
  * Statuses that can never be overdue.
@@ -106,6 +107,10 @@ export async function fetchTaskList({
   priority?: number;
   createdById?: string;
 }) {
+  // The Expo workspace historically stored assignments separately. Reconcile
+  // them before every regular task query (throttled in the bridge) so managers
+  // and assistant managers always see the same work in both places.
+  await ensureExpoTasksInPortal();
   const VALID_STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE', 'CANCELLED'];
 
   const todayStart = localDayStart(tzOffsetMinutes);
@@ -157,6 +162,7 @@ export async function fetchTaskList({
     createdAt:   true,
     updatedAt:   true,
     isExpoTask:  true,
+    expoLegacyTaskId: true,
     assigneeId:  true,
     departmentId: true,
     assignee:    { select: { id: true, name: true, avatarUrl: true, role: true, isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true } },

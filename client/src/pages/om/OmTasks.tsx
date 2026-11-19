@@ -1,5 +1,5 @@
 import { useState, useMemo, Fragment } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
 import { GCard } from '../../components/ui/GCard';
@@ -10,7 +10,7 @@ import { apiClient } from '../../api/client';
 import { isTaskOverdue } from '../../lib/overdue';
 import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
-import { Building2, CheckSquare, RefreshCw, ChevronDown, ChevronUp, Users, Calendar } from 'lucide-react';
+import { Building2, CheckSquare, RefreshCw, ChevronDown, ChevronUp, Users, Calendar, Sparkles } from 'lucide-react';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import PageShell from '../../components/layout/PageShell';
 import { FilterPicker } from '../../components/tasks/FilterPicker';
@@ -71,15 +71,19 @@ interface OmTask {
     department: { id: string; name: string } | null;
   } | null;
   createdBy: { id: string; name: string };
+  isExpoTask?: boolean;
+  expoLegacyTaskId?: string | null;
 }
 
 export default function OmTasks() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedDept = searchParams.get('dept') || '';
   const selectedStatus = searchParams.get('status') || 'ALL';
   const selectedAssignee = searchParams.get('assignee') || '';
   const selectedMonth = searchParams.get('month') || 'all';
   const page = parseInt(searchParams.get('page') || '1', 10);
+  const expoOnly = searchParams.get('scope') === 'expo';
   const [sortBy, setSortBy] = useState<'dueDate' | 'status' | 'priority'>('dueDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const PAGE_SIZE = 200;
@@ -101,7 +105,7 @@ export default function OmTasks() {
   });
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['om', 'tasks', 'list', selectedDept, selectedStatus, selectedAssignee, selectedMonth, page],
+    queryKey: ['om', 'tasks', 'list', selectedDept, selectedStatus, selectedAssignee, selectedMonth, expoOnly, page],
     queryFn: async () => {
       const { data } = await apiClient.get<{
         data: OmTask[];
@@ -110,6 +114,7 @@ export default function OmTasks() {
         pageSize: number;
         availableMonths?: string[];
         counts?: { all: number; todo: number; inProgress: number; pendingApproval: number; done: number; overdue: number };
+        expoCount?: number;
       }>('/api/om/tasks', {
         params: {
           departmentId: selectedDept || undefined,
@@ -118,6 +123,7 @@ export default function OmTasks() {
           month: selectedMonth !== 'all' ? selectedMonth : undefined,
           page,
           pageSize: PAGE_SIZE,
+          scope: expoOnly ? 'expo' : undefined,
         },
       });
       return data;
@@ -214,6 +220,14 @@ export default function OmTasks() {
       return prev;
     });
   };
+  const toggleExpo = () => {
+    setSearchParams(prev => {
+      if (expoOnly) prev.delete('scope');
+      else prev.set('scope', 'expo');
+      prev.set('page', '1');
+      return prev;
+    });
+  };
   const setPage = (newPage: number | ((p: number) => number)) => {
     setSearchParams(prev => {
       const p = typeof newPage === 'function' ? newPage(page) : newPage;
@@ -237,6 +251,15 @@ export default function OmTasks() {
               Monitor all department task assignments and track member performance.
             </p>
           </div>
+          <button
+            type="button"
+            onClick={toggleExpo}
+            aria-pressed={expoOnly}
+            className={`tasks-btn ${expoOnly ? 'tasks-btn--primary' : 'tasks-btn--ghost'}`}
+            style={{ width: 'auto', padding: '0 12px', height: 34, fontSize: 12, gap: 6 }}
+          >
+            <Sparkles size={14} /> Expo {data?.expoCount ? `(${data.expoCount})` : ''}
+          </button>
         </div>
 
         {/* Stats row — full-filter counts from the API, not just the current page */}
@@ -366,7 +389,7 @@ export default function OmTasks() {
                         {group.tasks.map((task) => {
                           const isOverdue = isTaskOverdue(task.dueDate, task.status);
                           return (
-                        <tr key={task.id} className="border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--bg-surface-2)]/50 transition">
+                        <tr key={task.id} onClick={() => task.expoLegacyTaskId && navigate(`/malakand-expo?tab=tasks&task=${encodeURIComponent(task.expoLegacyTaskId)}`)} className={`border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--bg-surface-2)]/50 transition ${task.expoLegacyTaskId ? 'cursor-pointer' : ''}`}>
                           <td className="px-4 py-3">
                             {task.assignee ? (
                               <div className="flex items-center gap-2 min-w-0">
@@ -385,6 +408,7 @@ export default function OmTasks() {
                           </td>
                           <td className="px-4 py-3 max-w-[200px]">
                             <span className={`font-medium line-clamp-2 text-xs ${task.status === 'CANCELLED' ? 'line-through text-[var(--text-tertiary)]' : 'text-[var(--text-primary)]'}`}>{task.title}</span>
+                            {task.isExpoTask && <span className="mt-1 inline-flex rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-extrabold tracking-[0.08em] text-emerald-600 dark:text-emerald-400">MALAKAND EXPO</span>}
                           </td>
                           <td className="px-4 py-3">
                             <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${STATUS_COLORS[task.status] ?? ''}`}>

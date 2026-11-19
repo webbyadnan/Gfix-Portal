@@ -30,6 +30,8 @@ export interface CeoTaskItem {
   } | null;
   createdAt?: string;
   updatedAt?: string;
+  isExpoTask?: boolean;
+  expoLegacyTaskId?: string | null;
   department: {
     name: string;
     color: string;
@@ -47,6 +49,7 @@ export interface CeoTasksResponse {
   month?: string;
   availableMonths?: string[];
   dateRange?: { from: string | null; to: string | null } | null;
+  expoCount?: number;
 }
 
 export type CeoTaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
@@ -59,6 +62,7 @@ export interface CreateCeoTaskPayload {
   priority:     CeoTaskPriority;
   assigneeId?:  string;
   departmentId?: string;
+  isExpoTask?: boolean;
 }
 
 export interface UpdateCeoTaskPayload {
@@ -74,7 +78,7 @@ export interface UpdateCeoTaskPayload {
 
 export const ceoTasksApi = {
   getTasks: async (
-    params: { status?: string; departmentId?: string; assigneeId?: string; page: number; pageSize: number; month?: string }
+    params: { status?: string; departmentId?: string; assigneeId?: string; page: number; pageSize: number; month?: string; scope?: 'expo' }
   ): Promise<CeoTasksResponse> => {
     const query = new URLSearchParams();
     query.append('page', params.page.toString());
@@ -95,6 +99,8 @@ export const ceoTasksApi = {
     if (params.month && params.month !== 'all') {
       query.append('month', params.month);
     }
+
+    if (params.scope === 'expo') query.append('scope', 'expo');
 
     const { data } = await apiClient.get<CeoTasksResponse>(`/api/ceo/tasks?${query.toString()}`);
     return data;

@@ -6,6 +6,7 @@ import { awardTaskPoints, readTzOffset } from '../lib/taskPoints';
 import { createNotification, roleBasePath } from '../lib/notifications';
 import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 import { buildOverdueWhere, NOT_OVERDUE_STATUSES } from '../lib/taskQuery';
+import { ensureExpoTasksInPortal } from '../lib/expoTaskBridge';
 
 // Legal status transitions — forward only, no skipping
 // TEAM users: TODO -> IN_PROGRESS -> PENDING_APPROVAL
@@ -21,6 +22,7 @@ const LEGAL_NEXT: Partial<Record<TaskStatus, TaskStatus>> = {
 // ── GET /api/tasks?assignedTo=me&dueToday=true|status=<s>&page=<n>&pageSize=20 ──
 export async function getMyTasks(req: AuthRequest, res: Response): Promise<void> {
   try {
+    await ensureExpoTasksInPortal();
     const userId = req.userId!;
     const {
       dueToday,
@@ -68,7 +70,7 @@ export async function getMyTasks(req: AuthRequest, res: Response): Promise<void>
 
     const select = {
       id: true, title: true, status: true, priority: true,
-      points: true, dueDate: true, createdAt: true, updatedAt: true, submittedAt: true, isExpoTask: true,
+      points: true, dueDate: true, createdAt: true, updatedAt: true, submittedAt: true, isExpoTask: true, expoLegacyTaskId: true,
       assigneeId: true, departmentId: true,
       assignee: { select: userRoleSelect },
       createdBy: { select: userRoleSelect },

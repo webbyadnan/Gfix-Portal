@@ -828,6 +828,7 @@ export async function getTasks(req: AuthRequest, res: Response): Promise<void> {
       month: result.month,
       availableMonths: result.availableMonths,
       dateRange: result.dateRange,
+      expoCount: result.expoCount,
     });
   } catch (err) {
     console.error('[ceo/getTasks]', err);

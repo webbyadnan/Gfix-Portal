@@ -2,7 +2,7 @@ import { useState, useMemo, Fragment } from 'react';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Building2, ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2, Users, Calendar } from 'lucide-react';
+import { Building2, ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2, Users, Calendar, Sparkles } from 'lucide-react';
 import { GModal } from '../../components/ui/GModal';
 import { ceoTasksApi, type CeoTaskItem } from '../../api/ceoTasks';
 import { isTaskOverdue } from '../../lib/overdue';
@@ -61,6 +61,7 @@ export default function CeoTasks() {
   const filterMonth = searchParams.get('month') || 'all';
   const page = parseInt(searchParams.get('page') || '1', 10);
   const view = (searchParams.get('view') as 'list' | 'kanban') || 'list';
+  const expoOnly = searchParams.get('scope') === 'expo';
   // Task pending deletion — drives the confirmation dialog.
   const [deleteTarget, setDeleteTarget] = useState<CeoTaskItem | null>(null);
 
@@ -87,7 +88,7 @@ export default function CeoTasks() {
   });
 
   const { data: tasksResp, isLoading, error } = useQuery({
-    queryKey: ['ceo', 'tasks', filterStatus, filterDept, filterAssignee, filterMonth, page],
+    queryKey: ['ceo', 'tasks', filterStatus, filterDept, filterAssignee, filterMonth, expoOnly, page],
     queryFn: () => ceoTasksApi.getTasks({
       status: filterStatus,
       departmentId: filterDept,
@@ -95,6 +96,7 @@ export default function CeoTasks() {
       page,
       pageSize: PAGE_SIZE,
       month: filterMonth,
+      scope: expoOnly ? 'expo' : undefined,
     }),
     placeholderData: (prev) => prev,
   });
@@ -126,6 +128,14 @@ export default function CeoTasks() {
   const setView = (newView: 'list' | 'kanban') => {
     setSearchParams(prev => {
       prev.set('view', newView);
+      return prev;
+    });
+  };
+  const toggleExpo = () => {
+    setSearchParams(prev => {
+      if (expoOnly) prev.delete('scope');
+      else prev.set('scope', 'expo');
+      prev.set('page', '1');
       return prev;
     });
   };
@@ -190,6 +200,15 @@ export default function CeoTasks() {
               </p>
             </div>
             <div className="tasks-page__actions">
+              <button
+                type="button"
+                className={`tasks-btn ${expoOnly ? 'tasks-btn--primary' : 'tasks-btn--ghost'}`}
+                style={{ width: 'auto', padding: '0 12px', height: 32, fontSize: 12, gap: 6 }}
+                onClick={toggleExpo}
+                aria-pressed={expoOnly}
+              >
+                <Sparkles size={14} /> Expo {tasksResp?.expoCount ? `(${tasksResp.expoCount})` : ''}
+              </button>
               {/* Month cycle filter */}
               <FilterPicker
                 value={filterMonth}
@@ -229,7 +248,7 @@ export default function CeoTasks() {
               <button
                 className="tasks-btn tasks-btn--primary"
                 style={{ width: 'auto', padding: '0 14px', height: 32, fontSize: 12 }}
-                onClick={() => navigate('/ceo/tasks/new')}
+                onClick={() => navigate(expoOnly ? '/ceo/tasks/new?scope=expo' : '/ceo/tasks/new')}
               >
                 Create Task
               </button>
@@ -328,8 +347,8 @@ export default function CeoTasks() {
                       {group.tasks.map((task) => {
                         const overdue = isTaskOverdue(task.dueDate, task.status);
                         return (
-                      <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(`/ceo/tasks/${task.id}`)}>
-                        <td style={{ maxWidth: 260 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: task.status === 'CANCELLED' ? 'line-through' : undefined, color: task.status === 'CANCELLED' ? 'var(--text-tertiary)' : undefined }}>{task.title}</span></td>
+                      <tr key={task.id} id={`task-row-${task.id}`} onClick={() => navigate(task.expoLegacyTaskId ? `/malakand-expo?tab=tasks&task=${encodeURIComponent(task.expoLegacyTaskId)}` : `/ceo/tasks/${task.id}`)}>
+                        <td style={{ maxWidth: 260 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: task.status === 'CANCELLED' ? 'line-through' : undefined, color: task.status === 'CANCELLED' ? 'var(--text-tertiary)' : undefined }}>{task.title}</span>{task.isExpoTask && <span style={{ display: 'inline-block', marginTop: 5, padding: '2px 7px', borderRadius: 999, background: '#dcfce7', color: '#166534', fontSize: 10, fontWeight: 800, letterSpacing: '.04em' }}>MALAKAND EXPO</span>}</td>
                         <td><GPriorityBadge priority={(task as any).priority} /></td>
                         <td>
                           {task.department ? (
@@ -350,14 +369,14 @@ export default function CeoTasks() {
                         <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatTaskDue(task.dueDate)}</td>
                         <td className="td-due">{formatSubmittedAt((task as any).submittedAt)}</td>
                         <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                          <button
+                          {!task.expoLegacyTaskId && <button
                             className="td-delete-btn"
                             title="Delete task"
                             aria-label={`Delete task ${task.title}`}
                             onClick={() => setDeleteTarget(task)}
                           >
                             <Trash2 size={15} />
-                          </button>
+                          </button>}
                         </td>
                       </tr>
                         );

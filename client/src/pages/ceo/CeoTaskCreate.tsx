@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -46,6 +46,7 @@ const DESCRIPTION_TEMPLATE = `<h3>Overview</h3><p>Briefly describe what this tas
 
 export default function CeoTaskCreate() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const qc = useQueryClient();
   const toast = useToast();
 
@@ -64,6 +65,7 @@ export default function CeoTaskCreate() {
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [assigneeSearch, setAssigneeSearch] = useState('');
+  const [isExpoTask, setIsExpoTask] = useState(searchParams.get('scope') === 'expo');
 
   const { data: users, isLoading: loadingUsers } = useQuery({
     queryKey: ['ceo', 'users', 'all'],
@@ -180,6 +182,7 @@ export default function CeoTaskCreate() {
         priority,
         assigneeId: assigneeId || undefined,
         departmentId: departmentId || undefined,
+        isExpoTask,
       });
 
       if (pendingFiles.length > 0) {
@@ -275,6 +278,15 @@ export default function CeoTaskCreate() {
                       onChange={(e) => setTitle(e.target.value)}
                       className="input bg-[var(--bg-base)] text-sm font-medium h-11"
                     />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button type="button" onClick={() => setIsExpoTask(false)} className={`rounded-xl border p-3 text-left transition-colors ${!isExpoTask ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]' : 'border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)]'}`}>
+                      <strong className="block text-sm">Regular task</strong><span className="text-xs">Standard company work.</span>
+                    </button>
+                    <button type="button" onClick={() => setIsExpoTask(true)} className={`rounded-xl border p-3 text-left transition-colors ${isExpoTask ? 'border-emerald-500 bg-emerald-500/10 text-[var(--text-primary)]' : 'border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)]'}`}>
+                      <strong className="block text-sm">Malakand Expo task</strong><span className="text-xs">Visible in both regular Tasks and the Expo workspace.</span>
+                    </button>
                   </div>
 
                   <div className="flex flex-col gap-2">

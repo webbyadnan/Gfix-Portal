@@ -9,6 +9,7 @@ import { setPrivateCache } from '../lib/httpCache';
 import { buildOverdueWhere, buildMonthCycleWhere } from '../lib/taskQuery';
 import { resolveMonthFilter } from '../lib/rankHelper';
 import { computeContributions } from '../lib/projectContribution';
+import { ensureExpoTasksInPortal } from '../lib/expoTaskBridge';
 
 const router = Router();
 
@@ -547,6 +548,7 @@ router.get('/reports/tasks', async (req: AuthRequest, res, next) => {
 // GET /api/om/tasks?departmentId=&status=&assigneeId=&page=&pageSize=&month=
 router.get('/tasks', async (req: AuthRequest, res, next) => {
   try {
+    await ensureExpoTasksInPortal();
     const { departmentId, status, assigneeId, page: pageStr, pageSize: pageSizeStr, month, q, priority: priorityStr, scope, ownership } = req.query as Record<string, string | undefined>;
     const page = Math.max(1, parseInt(pageStr ?? '1', 10));
     const pageSize = Math.min(200, parseInt(pageSizeStr ?? '20', 10));
@@ -591,7 +593,7 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
       isCoLeader: true, isOM: true, isSubOM: true, isSupportAgent: true,
     };
 
-    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount] =
+    const [tasks, total, allCount, todoCount, inProgressCount, pendingApprovalCount, doneCount, overdueCount, cancelledCount, expoCount] =
       await prisma.$transaction([
         prisma.task.findMany({
           where,
@@ -611,6 +613,7 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
         prisma.task.count({ where: { ...baseWhere, status: 'DONE' } }),
         prisma.task.count({ where: overdueWhere }),
         prisma.task.count({ where: { ...baseWhere, status: 'CANCELLED' } }),
+        prisma.task.count({ where: { isExpoTask: true, ...(departmentId ? { departmentId } : {}), ...(assigneeId ? { assigneeId } : {}) } }),
       ]);
 
     res.json({
@@ -635,6 +638,7 @@ router.get('/tasks', async (req: AuthRequest, res, next) => {
         overdue: overdueCount,
         cancelled: cancelledCount,
       },
+      expoCount,
     });
   } catch (err) { next(err); }
 });

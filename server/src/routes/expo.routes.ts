@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { ExpoRole, ExpoTaskStatus } from '@prisma/client';
+import { ExpoRole, ExpoTaskStatus, TaskStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AuthRequest, verifyToken } from '../middleware/auth';
 import { resend } from '../lib/mailer';
@@ -18,6 +18,29 @@ const url = (v: unknown) => { const value = clean(v, 2000); if (!value) return n
 const fail = (res: Response, message: string, status = 400) => res.status(status).json({ message });
 const AGREEMENT_VERSION = '2026-11-01';
 const AGREEMENT_TEXT = `Malakand Expo participation agreement (${AGREEMENT_VERSION}). Saturday and Sunday are required availability days for the remote project team. On other days, I may set flexible working hours and will keep them current in Slack so project notifications are not missed. A project meeting may be scheduled on Saturday or Sunday at a reasonable time; I will attend, use the meeting link shared in the project workspace and Slack, and contribute practical suggestions that improve delivery, performance, or workflow. I will communicate availability changes promptly and complete or raise blockers on assigned work before its deadline. Three overdue assigned tasks may end my participation in this project. Planned leave must be requested at least 24 hours before it begins. To withdraw, I will submit a clear reason and supporting link for management review. My drawn signature records my acknowledgment of these expectations and schedule.`;
+
+const portalStatusForExpo = (status: ExpoTaskStatus): TaskStatus => ({
+  TODO: TaskStatus.TODO,
+  IN_PROGRESS: TaskStatus.IN_PROGRESS,
+  REVIEW: TaskStatus.PENDING_APPROVAL,
+  DONE: TaskStatus.DONE,
+  CANCELLED: TaskStatus.CANCELLED,
+})[status];
+const portalPriorityForExpo = (priority: string) => ({ LOW: 1, NORMAL: 2, MEDIUM: 2, HIGH: 3, URGENT: 4 }[priority] ?? 2);
+
+async function syncPortalTaskState(task: { id: string; status: ExpoTaskStatus; dueDate: Date | null; description: string | null; reviewedAt?: Date | null }) {
+  const status = portalStatusForExpo(task.status);
+  await prisma.task.updateMany({
+    where: { expoLegacyTaskId: task.id },
+    data: {
+      status,
+      dueDate: task.dueDate,
+      description: task.description,
+      ...(status === TaskStatus.PENDING_APPROVAL ? { submittedAt: new Date() } : {}),
+      ...(status === TaskStatus.CANCELLED ? { cancelledAt: task.reviewedAt ?? new Date(), cancelReason: 'Cancelled in the Malakand Expo workspace.' } : {}),
+    },
+  });
+}
 
 async function access(req: AuthRequest) {
   // Membership is assigned explicitly by a manager. Avoid a write on every
@@ -274,8 +297,31 @@ router.post('/tasks', async (req: AuthRequest, res) => {
     const dueDate = req.body.dueDate ? new Date(req.body.dueDate) : null;
     if (dueDate && isNaN(dueDate.getTime())) return void fail(res, 'Invalid due date.');
     if (req.body.linkUrl && !url(req.body.linkUrl)) return void fail(res, 'Use a valid HTTP or HTTPS link.');
-    const assigneeUser = await prisma.user.findUnique({ where: { id: assigneeId }, select: { name: true } });
-    const task = await prisma.expoTask.create({ data: { title, description: clean(req.body.description, 4000) || null, workstream, assigneeId, createdById: req.userId!, priority: ['LOW', 'NORMAL', 'HIGH', 'URGENT'].includes(req.body.priority) ? req.body.priority : 'NORMAL', dueDate, linkUrl: url(req.body.linkUrl), linkLabel: clean(req.body.linkLabel) || null, events: { create: { actorId: req.userId!, action: 'ASSIGNED', detail: `Assigned to ${assigneeUser?.name || 'team member'}` } } } });
+    const assigneeUser = await prisma.user.findUnique({ where: { id: assigneeId }, select: { name: true, departmentId: true } });
+    const description = clean(req.body.description, 4000) || null;
+    const priority = ['LOW', 'NORMAL', 'HIGH', 'URGENT'].includes(req.body.priority) ? req.body.priority : 'NORMAL';
+    const linkUrl = url(req.body.linkUrl);
+    const linkLabel = clean(req.body.linkLabel) || null;
+    const task = await prisma.$transaction(async tx => {
+      const expoTask = await tx.expoTask.create({ data: { title, description, workstream, assigneeId, createdById: req.userId!, priority, dueDate, linkUrl, linkLabel, events: { create: { actorId: req.userId!, action: 'ASSIGNED', detail: `Assigned to ${assigneeUser?.name || 'team member'}` } } } });
+      await tx.task.create({
+        data: {
+          title,
+          description,
+          status: TaskStatus.TODO,
+          priority: portalPriorityForExpo(priority),
+          points: 0,
+          dueDate,
+          isExpoTask: true,
+          expoLegacyTaskId: expoTask.id,
+          departmentId: assigneeUser?.departmentId ?? null,
+          createdById: req.userId!,
+          assigneeId,
+          attachments: linkUrl ? { create: [{ fileName: linkLabel || 'Expo reference', driveLink: linkUrl, uploadedById: req.userId! }] } : undefined,
+        },
+      });
+      return expoTask;
+    });
     await audit({ actorId: req.userId!, action: 'TASK_ASSIGNED', entityType: 'TASK', entityId: task.id, workstream, detail: title });
     let notificationSent = true;
     try {
@@ -294,7 +340,12 @@ router.post('/tasks/:id/comments', async (req: AuthRequest, res) => {
     if (!canAccess) return void fail(res, 'You cannot comment on this task.', 403);
     const detail = clean(req.body.comment, 2000);
     if (!detail) return void fail(res, 'Write a comment before posting.');
-    const event = await prisma.expoTaskEvent.create({ data: { taskId: task.id, actorId: req.userId!, action: 'COMMENT', detail } });
+    const event = await prisma.$transaction(async tx => {
+      const created = await tx.expoTaskEvent.create({ data: { taskId: task.id, actorId: req.userId!, action: 'COMMENT', detail } });
+      const portalTask = await tx.task.findUnique({ where: { expoLegacyTaskId: task.id }, select: { id: true } });
+      if (portalTask) await tx.taskComment.create({ data: { taskId: portalTask.id, authorId: req.userId!, body: detail } });
+      return created;
+    });
     await audit({ actorId: req.userId!, action: 'TASK_COMMENTED', entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
     res.json(event);
   } catch (error) { console.error('[expo/task comment]', error); fail(res, 'Could not post comment.', 500); }
@@ -314,6 +365,7 @@ router.patch('/tasks/:id/status', async (req: AuthRequest, res) => {
     if (req.body.manual === true) {
       if (!manualController) return void fail(res, 'Only a manager or the workstream leader can manually change task status.', 403);
       const updated = await prisma.expoTask.update({ where: { id: task.id }, data: { status, events: { create: { actorId: req.userId!, action: 'STATUS_UPDATED', detail: `Status changed to ${String(status).replace(/_/g, ' ').toLowerCase()}` } } } });
+      await syncPortalTaskState(updated);
       await audit({ actorId: req.userId!, action: 'TASK_STATUS_UPDATED', entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
       return void res.json(updated);
     }
@@ -338,6 +390,7 @@ router.patch('/tasks/:id/status', async (req: AuthRequest, res) => {
     const action = status === 'REVIEW' ? 'SUBMITTED' : task.status === 'REVIEW' ? status === 'DONE' ? 'APPROVED' : 'CHANGES_REQUESTED' : 'STARTED';
     const detail = action === 'SUBMITTED' ? data.submissionUrl : action === 'CHANGES_REQUESTED' ? data.reviewFeedback : null;
     const updated = await prisma.expoTask.update({ where: { id: task.id }, data: { ...data, events: { create: { actorId: req.userId!, action, detail } } } });
+    await syncPortalTaskState(updated);
     await audit({ actorId: req.userId!, action: `TASK_${action}`, entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
     if (status === 'REVIEW') {
       const reviewers = await prisma.expoMember.findMany({ where: { removedAt: null, OR: [{ role: { in: ['MANAGER','ASSISTANT_MANAGER'] } }, { role: 'LEADER', workstream: task.workstream }] }, select: { userId: true } });
@@ -426,6 +479,7 @@ router.patch('/tasks/:id/acceptance', async (req: AuthRequest, res) => {
     if (dueDate && isNaN(dueDate.getTime())) return void fail(res, 'Invalid deadline.');
     const description = req.body.description === undefined ? task.description : clean(req.body.description, 4000);
     const updated = await prisma.expoTask.update({ where: { id: task.id }, data: { dueDate, description, acceptanceStatus: 'PENDING', changeRequest: null, changeRequestedAt: null, reminder48SentAt: null, reminder24SentAt: null, events: { create: { actorId: req.userId!, action: 'ASSIGNMENT_UPDATED', detail: 'Assignment revised after change request' } } } });
+    await syncPortalTaskState(updated);
     await audit({ actorId: req.userId!, action: 'TASK_ASSIGNMENT_UPDATED', entityType: 'TASK', entityId: task.id, workstream: task.workstream, detail: task.title });
     await notifyTaskUser(task.assigneeId, task.id, 'TASK_ASSIGNED', 'Expo assignment updated', `“${task.title}” was updated. Please review and accept it.`).catch(error => console.error('[expo/assignment update notification]', error));
     res.json(updated);
