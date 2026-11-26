@@ -2725,15 +2725,16 @@ export async function revokeCoLeader(req: AuthRequest, res: Response): Promise<v
 export async function createCeoTask(req: AuthRequest, res: Response): Promise<void> {
   try {
     const creatorId = req.userId!;
-    const { title, description, dueDate, points, priority, assigneeId, departmentId, isExpoTask } = req.body as {
-      title:       string;
-      description?: string;
-      dueDate:     string;
-      points:      number;
-      priority?:   string;
-      assigneeId?: string;
+    const { title, description, dueDate, points, priority, assigneeId, assigneeIds, departmentId, isExpoTask } = req.body as {
+      title:         string;
+      description?:  string;
+      dueDate:       string;
+      points:        number;
+      priority?:     string;
+      assigneeId?:   string;
+      assigneeIds?:  string[];
       departmentId?: string;
-      isExpoTask?: boolean;
+      isExpoTask?:   boolean;
     };
 
     if (!title?.trim()) {
@@ -2746,69 +2747,48 @@ export async function createCeoTask(req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    const suspendedErr = await rejectIfSuspended(assigneeId);
-    if (suspendedErr) {
-      res.status(400).json({ message: suspendedErr });
-      return;
-    }
-    
     if (!dueDate) {
       res.status(400).json({ message: 'Due date is required.' });
       return;
     }
 
-    let finalDeptId = departmentId || null;
-    if (assigneeId) {
-      const assigneeUser = await prisma.user.findUnique({
-        where: { id: assigneeId }
-      });
-      if (!assigneeUser || !assigneeUser.isActive) {
-        res.status(400).json({ message: 'Assignee not found or inactive.' });
+    const requestedAssignees = Array.isArray(assigneeIds)
+      ? assigneeIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+      : [];
+    const targetAssigneeIds = Array.from(new Set(requestedAssignees.length > 0 ? requestedAssignees : (assigneeId ? [assigneeId] : [])));
+
+    for (const targetId of targetAssigneeIds) {
+      const suspendedErr = await rejectIfSuspended(targetId);
+      if (suspendedErr) {
+        res.status(400).json({ message: suspendedErr });
         return;
-      }
-      if (!finalDeptId && assigneeUser.departmentId) {
-        finalDeptId = assigneeUser.departmentId;
       }
     }
 
+    const explicitDeptId = departmentId || null;
     const mappedPriority = priority === 'URGENT' ? 4 : priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : 1;
+    const normalizedTitle = title.trim();
+    const normalizedDescription = description?.trim() || null;
+    const normalizedDueDate = new Date(dueDate);
+    const expoFlag = isExpoTask === true;
 
-    const task = await prisma.task.create({
-      data: {
-        title: title.trim(),
-        description: description?.trim() || null,
-        status: TaskStatus.TODO,
-        priority: mappedPriority,
-        points,
-        dueDate: new Date(dueDate),
-        departmentId: finalDeptId,
-        createdById: creatorId,
-        assigneeId: assigneeId || null,
-        isExpoTask: isExpoTask === true,
-      },
-    });
-
-    // Respond first — the client only needs the task. Notification + email are
-    // background so a slow email API can never delay the create.
-    res.status(201).json(task);
-
-    if (assigneeId) {
+    const notifyAssignment = (task: { id: string; title: string; description: string | null; dueDate: Date | null }, targetId: string) => {
       (async () => {
         try {
           const assignee = await prisma.user.findUnique({
-            where: { id: assigneeId },
+            where: { id: targetId },
             select: { role: true, email: true, name: true },
           });
           if (!assignee) return;
           await createNotification({
-            userId: assigneeId,
+            userId: targetId,
             type: 'TASK_ASSIGNED',
-            title: isExpoTask ? 'New Malakand Expo task' : 'New task assigned to you',
-            body: `${isExpoTask ? 'Malakand Expo · ' : ''}${title.trim()}`,
+            title: expoFlag ? 'New Malakand Expo task' : 'New task assigned to you',
+            body: `${expoFlag ? 'Malakand Expo · ' : ''}${normalizedTitle}`,
             linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
             entityId: task.id,
           });
-          if (!isExpoTask) {
+          if (!expoFlag) {
             await sendTaskAssignmentEmail({
               toEmail: assignee.email,
               toName: assignee.name,
@@ -2824,6 +2804,87 @@ export async function createCeoTask(req: AuthRequest, res: Response): Promise<vo
           console.error('[ceo/createCeoTask] background notify failed:', err);
         }
       })();
+    };
+
+    if (targetAssigneeIds.length > 1) {
+      const assigneeUsers = await prisma.user.findMany({
+        where: { id: { in: targetAssigneeIds } },
+        select: { id: true, isActive: true, departmentId: true },
+      });
+      const byId = new Map(assigneeUsers.map((u) => [u.id, u]));
+      for (const targetId of targetAssigneeIds) {
+        const user = byId.get(targetId);
+        if (!user || !user.isActive) {
+          res.status(400).json({ message: 'One or more assignees were not found or are inactive.' });
+          return;
+        }
+      }
+
+      const tasks = await prisma.$transaction(
+        targetAssigneeIds.map((targetId) => {
+          const user = byId.get(targetId)!;
+          return prisma.task.create({
+            data: {
+              title: normalizedTitle,
+              description: normalizedDescription,
+              status: TaskStatus.TODO,
+              priority: mappedPriority,
+              points,
+              dueDate: normalizedDueDate,
+              departmentId: explicitDeptId || user.departmentId || null,
+              createdById: creatorId,
+              assigneeId: targetId,
+              assignedAt: new Date(),
+              isExpoTask: expoFlag,
+            },
+          });
+        })
+      );
+
+      res.status(201).json({ tasks, count: tasks.length, bulk: true });
+      for (const task of tasks) {
+        if (task.assigneeId) notifyAssignment(task, task.assigneeId);
+      }
+      return;
+    }
+
+    const singleAssigneeId = targetAssigneeIds[0];
+    let finalDeptId = explicitDeptId;
+    if (singleAssigneeId) {
+      const assigneeUser = await prisma.user.findUnique({
+        where: { id: singleAssigneeId }
+      });
+      if (!assigneeUser || !assigneeUser.isActive) {
+        res.status(400).json({ message: 'Assignee not found or inactive.' });
+        return;
+      }
+      if (!finalDeptId && assigneeUser.departmentId) {
+        finalDeptId = assigneeUser.departmentId;
+      }
+    }
+
+    const task = await prisma.task.create({
+      data: {
+        title: normalizedTitle,
+        description: normalizedDescription,
+        status: TaskStatus.TODO,
+        priority: mappedPriority,
+        points,
+        dueDate: normalizedDueDate,
+        departmentId: finalDeptId,
+        createdById: creatorId,
+        assigneeId: singleAssigneeId || null,
+        assignedAt: singleAssigneeId ? new Date() : null,
+        isExpoTask: expoFlag,
+      },
+    });
+
+    // Respond first — the client only needs the task. Notification + email are
+    // background so a slow email API can never delay the create.
+    res.status(201).json(task);
+
+    if (singleAssigneeId) {
+      notifyAssignment(task, singleAssigneeId);
     }
   } catch (err) {
     console.error('[ceo/createCeoTask]', err);
@@ -2890,6 +2951,7 @@ export async function updateCeoTask(req: AuthRequest, res: Response): Promise<vo
           ...(mappedPriority !== undefined ? { priority: mappedPriority } : {}),
           ...(status      !== undefined ? { status }                      : {}),
           ...(assigneeId  !== undefined ? { assigneeId }                  : {}),
+          ...(assigneeId !== undefined && assigneeId !== task.assigneeId ? { assignedAt: assigneeId ? new Date() : null } : {}),
           departmentId: finalDeptId,
         },
         include: {

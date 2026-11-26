@@ -37,6 +37,34 @@ export function isTaskOverdue(
 }
 
 /**
+ * True when a DONE task was completed after its due deadline.
+ * Uses submittedAt (when work was handed in) rather than "is due date past now",
+ * so old on-time completions are not misclassified as late.
+ */
+export function isTaskCompletedLate(
+  dueDate: string | Date | null | undefined,
+  submittedAt: string | Date | null | undefined,
+  status?: string | null,
+): boolean {
+  if (status !== 'DONE') return false;
+  if (!dueDate || !submittedAt) return false;
+  const due = new Date(dueDate);
+  const submitted = new Date(submittedAt);
+  if (Number.isNaN(due.getTime()) || Number.isNaN(submitted.getTime())) return false;
+
+  const hasTime = due.getUTCHours() !== 0 || due.getUTCMinutes() !== 0;
+  if (hasTime) return submitted.getTime() > due.getTime();
+
+  const endOfDueDay = new Date(
+    due.getFullYear(),
+    due.getMonth(),
+    due.getDate(),
+    23, 59, 59, 999,
+  );
+  return submitted.getTime() > endOfDueDay.getTime();
+}
+
+/**
  * A project is overdue once its deadline has fully passed while it is still
  * ACTIVE. COMPLETED and ARCHIVED are never overdue — the work is finished or
  * shelved, so a passed deadline reports nothing anyone can act on.

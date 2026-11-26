@@ -748,6 +748,7 @@ export async function updateLeaderTask(req: AuthRequest, res: Response): Promise
           ...(mappedPriority !== undefined ? { priority: mappedPriority } : {}),
           ...(status      !== undefined ? { status }                      : {}),
           ...(assigneeId  !== undefined ? { assigneeId }                  : {}),
+          ...(assigneeId !== undefined && assigneeId !== task.assigneeId ? { assignedAt: assigneeId ? new Date() : null } : {}),
         },
         include: {
           assignee: { select: { id: true, name: true, avatarUrl: true, role: true } },
@@ -856,24 +857,19 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
     }
 
     const { departmentId } = leader;
-    const { title, description, dueDate, points, priority, assigneeId, isExpoTask } = req.body as {
-      title:       string;
+    const { title, description, dueDate, points, priority, assigneeId, assigneeIds, isExpoTask } = req.body as {
+      title:        string;
       description?: string;
-      dueDate:     string;
-      points:      number;
-      priority?:   string;
-      assigneeId?: string;
-      isExpoTask?: boolean;
+      dueDate:      string;
+      points:       number;
+      priority?:    string;
+      assigneeId?:  string;
+      assigneeIds?: string[];
+      isExpoTask?:  boolean;
     };
 
     if (!title?.trim()) {
       res.status(400).json({ message: 'Title is required.' });
-      return;
-    }
-
-    const suspendedErr = await rejectIfSuspended(assigneeId);
-    if (suspendedErr) {
-      res.status(400).json({ message: suspendedErr });
       return;
     }
 
@@ -887,9 +883,18 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
       return;
     }
 
-    // Verify assignee if provided
-    if (assigneeId) {
-      const assigneeCheck = await checkValidDepartmentTeamMember(assigneeId, departmentId, 'Assignee');
+    const requestedAssignees = Array.isArray(assigneeIds)
+      ? assigneeIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+      : [];
+    const targetAssigneeIds = Array.from(new Set(requestedAssignees.length > 0 ? requestedAssignees : (assigneeId ? [assigneeId] : [])));
+
+    for (const targetId of targetAssigneeIds) {
+      const suspendedErr = await rejectIfSuspended(targetId);
+      if (suspendedErr) {
+        res.status(400).json({ message: suspendedErr });
+        return;
+      }
+      const assigneeCheck = await checkValidDepartmentTeamMember(targetId, departmentId, 'Assignee');
       if (assigneeCheck.error) {
         res.status(assigneeCheck.error).json({ message: assigneeCheck.message });
         return;
@@ -897,49 +902,99 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
     }
 
     const mappedPriority = priority === 'URGENT' ? 4 : priority === 'HIGH' ? 3 : priority === 'MEDIUM' ? 2 : 1;
+    const normalizedTitle = title.trim();
+    const normalizedDescription = description?.trim() || null;
+    const normalizedDueDate = new Date(dueDate);
+    const expoFlag = isExpoTask === true;
 
+    const notifyAssignment = (task: { id: string; title: string; description: string | null; dueDate: Date | null }, targetId: string) => {
+      (async () => {
+        try {
+          const assignee = await prisma.user.findUnique({
+            where: { id: targetId },
+            select: { role: true, email: true, name: true },
+          });
+          if (!assignee) return;
+          await createNotification({
+            userId: targetId,
+            type: 'TASK_ASSIGNED',
+            title: expoFlag ? 'New Malakand Expo task' : 'New task assigned to you',
+            body: `${expoFlag ? 'Malakand Expo · ' : ''}${normalizedTitle}`,
+            linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
+            entityId: task.id,
+          });
+          // Expo assignments are intentionally in-app and web-push only.
+          if (!expoFlag) sendTaskAssignmentEmail({
+            toEmail: assignee.email,
+            toName: assignee.name,
+            taskTitle: task.title,
+            taskDescription: task.description,
+            taskDeadline: task.dueDate,
+            taskPriority: priority || 'MEDIUM',
+            taskId: task.id,
+            taskRole: assignee.role,
+          }).catch(err => console.error('Failed to send task assignment email:', err));
+        } catch (err) {
+          console.error('[leader/createLeaderTask] background notify failed:', err);
+        }
+      })();
+    };
+
+    if (targetAssigneeIds.length > 1) {
+      const tasks = await prisma.$transaction(
+        targetAssigneeIds.map((targetId) =>
+          prisma.task.create({
+            data: {
+              title: normalizedTitle,
+              description: normalizedDescription,
+              status: TaskStatus.TODO, // hardcoded
+              priority: mappedPriority,
+              points,
+              dueDate: normalizedDueDate,
+              departmentId,
+              createdById: leaderId,
+              assigneeId: targetId,
+              assignedAt: new Date(),
+              isExpoTask: expoFlag,
+            },
+          })
+        )
+      );
+
+      res.status(201).json({ tasks, count: tasks.length, bulk: true });
+      for (const task of tasks) {
+        if (task.assigneeId) notifyAssignment(task, task.assigneeId);
+      }
+      logActivity({
+        actorId: leaderId,
+        action: ACTIVITY_ACTIONS.TASK_CREATED,
+        targetType: 'TASK',
+        targetId: tasks[0]?.id,
+        summary: `Created ${expoFlag ? 'Malakand Expo ' : ''}task "${normalizedTitle}" for ${tasks.length} members`,
+        metadata: { taskTitle: normalizedTitle, assigneeIds: targetAssigneeIds, isExpoTask: expoFlag, count: tasks.length, bulk: true },
+      });
+      return;
+    }
+
+    const singleAssigneeId = targetAssigneeIds[0] || null;
     const task = await prisma.task.create({
       data: {
-        title: title.trim(),
-        description: description?.trim() || null,
+        title: normalizedTitle,
+        description: normalizedDescription,
         status: TaskStatus.TODO, // hardcoded
         priority: mappedPriority,
         points,
-        dueDate: new Date(dueDate),
+        dueDate: normalizedDueDate,
         departmentId,
         createdById: leaderId,
-        assigneeId: assigneeId || null,
-        isExpoTask: isExpoTask === true,
+        assigneeId: singleAssigneeId,
+        assignedAt: singleAssigneeId ? new Date() : null,
+        isExpoTask: expoFlag,
       },
     });
 
-    if (assigneeId) {
-      const assignee = await prisma.user.findUnique({
-        where: { id: assigneeId },
-        select: { role: true, email: true, name: true },
-      });
-      if (assignee) {
-        await createNotification({
-          userId: assigneeId,
-          type: 'TASK_ASSIGNED',
-          title: isExpoTask ? 'New Malakand Expo task' : 'New task assigned to you',
-          body: `${isExpoTask ? 'Malakand Expo · ' : ''}${title.trim()}`,
-          linkPath: `${roleBasePath(assignee.role)}/tasks/${task.id}`,
-          entityId: task.id,
-        });
-
-        // Expo assignments are intentionally in-app and web-push only.
-        if (!isExpoTask) sendTaskAssignmentEmail({
-          toEmail: assignee.email,
-          toName: assignee.name,
-          taskTitle: task.title,
-          taskDescription: task.description,
-          taskDeadline: task.dueDate,
-          taskPriority: priority || 'MEDIUM',
-          taskId: task.id,
-          taskRole: assignee.role,
-        }).catch(err => console.error('Failed to send task assignment email:', err));
-      }
+    if (singleAssigneeId) {
+      notifyAssignment(task, singleAssigneeId);
     }
 
     logActivity({
@@ -947,8 +1002,8 @@ export async function createLeaderTask(req: AuthRequest, res: Response): Promise
       action: ACTIVITY_ACTIONS.TASK_CREATED,
       targetType: 'TASK',
       targetId: task.id,
-      summary: `Created ${isExpoTask ? 'Malakand Expo ' : ''}task "${task.title}"`,
-      metadata: { taskTitle: task.title, assigneeId, isExpoTask: isExpoTask === true },
+      summary: `Created ${expoFlag ? 'Malakand Expo ' : ''}task "${task.title}"`,
+      metadata: { taskTitle: task.title, assigneeId: singleAssigneeId, isExpoTask: expoFlag },
     });
 
     res.status(201).json(task);

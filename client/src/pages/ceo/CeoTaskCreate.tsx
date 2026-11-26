@@ -59,6 +59,8 @@ export default function CeoTaskCreate() {
   const [dueTime, setDueTime] = useState('');
   const [priority, setPriority] = useState<Priority>('MEDIUM');
   const [assigneeId, setAssigneeId] = useState('');
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const [assignmentMode, setAssignmentMode] = useState<'single' | 'multiple'>('single');
   const [departmentId, setDepartmentId] = useState('');
   const [saveError, setSaveError] = useState('');
   const [generating, setGenerating] = useState(false);
@@ -83,6 +85,7 @@ export default function CeoTaskCreate() {
     ? (users ?? []).filter((u) => u.department?.id === departmentId)
     : (users ?? []);
   const selectedAssignee = activeUsers.find((u) => u.id === assigneeId);
+  const selectedAssignees = activeUsers.filter((u) => assigneeIds.includes(u.id));
   const selectedDepartment = departments?.find((d) => d.id === departmentId);
 
   const filteredUsers = activeUsers.filter(
@@ -90,6 +93,10 @@ export default function CeoTaskCreate() {
       u.name.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
       u.role.toLowerCase().includes(assigneeSearch.toLowerCase())
   );
+
+  const toggleAssignee = (id: string) => {
+    setAssigneeIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
   const handleAiApply = (fields: AppliedTaskFields) => {
     setTitle(fields.title);
@@ -133,6 +140,11 @@ export default function CeoTaskCreate() {
       setStep(3);
       setMaxAccessibleStep((prev) => Math.max(prev, 3));
     } else if (step === 3) {
+      if (assignmentMode === 'multiple' && assigneeIds.length === 0) {
+        setSaveError('Select at least one assignee for multiple-member assignment.');
+        toast.error('Select at least one assignee.');
+        return;
+      }
       if (!dueDate) {
         setSaveError('Target due date is required.');
         toast.error('Target due date is required.');
@@ -162,6 +174,11 @@ export default function CeoTaskCreate() {
       setStep(1);
       return;
     }
+    if (assignmentMode === 'multiple' && assigneeIds.length === 0) {
+      setSaveError('Select at least one assignee for multiple-member assignment.');
+      setStep(3);
+      return;
+    }
     if (!dueDate) {
       setSaveError('Target due date is required.');
       setStep(3);
@@ -174,34 +191,53 @@ export default function CeoTaskCreate() {
         : dueDate;
 
     try {
-      const newTask = await createMutation.mutateAsync({
+      const basePayload = {
         title: title.trim(),
         description: description.trim() || undefined,
         dueDate: finalDueDate,
         points: 10,
         priority,
-        assigneeId: assigneeId || undefined,
         departmentId: departmentId || undefined,
         isExpoTask,
-      });
+      };
 
-      if (pendingFiles.length > 0) {
+      const result = assignmentMode === 'multiple'
+        ? await createMutation.mutateAsync({ ...basePayload, assigneeIds })
+        : await createMutation.mutateAsync({ ...basePayload, assigneeId: assigneeId || undefined });
+
+      const createdTasks = Array.isArray((result as any)?.tasks) ? (result as any).tasks : [result];
+      const createdTaskIds = createdTasks.map((t: any) => t?.id).filter(Boolean) as string[];
+
+      let failedUploads = 0;
+      if (pendingFiles.length > 0 && createdTaskIds.length > 0) {
         setIsUploading(true);
-        await Promise.allSettled(
-          pendingFiles.map((f) => taskAttachmentsApi.uploadFile(newTask.id, f))
+        const uploadResults = await Promise.allSettled(
+          createdTaskIds.flatMap((taskId) => pendingFiles.map((f) => taskAttachmentsApi.uploadFile(taskId, f)))
         );
         setIsUploading(false);
+        failedUploads = uploadResults.filter((r) => r.status === 'rejected').length;
       }
 
-      const assigneeName =
-        newTask.assignee?.name ?? activeUsers.find((u) => u.id === newTask.assigneeId)?.name;
-      toast.success(
-        assigneeName
-          ? `Task assigned to ${assigneeName} successfully!`
-          : 'Task created successfully!'
-      );
+      if (assignmentMode === 'multiple') {
+        toast.success(`Created ${createdTasks.length} task${createdTasks.length === 1 ? '' : 's'} for ${assigneeIds.length} member${assigneeIds.length === 1 ? '' : 's'}.`);
+      } else {
+        const newTask = createdTasks[0];
+        const assigneeName =
+          newTask?.assignee?.name ?? activeUsers.find((u) => u.id === newTask?.assigneeId)?.name;
+        toast.success(
+          assigneeName
+            ? `Task assigned to ${assigneeName} successfully!`
+            : 'Task created successfully!'
+        );
+      }
+
+      if (failedUploads > 0) {
+        toast.error(`${failedUploads} attachment upload${failedUploads === 1 ? '' : 's'} failed. Tasks were created; you can attach files from task details.`);
+      }
+
       navigate('/ceo/tasks');
     } catch (err: any) {
+      setIsUploading(false);
       const msg = getApiErrorMessage(err, 'Failed to assign task.');
       setSaveError(msg);
     }
@@ -287,6 +323,28 @@ export default function CeoTaskCreate() {
                     <button type="button" onClick={() => setIsExpoTask(true)} className={`rounded-xl border p-3 text-left transition-colors ${isExpoTask ? 'border-emerald-500 bg-emerald-500/10 text-[var(--text-primary)]' : 'border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)]'}`}>
                       <strong className="block text-sm">Malakand Expo task</strong><span className="text-xs">Visible in both regular Tasks and the Expo workspace.</span>
                     </button>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">Assignment</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => { setAssignmentMode('single'); setAssigneeIds([]); }}
+                        className={`rounded-xl border p-3 text-left transition-colors ${assignmentMode === 'single' ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]' : 'border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)]'}`}
+                      >
+                        <strong className="block text-sm">Single member</strong>
+                        <span className="text-xs">Create one task for one assignee.</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setAssignmentMode('multiple'); setAssigneeId(''); }}
+                        className={`rounded-xl border p-3 text-left transition-colors ${assignmentMode === 'multiple' ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]' : 'border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)]'}`}
+                      >
+                        <strong className="block text-sm">Multiple members</strong>
+                        <span className="text-xs">Create the same task for each selected member.</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-2">
@@ -451,10 +509,12 @@ export default function CeoTaskCreate() {
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
                         <UserCheck size={13} className="text-emerald-500" />
-                        Select Assignee
+                        {assignmentMode === 'multiple' ? 'Select Assignees' : 'Select Assignee'}
                       </label>
                       <span className="text-[11px] text-[var(--text-tertiary)] font-mono">
-                        {selectedAssignee ? `Selected: ${selectedAssignee.name}` : 'Unassigned'}
+                        {assignmentMode === 'multiple'
+                          ? `${assigneeIds.length} selected`
+                          : selectedAssignee ? `Selected: ${selectedAssignee.name}` : 'Unassigned'}
                       </span>
                     </div>
 
@@ -473,39 +533,49 @@ export default function CeoTaskCreate() {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-56 overflow-y-auto p-1 pr-2 border border-[var(--border-subtle)] rounded-xl bg-[var(--bg-base)]">
-                      <div
-                        onClick={() => setAssigneeId('')}
-                        className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
-                          assigneeId === ''
-                            ? 'bg-blue-500/10 border-blue-500/30 text-blue-500'
-                            : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:bg-[var(--bg-surface-2)]'
-                        }`}
-                      >
-                        <div className="w-8 h-8 rounded-full bg-[var(--bg-surface-2)] flex items-center justify-center text-[var(--text-tertiary)]">
-                          <UserCheck size={14} />
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-[var(--text-primary)]">
-                            Unassigned
+                      {assignmentMode === 'single' && (
+                        <div
+                          onClick={() => setAssigneeId('')}
+                          className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
+                            assigneeId === ''
+                              ? 'bg-blue-500/10 border-blue-500/30 text-blue-500'
+                              : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:bg-[var(--bg-surface-2)]'
+                          }`}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-[var(--bg-surface-2)] flex items-center justify-center text-[var(--text-tertiary)]">
+                            <UserCheck size={14} />
                           </div>
-                          <div className="text-[10px] text-[var(--text-tertiary)]">
-                            Leave open for grabs
+                          <div>
+                            <div className="text-xs font-semibold text-[var(--text-primary)]">
+                              Unassigned
+                            </div>
+                            <div className="text-[10px] text-[var(--text-tertiary)]">
+                              Leave open for grabs
+                            </div>
                           </div>
                         </div>
-                      </div>
+                      )}
 
                       {filteredUsers.map((u) => {
-                        const isSelected = assigneeId === u.id;
+                        const isSelected = assignmentMode === 'multiple' ? assigneeIds.includes(u.id) : assigneeId === u.id;
                         return (
                           <div
                             key={u.id}
-                            onClick={() => setAssigneeId(u.id)}
+                            onClick={() => assignmentMode === 'multiple' ? toggleAssignee(u.id) : setAssigneeId(u.id)}
                             className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
                               isSelected
                                 ? 'bg-blue-500/10 border-blue-500/40 shadow-sm ring-1 ring-blue-500/30'
                                 : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:bg-[var(--bg-surface-2)]'
                             }`}
                           >
+                            {assignmentMode === 'multiple' && (
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                readOnly
+                                className="accent-blue-500 w-4 h-4"
+                              />
+                            )}
                             <GAvatar size="sm" name={u.name} src={u.avatarUrl} />
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
@@ -583,10 +653,17 @@ export default function CeoTaskCreate() {
                       <div className="flex items-center gap-2">
                         <UserCheck size={14} className="text-emerald-500" />
                         <div>
-                          <div className="text-[10px] text-[var(--text-tertiary)]">Assignee</div>
+                          <div className="text-[10px] text-[var(--text-tertiary)]">{assignmentMode === 'multiple' ? 'Assignees' : 'Assignee'}</div>
                           <div className="font-semibold text-[var(--text-primary)]">
-                            {selectedAssignee ? selectedAssignee.name : 'Unassigned'}
+                            {assignmentMode === 'multiple'
+                              ? (selectedAssignees.length > 0 ? `${selectedAssignees.length} member${selectedAssignees.length === 1 ? '' : 's'}` : 'None selected')
+                              : (selectedAssignee ? selectedAssignee.name : 'Unassigned')}
                           </div>
+                          {assignmentMode === 'multiple' && selectedAssignees.length > 0 && (
+                            <div className="text-[10px] text-[var(--text-tertiary)] mt-0.5 line-clamp-2">
+                              {selectedAssignees.map((u) => u.name).join(', ')}
+                            </div>
+                          )}
                         </div>
                       </div>
 

@@ -5,8 +5,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, ChevronLeft, ChevronRight, ClipboardList, LayoutGrid, List, Trash2, Users, Calendar, Sparkles } from 'lucide-react';
 import { GModal } from '../../components/ui/GModal';
 import { ceoTasksApi, type CeoTaskItem } from '../../api/ceoTasks';
-import { isTaskOverdue } from '../../lib/overdue';
-import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
+import { isTaskCompletedLate, isTaskOverdue } from '../../lib/overdue';
+import { formatTaskDue, formatSubmittedAt, formatAssignedAt } from '../../lib/taskDates';
 import { buildMonthFilterOptions } from '../../lib/monthCycle';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
@@ -327,8 +327,10 @@ export default function CeoTasks() {
                     <th>Department</th>
                     <th>Assignee</th>
                     <th>Status</th>
+                    <th>Assigned</th>
                     <th>Due Date</th>
                     <th>Submitted</th>
+                    <th>Points</th>
                     <th style={{ width: 44, textAlign: 'center' }}></th>
                   </tr>
                 </thead>
@@ -336,7 +338,7 @@ export default function CeoTasks() {
                   {groupedTasks.map((group) => (
                     <Fragment key={group.status}>
                       <tr className="task-group-head">
-                        <td colSpan={8}>
+                        <td colSpan={10}>
                           <div className="task-group-head__inner">
                             <span className="task-group-head__dot" style={{ background: STATUS_DOT[group.status] ?? '#94a3b8' }} />
                             <span className="task-group-head__label">{group.label}</span>
@@ -366,8 +368,16 @@ export default function CeoTasks() {
                           </div>
                         </td>
                         <td><GStatusBadge status={overdue ? 'OVERDUE' : task.status} /></td>
+                        <td className="td-due">{formatAssignedAt((task as any).assignedAt)}</td>
                         <td className={`td-due${overdue ? ' td-due--overdue' : ''}`}>{formatTaskDue(task.dueDate)}</td>
                         <td className="td-due">{formatSubmittedAt((task as any).submittedAt)}</td>
+                        <td>
+                          {(() => {
+                            const completedLate = isTaskCompletedLate(task.dueDate, (task as any).submittedAt, task.status);
+                            if (completedLate) return <span className="td-pts" style={{ color: 'var(--text-tertiary)', opacity: 0.75 }} title="Completed late - no points awarded">0p</span>;
+                            return task.points > 0 ? <span className="td-pts">+{(task as any).points}p</span> : '—';
+                          })()}
+                        </td>
                         <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                           {!task.expoLegacyTaskId && <button
                             className="td-delete-btn"

@@ -157,6 +157,7 @@ export async function fetchTaskList({
     status:      true,
     dueDate:     true,
     submittedAt: true,
+    assignedAt:  true,
     points:      true,
     priority:    true,
     createdAt:   true,

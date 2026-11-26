@@ -32,6 +32,7 @@ export interface Task {
   points: number;
   dueDate?: string;
   submittedAt?: string | null;
+  assignedAt?: string | null;
   cancelReason?: string | null;
   cancelledAt?: string | null;
   departmentId?: string;

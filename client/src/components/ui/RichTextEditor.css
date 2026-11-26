@@ -16,7 +16,12 @@
 .tiptap-wrapper:focus-within {
   outline: 2px solid transparent;
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--emerald-500, #10b981);
+  box-shadow: var(--focus-ring);
+}
+
+.tiptap-wrapper :focus-visible {
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .tiptap-toolbar {

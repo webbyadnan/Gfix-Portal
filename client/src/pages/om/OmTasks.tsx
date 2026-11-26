@@ -7,8 +7,8 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { OmTasksSkeleton } from '../../components/ui/Skeleton';
 import { GEmptyState } from '../../components/ui/GEmptyState';
 import { apiClient } from '../../api/client';
-import { isTaskOverdue } from '../../lib/overdue';
-import { formatTaskDue, formatSubmittedAt } from '../../lib/taskDates';
+import { isTaskCompletedLate, isTaskOverdue } from '../../lib/overdue';
+import { formatTaskDue, formatSubmittedAt, formatAssignedAt } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { Building2, CheckSquare, RefreshCw, ChevronDown, ChevronUp, Users, Calendar, Sparkles } from 'lucide-react';
 import { RoleBadge } from '../../components/ui/RoleBadge';
@@ -62,6 +62,7 @@ interface OmTask {
   points: number;
   dueDate: string | null;
   submittedAt: string | null;
+  assignedAt?: string | null;
   createdAt: string;
   assignee: {
     id: string;
@@ -360,25 +361,26 @@ export default function OmTasks() {
             <GEmptyState icon={CheckSquare} title="No tasks found" description="Try adjusting your filters to see tasks." />
           ) : (
             <SectionTransition sectionKey={selectedStatus} order={STATUSES}>
-              <div className="overflow-x-auto">
+              <div className="overflow-auto max-h-[min(68vh,720px)]">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--border)] bg-[var(--bg-surface-2)]/50 text-[var(--text-secondary)]">
-                      <th className="px-4 py-3 font-semibold">Assignee</th>
-                      <th className="px-4 py-3 font-semibold">Task</th>
-                      <th className="px-4 py-3 font-semibold">Status <SortIcon col="status" /><button onClick={() => toggleSort('status')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button></th>
-                      <th className="px-4 py-3 font-semibold">Priority <button onClick={() => toggleSort('priority')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button><SortIcon col="priority" /></th>
-                      <th className="px-4 py-3 font-semibold text-center">Pts</th>
-                      <th className="px-4 py-3 font-semibold">Due Date <button onClick={() => toggleSort('dueDate')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button><SortIcon col="dueDate" /></th>
-                      <th className="px-4 py-3 font-semibold">Submitted</th>
-                      <th className="px-4 py-3 font-semibold">Created By</th>
+                      <th className="sticky top-0 z-10 bg-[var(--bg-surface-2)] px-4 py-3 font-semibold shadow-[inset_0_-1px_0_var(--border)]">Assignee</th>
+                      <th className="sticky top-0 z-10 bg-[var(--bg-surface-2)] px-4 py-3 font-semibold shadow-[inset_0_-1px_0_var(--border)]">Task</th>
+                      <th className="sticky top-0 z-10 bg-[var(--bg-surface-2)] px-4 py-3 font-semibold shadow-[inset_0_-1px_0_var(--border)]">Status <SortIcon col="status" /><button onClick={() => toggleSort('status')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button></th>
+                      <th className="sticky top-0 z-10 bg-[var(--bg-surface-2)] px-4 py-3 font-semibold shadow-[inset_0_-1px_0_var(--border)]">Priority <button onClick={() => toggleSort('priority')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button><SortIcon col="priority" /></th>
+                      <th className="sticky top-0 z-10 bg-[var(--bg-surface-2)] px-4 py-3 font-semibold text-center shadow-[inset_0_-1px_0_var(--border)]">Pts</th>
+                      <th className="sticky top-0 z-10 bg-[var(--bg-surface-2)] px-4 py-3 font-semibold shadow-[inset_0_-1px_0_var(--border)]">Assigned</th>
+                      <th className="sticky top-0 z-10 bg-[var(--bg-surface-2)] px-4 py-3 font-semibold shadow-[inset_0_-1px_0_var(--border)]">Due Date <button onClick={() => toggleSort('dueDate')} className="cursor-pointer ml-0.5 hover:text-[var(--text-primary)] transition text-[10px]">↕</button><SortIcon col="dueDate" /></th>
+                      <th className="sticky top-0 z-10 bg-[var(--bg-surface-2)] px-4 py-3 font-semibold shadow-[inset_0_-1px_0_var(--border)]">Submitted</th>
+                      <th className="sticky top-0 z-10 bg-[var(--bg-surface-2)] px-4 py-3 font-semibold shadow-[inset_0_-1px_0_var(--border)]">Created By</th>
                     </tr>
                   </thead>
                   <tbody>
                     {groupedTasks.map((group) => (
                       <Fragment key={group.status}>
                         <tr className="task-group-head">
-                          <td colSpan={8}>
+                          <td colSpan={9}>
                             <div className="task-group-head__inner">
                               <span className="task-group-head__dot" style={{ background: STATUS_DOT[group.status] ?? '#94a3b8' }} />
                               <span className="task-group-head__label">{group.label}</span>
@@ -420,7 +422,14 @@ export default function OmTasks() {
                               {PRIORITY_LABEL[task.priority]}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-center font-semibold text-[var(--text-primary)]">{task.points}</td>
+                          <td className="px-4 py-3 text-center font-semibold">
+                            {(() => {
+                              const completedLate = isTaskCompletedLate(task.dueDate, (task as any).submittedAt, task.status);
+                              if (completedLate) return <span className="text-[var(--text-tertiary)]" title="Completed late - no points awarded">0</span>;
+                              return <span className="text-[var(--text-primary)]">{task.points}</span>;
+                            })()}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{formatAssignedAt(task.assignedAt)}</td>
                           <td className="px-4 py-3">
                             {task.dueDate ? (
                               <span className={`text-xs ${isOverdue ? 'text-red-400 font-semibold' : 'text-[var(--text-secondary)]'}`}>
