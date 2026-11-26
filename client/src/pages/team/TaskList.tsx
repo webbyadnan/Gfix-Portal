@@ -7,8 +7,8 @@ import { RoleBadge } from '../../components/ui/RoleBadge';
 import PageShell from '../../components/layout/PageShell';
 import { tasksApi } from '../../api/tasks';
 import type { Task, TaskStatus } from '../../types';
-import { isTaskOverdue } from '../../lib/overdue';
-import { formatTaskDue } from '../../lib/taskDates';
+import { isTaskCompletedLate, isTaskOverdue } from '../../lib/overdue';
+import { formatTaskDue, formatAssignedAt } from '../../lib/taskDates';
 import { SectionTransition } from '../../components/tasks/SectionTransition';
 import { KanbanBoard } from '../../components/kanban/KanbanBoard';
 import { GEmptyState } from '../../components/ui/GEmptyState';
@@ -402,7 +402,7 @@ export default function TeamTaskList() {
                     className="flex flex-col gap-2"
                   >
                     {/* Header Row for Select All */}
-                    <div className="flex items-center px-4 py-2 text-[11px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider pl-[60px]">
+                    <div className="sticky top-0 z-20 flex items-center px-4 py-2 text-[11px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider pl-[60px] bg-[var(--bg-surface)] border-b border-[var(--border-subtle)]">
                       <div className="absolute left-6">
                         <input
                           type="checkbox"
@@ -414,6 +414,7 @@ export default function TeamTaskList() {
                       <div className="flex-1">Task Details</div>
                       <div className="w-32 hidden md:block">Priority</div>
                       <div className="w-32 hidden md:block">Status</div>
+                      <div className="w-32 text-right hidden xl:block pr-4">Assigned</div>
                       <div className="w-32 text-right hidden sm:block pr-4">Due Date</div>
                       {showSubmitted && (
                         <div className="w-32 text-right hidden lg:block pr-4">Submitted</div>
@@ -435,10 +436,9 @@ export default function TeamTaskList() {
 
                         {group.tasks.map((task) => {
                           const overdue = isTaskOverdue(task.dueDate, task.status);
-                          // DONE drops out of the overdue badge, so re-check with
-                          // no status to catch a task finished late — those earn
-                          // no points and the member should see why.
-                          const completedLate = task.status === 'DONE' && isTaskOverdue(task.dueDate);
+                          // Completed late = submitted after the due deadline. Using submittedAt
+                          // avoids flagging old on-time completions whose due date is now past.
+                          const completedLate = isTaskCompletedLate(task.dueDate, (task as any).submittedAt, task.status);
                           const isSelected = selected.has(task.id);
                           
                           return (
@@ -534,6 +534,13 @@ export default function TeamTaskList() {
                                     Late
                                   </span>
                                 )}
+                              </div>
+
+                              <div className="w-32 text-right hidden xl:block">
+                                <span className="inline-flex items-center gap-1.5 text-[12px] font-mono font-semibold px-2.5 py-1.5 rounded-lg border text-[var(--text-tertiary)] bg-[var(--bg-surface-2)] border-[var(--border-subtle)]">
+                                  <Calendar size={13} />
+                                  {formatAssignedAt((task as any).assignedAt)}
+                                </span>
                               </div>
 
                               <div className="w-32 text-right hidden sm:block">

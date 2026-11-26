@@ -56,6 +56,7 @@ export interface CreateTaskPayload {
   points:       number;
   priority:     Priority;
   assigneeId?:  string;
+  assigneeIds?: string[];
   isExpoTask?:  boolean;
 }
 

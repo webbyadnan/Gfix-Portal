@@ -7,6 +7,8 @@ export interface CeoTaskItem {
   title: string;
   status: 'TODO' | 'IN_PROGRESS' | 'PENDING_APPROVAL' | 'DONE' | 'OVERDUE' | 'CANCELLED';
   dueDate: string | null;
+  assignedAt?: string | null;
+  submittedAt?: string | null;
   points: number;
   assignee: {
     id: string;
@@ -55,14 +57,15 @@ export interface CeoTasksResponse {
 export type CeoTaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
 export interface CreateCeoTaskPayload {
-  title:        string;
-  description?: string;
-  dueDate:      string;
-  points:       number;
-  priority:     CeoTaskPriority;
-  assigneeId?:  string;
+  title:         string;
+  description?:  string;
+  dueDate:       string;
+  points:        number;
+  priority:      CeoTaskPriority;
+  assigneeId?:   string;
+  assigneeIds?:  string[];
   departmentId?: string;
-  isExpoTask?: boolean;
+  isExpoTask?:   boolean;
 }
 
 export interface UpdateCeoTaskPayload {

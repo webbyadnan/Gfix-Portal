@@ -26,6 +26,11 @@ export function formatSubmittedAt(iso: string | null | undefined): string {
   return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
 }
 
+// When the task was assigned/reassigned to its current assignee.
+export function formatAssignedAt(iso: string | null | undefined): string {
+  return formatSubmittedAt(iso);
+}
+
 // True when the task has an explicit due time (used to show a clock accent, etc.).
 export function taskHasDueTime(iso: string | null | undefined): boolean {
   if (!iso) return false;
