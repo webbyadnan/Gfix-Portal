@@ -5,6 +5,14 @@ import {
   getUnreadTotal,
   createOrGetConversation,
   createOrGetDepartmentConversation,
+  createGroupConversation,
+  deleteGroupConversation,
+  updateGroupConversation,
+  addGroupMembers,
+  removeGroupMember,
+  leaveGroupConversation,
+  promoteGroupAdmin,
+  demoteGroupAdmin,
   getMessages,
   getConversation,
   sendMessage,
@@ -27,6 +35,14 @@ router.get('/', verifyToken, getMyConversations);
 router.get('/unread/total', verifyToken, getUnreadTotal);
 router.post('/', verifyToken, createOrGetConversation);
 router.post('/department', verifyToken, createOrGetDepartmentConversation);
+router.post('/groups', verifyToken, createGroupConversation);
+router.patch('/:id', verifyToken, updateGroupConversation);
+router.delete('/:id', verifyToken, deleteGroupConversation);
+router.post('/:id/members', verifyToken, addGroupMembers);
+router.delete('/:id/members/:userId', verifyToken, removeGroupMember);
+router.post('/:id/leave', verifyToken, leaveGroupConversation);
+router.post('/:id/admins', verifyToken, promoteGroupAdmin);
+router.delete('/:id/admins/:userId', verifyToken, demoteGroupAdmin);
 router.get('/:id', verifyToken, getConversation);
 router.get('/:id/messages', verifyToken, getMessages);
 router.get('/:id/messages/search', verifyToken, searchMessages);

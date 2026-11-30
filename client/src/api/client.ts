@@ -9,6 +9,13 @@ export const apiClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+// FormData uploads must NOT carry a Content-Type header here: the browser has
+// to add `multipart/form-data; boundary=...` itself. Keep this client without
+// the JSON default used by apiClient.
+export const uploadClient = axios.create({
+  baseURL: BASE_URL,
+});
+
 // Expo normally uses the same persistent API as the rest of the portal. The
 // serverless deployment is only a failover while Railway is rolling out code.
 export const expoApiClient = axios.create({
@@ -20,7 +27,7 @@ const expoFallbackClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-const clients = [apiClient, expoApiClient];
+const clients = [apiClient, uploadClient, expoApiClient];
 
 // Attach JWT and Timezone Offset on every request
 clients.forEach(client => client.interceptors.request.use((config) => {

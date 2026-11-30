@@ -1356,6 +1356,14 @@
   min-height: 100px;
 }
 
+/* Request Changes dialog: keep a single, clear focus ring. */
+.request-changes-textarea:focus,
+.request-changes-textarea:focus-visible {
+  border-color: var(--bg-surface-2) !important;
+  outline: none !important;
+  box-shadow: var(--focus-ring) !important;
+}
+
 .task-create-form__row {
   display: grid;
   grid-template-columns: 1fr 1fr;

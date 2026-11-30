@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { uploadClient } from './client';
 
 export interface UploadResult {
   url: string;
@@ -12,8 +12,14 @@ export const uploadApi = {
   uploadFile: async (file: File | Blob, name?: string): Promise<UploadResult> => {
     const form = new FormData();
     form.append('file', file, name || (file as File).name || 'upload');
-    const { data } = await apiClient.post<UploadResult>('/api/upload', form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    // Use `.request` (not `.post`) so axios doesn't inject its own
+    // `multipart/form-data` / urlencoded header. `false` removes the header
+    // entirely, letting the browser set `multipart/form-data; boundary=...`.
+    const { data } = await uploadClient.request<UploadResult>({
+      method: 'post',
+      url: '/api/upload',
+      data: form,
+      headers: { 'Content-Type': false as unknown as string },
     });
     return data;
   },
