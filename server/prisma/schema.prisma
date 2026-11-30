@@ -416,10 +416,12 @@ model ChatReaction {
 
 model Conversation {
   id          String    @id @default(cuid())
-  type        String    @default("dm") // "dm" | "department"
-  name        String?   // display name for department conversations
+  type        String    @default("dm") // "dm" | "department" | "group"
+  name        String?   // display name for department/group conversations
   departmentId String?  // link to department for department conversations
   participants String[] // userIds
+  createdById String?   // group creator; retained even if the creator later leaves
+  admins      String[]  @default([]) // group admin userIds; creator is always an admin
   lastMessage Json?     // { content, senderId, createdAt }
   unreadCount Json?     // { [userId]: number }
   readReceipts Json?    // { [userId]: ISO } — each participant's last-read time (read receipts)

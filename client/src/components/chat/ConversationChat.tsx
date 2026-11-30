@@ -1,13 +1,15 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, Paperclip, Pencil, Download, Mic, Loader2, FileText, SmilePlus, Reply, Ban, Pin } from 'lucide-react';
+import { Search, Send, MessageSquare, ArrowLeft, X, Users, Trash2, Paperclip, Pencil, Download, Mic, Loader2, FileText, SmilePlus, Reply, Ban, Pin, Plus, Check, LogOut } from 'lucide-react';
 import { uploadApi } from '../../api/upload';
 import { conversationsApi, type Conversation, type MessageData } from '../../api/conversations';
 import { chatApi, type MessageableUser } from '../../api/chat';
 import { useChat } from '../../context/SocketContext';
 import { useAuth } from '../../hooks/useAuth';
 import { GAvatar } from '../ui/GAvatar';
+import { GModal } from '../ui/GModal';
 import { useToast } from '../ui/Toast';
 import { presenceApi } from '../../api/presence';
 import { linkify } from '../../lib/linkify';
@@ -321,11 +323,24 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const [optMsgs, setOptMsgs] = useState<OptMsg[]>([]);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; convId: string } | null>(null);
 
+  // Group chat state
+  const [showGroupCreate, setShowGroupCreate] = useState(false);
+  const [groupNameDraft, setGroupNameDraft] = useState('');
+  const [groupMemberQuery, setGroupMemberQuery] = useState('');
+  const [selectedGroupMembers, setSelectedGroupMembers] = useState<string[]>([]);
+  const [showGroupSettings, setShowGroupSettings] = useState(false);
+  const [confirmDeleteGroup, setConfirmDeleteGroup] = useState(false);
+  const [groupNameEdit, setGroupNameEdit] = useState('');
+  const [addMemberQuery, setAddMemberQuery] = useState('');
+  const [groupBusy, setGroupBusy] = useState(false);
+
   // Attachments + voice recording
   const [pendingAtts, setPendingAtts] = useState<{ url: string; type: string; name: string }[]>([]);
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const dragDepth = useRef(0);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -450,14 +465,25 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   );
 
   const isDept = activeConv?.type === 'department';
-  const otherUser = !isDept ? activeConv?.otherUsers?.[0] : undefined;
+  const isGroupChat = activeConv?.type === 'group';
+  const isDirectChat = !isDept && !isGroupChat;
+  const otherUser = isDirectChat ? activeConv?.otherUsers?.[0] : undefined;
+
+  const canCreateGroups = !!user && !user.isSupportAgent && !user.isCoLeader && (
+    user.role === 'CEO' || user.role === 'MD' || user.role === 'LEADER' ||
+    user.isOM === true || user.isSubOM === true
+  );
+  const isGroupCreator = !!isGroupChat && !!user && activeConv?.createdById === user.id;
+  const isGroupAdmin = !!isGroupChat && !!user && (
+    isGroupCreator || (activeConv?.admins ?? []).includes(user.id)
+  );
 
   // Live presence for the open 1:1 chat — polled so the header's online /
   // last-seen stays current without a socket connection.
   const { data: livePresence } = useQuery({
     queryKey: ['presence', otherUser?.id],
     queryFn: () => presenceApi.get([otherUser!.id]).then((r) => r.data),
-    enabled: !!otherUser?.id && !isDept,
+    enabled: !!otherUser?.id && isDirectChat,
     refetchInterval: 30_000,
   });
   const partnerLastSeen =
@@ -466,7 +492,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   // The DM partner's last-read time — a message I sent is "seen" once this is
   // at or after that message's timestamp.
   const partnerReadAt =
-    !isDept && otherUser?.id ? activeConv?.readReceipts?.[otherUser.id] ?? null : null;
+    isDirectChat && otherUser?.id ? activeConv?.readReceipts?.[otherUser.id] ?? null : null;
 
   // Toggle a reaction on a message — optimistic cache update + persisted API call.
   const handleMsgReact = useCallback(async (messageId: string, emoji: string) => {
@@ -573,10 +599,41 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const isTyping = !!typingParticipant;
   const typingName = typingParticipant?.name;
 
+  // Group settings need the current user too: enrichConversation intentionally
+  // excludes me from otherUsers, so build a complete participant list here.
+  const groupMembers = useMemo(() => {
+    if (!isGroupChat) return [];
+    return (activeConv?.participants ?? []).map((id) => {
+      if (id === user?.id) {
+        return {
+          id,
+          name: user.name,
+          avatarUrl: user.avatarUrl ?? null,
+          role: user.role,
+        };
+      }
+      return activeConv?.otherUsers?.find((u) => u.id === id);
+    }).filter((m): m is NonNullable<typeof m> => !!m);
+  }, [isGroupChat, activeConv, user]);
+
+  const groupPickerCandidates = useMemo(() =>
+    memberArr.filter((m) =>
+      !selectedGroupMembers.includes(m.id) &&
+      (!groupMemberQuery || m.name.toLowerCase().includes(groupMemberQuery.toLowerCase())),
+    ),
+  [memberArr, selectedGroupMembers, groupMemberQuery]);
+
+  const addableGroupMembers = useMemo(() =>
+    memberArr.filter((m) =>
+      !(activeConv?.participants ?? []).includes(m.id) &&
+      (!addMemberQuery || m.name.toLowerCase().includes(addMemberQuery.toLowerCase())),
+    ),
+  [memberArr, activeConv, addMemberQuery]);
+
   const filteredConvs = useMemo(() => {
     const filtered = convArr.filter(c => {
       if (!q) return true;
-      const name = c.otherUsers?.[0]?.name ?? c.department?.name ?? '';
+      const name = c.name ?? c.department?.name ?? c.otherUsers?.[0]?.name ?? '';
       return name.toLowerCase().includes(q.toLowerCase());
     });
     // Sort: conversations with messages first, then by updatedAt desc
@@ -620,7 +677,16 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     msgListRef.current?.scrollTo({ top: msgListRef.current.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
   }, []);
 
-  useEffect(() => { scrollBot(false); setOptMsgs([]); setReplyTo(null); setEditing(null); setText(''); }, [convId, scrollBot]);
+  useEffect(() => {
+    scrollBot(false);
+    setOptMsgs([]);
+    setReplyTo(null);
+    setEditing(null);
+    setText('');
+    setShowGroupSettings(false);
+    setGroupNameEdit('');
+    setAddMemberQuery('');
+  }, [convId, scrollBot]);
   useEffect(() => { if (atBottom.current) scrollBot(true); }, [allMsgs.length, scrollBot]);
 
   const onScroll = useCallback(() => {
@@ -907,8 +973,9 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     try {
       const res = await uploadApi.uploadFile(file, name);
       setPendingAtts((prev) => [...prev, { url: res.url, type, name: res.name || name }]);
-    } catch {
-      toast.error('Upload failed. Please try again.');
+    } catch (err: any) {
+      const reason = err?.response?.data?.message;
+      toast.error(reason ? `Upload failed: ${reason}` : 'Upload failed. Please try again.');
     } finally {
       setUploading(false);
     }
@@ -949,6 +1016,41 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       await uploadAndQueue(file, name, type);
     }
   }, [uploadAndQueue]);
+
+  // ── Drag & drop attachments onto the chat window ───────────────
+  const dragHasFiles = useCallback((e: React.DragEvent) =>
+    Array.from(e.dataTransfer?.types ?? []).includes('Files'), []);
+
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current += 1;
+    setIsDraggingFile(true);
+  }, [dragHasFiles]);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  }, [dragHasFiles]);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setIsDraggingFile(false);
+  }, [dragHasFiles]);
+
+  const handleDrop = useCallback(async (e: React.DragEvent) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current = 0;
+    setIsDraggingFile(false);
+    const files = Array.from(e.dataTransfer.files ?? []);
+    for (const f of files) {
+      await uploadAndQueue(f, f.name, f.type || 'application/octet-stream');
+    }
+  }, [dragHasFiles, uploadAndQueue]);
 
   const removePending = (idx: number) => setPendingAtts((prev) => prev.filter((_, i) => i !== idx));
 
@@ -1003,28 +1105,191 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   }, [recording]);
   const fmtRec = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+  // ── Conversation cache helper ─────────────────────────────────
+  const upsertConversation = useCallback((conv: Conversation) => {
+    // Seed the single-conversation cache too, so the header resolves an
+    // identity immediately even if the list write is superseded by an
+    // in-flight refetch.
+    qc.setQueryData(['conversation', conv.id], conv);
+    qc.setQueryData(['conversations'], (old: any) => {
+      const list: Conversation[] = Array.isArray(old) ? old : old?.data ?? [];
+      const exists = list.some((c) => c.id === conv.id);
+      const updated = exists
+        ? list.map((c) => (c.id === conv.id ? conv : c))
+        : [conv, ...list];
+      // Always preserve the response envelope. Returning a bare array when the
+      // cache was empty meant the reader's `.data` was undefined, which emptied
+      // the list and left the header with no conversation at all.
+      return old && !Array.isArray(old) ? { ...old, data: updated } : { data: updated };
+    });
+  }, [qc]);
+
   // ── Create DM ─────────────────────────────────────────────────
   const startDm = useCallback(async (pid: string) => {
     try {
       const res = await conversationsApi.createOrGet(pid);
-      const conv = res.data;
-      // Seed the single-conversation cache too, so the header resolves an
-      // identity immediately even if the list write below is superseded by an
-      // in-flight refetch.
-      qc.setQueryData(['conversation', conv.id], conv);
+      upsertConversation(res.data);
+      nav(`${basePath}/${res.data.id}`);
+    } catch { toast.error('Could not start conversation.'); }
+  }, [upsertConversation, nav, basePath, toast]);
 
+  // ── Group chats ───────────────────────────────────────────────
+  const closeGroupCreate = useCallback(() => {
+    setShowGroupCreate(false);
+    setGroupNameDraft('');
+    setGroupMemberQuery('');
+    setSelectedGroupMembers([]);
+  }, []);
+
+  const toggleGroupMember = useCallback((id: string) => {
+    setSelectedGroupMembers((old) =>
+      old.includes(id) ? old.filter((memberId) => memberId !== id) : [...old, id],
+    );
+  }, []);
+
+  const doCreateGroup = useCallback(async () => {
+    const name = groupNameDraft.trim();
+    if (!name) { toast.error('Enter a group name.'); return; }
+    if (selectedGroupMembers.length === 0) { toast.error('Choose at least one member.'); return; }
+
+    setGroupBusy(true);
+    try {
+      const res = await conversationsApi.createGroup(name, selectedGroupMembers);
+      upsertConversation(res.data);
+      closeGroupCreate();
+      nav(`${basePath}/${res.data.id}`);
+      toast.success('Group created');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not create group.');
+    } finally {
+      setGroupBusy(false);
+    }
+  }, [groupNameDraft, selectedGroupMembers, upsertConversation, closeGroupCreate, nav, basePath, toast]);
+
+  const openGroupSettings = useCallback(() => {
+    setGroupNameEdit(activeConv?.name ?? '');
+    setAddMemberQuery('');
+    setConfirmDeleteGroup(false);
+    setShowGroupSettings(true);
+  }, [activeConv?.name]);
+
+  const doRenameGroup = useCallback(async () => {
+    if (!convId) return;
+    const name = groupNameEdit.trim();
+    if (!name) { toast.error('Enter a group name.'); return; }
+    if (name === activeConv?.name) return;
+
+    setGroupBusy(true);
+    try {
+      const res = await conversationsApi.renameGroup(convId, name);
+      upsertConversation(res.data);
+      toast.success('Group name updated');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not rename group.');
+    } finally {
+      setGroupBusy(false);
+    }
+  }, [convId, groupNameEdit, activeConv?.name, upsertConversation, toast]);
+
+  const doAddGroupMember = useCallback(async (userId: string) => {
+    if (!convId) return;
+    setGroupBusy(true);
+    try {
+      const res = await conversationsApi.addGroupMembers(convId, [userId]);
+      upsertConversation(res.data);
+      toast.success('Member added');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not add member.');
+    } finally {
+      setGroupBusy(false);
+    }
+  }, [convId, upsertConversation, toast]);
+
+  const doRemoveGroupMember = useCallback(async (userId: string) => {
+    if (!convId) return;
+    setGroupBusy(true);
+    try {
+      const res = await conversationsApi.removeGroupMember(convId, userId);
+      upsertConversation(res.data);
+      toast.success('Member removed');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not remove member.');
+    } finally {
+      setGroupBusy(false);
+    }
+  }, [convId, upsertConversation, toast]);
+
+  const doLeaveGroup = useCallback(async () => {
+    if (!convId) return;
+    setGroupBusy(true);
+    try {
+      await conversationsApi.leaveGroup(convId);
       qc.setQueryData(['conversations'], (old: any) => {
         const list: Conversation[] = Array.isArray(old) ? old : old?.data ?? [];
-        if (list.find(c => c.id === conv.id)) return old;
-        const updated = [conv, ...list];
-        // Always preserve the response envelope. Returning a bare array when
-        // the cache was empty meant the reader's `.data` was undefined, which
-        // emptied the list and left the header with no conversation at all.
+        const updated = list.filter((c) => c.id !== convId);
         return old && !Array.isArray(old) ? { ...old, data: updated } : { data: updated };
       });
-      nav(`${basePath}/${conv.id}`);
-    } catch { toast.error('Could not start conversation.'); }
-  }, [qc, nav, basePath, toast]);
+      qc.removeQueries({ queryKey: ['conversation', convId] });
+      setShowGroupSettings(false);
+      nav(basePath);
+      toast.success('You left the group');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not leave group.');
+    } finally {
+      setGroupBusy(false);
+    }
+  }, [convId, qc, nav, basePath, toast]);
+
+  const doDeleteGroup = useCallback(async () => {
+    if (!convId) return;
+    setGroupBusy(true);
+    try {
+      await conversationsApi.deleteGroup(convId);
+      qc.setQueryData(['conversations'], (old: any) => {
+        const list: Conversation[] = Array.isArray(old) ? old : old?.data ?? [];
+        const updated = list.filter((c) => c.id !== convId);
+        return old && !Array.isArray(old) ? { ...old, data: updated } : { data: updated };
+      });
+      qc.removeQueries({ queryKey: ['conversation-messages', convId] });
+      qc.removeQueries({ queryKey: ['conversation', convId] });
+      setConfirmDeleteGroup(false);
+      setShowGroupSettings(false);
+      nav(basePath);
+      toast.success('Group deleted');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not delete group.');
+    } finally {
+      setGroupBusy(false);
+    }
+  }, [convId, qc, nav, basePath, toast]);
+
+  const doPromoteGroupAdmin = useCallback(async (userId: string) => {
+    if (!convId) return;
+    setGroupBusy(true);
+    try {
+      const res = await conversationsApi.promoteGroupAdmin(convId, userId);
+      upsertConversation(res.data);
+      toast.success('Admin added');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not promote member.');
+    } finally {
+      setGroupBusy(false);
+    }
+  }, [convId, upsertConversation, toast]);
+
+  const doDemoteGroupAdmin = useCallback(async (userId: string) => {
+    if (!convId) return;
+    setGroupBusy(true);
+    try {
+      const res = await conversationsApi.demoteGroupAdmin(convId, userId);
+      upsertConversation(res.data);
+      toast.success('Admin removed');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not remove admin.');
+    } finally {
+      setGroupBusy(false);
+    }
+  }, [convId, upsertConversation, toast]);
 
   // ── Clear chat ────────────────────────────────────────────────
   const doClear = useCallback(async () => {
@@ -1086,11 +1351,249 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
           <button className="wc__ctx-item" onClick={() => setCtxMenu(null)}>Cancel</button>
         </div>
       )}
+
+      <GModal
+        open={showGroupCreate}
+        onClose={closeGroupCreate}
+        title="New group"
+        maxWidth={540}
+        footer={
+          <>
+            <button className="wc__btn" onClick={closeGroupCreate}>Cancel</button>
+            <button
+              className="wc__btn wc__btn--primary"
+              onClick={doCreateGroup}
+              disabled={groupBusy || !groupNameDraft.trim() || selectedGroupMembers.length === 0}
+            >
+              Create group
+            </button>
+          </>
+        }
+      >
+        <label className="wc__modal-label" htmlFor="new-group-name">Group name</label>
+        <input
+          id="new-group-name"
+          className="wc__modal-input"
+          value={groupNameDraft}
+          onChange={(e) => setGroupNameDraft(e.target.value)}
+          placeholder="e.g. Launch team"
+          maxLength={80}
+          autoFocus
+        />
+
+        <div className="wc__modal-section">
+          <label className="wc__modal-label" htmlFor="new-group-members">Members</label>
+          <input
+            id="new-group-members"
+            className="wc__modal-input"
+            value={groupMemberQuery}
+            onChange={(e) => setGroupMemberQuery(e.target.value)}
+            placeholder="Search people…"
+          />
+          <p className="wc__modal-hint">You will be added automatically as the group creator.</p>
+
+          <div className="wc__modal-list">
+            {groupPickerCandidates.length === 0 && (
+              <p className="wc__modal-empty">No people available.</p>
+            )}
+            {groupPickerCandidates.map((m) => {
+              const selected = selectedGroupMembers.includes(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="wc__modal-row"
+                  onClick={() => toggleGroupMember(m.id)}
+                  aria-pressed={selected}
+                >
+                  <GAvatar size="sm" name={m.name} src={m.avatarUrl} />
+                  <span className="wc__modal-row-info">
+                    <span className="wc__modal-row-name">{m.name}</span>
+                    <span className="wc__modal-row-sub">{m.department?.name ?? m.role}</span>
+                  </span>
+                  {selected ? <Check size={15} /> : <Plus size={15} />}
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedGroupMembers.length > 0 && (
+            <div className="wc__modal-chip-row">
+              {selectedGroupMembers.map((id) => {
+                const m = memberArr.find((person) => person.id === id);
+                return m ? (
+                  <button key={id} className="wc__modal-chip" onClick={() => toggleGroupMember(id)}>
+                    {m.name} <X size={12} />
+                  </button>
+                ) : null;
+              })}
+            </div>
+          )}
+        </div>
+      </GModal>
+
+      <GModal
+        open={showGroupSettings && isGroupChat}
+        onClose={() => setShowGroupSettings(false)}
+        title="Group settings"
+        maxWidth={580}
+        footer={
+          <button className="wc__btn" onClick={() => setShowGroupSettings(false)}>Done</button>
+        }
+      >
+        <label className="wc__modal-label" htmlFor="edit-group-name">Group name</label>
+        {isGroupAdmin ? (
+          <>
+            <input
+              id="edit-group-name"
+              className="wc__modal-input"
+              value={groupNameEdit}
+              onChange={(e) => setGroupNameEdit(e.target.value)}
+              maxLength={80}
+            />
+            <div className="wc__modal-actions">
+              <button
+                className="wc__btn wc__btn--primary"
+                onClick={doRenameGroup}
+                disabled={groupBusy || !groupNameEdit.trim() || groupNameEdit.trim() === activeConv?.name}
+              >
+                Save name
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="wc__modal-static">{activeConv?.name ?? 'Group'}</p>
+        )}
+
+        <div className="wc__modal-section">
+          <div className="wc__modal-section-head">
+            <span className="wc__modal-label">Members ({groupMembers.length})</span>
+            {isGroupCreator && <span className="wc__modal-hint">Creator controls</span>}
+          </div>
+          <div className="wc__modal-list">
+            {groupMembers.map((m) => {
+              const memberIsCreator = m.id === activeConv?.createdById;
+              const memberIsAdmin = memberIsCreator || (activeConv?.admins ?? []).includes(m.id);
+              return (
+                <div key={m.id} className="wc__modal-row wc__modal-row--static">
+                  <GAvatar size="sm" name={m.name} src={m.avatarUrl} />
+                  <span className="wc__modal-row-info">
+                    <span className="wc__modal-row-name">{m.name}{m.id === user?.id ? ' (You)' : ''}</span>
+                    <span className="wc__modal-row-sub">
+                      {memberIsCreator ? 'Creator' : memberIsAdmin ? 'Admin' : m.role}
+                    </span>
+                  </span>
+                  {isGroupCreator && !memberIsCreator && (
+                    <button
+                      className="wc__modal-mini-btn"
+                      onClick={() => memberIsAdmin ? doDemoteGroupAdmin(m.id) : doPromoteGroupAdmin(m.id)}
+                      disabled={groupBusy}
+                    >
+                      {memberIsAdmin ? 'Remove admin' : 'Make admin'}
+                    </button>
+                  )}
+                  {isGroupAdmin && !memberIsCreator && m.id !== user?.id && (
+                    <button
+                      className="wc__modal-mini-btn wc__modal-mini-btn--danger"
+                      onClick={() => doRemoveGroupMember(m.id)}
+                      disabled={groupBusy}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {isGroupAdmin && (
+          <div className="wc__modal-section">
+            <label className="wc__modal-label" htmlFor="add-group-member">Add members</label>
+            <input
+              id="add-group-member"
+              className="wc__modal-input"
+              value={addMemberQuery}
+              onChange={(e) => setAddMemberQuery(e.target.value)}
+              placeholder="Search people…"
+            />
+            <div className="wc__modal-list">
+              {addableGroupMembers.length === 0 && (
+                <p className="wc__modal-empty">No more people available.</p>
+              )}
+              {addableGroupMembers.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="wc__modal-row"
+                  onClick={() => doAddGroupMember(m.id)}
+                  disabled={groupBusy}
+                >
+                  <GAvatar size="sm" name={m.name} src={m.avatarUrl} />
+                  <span className="wc__modal-row-info">
+                    <span className="wc__modal-row-name">{m.name}</span>
+                    <span className="wc__modal-row-sub">{m.department?.name ?? m.role}</span>
+                  </span>
+                  <Plus size={15} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {isGroupChat && !isGroupCreator && (
+          <div className="wc__modal-section">
+            <button className="wc__btn wc__btn--danger" onClick={doLeaveGroup} disabled={groupBusy}>
+              <LogOut size={14} /> Leave group
+            </button>
+          </div>
+        )}
+
+        {isGroupCreator && (
+          <div className="wc__modal-section wc__modal-section--danger">
+            <button
+              className="wc__btn wc__btn--danger wc__btn--block"
+              onClick={() => setConfirmDeleteGroup(true)}
+              disabled={groupBusy}
+            >
+              <Trash2 size={14} /> Delete group
+            </button>
+          </div>
+        )}
+      </GModal>
+
+      {confirmDeleteGroup && createPortal(
+        <div
+          className="wc-overlay wc-overlay--confirm"
+          style={{ pointerEvents: 'auto' }}
+          onClick={() => setConfirmDeleteGroup(false)}
+        >
+          <div className="wc-dialog" onClick={e => e.stopPropagation()}>
+            <h4>Delete “{activeConv?.name ?? 'this group'}”?</h4>
+            <p>This permanently deletes the group and all its messages for every member. This cannot be undone.</p>
+            <div className="wc-dialog__btns">
+              <button className="wc-btn wc-btn--ghost" onClick={() => setConfirmDeleteGroup(false)}>Cancel</button>
+              <button className="wc-btn wc-btn--danger" onClick={doDeleteGroup} disabled={groupBusy}>
+                {groupBusy ? 'Deleting…' : 'Delete group'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+
       <div className={`wc${convId ? ' wc--open' : ''}`}>
         {/* ── Sidebar ── */}
         <aside className="wc__sidebar">
           <div className="wc__sidebar-head">
-            <h2 className="wc__sidebar-title">Messages</h2>
+            <div className="wc__sidebar-head-row">
+              <h2 className="wc__sidebar-title">Messages</h2>
+              {canCreateGroups && (
+                <button className="wc__new-group-btn" onClick={() => setShowGroupCreate(true)} title="Create group">
+                  <Plus size={14} /> New group
+                </button>
+              )}
+            </div>
             <div className="wc__search">
               <Search size={13} className="wc__search-icon" />
               <input className="wc__search-input" placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
@@ -1106,6 +1609,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
             )}
             {filteredConvs.map(conv => {
               const dept = conv.type === 'department';
+              const group = conv.type === 'group';
               const ou = conv.otherUsers?.[0];
               const unread = conv.unreadCount?.[user?.id ?? ''] ?? 0;
               const last = conv.lastMessage;
@@ -1127,14 +1631,20 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                 >
                   {dept
                     ? <div className="wc__dept-av" style={{ background: conv.department?.color ?? '#2563EB' }}><Users size={16} color="#fff" /></div>
-                    : <div className="wc__av-wrap">
-                        <GAvatar size="sm" name={ou?.name ?? '?'} src={ou?.avatarUrl} />
-                        {isOnlineFrom(ou?.lastSeenAt) && <span className="wc__online-dot" />}
-                      </div>
+                    : group
+                      ? <div className="wc__dept-av" style={{ background: 'var(--accent)' }}><Users size={16} color="#fff" /></div>
+                      : <div className="wc__av-wrap">
+                          <GAvatar size="sm" name={ou?.name ?? '?'} src={ou?.avatarUrl} />
+                          {isOnlineFrom(ou?.lastSeenAt) && <span className="wc__online-dot" />}
+                        </div>
                   }
                   <div className="wc__conv-info">
                     <span className="wc__conv-name">
-                      {dept ? (conv.department?.name ?? conv.name ?? 'Group') : (ou?.name ?? 'Unknown')}
+                      {dept
+                        ? (conv.department?.name ?? conv.name ?? 'Group')
+                        : group
+                          ? (conv.name ?? 'Group')
+                          : (ou?.name ?? 'Unknown')}
                     </span>
                     <span className={`wc__conv-last ${unread > 0 ? 'wc__conv-last--unread' : ''}`}>
                       {last && last.content
@@ -1183,35 +1693,64 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
             <p>Pick someone from the list to start messaging.</p>
           </div>
         ) : (
-          <main className="wc__window">
+          <main
+            className="wc__window"
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          >
+            {isDraggingFile && (
+              <div className="wc__drop-overlay">
+                <div className="wc__drop-card">
+                  <Paperclip size={22} />
+                  <strong>Drop files to attach</strong>
+                  <span>They’ll be added to this message</span>
+                </div>
+              </div>
+            )}
+
             {/* Header */}
             <div className="wc__header">
               <button className="wc__back" onClick={() => nav(basePath)}><ArrowLeft size={18} /></button>
               {isDept
                 ? <div className="wc__dept-av wc__dept-av--sm" style={{ background: activeConv?.department?.color ?? '#2563EB' }}><Users size={14} color="#fff" /></div>
-                : <div className="wc__av-wrap">
-                    <GAvatar size="sm" name={otherUser?.name ?? '?'} src={otherUser?.avatarUrl} />
-                    {isOnlineFrom(partnerLastSeen) && <span className="wc__online-dot" />}
-                  </div>
+                : isGroupChat
+                  ? <div className="wc__dept-av wc__dept-av--sm" style={{ background: 'var(--accent)' }}><Users size={14} color="#fff" /></div>
+                  : <div className="wc__av-wrap">
+                      <GAvatar size="sm" name={otherUser?.name ?? '?'} src={otherUser?.avatarUrl} />
+                      {isOnlineFrom(partnerLastSeen) && <span className="wc__online-dot" />}
+                    </div>
               }
               <div className="wc__header-info">
                 <span className="wc__header-name">
                   {isDept
                     ? (activeConv?.department?.name ?? activeConv?.name ?? 'Group')
-                    /* Distinguish "not loaded yet" from "genuinely unknown". Showing
-                       "Unknown" and "offline" for a conversation that simply hasn't
-                       arrived in the list yet reads as a broken chat rather than a
-                       pending one. */
-                    : (otherUser?.name ?? (activeConv ? 'Unknown' : 'Loading…'))}
+                    : isGroupChat
+                      ? (activeConv?.name ?? 'Group')
+                      /* Distinguish "not loaded yet" from "genuinely unknown". Showing
+                         "Unknown" and "offline" for a conversation that simply hasn't
+                         arrived in the list yet reads as a broken chat rather than a
+                         pending one. */
+                      : (otherUser?.name ?? (activeConv ? 'Unknown' : 'Loading…'))}
                 </span>
-                <span className={`wc__header-sub${!isDept && isOnlineFrom(partnerLastSeen) ? ' wc__header-sub--online' : ''}`}>
-                  {isDept
+                <span className={`wc__header-sub${isDirectChat && isOnlineFrom(partnerLastSeen) ? ' wc__header-sub--online' : ''}`}>
+                  {isDept || isGroupChat
                     ? `${activeConv?.participants?.length ?? 0} members`
                     : isTyping ? 'typing…'
                     : activeConv ? lastSeenLabel(partnerLastSeen) : ''}
                 </span>
               </div>
               <div className="flex gap-1 items-center">
+                {isGroupChat && (
+                  <button
+                    className={`wc__icon-btn ${showGroupSettings ? 'text-accent' : ''}`}
+                    onClick={openGroupSettings}
+                    title="Group settings"
+                  >
+                    <Users size={16} />
+                  </button>
+                )}
                 <button
                   className={`wc__icon-btn ${showSearch ? 'text-accent' : ''}`}
                   onClick={() => { setShowSearch(!showSearch); setShowPinned(false); }}
@@ -1322,7 +1861,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           key={msg.id}
                           msg={msg}
                           isSelf={msg.senderId === user?.id}
-                          showName={isDept}
+                          showName={isDept || isGroupChat}
                           onReply={startReply}
                           onEdit={startEdit}
                           pending={!!(msg as OptMsg)._tmp}
@@ -1333,7 +1872,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                           onImageClick={setLightbox}
                           onPin={handleMsgPin}
                           seen={
-                            !isDept && !!partnerReadAt &&
+                            isDirectChat && !!partnerReadAt &&
                             new Date(partnerReadAt).getTime() >= new Date(msg.createdAt).getTime()
                           }
                         />
@@ -1347,7 +1886,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                     <div className="wc-row wc-row--typing">
                       <div className="wc-bubble wc-typing" aria-live="polite">
                         <span className="wc-typing__label">
-                          {isDept ? `${typingName ?? 'Someone'} is typing` : 'typing'}
+                          {isDept || isGroupChat ? `${typingName ?? 'Someone'} is typing` : 'typing'}
                         </span>
                         <span className="wc-typing__dots" aria-hidden="true">
                           <i /><i /><i />

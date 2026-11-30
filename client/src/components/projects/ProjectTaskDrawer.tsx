@@ -6,6 +6,7 @@
  * and CeoProjectDetail.
  */
 import { useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   X, CheckCircle2, Clock, Calendar, Paperclip, Loader2, Ban,
@@ -58,17 +59,17 @@ function RejectDialog({
   isPending: boolean;
 }) {
   const [reason, setReason] = useState('');
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
+  return createPortal(
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onCancel} />
-      <div className="relative bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl shadow-2xl p-6 w-full max-w-md z-10">
-        <h3 className="text-sm font-bold text-[var(--text-primary)] mb-2">Request Changes</h3>
-        <p className="text-xs text-[var(--text-secondary)] mb-4">
+      <div className="relative bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl shadow-2xl p-6 sm:p-7 w-full max-w-xl z-10">
+        <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">Request Changes</h3>
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)] mb-5">
           Provide feedback so the assignee knows what to fix.
         </p>
         <textarea
-          className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] resize-none focus:outline-none focus:border-[var(--accent)] mb-4"
-          rows={4}
+          className="request-changes-textarea w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-base leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] resize-y min-h-[170px] mb-5"
+          rows={7}
           placeholder="Describe what needs to change…"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
@@ -84,7 +85,8 @@ function RejectDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

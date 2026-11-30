@@ -43,6 +43,31 @@
   margin-bottom: 10px;
 }
 
+.wc__sidebar-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.wc__sidebar-head-row .wc__sidebar-title { margin-bottom: 0; }
+.wc__new-group-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wc__new-group-btn:hover { border-color: var(--accent); }
+
 .wc__search {
   display: flex;
   align-items: center;
@@ -241,10 +266,35 @@
   flex: 1;
   display: flex; flex-direction: column;
   overflow: hidden;
+  position: relative;
   background: var(--bg-base);
   min-height: 0;
   min-width: 0;
 }
+
+/* Drag & drop attachment overlay */
+.wc__drop-overlay {
+  position: absolute; inset: 8px;
+  z-index: 60;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-lg);
+  background: rgba(37, 99, 235, 0.10);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+.wc__drop-card {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 26px 34px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+}
+.wc__drop-card svg { color: var(--accent); }
+.wc__drop-card strong { font-size: 15px; }
+.wc__drop-card span { color: var(--text-secondary); font-size: 12.5px; }
 
 /* Header */
 .wc__header {
@@ -926,6 +976,8 @@
   display: flex; align-items: center; justify-content: center;
   animation: wc-fade 0.15s ease;
 }
+/* Group deletion confirms above the group settings modal. */
+.wc-overlay--confirm { z-index: 10000; }
 /* (second identical `wc-fade` declaration removed — it was declared twice in
    this same file; the one above at the lightbox rule is the survivor.) */
 
@@ -959,6 +1011,162 @@
 .wc-btn--ghost:hover { background: var(--bg-surface-3); }
 .wc-btn--danger { background: var(--danger); color: #fff; }
 .wc-btn--danger:hover { opacity: 0.85; }
+
+/* ── Group chat modals ──────────────────────────────────────── */
+.wc__modal-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.wc__modal-input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+}
+/* Group modal inputs: keep a single, clear app focus ring. */
+.wc__modal-input:focus,
+.wc__modal-input:focus-visible {
+  border-color: var(--bg-surface-2) !important;
+  outline: none !important;
+  box-shadow: var(--focus-ring) !important;
+}
+.wc__modal-hint {
+  margin: 6px 0 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+.wc__modal-static {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.wc__modal-section { margin-top: 18px; }
+.wc__modal-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wc__modal-section-head .wc__modal-label { margin-bottom: 8px; }
+.wc__modal-section-head .wc__modal-hint { margin: 0 0 8px; }
+.wc__modal-list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.wc__modal-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wc__modal-row:hover { background: var(--bg-surface-2); }
+.wc__modal-row:disabled { opacity: 0.55; cursor: not-allowed; }
+.wc__modal-row--static { cursor: default; }
+.wc__modal-row--static:hover { background: transparent; }
+.wc__modal-row-info { flex: 1; min-width: 0; }
+.wc__modal-row-name {
+  display: block;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wc__modal-row-sub {
+  display: block;
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+.wc__modal-empty {
+  margin: 0;
+  padding: 14px 8px;
+  color: var(--text-tertiary);
+  font-size: 13px;
+  text-align: center;
+}
+.wc__modal-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.wc__modal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wc__modal-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.wc__modal-section--danger {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-subtle);
+}
+.wc__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wc__btn:hover { background: var(--bg-surface-2); }
+.wc__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.wc__btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.wc__btn--primary:hover { background: var(--accent); opacity: 0.9; }
+.wc__btn--block { width: 100%; }
+.wc__btn--danger { color: var(--danger); }
+.wc__btn--danger:hover { background: var(--danger-muted); }
+.wc__modal-mini-btn {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wc__modal-mini-btn:hover { background: var(--bg-surface-3); }
+.wc__modal-mini-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.wc__modal-mini-btn--danger { color: var(--danger); }
 
 /* ── Responsive ─────────────────────────────────────────────── */
 @media (max-width: 700px) {

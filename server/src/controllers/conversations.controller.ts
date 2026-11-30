@@ -23,6 +23,66 @@ async function enrichConversation(conv: any, userId: string) {
   return { ...conv, otherUsers: users, department };
 }
 
+const GROUP_CREATOR_ROLES = new Set(['CEO', 'MD', 'LEADER']);
+const GROUP_MEMBER_LIMIT = 100;
+
+// Chat pages use base roles, while OM/Sub-OM are company-wide flags stacked on
+// top of a base role. Support Agents are deliberately never group creators.
+function canCreateGroup(req: AuthRequest): boolean {
+  if (req.isSupportAgent || req.isCoLeader) return false;
+  return (
+    GROUP_CREATOR_ROLES.has(req.userRole ?? '') ||
+    req.isOM === true ||
+    req.isSubOM === true
+  );
+}
+
+function isGroupAdmin(conv: any, userId: string): boolean {
+  return conv?.type === 'group' && (
+    conv.createdById === userId || (conv.admins ?? []).includes(userId)
+  );
+}
+
+// Mirrors GET /api/chat/users so a group picker can never include someone the
+// creator is not allowed to message.
+async function getAllowedGroupMemberIds(req: AuthRequest): Promise<string[]> {
+  const userId = req.userId!;
+  const me = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { departmentId: true },
+  });
+  if (!me) return [];
+
+  const where: Prisma.UserWhereInput = {
+    isActive: true,
+    id: { not: userId },
+  };
+  if (!req.isOM && !req.isSubOM && (req.userRole === 'TEAM' || req.userRole === 'LEADER')) {
+    if (!me.departmentId) return [];
+    where.departmentId = me.departmentId;
+  }
+
+  const users = await prisma.user.findMany({
+    where,
+    select: { id: true },
+    orderBy: { name: 'asc' },
+    take: GROUP_MEMBER_LIMIT,
+  });
+  return users.map((u) => u.id);
+}
+
+function normalizeUnreadCount(conv: any): Record<string, number> {
+  return { ...((conv.unreadCount as Record<string, number> | null) ?? {}) };
+}
+
+// DM rows can outlive the access rule that created them (e.g. someone moves
+// department). Department and group conversations are intentionally kept — only
+// stale DMs are hidden, matching the directory shown by /api/chat/users.
+function shouldShowConversation(conv: any, userId: string, allowedIds: Set<string>): boolean {
+  if (conv.type !== 'dm') return true;
+  return conv.participants.every((id: string) => id === userId || allowedIds.has(id));
+}
+
 // ─── GET /api/conversations ────────────────────────────────────────────────
 export async function getMyConversations(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -57,6 +117,9 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
               departmentId: user.departmentId,
               participants: memberIds,
               unreadCount: Object.fromEntries(memberIds.map((id: string) => [id, 0])),
+              deletedBy: [],
+              mutedBy: [],
+              clearedBy: [],
             },
           });
         }
@@ -72,20 +135,26 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
     cleanupDeletedMessagesAndSync().catch(() => {});
 
     // BUG FIX: was `deletedBy: { has: userId }` — should be NOT has
-    const conversations = await prisma.conversation.findMany({
-      where: {
-        participants: { has: userId },
-        NOT: { deletedBy: { has: userId } },
-      },
-      orderBy: { updatedAt: 'desc' },
-    });
+    const [conversations, allowedIds] = await Promise.all([
+      prisma.conversation.findMany({
+        where: {
+          participants: { has: userId },
+          NOT: { deletedBy: { has: userId } },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      getAllowedGroupMemberIds(req).then((ids) => new Set(ids)),
+    ]);
+    const visibleConversations = conversations.filter((conv) =>
+      shouldShowConversation(conv, userId, allowedIds),
+    );
 
     // Batch-enrich to avoid an N+1: gather every "other user" and every
     // department across all conversations, then run just two queries total
     // instead of one-or-two queries per conversation.
     const otherIdSet = new Set<string>();
     const deptIdSet = new Set<string>();
-    for (const conv of conversations) {
+    for (const conv of visibleConversations) {
       for (const id of conv.participants) if (id !== userId) otherIdSet.add(id);
       if (conv.departmentId) deptIdSet.add(conv.departmentId);
     }
@@ -104,7 +173,7 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
     const userMap = new Map(allUsers.map((u) => [u.id, u]));
     const deptMap = new Map(allDepts.map((d) => [d.id, d]));
 
-    const enriched = conversations.map((conv) => ({
+    const enriched = visibleConversations.map((conv) => ({
       ...conv,
       otherUsers: conv.participants
         .filter((id) => id !== userId)
@@ -124,14 +193,20 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
 export async function getUnreadTotal(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
-    const conversations = await prisma.conversation.findMany({
-      // Exclude conversations the user has deleted/hidden — otherwise a lingering
-      // unread count on a hidden conversation shows a badge the user can never
-      // clear (they can't open it to mark it read).
-      where: { participants: { has: userId }, NOT: { deletedBy: { has: userId } } },
-      select: { unreadCount: true },
-    });
-    const total = conversations.reduce((sum: number, conv: any) => {
+    const [conversations, allowedIds] = await Promise.all([
+      prisma.conversation.findMany({
+        // Exclude conversations the user has deleted/hidden — otherwise a lingering
+        // unread count on a hidden conversation shows a badge the user can never
+        // clear (they can't open it to mark it read).
+        where: { participants: { has: userId }, NOT: { deletedBy: { has: userId } } },
+        select: { id: true, type: true, participants: true, unreadCount: true },
+      }),
+      getAllowedGroupMemberIds(req).then((ids) => new Set(ids)),
+    ]);
+    const visibleConversations = conversations.filter((conv) =>
+      shouldShowConversation(conv, userId, allowedIds),
+    );
+    const total = visibleConversations.reduce((sum: number, conv: any) => {
       const counts = conv.unreadCount as Record<string, number> | null;
       return sum + (counts?.[userId] ?? 0);
     }, 0);
@@ -181,6 +256,11 @@ export async function createOrGetConversation(req: AuthRequest, res: Response): 
         type: 'dm',
         participants: [userId, participantId],
         unreadCount: { [userId]: 0, [participantId]: 0 },
+        // Scalar-list columns must be concrete arrays, not NULL: Postgres
+        // treats NOT (NULL @> id) as unknown, which silently hides the row.
+        deletedBy: [],
+        mutedBy: [],
+        clearedBy: [],
       },
     });
     res.json(await enrichConversation(conversation, userId));
@@ -235,11 +315,333 @@ export async function createOrGetDepartmentConversation(req: AuthRequest, res: R
         departmentId,
         participants: memberIds,
         unreadCount: Object.fromEntries(memberIds.map((id: string) => [id, 0])),
+        deletedBy: [],
+        mutedBy: [],
+        clearedBy: [],
       },
     });
     res.json(await enrichConversation(conversation, userId));
   } catch (err) {
     console.error('[conversations/createOrGetDepartment]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── POST /api/conversations/groups ───────────────────────────────────────
+export async function createGroupConversation(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    if (!canCreateGroup(req)) {
+      res.status(403).json({ message: 'Your role cannot create groups.' });
+      return;
+    }
+
+    const userId = req.userId!;
+    const { name, participantIds } = req.body as {
+      name?: string;
+      participantIds?: string[];
+    };
+    const groupName = String(name ?? '').trim().slice(0, 80);
+    if (!groupName) {
+      res.status(400).json({ message: 'Group name is required.' });
+      return;
+    }
+
+    const addIds = Array.from(new Set(
+      (Array.isArray(participantIds) ? participantIds : [])
+        .filter((id): id is string => typeof id === 'string' && !!id.trim() && id !== userId),
+    ));
+    if (addIds.length === 0) {
+      res.status(400).json({ message: 'Choose at least one member.' });
+      return;
+    }
+    if ([userId, ...addIds].length > GROUP_MEMBER_LIMIT) {
+      res.status(400).json({ message: `A group can have at most ${GROUP_MEMBER_LIMIT} members.` });
+      return;
+    }
+
+    const allowedIds = await getAllowedGroupMemberIds(req);
+    if (addIds.some((id) => !allowedIds.includes(id))) {
+      res.status(400).json({ message: 'One or more selected users cannot be added to this group.' });
+      return;
+    }
+
+    const participants = [userId, ...addIds];
+    const conversation = await prisma.conversation.create({
+      data: {
+        type: 'group',
+        name: groupName,
+        participants,
+        createdById: userId,
+        admins: [userId],
+        unreadCount: Object.fromEntries(participants.map((id) => [id, 0])) as any,
+        deletedBy: [],
+        mutedBy: [],
+        clearedBy: [],
+      },
+    });
+
+    res.status(201).json(await enrichConversation(conversation, userId));
+  } catch (err) {
+    console.error('[conversations/createGroup]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── PATCH /api/conversations/:id ─────────────────────────────────────────
+export async function updateGroupConversation(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || conv.type !== 'group' || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Group not found' });
+      return;
+    }
+    if (!isGroupAdmin(conv, userId)) {
+      res.status(403).json({ message: 'Only group admins can rename this group.' });
+      return;
+    }
+
+    const groupName = String((req.body as { name?: string }).name ?? '').trim().slice(0, 80);
+    if (!groupName) {
+      res.status(400).json({ message: 'Group name is required.' });
+      return;
+    }
+
+    const updated = await prisma.conversation.update({
+      where: { id },
+      data: { name: groupName },
+    });
+    res.json(await enrichConversation(updated, userId));
+  } catch (err) {
+    console.error('[conversations/updateGroup]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── POST /api/conversations/:id/members ──────────────────────────────────
+export async function addGroupMembers(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || conv.type !== 'group' || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Group not found' });
+      return;
+    }
+    if (!isGroupAdmin(conv, userId)) {
+      res.status(403).json({ message: 'Only group admins can add members.' });
+      return;
+    }
+
+    const { userIds } = req.body as { userIds?: string[] };
+    const addIds = Array.from(new Set(
+      (Array.isArray(userIds) ? userIds : [])
+        .filter((uid): uid is string => typeof uid === 'string' && !!uid.trim() && uid !== userId)
+        .filter((uid) => !conv.participants.includes(uid)),
+    ));
+    if (addIds.length === 0) {
+      res.status(400).json({ message: 'Choose at least one new member.' });
+      return;
+    }
+    if (conv.participants.length + addIds.length > GROUP_MEMBER_LIMIT) {
+      res.status(400).json({ message: `A group can have at most ${GROUP_MEMBER_LIMIT} members.` });
+      return;
+    }
+
+    const allowedIds = await getAllowedGroupMemberIds(req);
+    if (addIds.some((uid) => !allowedIds.includes(uid))) {
+      res.status(400).json({ message: 'One or more selected users cannot be added to this group.' });
+      return;
+    }
+
+    const unreadCount = normalizeUnreadCount(conv);
+    addIds.forEach((uid) => { unreadCount[uid] = 0; });
+    const updated = await prisma.conversation.update({
+      where: { id },
+      data: {
+        participants: { set: [...conv.participants, ...addIds] },
+        unreadCount: unreadCount as any,
+      },
+    });
+    res.json(await enrichConversation(updated, userId));
+  } catch (err) {
+    console.error('[conversations/addGroupMembers]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── DELETE /api/conversations/:id/members/:userId ────────────────────────
+export async function removeGroupMember(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+    const targetUserId = req.params.userId as string;
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || conv.type !== 'group' || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Group not found' });
+      return;
+    }
+    if (!isGroupAdmin(conv, userId)) {
+      res.status(403).json({ message: 'Only group admins can remove members.' });
+      return;
+    }
+    if (targetUserId === conv.createdById) {
+      res.status(400).json({ message: 'The group creator cannot be removed.' });
+      return;
+    }
+    if (targetUserId === userId) {
+      res.status(400).json({ message: 'Use leave group to remove yourself.' });
+      return;
+    }
+    if (!conv.participants.includes(targetUserId)) {
+      res.status(404).json({ message: 'Member not found in this group.' });
+      return;
+    }
+
+    const unreadCount = normalizeUnreadCount(conv);
+    delete unreadCount[targetUserId];
+    const updated = await prisma.conversation.update({
+      where: { id },
+      data: {
+        participants: { set: conv.participants.filter((pid) => pid !== targetUserId) },
+        admins: { set: (conv.admins ?? []).filter((pid) => pid !== targetUserId) },
+        unreadCount: unreadCount as any,
+      },
+    });
+    res.json(await enrichConversation(updated, userId));
+  } catch (err) {
+    console.error('[conversations/removeGroupMember]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── POST /api/conversations/:id/leave ────────────────────────────────────
+export async function leaveGroupConversation(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || conv.type !== 'group' || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Group not found' });
+      return;
+    }
+    if (conv.createdById === userId) {
+      res.status(400).json({ message: 'The group creator cannot leave the group.' });
+      return;
+    }
+
+    const unreadCount = normalizeUnreadCount(conv);
+    delete unreadCount[userId];
+    await prisma.conversation.update({
+      where: { id },
+      data: {
+        participants: { set: conv.participants.filter((pid) => pid !== userId) },
+        admins: { set: (conv.admins ?? []).filter((pid) => pid !== userId) },
+        unreadCount: unreadCount as any,
+      },
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[conversations/leaveGroup]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── POST /api/conversations/:id/admins ───────────────────────────────────
+export async function promoteGroupAdmin(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+    const targetUserId = String((req.body as { userId?: string }).userId ?? '');
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || conv.type !== 'group' || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Group not found' });
+      return;
+    }
+    if (conv.createdById !== userId) {
+      res.status(403).json({ message: 'Only the group creator can manage admins.' });
+      return;
+    }
+    if (!targetUserId || targetUserId === conv.createdById || !conv.participants.includes(targetUserId)) {
+      res.status(400).json({ message: 'Choose a group member to promote.' });
+      return;
+    }
+
+    const admins = conv.admins ?? [];
+    const updated = admins.includes(targetUserId)
+      ? conv
+      : await prisma.conversation.update({
+          where: { id },
+          data: { admins: { set: [...admins, targetUserId] } },
+        });
+    res.json(await enrichConversation(updated, userId));
+  } catch (err) {
+    console.error('[conversations/promoteGroupAdmin]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── DELETE /api/conversations/:id/admins/:userId ─────────────────────────
+export async function demoteGroupAdmin(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+    const targetUserId = req.params.userId as string;
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || conv.type !== 'group' || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Group not found' });
+      return;
+    }
+    if (conv.createdById !== userId) {
+      res.status(403).json({ message: 'Only the group creator can manage admins.' });
+      return;
+    }
+    if (targetUserId === conv.createdById) {
+      res.status(400).json({ message: 'The group creator cannot be demoted.' });
+      return;
+    }
+
+    const updated = await prisma.conversation.update({
+      where: { id },
+      data: { admins: { set: (conv.admins ?? []).filter((pid) => pid !== targetUserId) } },
+    });
+    res.json(await enrichConversation(updated, userId));
+  } catch (err) {
+    console.error('[conversations/demoteGroupAdmin]', err);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+// ─── DELETE /api/conversations/:id ────────────────────────────────────────
+export async function deleteGroupConversation(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = req.params.id as string;
+    const conv = await prisma.conversation.findUnique({ where: { id } });
+    if (!conv || conv.type !== 'group' || !conv.participants.includes(userId)) {
+      res.status(404).json({ message: 'Group not found' });
+      return;
+    }
+    if (conv.createdById !== userId) {
+      res.status(403).json({ message: 'Only the group creator can delete this group.' });
+      return;
+    }
+
+    await prisma.$transaction([
+      prisma.message.deleteMany({ where: { conversationId: id } }),
+      prisma.notification.deleteMany({
+        where: {
+          entityId: id,
+          type: { in: ['CHAT_MESSAGE', 'CHAT_MENTION'] },
+        },
+      }),
+      prisma.conversation.delete({ where: { id } }),
+    ]);
+
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[conversations/deleteGroup]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
 }

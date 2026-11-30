@@ -2,10 +2,12 @@ import { apiClient } from './client';
 
 export interface Conversation {
   id: string;
-  type: string; // "dm" | "department"
+  type: string; // "dm" | "department" | "group"
   name: string | null;
   departmentId: string | null;
   participants: string[];
+  createdById?: string | null;
+  admins?: string[];
   lastMessage: { content: string; senderId: string; createdAt: string } | null;
   unreadCount: Record<string, number>;
   readReceipts?: Record<string, string> | null;
@@ -50,6 +52,30 @@ export const conversationsApi = {
 
   createOrGetDepartment: (departmentId: string) =>
     apiClient.post<Conversation>('/api/conversations/department', { departmentId }),
+
+  createGroup: (name: string, participantIds: string[]) =>
+    apiClient.post<Conversation>('/api/conversations/groups', { name, participantIds }),
+
+  deleteGroup: (id: string) =>
+    apiClient.delete<{ ok: boolean }>(`/api/conversations/${id}`),
+
+  renameGroup: (id: string, name: string) =>
+    apiClient.patch<Conversation>(`/api/conversations/${id}`, { name }),
+
+  addGroupMembers: (id: string, userIds: string[]) =>
+    apiClient.post<Conversation>(`/api/conversations/${id}/members`, { userIds }),
+
+  removeGroupMember: (id: string, userId: string) =>
+    apiClient.delete<Conversation>(`/api/conversations/${id}/members/${userId}`),
+
+  leaveGroup: (id: string) =>
+    apiClient.post<{ ok: boolean }>(`/api/conversations/${id}/leave`),
+
+  promoteGroupAdmin: (id: string, userId: string) =>
+    apiClient.post<Conversation>(`/api/conversations/${id}/admins`, { userId }),
+
+  demoteGroupAdmin: (id: string, userId: string) =>
+    apiClient.delete<Conversation>(`/api/conversations/${id}/admins/${userId}`),
 
   getById: (id: string) =>
     apiClient.get<Conversation>(`/api/conversations/${id}`),
