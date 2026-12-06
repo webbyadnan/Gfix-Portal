@@ -6,7 +6,7 @@ export const profileApi = {
     return data;
   },
 
-  updateMyProfile: async (payload: { name?: string; avatarUrl?: string; email?: string; notificationsEnabled?: boolean }) => {
+  updateMyProfile: async (payload: { name?: string; avatarUrl?: string; email?: string; notificationsEnabled?: boolean; timeFormat?: 'auto' | '12' | '24' }) => {
     const { data } = await apiClient.patch('/api/profile/me', payload);
     return data;
   },

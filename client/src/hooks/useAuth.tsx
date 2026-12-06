@@ -13,11 +13,15 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 import { connectSocket, disconnectSocket } from '../lib/socketClient';
 import { apiClient } from '../api/client';
+import { setTimeFormatPreference } from '../lib/timeFormat';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Keep the shared formatter in sync before any child renders a time.
+  setTimeFormatPreference(user?.timeFormat);
 
   useEffect(() => {
     const savedToken = localStorage.getItem('gfix_token') || sessionStorage.getItem('gfix_token');

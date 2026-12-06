@@ -1,6 +1,8 @@
 // Formats a task's due date, appending the time only when the task carries a
 // real time-of-day (urgent tasks). Date-only tasks are stored at UTC midnight,
 // so a non-midnight UTC time means an explicit time was set.
+import { formatTimeOfDay } from './timeFormat';
+
 export function formatTaskDue(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -10,7 +12,7 @@ export function formatTaskDue(iso: string | null | undefined): string {
   const hasTime = d.getUTCHours() !== 0 || d.getUTCMinutes() !== 0;
   if (!hasTime) return dateStr;
 
-  const timeStr = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const timeStr = formatTimeOfDay(d, { hour: 'numeric', minute: '2-digit' });
   return `${dateStr} · ${timeStr}`;
 }
 
@@ -23,7 +25,7 @@ export function formatSubmittedAt(iso: string | null | undefined): string {
   if (Number.isNaN(d.getTime())) return '—';
   // Matches formatTaskDue so the two columns line up: same date shape, plus
   // the time that tells you whether work landed before the deadline.
-  return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${formatTimeOfDay(d, { hour: 'numeric', minute: '2-digit' })}`;
 }
 
 // When the task was assigned/reassigned to its current assignee.

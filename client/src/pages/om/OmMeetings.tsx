@@ -8,6 +8,7 @@ import { MeetingDescription } from '../../components/meetings/MeetingDescription
 import { GDatePicker } from '../../components/ui/GDatePicker';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import PageShell from '../../components/layout/PageShell';
+import { formatTimeOfDay } from '../../lib/timeFormat';
 import '../tasks.css';
 
 interface UserInfo {
@@ -302,7 +303,7 @@ export default function OmMeetings() {
               {meetings.map(meeting => {
                 const dateObj = new Date(meeting.scheduledAt);
                 const dateStr = dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-                const timeStr = dateObj.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+                const timeStr = formatTimeOfDay(dateObj, { hour: '2-digit', minute: '2-digit' });
 
                 return (
                   <div key={meeting.id} className="card flex flex-col h-full border-l-4 border-l-accent hover:shadow-md transition-shadow">

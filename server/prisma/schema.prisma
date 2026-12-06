@@ -114,6 +114,7 @@ model User {
   departmentId String?
   isActive     Boolean  @default(true)
   notificationsEnabled Boolean @default(true)
+  timeFormat   String   @default("auto") // "auto" | "12" | "24" — how times are displayed for this user
   agreedToTerms Boolean @default(false)
   deletedAt    DateTime?
   lastSeenAt   DateTime? // updated by a periodic client heartbeat — powers online / last-seen

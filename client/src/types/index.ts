@@ -146,6 +146,8 @@ export interface AuthUser {
   /** Task-only leader powers (assign, approve/reject, change status), scoped to this user's own department. */
   isCoLeader?: boolean;
   notificationsEnabled?: boolean;
+  /** Time display preference: "auto" follows the device, "12"/"24" force a clock. */
+  timeFormat?: 'auto' | '12' | '24';
 }
 
 export interface LoginResponse {

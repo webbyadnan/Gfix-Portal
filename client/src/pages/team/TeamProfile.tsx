@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import {
   Camera, Loader2, Bell, BellOff, Shield, Building2, Users, CalendarDays,
   Trophy, CheckCircle2, ListTodo, AlertTriangle, KeyRound, Mail, Sparkles,
-  ChevronRight, User, Lock, Info, Pencil, Check, X,
+  ChevronRight, User, Lock, Info, Pencil, Check, X, Clock,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAppMutation } from '../../hooks/useAppMutation';
@@ -21,6 +21,7 @@ import { GAvatar } from '../../components/ui/GAvatar';
 import { roleLabel } from '../../lib/roleLabel';
 import { InstallAppButton, EnableNotificationsButton } from '../../components/pwa/InstallApp';
 import { useMotion, fadeUp, stagger } from '../../lib/motion';
+import { setTimeFormatPreference, type TimeFormatPreference } from '../../lib/timeFormat';
 import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
 import '../profile.css';
@@ -66,7 +67,7 @@ function SectionCard({ icon, title, children, action }: { icon: ReactNode; title
 /* -- Page -------------------------------------------------- */
 
 export default function TeamProfile() {
-  const { user, login } = useAuth();
+  const { user, token, login } = useAuth();
   const [name, setName]            = useState('');
   const [savedName, setSavedName]  = useState('');
   const [email, setEmail]          = useState('');
@@ -74,6 +75,7 @@ export default function TeamProfile() {
   const [avatarUrl, setAvatarUrl]  = useState('');
   const [uploading, setUploading]  = useState(false);
   const [notificationsOn, setNotificationsOn] = useState(true);
+  const [timeFormat, setTimeFormat] = useState<TimeFormatPreference>('auto');
 
   const [stats, setStats] = useState<PointsSummary | null>(null);
   const [counts, setCounts] = useState<TaskCounts | null>(null);
@@ -86,7 +88,7 @@ export default function TeamProfile() {
   const [editingAccount, setEditingAccount] = useState(false);
 
   useEffect(() => {
-    if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setSavedEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); setNotificationsOn(user.notificationsEnabled !== false); }
+    if (user) { setName(user.name); setSavedName(user.name); setEmail(user.email); setSavedEmail(user.email); setAvatarUrl(user.avatarUrl ?? ''); setNotificationsOn(user.notificationsEnabled !== false); setTimeFormat(user.timeFormat === '12' || user.timeFormat === '24' ? user.timeFormat : 'auto'); }
   }, [user]);
 
   useEffect(() => {
@@ -128,6 +130,16 @@ export default function TeamProfile() {
     onSuccess: (_, enabled) => {
       setNotificationsOn(enabled);
       if (user) login(localStorage.getItem('gfix_token')!, { ...user, notificationsEnabled: enabled } as any);
+    },
+  });
+
+  const timeFormatMutation = useAppMutation({
+    mutationFn: (value: TimeFormatPreference) => profileApi.updateMyProfile({ timeFormat: value }),
+    successMessage: 'Time format updated!',
+    onSuccess: (_, value) => {
+      setTimeFormat(value);
+      setTimeFormatPreference(value);
+      if (user && token) login(token, { ...user, timeFormat: value });
     },
   });
 
@@ -302,6 +314,40 @@ export default function TeamProfile() {
                 >
                   <span className="gfix-profile-switch__thumb" />
                 </button>
+              </div>
+            </SectionCard>
+
+            <SectionCard icon={<Clock size={14} />} title="Time Format">
+              <div className="gfix-profile-field">
+                <div className="gfix-profile-field__icon-row">
+                  <Clock size={16} className="gfix-profile-field__icon" />
+                  <div className="gfix-profile-field__content">
+                    <div className="gfix-profile-field__label">Clock display</div>
+                    <div className="gfix-profile-hint" style={{ paddingLeft: 0 }}>
+                      Choose how times appear across the portal on every device.
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="gfix-profile-timeformat" role="radiogroup" aria-label="Time format">
+                {([
+                  { value: 'auto', label: 'Auto', preview: 'Device default' },
+                  { value: '12', label: '12-hour', preview: '2:30 PM' },
+                  { value: '24', label: '24-hour', preview: '14:30' },
+                ] as const).map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={timeFormat === option.value}
+                    className={`gfix-profile-timeformat__option${timeFormat === option.value ? ' is-active' : ''}`}
+                    disabled={timeFormatMutation.isPending}
+                    onClick={() => timeFormat !== option.value && timeFormatMutation.mutate(option.value)}
+                  >
+                    <span className="gfix-profile-timeformat__label">{option.label}</span>
+                    <span className="gfix-profile-timeformat__preview">{option.preview}</span>
+                  </button>
+                ))}
               </div>
             </SectionCard>
 

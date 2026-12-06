@@ -9,6 +9,7 @@ import { GEmptyState } from '../../components/ui/GEmptyState';
 import { OmSectionSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { useAuth } from '../../hooks/useAuth';
+import { withTimeFormat } from '../../lib/timeFormat';
 import { omNotificationApi, type OmSentNotification } from '../../api/omNotification';
 import {
   Megaphone, Search, Send, UserPlus, X, ChevronDown, ChevronUp, Clock, Users, ArrowRight, Check, Building2, User
@@ -438,12 +439,12 @@ export default function OmNotifications() {
                       <div className="flex flex-col gap-3">
                         {sentHistory.notifications.map((notif) => {
                           const isExpanded = expandedIds[notif.id];
-                          const dateStr = new Date(notif.sentAt).toLocaleString(undefined, {
+                          const dateStr = new Date(notif.sentAt).toLocaleString(undefined, withTimeFormat({
                             month: 'short',
                             day: 'numeric',
                             hour: '2-digit',
                             minute: '2-digit',
-                          });
+                          }));
 
                           return (
                             <div

@@ -149,6 +149,43 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
       shouldShowConversation(conv, userId, allowedIds),
     );
 
+    // The stored lastMessage is conversation-wide, so it still advertises
+    // messages this user cleared or deleted for themselves. Resolve the newest
+    // message the user can actually see and use that as their preview.
+    //
+    // Raw SQL is deliberate: legacy rows can have a NULL deletedFor array, and
+    // Prisma's `NOT has` filter excludes NULLs instead of treating them as empty.
+    const visibleConvIds = visibleConversations.map((conv) => conv.id);
+    const latestVisibleMessages = visibleConvIds.length
+      ? await prisma.$queryRaw<
+          Array<{
+            conversationId: string;
+            content: string | null;
+            senderId: string;
+            createdAt: Date;
+            attachments: Prisma.JsonValue | null;
+          }>
+        >`
+          SELECT DISTINCT ON ("conversationId")
+            "conversationId", "content", "senderId", "createdAt", "attachments"
+          FROM "messages"
+          WHERE "conversationId" IN (${Prisma.join(visibleConvIds)})
+            AND "deleted" = false
+            AND NOT (${userId} = ANY(COALESCE("deletedFor", '{}'::text[])))
+          ORDER BY "conversationId", "createdAt" DESC
+        `
+      : [];
+    const latestMessageByConv = new Map(
+      latestVisibleMessages.map((message) => [
+        message.conversationId,
+        {
+          content: message.content ?? (message.attachments ? '📎 Attachment' : ''),
+          senderId: message.senderId,
+          createdAt: message.createdAt.toISOString(),
+        },
+      ]),
+    );
+
     // Batch-enrich to avoid an N+1: gather every "other user" and every
     // department across all conversations, then run just two queries total
     // instead of one-or-two queries per conversation.
@@ -175,6 +212,8 @@ export async function getMyConversations(req: AuthRequest, res: Response): Promi
 
     const enriched = visibleConversations.map((conv) => ({
       ...conv,
+      // Per-user preview override: null after this user clears the thread.
+      lastMessage: latestMessageByConv.get(conv.id) ?? null,
       otherUsers: conv.participants
         .filter((id) => id !== userId)
         .map((id) => userMap.get(id))
@@ -1151,11 +1190,16 @@ export async function clearForMe(req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
-    // Hide all messages in this conversation for the current user only
-    await prisma.message.updateMany({
-      where: { conversationId, deleted: false },
-      data: { deletedFor: { push: userId } },
-    });
+    // Hide all messages in this conversation for the current user only. Raw SQL
+    // handles legacy NULL deletedFor arrays (Prisma `NOT has` would skip them)
+    // and skips rows already hidden from this user on repeated clears.
+    await prisma.$executeRaw`
+      UPDATE "messages"
+      SET "deletedFor" = array_append(COALESCE("deletedFor", '{}'::text[]), ${userId})
+      WHERE "conversationId" = ${conversationId}
+        AND "deleted" = false
+        AND NOT (${userId} = ANY(COALESCE("deletedFor", '{}'::text[])))
+    `;
 
     // Reset this user's unread count
     const unreadCount = (conv.unreadCount as Record<string, number>) ?? {};

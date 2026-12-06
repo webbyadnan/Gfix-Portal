@@ -210,6 +210,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         async (payload) => {
           const newMsg = payload.new ? normaliseRow(payload.new) : null;
           if (!newMsg || newMsg.deleted) return;
+          if (Array.isArray(newMsg.deletedFor) && newMsg.deletedFor.includes(user.id)) return;
 
           const sender = resolveSender(newMsg.senderId);
           const messageWithSender = { ...newMsg, sender };
@@ -236,6 +237,18 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
             queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
             queryClient.invalidateQueries({ queryKey: ['notifications', 'all'] });
+            return;
+          }
+          // Clear-for-me / delete-for-me rewrites deletedFor. That row is no
+          // longer visible to this user, so drop it instead of adding it back
+          // into the message cache (which caused cleared history to flash).
+          if (Array.isArray(m.deletedFor) && m.deletedFor.includes(user.id)) {
+            window.dispatchEvent(
+              new CustomEvent('chat:message-deleted', {
+                detail: { conversationId: m.conversationId, messageId: m.id },
+              })
+            );
+            queryClient.invalidateQueries({ queryKey: ['conversations'] });
             return;
           }
           const sender = resolveSender(m.senderId);

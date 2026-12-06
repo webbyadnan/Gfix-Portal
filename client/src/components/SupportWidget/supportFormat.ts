@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { formatTimeOfDay } from '../../lib/timeFormat';
 
 /** How close to the bottom still counts as "following the conversation". */
 const STICK_THRESHOLD_PX = 80;
@@ -64,5 +65,5 @@ export function timeAgo(iso: string): string {
 }
 
 export function clockTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return formatTimeOfDay(iso, { hour: '2-digit', minute: '2-digit' });
 }
