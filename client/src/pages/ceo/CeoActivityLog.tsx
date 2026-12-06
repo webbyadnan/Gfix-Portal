@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { withTimeFormat } from '../../lib/timeFormat';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   History,
@@ -79,14 +80,14 @@ function getActionCategory(action: string): ActionCategory {
 
 function fmtDateTime(iso: string) {
   const d = new Date(iso);
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString(undefined, withTimeFormat({
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
-  });
+  }));
 }
 
 function fmtRelativeTime(iso: string) {

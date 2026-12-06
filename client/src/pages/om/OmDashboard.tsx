@@ -12,6 +12,7 @@ import { LiveClock } from '../../components/shared/LiveClock';
 import PageShell from '../../components/layout/PageShell';
 import { useAuth } from '../../hooks/useAuth';
 import { getTimeOfDay } from '../../lib/greeting';
+import { withTimeFormat } from '../../lib/timeFormat';
 import SupportLiveCard from '../support/SupportLiveCard';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -75,7 +76,7 @@ function fmtRelative(iso: string) {
   const diffMin = Math.round((d.getTime() - Date.now()) / 60000);
   if (diffMin < 60 && diffMin > 0) return `in ${diffMin}m`;
   if (diffMin >= 60 && diffMin < 60 * 24) return `in ${Math.round(diffMin / 60)}h`;
-  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(undefined, withTimeFormat({ month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
 }
 
 // ── Page ─────────────────────────────────────────────────────────────────────

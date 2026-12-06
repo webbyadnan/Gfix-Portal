@@ -8,6 +8,7 @@ import { GEmptyState } from '../../components/ui/GEmptyState';
 import { OmSectionSkeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { useAuth } from '../../hooks/useAuth';
+import { withTimeFormat } from '../../lib/timeFormat';
 import { omEmailApi, type OmEmailUser } from '../../api/omEmail';
 import {
   Mail, Search, Send, UserPlus, X, ChevronDown, ChevronUp, Clock, Users, ArrowRight, CornerDownRight, Check
@@ -378,12 +379,12 @@ export default function OmEmail() {
                   <div className="flex flex-col gap-3">
                     {sentHistory.emails.map((email) => {
                       const isExpanded = expandedEmailIds[email.id];
-                      const dateStr = new Date(email.sentAt).toLocaleString(undefined, {
+                      const dateStr = new Date(email.sentAt).toLocaleString(undefined, withTimeFormat({
                         month: 'short',
                         day: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit',
-                      });
+                      }));
 
                       return (
                         <div

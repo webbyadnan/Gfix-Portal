@@ -636,6 +636,7 @@
 /* Single grey ✓ = sent, double blue ✓✓ = seen (WhatsApp-style receipts). */
 .wc-tick { font-size: 11px; color: var(--text-tertiary); }
 .wc-tick--seen { color: #53bdeb; }
+.wc-tick__count { margin-left: 2px; font-size: 10px; font-weight: 700; }
 
 /* ── Action toolbar (emoji + reply + more) ─────────────────
    Floats at the TOP of the bubble so it never runs off the left edge:
@@ -1206,12 +1207,14 @@
 /* ── Reactions ──────────────────────────────────────────────── */
 /* Strip of existing reactions shown below bubble */
 .wc-reactions {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 4px;
 }
 .wc-reaction-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1227,6 +1230,69 @@
 .wc-reaction-chip:hover { background: var(--accent-muted); border-color: var(--accent); }
 .wc-reaction-chip--mine { border-color: var(--accent); background: var(--accent-muted); }
 .wc-reaction-chip__count { font-size: 11px; color: var(--text-tertiary); font-weight: 600; }
+/* Immediate name tooltip, exposed to keyboard focus as well as hover. */
+.wc-reaction-chip::after {
+  content: attr(data-reaction-who);
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 0;
+  z-index: 70;
+  width: max-content;
+  max-width: min(240px, 70vw);
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(2px);
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+}
+.wc-bubble--self .wc-reaction-chip::after { left: auto; right: 0; }
+.wc-reaction-chip:hover::after,
+.wc-reaction-chip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+/* While the tap list is open, show only that — a sticky mobile hover would
+   otherwise render the tooltip on top of it. */
+.wc-reaction-chip--open::after { display: none; }
+
+/* Tap-triggered reactor list, used on devices without hover. Anchored to the
+   reaction strip (not the chip) so it can never run off the edge of the screen. */
+.wc-reaction-who {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 80;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 44px));
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+}
+.wc-reaction-who--self { left: auto; right: 0; }
+.wc-reaction-who__names {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+}
+@media (hover: none) {
+  .wc-reaction-chip { padding: 4px 9px; }
+}
 
 /* Reaction picker popup */
 .wc-picker {

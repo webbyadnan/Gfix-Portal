@@ -10,6 +10,7 @@ import { useChat } from '../../context/SocketContext';
 import { useAuth } from '../../hooks/useAuth';
 import { GAvatar } from '../ui/GAvatar';
 import { GModal } from '../ui/GModal';
+import { formatTimeOfDay } from '../../lib/timeFormat';
 import { useToast } from '../ui/Toast';
 import { presenceApi } from '../../api/presence';
 import { linkify } from '../../lib/linkify';
@@ -34,7 +35,7 @@ function relativeTime(iso: string) {
 }
 
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return formatTimeOfDay(iso);
 }
 
 function dayLabel(iso: string) {
@@ -92,18 +93,23 @@ interface BubbleProps {
   onEdit: (m: MessageData) => void;
   pending?: boolean;
   userId: string;
+  userNames: Map<string, string>;
   mentionNames: Set<string>;
   seen?: boolean;
+  seenByNames?: string;
+  seenByCount?: number;
   onReact: (messageId: string, emoji: string) => void;
   onDelete: (messageId: string, scope: 'me' | 'everyone') => void;
   onImageClick: (url: string) => void;
   onPin: (messageId: string) => void;
 }
-const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, mentionNames, seen, onReact, onDelete, onImageClick, onPin }: BubbleProps) => {
+const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, userNames, mentionNames, seen, seenByNames, seenByCount, onReact, onDelete, onImageClick, onPin }: BubbleProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
   // Tap/click reveals the action bar on touch devices (hover reveals it on desktop).
   const [showActions, setShowActions] = useState(false);
+  // On touch devices, tapping a reaction chip opens this instead of toggling it.
+  const [reactionMenu, setReactionMenu] = useState<string | null>(null);
   // Reactions are persisted on the message itself (server-backed).
   const reactions = (msg.reactions ?? {}) as Record<string, string[]>;
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -111,13 +117,14 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
   const bubbleRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!pickerOpen && !showActions && !deleteMenuOpen) return;
+    if (!pickerOpen && !showActions && !deleteMenuOpen && !reactionMenu) return;
     const handler = (e: MouseEvent) => {
       // Click outside the whole bubble → close everything.
       if (bubbleRef.current && !bubbleRef.current.contains(e.target as Node)) {
         setPickerOpen(false);
         setShowActions(false);
         setDeleteMenuOpen(false);
+        setReactionMenu(null);
         return;
       }
       // Inside the bubble but outside the emoji picker → just close the picker.
@@ -130,28 +137,54 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, [pickerOpen, showActions]);
+  }, [pickerOpen, showActions, deleteMenuOpen, reactionMenu]);
 
   const handleReact = (emoji: string) => {
     setPickerOpen(false);
     setShowActions(false);
+    setReactionMenu(null);
     onReact(msg.id, emoji);
+  };
+
+  // Hover reveals who reacted on desktop; touch devices have no hover, so a tap
+  // opens a small list instead of instantly toggling the reaction.
+  const handleReactionChipClick = (emoji: string) => {
+    const touchOnly = typeof window !== 'undefined'
+      && window.matchMedia('(hover: none)').matches;
+    if (!touchOnly) {
+      handleReact(emoji);
+      return;
+    }
+    setPickerOpen(false);
+    setDeleteMenuOpen(false);
+    setReactionMenu((current) => (current === emoji ? null : emoji));
   };
 
   // Tap the bubble (not a button/link/audio) to toggle the action bar on mobile.
   const handleBubbleClick = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('button, a, audio, .wc-att-audio, .wc-hover-bar, .wc-picker')) return;
+    if ((e.target as HTMLElement).closest('button, a, audio, .wc-att-audio, .wc-hover-bar, .wc-picker, .wc-reaction-who')) return;
     setShowActions((s) => !s);
   };
 
-  const reactionEntries = Object.entries(reactions).filter(([, users]) => users.length > 0);
+  const reactionEntries = Object.entries(reactions)
+    .filter(([, users]) => users.length > 0)
+    .map(([emoji, users]) => {
+      const names = users.map((id) => (id === userId ? 'You' : userNames.get(id) ?? 'Former member'));
+      const who = names.length <= 3
+        ? names.join(', ')
+        : `${names.slice(0, 3).join(', ')} +${names.length - 3} more`;
+      return { emoji, users, names, who };
+    });
+  const openReaction = reactionMenu
+    ? reactionEntries.find((entry) => entry.emoji === reactionMenu) ?? null
+    : null;
 
   // Deleted messages are completely omitted from view.
   if (msg.deleted) {
     return null;
   }
 
-  const anyMenuOpen = pickerOpen || deleteMenuOpen || showActions;
+  const anyMenuOpen = pickerOpen || deleteMenuOpen || showActions || reactionMenu !== null;
 
   return (
     <div className={`wc-row ${isSelf ? 'wc-row--self' : ''}${anyMenuOpen ? ' wc-row--active' : ''}`}>
@@ -197,26 +230,58 @@ const Bubble = memo(({ msg, isSelf, showName, onReply, onEdit, pending, userId, 
         <div className="wc-meta">
           {msg.editedAt && <span className="wc-edited">edited</span>}
           <span className="wc-time">{fmtTime(msg.createdAt)}</span>
-          {isSelf && (
-            <span className={`wc-tick${seen ? ' wc-tick--seen' : ''}`} title={pending ? 'Sending' : seen ? 'Seen' : 'Sent'}>
-              {pending ? '🕐' : seen ? '✓✓' : '✓'}
-            </span>
-          )}
+          {isSelf && (() => {
+            const readCount = seenByCount ?? 0;
+            // A group message is "seen" once at least one other member reads it.
+            const read = seen || readCount > 0;
+            const title = pending
+              ? 'Sending'
+              : seenByNames
+                ? `Seen by ${seenByNames}`
+                : read ? 'Seen' : 'Sent';
+            return (
+              <span className={`wc-tick${read ? ' wc-tick--seen' : ''}`} title={title}>
+                {pending ? '🕐' : read ? '✓✓' : '✓'}
+                {!pending && readCount > 0 && (
+                  <span className="wc-tick__count">{readCount}</span>
+                )}
+              </span>
+            );
+          })()}
         </div>
 
         {/* Reaction chips */}
         {reactionEntries.length > 0 && (
           <div className="wc-reactions">
-            {reactionEntries.map(([emoji, users]) => (
-              <button
-                key={emoji}
-                className={`wc-reaction-chip ${users.includes(userId) ? 'wc-reaction-chip--mine' : ''}`}
-                onClick={() => handleReact(emoji)}
+            {reactionEntries.map(({ emoji, users, who }) => {
+              const mine = users.includes(userId);
+              const menuOpen = reactionMenu === emoji;
+              return (
+                <button
+                  key={emoji}
+                  className={`wc-reaction-chip ${mine ? 'wc-reaction-chip--mine' : ''}${menuOpen ? ' wc-reaction-chip--open' : ''}`}
+                  onClick={() => handleReactionChipClick(emoji)}
+                  aria-label={`${emoji} reaction from ${who}`}
+                  aria-haspopup="dialog"
+                  aria-expanded={menuOpen}
+                  data-reaction-who={who}
+                >
+                  {emoji}
+                  {users.length > 1 && <span className="wc-reaction-chip__count">{users.length}</span>}
+                </button>
+              );
+            })}
+            {openReaction && (
+              <div
+                className={`wc-reaction-who${isSelf ? ' wc-reaction-who--self' : ''}`}
+                role="dialog"
+                aria-label={`Reactions from ${openReaction.who}`}
               >
-                {emoji}
-                {users.length > 1 && <span className="wc-reaction-chip__count">{users.length}</span>}
-              </button>
-            ))}
+                <p className="wc-reaction-who__names">
+                  {openReaction.names.join(', ')}
+                </p>
+              </div>
+            )}
           </div>
         )}
 
@@ -494,6 +559,17 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const partnerReadAt =
     isDirectChat && otherUser?.id ? activeConv?.readReceipts?.[otherUser.id] ?? null : null;
 
+  // Group read receipts: each other member's last-read time, resolved once per
+  // conversation render so per-message checks are just timestamp comparisons.
+  const groupReaders = useMemo<{ name: string; at: number }[]>(() => {
+    if (!isGroupChat) return [];
+    const receipts = (activeConv?.readReceipts ?? {}) as Record<string, string>;
+    return (activeConv?.otherUsers ?? []).flatMap((member) => {
+      const at = receipts[member.id] ? new Date(receipts[member.id]).getTime() : NaN;
+      return Number.isNaN(at) ? [] : [{ name: member.name, at }];
+    });
+  }, [isGroupChat, activeConv]);
+
   // Toggle a reaction on a message — optimistic cache update + persisted API call.
   const handleMsgReact = useCallback(async (messageId: string, emoji: string) => {
     if (!convId) return;
@@ -580,6 +656,12 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     () => (activeConv?.otherUsers ?? []).filter((u) => u.id !== user?.id),
     [activeConv, user?.id],
   );
+  const chatUserNames = useMemo(() => {
+    const names = new Map<string, string>();
+    if (user) names.set(user.id, user.name);
+    for (const p of activeConv?.otherUsers ?? []) names.set(p.id, p.name);
+    return names;
+  }, [activeConv, user]);
   const mentionNames = useMemo(() => new Set(participants.map((p) => p.name.toLowerCase())), [participants]);
   const mentionMatches = useMemo(() => {
     if (!mentionState) return [];
@@ -1297,6 +1379,9 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     setConfirmClear(false);
     try {
       await conversationsApi.clearForMe(convId);
+      // A message poll may already be in flight from before the clear; cancel it
+      // so its stale response can't repopulate the cache with the old history.
+      await qc.cancelQueries({ queryKey: ['conversation-messages', convId] });
       qc.setQueryData(['conversation-messages', convId], (old: any) =>
         old?.data ? { ...old, data: { messages: [], nextCursor: null } } : { data: { messages: [], nextCursor: null } }
       );
@@ -1856,27 +1941,36 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                   {groups.map(g => (
                     <div key={g.label} className="wc__day-group">
                       <div className="wc__day-sep"><span>{g.label}</span></div>
-                      {g.items.map(msg => (
-                        <Bubble
-                          key={msg.id}
-                          msg={msg}
-                          isSelf={msg.senderId === user?.id}
-                          showName={isDept || isGroupChat}
-                          onReply={startReply}
-                          onEdit={startEdit}
-                          pending={!!(msg as OptMsg)._tmp}
-                          userId={user?.id ?? ''}
-                          mentionNames={mentionNames}
-                          onReact={handleMsgReact}
-                          onDelete={handleMsgDelete}
-                          onImageClick={setLightbox}
-                          onPin={handleMsgPin}
-                          seen={
-                            isDirectChat && !!partnerReadAt &&
-                            new Date(partnerReadAt).getTime() >= new Date(msg.createdAt).getTime()
-                          }
-                        />
-                      ))}
+                      {g.items.map(msg => {
+                        const msgTime = new Date(msg.createdAt).getTime();
+                        const readers = isGroupChat
+                          ? groupReaders.filter(reader => reader.at >= msgTime)
+                          : [];
+                        return (
+                          <Bubble
+                            key={msg.id}
+                            msg={msg}
+                            isSelf={msg.senderId === user?.id}
+                            showName={isDept || isGroupChat}
+                            onReply={startReply}
+                            onEdit={startEdit}
+                            pending={!!(msg as OptMsg)._tmp}
+                            userId={user?.id ?? ''}
+                            userNames={chatUserNames}
+                            mentionNames={mentionNames}
+                            onReact={handleMsgReact}
+                            onDelete={handleMsgDelete}
+                            onImageClick={setLightbox}
+                            onPin={handleMsgPin}
+                            seen={
+                              isDirectChat && !!partnerReadAt &&
+                              new Date(partnerReadAt).getTime() >= msgTime
+                            }
+                            seenByNames={readers.length ? readers.map(reader => reader.name).join(', ') : undefined}
+                            seenByCount={readers.length}
+                          />
+                        );
+                      })}
                     </div>
                   ))}
 

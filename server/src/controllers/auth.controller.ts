@@ -72,6 +72,7 @@ export async function login(req: Request, res: Response): Promise<void> {
         isSupportAgent: (user as any).isSupportAgent ?? false,
         isCoLeader: (user as any).isCoLeader ?? false,
         notificationsEnabled: user.notificationsEnabled,
+        timeFormat: (user as any).timeFormat ?? 'auto',
       },
     });
   } catch (err) {
@@ -145,6 +146,7 @@ export async function acceptInvite(req: Request, res: Response): Promise<void> {
         departmentId: user.departmentId,
         avatarUrl: user.avatarUrl,
         notificationsEnabled: user.notificationsEnabled,
+        timeFormat: (user as any).timeFormat ?? 'auto',
       },
     });
   } catch (err) {

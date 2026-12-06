@@ -27,6 +27,7 @@ export async function getMyProfile(req: AuthRequest, res: Response): Promise<voi
         isSupportAgent: true,
         isCoLeader: true,
         notificationsEnabled: true,
+        timeFormat: true,
       },
     });
 
@@ -46,12 +47,24 @@ export async function getMyProfile(req: AuthRequest, res: Response): Promise<voi
 export async function updateMyProfile(req: AuthRequest, res: Response): Promise<void> {
   try {
     const userId = req.userId!;
-    const { name, avatarUrl, notificationsEnabled } = req.body as { name?: string; avatarUrl?: string; notificationsEnabled?: boolean };
+    const { name, avatarUrl, notificationsEnabled, timeFormat } = req.body as {
+      name?: string;
+      avatarUrl?: string;
+      notificationsEnabled?: boolean;
+      timeFormat?: string;
+    };
 
     const data: Record<string, unknown> = {};
     if (name !== undefined) data.name = name.trim();
     if (avatarUrl !== undefined) data.avatarUrl = avatarUrl;
     if (notificationsEnabled !== undefined) data.notificationsEnabled = notificationsEnabled;
+    if (timeFormat !== undefined) {
+      if (timeFormat !== 'auto' && timeFormat !== '12' && timeFormat !== '24') {
+        res.status(400).json({ message: 'Invalid time format' });
+        return;
+      }
+      data.timeFormat = timeFormat;
+    }
 
     const updated = await prisma.user.update({
       where: { id: userId },
@@ -64,6 +77,7 @@ export async function updateMyProfile(req: AuthRequest, res: Response): Promise<
         avatarUrl: true,
         departmentId: true,
         notificationsEnabled: true,
+        timeFormat: true,
       },
     });
 

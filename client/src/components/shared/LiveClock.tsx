@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
+import { formatTimeOfDay } from '../../lib/timeFormat';
 
 export function LiveClock() {
   const [time, setTime] = useState(new Date());
@@ -9,7 +10,7 @@ export function LiveClock() {
     return () => clearInterval(id);
   }, []);
 
-  const timeStr = time.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: true });
+  const timeStr = formatTimeOfDay(time, { hour: '2-digit', minute: '2-digit' });
   const dateStr = time.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
   return (

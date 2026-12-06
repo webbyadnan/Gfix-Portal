@@ -9,6 +9,7 @@ import { useClearEntityNotifications } from '../../hooks/useClearEntityNotificat
 import { aiDecomposeApi, type MeetingActionItem } from '../../api/aiDecompose';
 import { useToast } from '../../components/ui/Toast';
 import PageShell from '../../components/layout/PageShell';
+import { formatTimeOfDay } from '../../lib/timeFormat';
 
 interface UserInfo {
   id: string;
@@ -73,7 +74,7 @@ function groupFor(scheduledAt: string, now: Date): GroupKey {
 function MeetingCard({ meeting, live, onDetails }: { meeting: Meeting; live: boolean; onDetails: () => void }) {
   const dateObj = new Date(meeting.scheduledAt);
   const dateStr = dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric' });
-  const timeStr = dateObj.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const timeStr = formatTimeOfDay(dateObj, { hour: '2-digit', minute: '2-digit' });
 
   return (
     <div className={`card meeting-card${live ? ' meeting-card--live' : ''}`}>
@@ -293,7 +294,7 @@ export default function MyMeetings() {
                 <div className="flex items-center gap-2 text-text-secondary">
                   <Clock size={16} className="text-accent" />
                   <span>
-                    {new Date(selectedMeeting.scheduledAt).toLocaleTimeString(undefined, {
+                    {formatTimeOfDay(selectedMeeting.scheduledAt, {
                       hour: '2-digit', minute: '2-digit',
                     })}
                   </span>
