@@ -15,6 +15,10 @@ interface UserWithLastSeen {
   id: string;
   email: string;
   name: string;
+  role: string;
+  isOM: boolean;
+  isSubOM: boolean;
+  isSupportAgent: boolean;
   lastSeenAt: Date;
   inactivityWarningSentAt: Date | null;
 }
@@ -22,6 +26,16 @@ interface UserWithLastSeen {
 interface LeaveSpan {
   startDate: Date;
   endDate: Date;
+}
+
+function isInactivityExempt(user: UserWithLastSeen): boolean {
+  return (
+    user.role === 'CEO'
+    || user.role === 'MD'
+    || user.isOM
+    || user.isSubOM
+    || user.isSupportAgent
+  );
 }
 
 /**
@@ -110,14 +124,18 @@ export async function runInactivityCheck(): Promise<void> {
       id: true,
       email: true,
       name: true,
+      role: true,
+      isOM: true,
+      isSubOM: true,
+      isSupportAgent: true,
       lastSeenAt: true,
       inactivityWarningSentAt: true,
     },
   });
 
-  const activeUsers: UserWithLastSeen[] = users.filter(
-    (u): u is UserWithLastSeen => u.lastSeenAt !== null,
-  );
+  const activeUsers: UserWithLastSeen[] = users
+    .filter((u): u is typeof u & { lastSeenAt: Date } => u.lastSeenAt !== null)
+    .filter((u) => !isInactivityExempt(u));
 
   if (activeUsers.length === 0) {
     logger.debug('[inactivity] no active users with a last-seen timestamp to check');

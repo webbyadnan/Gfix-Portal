@@ -24,7 +24,7 @@ The primary end users are the company's internal staff, ranging from the Chief E
 - **Role-Based Scoping:** Only specific appointed roles (Operations Manager, Sub-OM) can send organization-wide announcements, review leave requests, or access certain operational dashboards. 
 - **Departmental Boundaries:** Employees belong to specific departments, which natively scopes their default communication channels and co-leadership authority.
 - **Support Queue Isolation:** Support Agents are strictly limited to viewing and resolving support tickets without gaining broader operational privileges.
-- **Account Activity:** The system automatically flags and eventually suspends accounts that exhibit prolonged inactivity.
+- **Account Activity:** The system automatically warns and suspends accounts that exhibit prolonged inactivity, except for CEO/MD, OM/Sub-OM, and Support Agent accounts.
 
 ---
 
