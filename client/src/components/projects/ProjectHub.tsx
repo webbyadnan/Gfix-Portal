@@ -91,14 +91,14 @@ export function ProjectHub({ projectId, leaderId, isArchived = false }: ProjectH
           <button
             key={key}
             onClick={() => setActiveTab(key)}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-bold uppercase tracking-wider transition-all ${
+            className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 px-1.5 py-2.5 text-[11px] font-bold uppercase tracking-wider transition-all ${
               activeTab === key
                 ? 'text-[var(--accent)] border-b-2 border-[var(--accent)] bg-[var(--accent)]/5'
                 : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'
             }`}
           >
-            <Icon size={13} />
-            {label}
+            <Icon size={13} className="shrink-0" />
+            <span className="truncate">{label}</span>
           </button>
         ))}
       </div>
@@ -257,7 +257,7 @@ function MessagesTab({
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
             placeholder="Type a message..."
-            className="flex-1 text-xs bg-[var(--bg-base)] border border-[var(--border)] rounded-lg px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+            className="flex-1 min-w-0 text-xs bg-[var(--bg-base)] border border-[var(--border)] rounded-lg px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent)] transition-colors"
           />
           <button
             onClick={handleSend}

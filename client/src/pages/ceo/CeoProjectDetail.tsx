@@ -446,7 +446,7 @@ export default function CeoProjectDetail() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
               {/* Left Side: Header Card + Kanban Board */}
-              <div className="lg:col-span-2 flex flex-col gap-6">
+              <div className="lg:col-span-2 flex flex-col gap-6 min-w-0">
 
                 {/* Section 1: Project Header Card */}
                 <ProjectDetailHeader
@@ -509,11 +509,11 @@ export default function CeoProjectDetail() {
                   />
 
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="flex bg-[var(--bg-elevated)] p-1 rounded-lg border border-[var(--border)]">
+                    <div className="flex items-center gap-2 max-w-full min-w-0">
+                      <div className="flex bg-[var(--bg-elevated)] p-1 rounded-lg border border-[var(--border)] max-w-full overflow-x-auto">
                         <button
                           onClick={() => setViewMode('board')}
-                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 transition-all ${
                             viewMode === 'board'
                               ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -523,7 +523,7 @@ export default function CeoProjectDetail() {
                         </button>
                         <button
                           onClick={() => setViewMode('list')}
-                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 transition-all ${
                             viewMode === 'list'
                               ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -533,7 +533,7 @@ export default function CeoProjectDetail() {
                         </button>
                         <button
                           onClick={() => setViewMode('gantt')}
-                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 transition-all ${
                             viewMode === 'gantt'
                               ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -697,7 +697,7 @@ export default function CeoProjectDetail() {
               </div>
 
               {/* Right Side: Members Panel */}
-              <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-6 min-w-0">
 
                 {project.contribution && (
                   <>
@@ -713,15 +713,15 @@ export default function CeoProjectDetail() {
                 )}
 
                 {/* Section 2: Members Panel */}
-                <GCard className="p-5 flex flex-col gap-4">
-                  <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+                <GCard className="p-4 sm:p-5 flex flex-col gap-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                     <h2 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
                       Project Members
                     </h2>
                     {!isArchived && (
                       <button 
                         onClick={() => setAddMemberOpen(true)}
-                        className="flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors"
+                        className="flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors shrink-0"
                       >
                         <UserPlus size={13} /> Add
                       </button>
@@ -736,10 +736,10 @@ export default function CeoProjectDetail() {
                       return (
                         <div 
                           key={member.id} 
-                          className="flex items-center justify-between group p-2 hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors border border-transparent hover:border-[var(--border)]"
+                          className="flex items-center justify-between gap-2 group p-2 hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors border border-transparent hover:border-[var(--border)]"
                         >
-                          <div className="flex items-center gap-2.5">
-                            <div className="relative">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="relative shrink-0">
                               <GAvatar size="sm" name={member.user.name} src={member.user.avatarUrl} />
                               {isLeader && (
                                 <div className="absolute -top-1 -right-1 bg-amber-500 text-black p-0.5 rounded-full border border-[var(--bg-surface)]">
@@ -748,11 +748,11 @@ export default function CeoProjectDetail() {
                               )}
                             </div>
 
-                            <div className="flex flex-col">
-                              <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1">
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
                                 {member.user.name}
                               </span>
-                              <span className="text-[10px] text-[var(--text-tertiary)]">
+                              <span className="text-[10px] text-[var(--text-tertiary)] truncate">
                                 {member.user.role}
                               </span>
                               {member.user.department && (
@@ -772,7 +772,7 @@ export default function CeoProjectDetail() {
 
                           {/* Action Tools (Hide if Archived) */}
                           {!isArchived && (
-                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
                               {isLeader ? (
                                 // Tooltip for leader removal
                                 <GTooltip content="Change the leader first.">

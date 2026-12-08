@@ -228,7 +228,7 @@ export default function TeamTaskDetail() {
         {/* ── Main task card ── */}
         <div className="task-card">
           <div className="task-card__head">
-            <div><h1 className="task-card__title">{task.title}</h1>{(task as any).isExpoTask && <span className="mt-2 inline-flex rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-extrabold tracking-[0.1em] text-emerald-700 dark:text-emerald-400">MALAKAND EXPO TASK</span>}</div>
+            <div style={{ minWidth: 0, flex: 1 }}><h1 className="task-card__title">{task.title}</h1>{(task as any).isExpoTask && <span className="mt-2 inline-flex rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-extrabold tracking-[0.1em] text-emerald-700 dark:text-emerald-400">MALAKAND EXPO TASK</span>}</div>
             <GStatusBadge status={task.status} />
           </div>
 
@@ -295,7 +295,7 @@ export default function TeamTaskDetail() {
                 <div className="task-meta-item__label">Assignee</div>
                 <div className="task-meta-item__value">
                   {task.assignee ? (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <GAvatar src={task.assignee.avatarUrl} name={task.assignee.name} size="xs" />
                       {task.assignee.name}
                       <RoleBadge user={task.assignee} />
@@ -309,7 +309,7 @@ export default function TeamTaskDetail() {
                 <div>
                   <div className="task-meta-item__label">Assigned By</div>
                   <div className="task-meta-item__value">
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <GAvatar src={task.createdBy.avatarUrl} name={task.createdBy.name} size="xs" />
                       {task.createdBy.name}
                       <RoleBadge user={task.createdBy} />
@@ -375,7 +375,7 @@ export default function TeamTaskDetail() {
                     <button
                       id={`btn-status-${nextAction.next.toLowerCase()}`}
                       className="tasks-btn tasks-btn--primary"
-                      style={{ minWidth: 240, justifyContent: 'center' }}
+                      style={{ width: '100%', maxWidth: 260, justifyContent: 'center' }}
                       onClick={() => {
                         if (nextAction.next === 'PENDING_APPROVAL' && (!task.attachments || !task.attachments.some((a) => a.uploadedById === authUser?.id))) {
                           toast.info('Upload your own file before submitting for approval.');

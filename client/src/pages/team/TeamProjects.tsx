@@ -92,7 +92,7 @@ export default function TeamProjects() {
         {/* Filter Bar & Search */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)]">
           {/* Tabs */}
-          <div className="tab-bar border-0 bg-transparent p-0">
+          <div className="tab-bar border-0 bg-transparent p-0 w-full md:w-auto min-w-0">
             <button
               className={`tab-btn ${activeTab === 'ACTIVE' ? 'tab-btn--active' : ''}`}
               onClick={() => setActiveTab('ACTIVE')}
@@ -119,9 +119,9 @@ export default function TeamProjects() {
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto min-w-0">
             {/* Search Input */}
-            <div className="relative min-w-[240px]">
+            <div className="relative flex-1 min-w-0 sm:min-w-[240px]">
               <Search
                 size={14}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
