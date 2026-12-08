@@ -420,7 +420,8 @@
   font-weight: 600;
 }
 
-/* Row delete button — muted by default, turns danger-red on hover. */
+/* Row action buttons — muted by default, tinted on hover. */
+.td-edit-btn,
 .td-delete-btn {
   display: inline-flex;
   align-items: center;
@@ -433,6 +434,12 @@
   color: var(--text-tertiary);
   cursor: pointer;
   transition: color 120ms, background 120ms, border-color 120ms;
+}
+
+.td-edit-btn:hover {
+  color: var(--accent);
+  background: var(--accent-muted);
+  border-color: var(--accent);
 }
 
 .td-delete-btn:hover {

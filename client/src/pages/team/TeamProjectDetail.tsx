@@ -34,7 +34,7 @@ import { ProjectHub } from '../../components/projects/ProjectHub';
 import { TaskAttachmentsField } from '../../components/projects/TaskAttachmentsField';
 import { LayoutGrid, List as ListIcon } from 'lucide-react';
 import { ProjectTaskList } from '../../components/projects/ProjectTaskList';
-import { isTaskOverdue } from '../../lib/overdue';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { TaskStatusTabs } from '../../components/tasks/TaskStatusTabs';
 import {
@@ -82,6 +82,8 @@ export default function TeamProjectDetail() {
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null); // null = Creating
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [cancellingTask, setCancellingTask] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState<ProjectTask | null>(null);
+  const [deletingTask, setDeletingTask] = useState(false);
 
   // Form states - Task
   const [taskTitle, setTaskTitle] = useState('');
@@ -219,6 +221,21 @@ export default function TeamProjectDetail() {
     }
   };
 
+  const handleDeleteTask = async () => {
+    if (!taskToDelete) return;
+    try {
+      setDeletingTask(true);
+      await projectTasksApi.deleteTask(taskToDelete.id);
+      toast.success('Task deleted.');
+      setTaskToDelete(null);
+      qc.invalidateQueries({ queryKey: ['team', 'project', projectId] });
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to delete task.');
+    } finally {
+      setDeletingTask(false);
+    }
+  };
+
   // Memoised on project.tasks (a stable reference from the query cache) —
   // `project?.tasks || []` would allocate a fresh array every render and defeat
   // every memo below it.
@@ -238,20 +255,11 @@ export default function TeamProjectDetail() {
   const doneTasks = tasks.filter((t) => t.status === 'DONE');
   const cancelledTasks = tasks.filter((t) => (t.status as string) === 'CANCELLED');
 
-  // Flat list order: overdue first, then open work by nearest due date, with
-  // finished/cancelled work pushed to the bottom where it is still findable but
-  // no longer competes with work that needs action.
+  // Newer tasks first so newly created work appears at the top of the list.
   const listTasks = [...tasks].sort((a, b) => {
-    const aOver = isTaskOverdue(a.dueDate, a.status) ? 0 : 1;
-    const bOver = isTaskOverdue(b.dueDate, b.status) ? 0 : 1;
-    if (aOver !== bOver) return aOver - bOver;
-    const aSettled = a.status === 'DONE' || a.status === 'CANCELLED' ? 1 : 0;
-    const bSettled = b.status === 'DONE' || b.status === 'CANCELLED' ? 1 : 0;
-    if (aSettled !== bSettled) return aSettled - bSettled;
-    if (!a.dueDate && !b.dueDate) return 0;
-    if (!a.dueDate) return 1;
-    if (!b.dueDate) return -1;
-    return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    const timeA = new Date(a.createdAt || a.updatedAt || 0).getTime();
+    const timeB = new Date(b.createdAt || b.updatedAt || 0).getTime();
+    return timeB - timeA;
   });
 
   const invalidateKeys = [['team', 'project', projectId]];
@@ -369,7 +377,8 @@ export default function TeamProjectDetail() {
                       tasks={listTasks}
                       activeTab={statusTab}
                       onTaskClick={handleOpenDetails}
-                      onEdit={isProjectManager ? handleOpenEditTask : undefined}
+                      onEdit={isProjectManager && !isArchived ? handleOpenEditTask : undefined}
+                      onDelete={isProjectManager && !isArchived ? setTaskToDelete : undefined}
                     />
                   ) : (
                     <div className={`grid grid-cols-1 sm:grid-cols-2 ${cancelledTasks.length > 0 ? 'xl:grid-cols-5 md:grid-cols-3' : 'md:grid-cols-4'} gap-3 items-start`}>
@@ -732,6 +741,16 @@ export default function TeamProjectDetail() {
         onConfirm={handleCancelTask}
         loading={cancellingTask}
         taskTitle={selectedTask?.title || ''}
+      />
+
+      <ConfirmDialog
+        open={!!taskToDelete}
+        title="Delete Task"
+        message={`Are you sure you want to delete "${taskToDelete?.title ?? ''}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        isPending={deletingTask}
+        onConfirm={handleDeleteTask}
+        onCancel={() => { if (!deletingTask) setTaskToDelete(null); }}
       />
     </>
   );

@@ -15,7 +15,7 @@ import {
   List as ListIcon
 } from 'lucide-react';
 import { ProjectTaskList } from '../../components/projects/ProjectTaskList';
-import { isTaskOverdue } from '../../lib/overdue';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { TaskStatusTabs } from '../../components/tasks/TaskStatusTabs';
 import {
@@ -64,6 +64,8 @@ export default function LeaderProjectDetail() {
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null); // null = Creating a task
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [cancellingTask, setCancellingTask] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState<ProjectTask | null>(null);
+  const [deletingTask, setDeletingTask] = useState(false);
   const [memberModal, setMemberModal] = useState<'add' | 'remove' | null>(null);
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; name: string } | null>(null);
   const [newMemberId, setNewMemberId] = useState('');
@@ -255,6 +257,21 @@ export default function LeaderProjectDetail() {
     }
   };
 
+  const handleDeleteTask = async () => {
+    if (!taskToDelete) return;
+    try {
+      setDeletingTask(true);
+      await leaderProjectsApi.deleteTask(taskToDelete.id);
+      toast.success('Task deleted.');
+      setTaskToDelete(null);
+      qc.invalidateQueries({ queryKey: ['leader', 'project', projectId] });
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to delete task.');
+    } finally {
+      setDeletingTask(false);
+    }
+  };
+
   // Memoised on project.tasks (a stable reference from the query cache) —
   // `project?.tasks || []` would allocate a fresh array every render and defeat
   // every memo below it.
@@ -274,20 +291,11 @@ export default function LeaderProjectDetail() {
   const doneTasks = tasks.filter((t) => t.status === 'DONE');
   const cancelledTasks = tasks.filter((t) => (t.status as string) === 'CANCELLED');
 
-  // Flat list order: overdue first, then open work by nearest due date, with
-  // finished/cancelled work pushed to the bottom where it is still findable but
-  // no longer competes with work that needs action.
+  // Newer tasks first so newly created work appears at the top of the list.
   const listTasks = [...tasks].sort((a, b) => {
-    const aOver = isTaskOverdue(a.dueDate, a.status) ? 0 : 1;
-    const bOver = isTaskOverdue(b.dueDate, b.status) ? 0 : 1;
-    if (aOver !== bOver) return aOver - bOver;
-    const aSettled = a.status === 'DONE' || a.status === 'CANCELLED' ? 1 : 0;
-    const bSettled = b.status === 'DONE' || b.status === 'CANCELLED' ? 1 : 0;
-    if (aSettled !== bSettled) return aSettled - bSettled;
-    if (!a.dueDate && !b.dueDate) return 0;
-    if (!a.dueDate) return 1;
-    if (!b.dueDate) return -1;
-    return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    const timeA = new Date(a.createdAt || a.updatedAt || 0).getTime();
+    const timeB = new Date(b.createdAt || b.updatedAt || 0).getTime();
+    return timeB - timeA;
   });
 
   // Open tasks whose due date has passed. Cancelled and done work is excluded —
@@ -430,7 +438,8 @@ export default function LeaderProjectDetail() {
                         const t = project.tasks.find(x => x.id === taskId);
                         if (t) handleOpenTaskDetail(t);
                       }}
-                      onEdit={isProjectManager ? handleOpenEditTask : undefined}
+                      onEdit={isProjectManager && !isArchived ? handleOpenEditTask : undefined}
+                      onDelete={isProjectManager && !isArchived ? setTaskToDelete : undefined}
                     />
                   ) : (
                     /* Columns */
@@ -953,6 +962,16 @@ export default function LeaderProjectDetail() {
         <p className="text-sm text-[var(--text-secondary)] mb-4">{memberToRemove?.name} will lose project and project-chat access. This removal reason is recorded in the activity log.</p>
         <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">Removal reason<textarea value={removalReason} onChange={event => setRemovalReason(event.target.value)} rows={4} className="input mt-2 w-full resize-none" placeholder="Explain why this member is being removed…" /></label>
       </GModal>
+
+      <ConfirmDialog
+        open={!!taskToDelete}
+        title="Delete Task"
+        message={`Are you sure you want to delete "${taskToDelete?.title ?? ''}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        isPending={deletingTask}
+        onConfirm={handleDeleteTask}
+        onCancel={() => { if (!deletingTask) setTaskToDelete(null); }}
+      />
 
     </>
   );

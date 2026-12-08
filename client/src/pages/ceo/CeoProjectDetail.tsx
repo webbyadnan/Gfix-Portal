@@ -22,7 +22,7 @@ import {
   List as ListIcon
 } from 'lucide-react';
 import { ProjectTaskList } from '../../components/projects/ProjectTaskList';
-import { isTaskOverdue } from '../../lib/overdue';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { TaskStatusTabs } from '../../components/tasks/TaskStatusTabs';
 import {
@@ -79,6 +79,8 @@ export default function CeoProjectDetail() {
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null); // null = Creating a task
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [cancellingTask, setCancellingTask] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState<ProjectTask | null>(null);
+  const [deletingTask, setDeletingTask] = useState(false);
 
   // Form states - Project
   const [projectTitle, setProjectTitle] = useState('');
@@ -360,6 +362,21 @@ export default function CeoProjectDetail() {
     }
   };
 
+  const handleDeleteTask = async () => {
+    if (!taskToDelete) return;
+    try {
+      setDeletingTask(true);
+      await ceoProjectsApi.deleteTask(taskToDelete.id);
+      toast.success('Task deleted.');
+      setTaskToDelete(null);
+      qc.invalidateQueries({ queryKey: ['ceo', 'project', projectId] });
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to delete task.');
+    } finally {
+      setDeletingTask(false);
+    }
+  };
+
   // Filter out users who are already members
   const memberUserIds = project?.members.map((m) => m.userId) || [];
   const nonMemberUsers = allUsers.filter((u) => !memberUserIds.includes(u.id));
@@ -387,20 +404,11 @@ export default function CeoProjectDetail() {
   const doneTasks = tasks.filter((t) => t.status === 'DONE');
   const cancelledTasks = tasks.filter((t) => (t.status as string) === 'CANCELLED');
 
-  // Flat list order: overdue first, then open work by nearest due date, with
-  // finished/cancelled work pushed to the bottom where it is still findable but
-  // no longer competes with work that needs action.
+  // Newer tasks first so newly created work appears at the top of the list.
   const listTasks = [...tasks].sort((a, b) => {
-    const aOver = isTaskOverdue(a.dueDate, a.status) ? 0 : 1;
-    const bOver = isTaskOverdue(b.dueDate, b.status) ? 0 : 1;
-    if (aOver !== bOver) return aOver - bOver;
-    const aSettled = a.status === 'DONE' || a.status === 'CANCELLED' ? 1 : 0;
-    const bSettled = b.status === 'DONE' || b.status === 'CANCELLED' ? 1 : 0;
-    if (aSettled !== bSettled) return aSettled - bSettled;
-    if (!a.dueDate && !b.dueDate) return 0;
-    if (!a.dueDate) return 1;
-    if (!b.dueDate) return -1;
-    return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    const timeA = new Date(a.createdAt || a.updatedAt || 0).getTime();
+    const timeB = new Date(b.createdAt || b.updatedAt || 0).getTime();
+    return timeB - timeA;
   });
 
   // Open tasks whose due date has passed
@@ -563,6 +571,7 @@ export default function CeoProjectDetail() {
                         if (t) handleOpenTaskDetail(t);
                       }}
                       onEdit={!isArchived ? handleOpenEditTask : undefined}
+                      onDelete={!isArchived ? setTaskToDelete : undefined}
                     />
                   ) : (
                     /* Columns */
@@ -1357,6 +1366,16 @@ export default function CeoProjectDetail() {
         onConfirm={handleCancelTask}
         loading={cancellingTask}
         taskTitle={selectedTask?.title || ''}
+      />
+
+      <ConfirmDialog
+        open={!!taskToDelete}
+        title="Delete Task"
+        message={`Are you sure you want to delete "${taskToDelete?.title ?? ''}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        isPending={deletingTask}
+        onConfirm={handleDeleteTask}
+        onCancel={() => { if (!deletingTask) setTaskToDelete(null); }}
       />
 
     </>
