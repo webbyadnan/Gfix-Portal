@@ -3,6 +3,8 @@
 .glb {
   position: fixed;
   inset: 0;
+  height: 100vh;
+  height: 100dvh;
   z-index: 9999;
   display: flex;
   align-items: center;
@@ -48,6 +50,27 @@
 
 .glb__actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 
+.glb__zoom-pill {
+  height: 28px;
+  padding: 0 9px;
+  margin-right: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface-2);
+  border-radius: 999px;
+  font-size: 12px !important;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 130ms, border-color 130ms;
+}
+.glb__zoom-pill:hover {
+  background: var(--bg-surface-3);
+  border-color: var(--border-bright, var(--border));
+}
+
 .glb__btn {
   width: 34px;
   height: 34px;
@@ -83,20 +106,35 @@
   /* Zooming must not push the panel wider — the image scales inside a fixed
      stage and the excess is clipped. */
   overflow: hidden;
+  /* Prevent mobile browsers / PWAs from hijacking single-finger pan or
+     two-finger pinch as native page scroll or pull-to-refresh. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
+.glb__stage--zoomed { cursor: grab; }
+.glb__stage--interacting { cursor: grabbing; }
 
 .glb__img {
   max-width: 100%;
   max-height: min(68vh, 620px);
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
   object-fit: contain;
   border-radius: 8px;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
   /* Transform-only so zoom and pan stay on the compositor. */
   transition: transform 200ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   will-change: transform;
 }
 .glb__img--zoomed  { cursor: grab; }
-/* No transition while dragging, or the image lags behind the pointer. */
+/* No transition while dragging or pinching, or the image lags behind the pointer. */
 .glb__img--panning { cursor: grabbing; transition: none; }
 
 .glb__nav {
@@ -121,6 +159,30 @@
 .glb__nav--next { right: 14px; }
 .glb__nav--prev:hover { transform: translateY(-50%) translateX(-2px); }
 .glb__nav--next:hover { transform: translateY(-50%) translateX(2px); }
+
+/* ── Footer / Uploader credit ─────────────────────────────────────────────── */
+
+.glb__footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.glb__uploader {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.glb__uploader strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
 
 /* ── Thumbnails ───────────────────────────────────────────────────────────── */
 
@@ -149,10 +211,44 @@
 .glb__thumb:hover { transform: translateY(-2px); }
 .glb__thumb--active { border-color: var(--accent); }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .glb { padding: 0; }
-  .glb__panel { border-radius: 0; height: 100%; width: 100%; }
-  .glb__img { max-height: 60vh; }
+  .glb__panel {
+    border-radius: 0;
+    border: none;
+    height: 100%;
+    max-height: 100%;
+    width: 100%;
+  }
+  .glb__bar {
+    gap: 8px;
+    padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left));
+  }
+  .glb__btn {
+    width: 36px;
+    height: 36px;
+  }
+  .glb__stage {
+    padding: 10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+  }
+  .glb__panel:has(.glb__footer) .glb__stage,
+  .glb__panel:has(.glb__strip) .glb__stage {
+    padding-bottom: 10px;
+  }
+  .glb__img {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 6px;
+  }
+  .glb__footer {
+    padding: 10px calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  }
+  .glb__panel:has(.glb__strip) .glb__footer {
+    padding-bottom: 10px;
+  }
+  .glb__strip {
+    padding: 10px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
