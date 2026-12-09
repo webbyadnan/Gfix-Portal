@@ -331,7 +331,7 @@ export default function CeoTasks() {
                     <th>Due Date</th>
                     <th>Submitted</th>
                     <th>Points</th>
-                    <th style={{ width: 44, textAlign: 'center' }}></th>
+                    <th style={{ textAlign: 'center' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
