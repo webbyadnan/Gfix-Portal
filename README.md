@@ -4,5 +4,5 @@
 - Frontend: Vite + React + TypeScript + React Router
 - Backend: Express + TypeScript\
 - DB/Auth/Realtime: Supabase + Prisma
-
+.
 
