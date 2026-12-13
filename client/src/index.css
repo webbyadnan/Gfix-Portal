@@ -546,6 +546,13 @@ tr:hover td { background: var(--bg-surface-2); }
   background: var(--bg-surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.tab-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .tab-btn {
@@ -557,6 +564,8 @@ tr:hover td { background: var(--bg-surface-2); }
   padding: 6px 14px;
   border-radius: calc(var(--radius-md) - 4px);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background var(--dur-med) var(--ease-out),
               color var(--dur-med) var(--ease-out);
 }
@@ -814,22 +823,10 @@ body {
   touch-action: manipulation; /* kills double-tap zoom */
 }
 
-/* Inputs on iOS auto-zoom unless font-size >= 16px */
+/* Inputs on iOS auto-zoom unless font-size >= 16px (buttons do not trigger zoom) */
 @media (max-width: 768px) {
-  input, textarea, select, button {
+  input, textarea, select {
     font-size: 16px !important;
-  }
-  /* preserve small chips/badges where 16px is visually wrong */
-  .segmented-control__segment,
-  .view-toggle__btn,
-  .tasks-pagination__btn,
-  .stat-card__label,
-  .task-meta-item__label,
-  .sidebar__badge,
-  .notif-bell__badge,
-  .GBadge,
-  .performer-rank {
-    font-size: inherit !important;
   }
 }
 
@@ -861,9 +858,10 @@ body {
   img, video { max-width: 100%; height: auto; }
 }
 
-/* Tiny phones */
+/* Tiny phones (375px - 420px) */
 @media (max-width: 420px) {
   .page-area { padding: 12px 10px 80px; }
+  .tab-btn { padding: 6px 10px; font-size: 12px; }
 }
 
 /* ── PWA install banner (one-time) ─────────────────────────── */

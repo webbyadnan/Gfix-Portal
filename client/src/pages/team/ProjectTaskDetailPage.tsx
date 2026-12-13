@@ -355,7 +355,7 @@ export default function ProjectTaskDetailPage() {
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
                     <button
                       className="tasks-btn tasks-btn--primary"
-                      style={{ minWidth: 240, justifyContent: 'center' }}
+                      style={{ width: '100%', maxWidth: 260, justifyContent: 'center' }}
                       onClick={() => {
                         if (nextAction.next === 'PENDING_APPROVAL' && (!task.attachments || !task.attachments.some((a) => a.uploadedById === currentUserId))) {
                           toast.info('Upload your own file before submitting for approval.');
@@ -372,7 +372,7 @@ export default function ProjectTaskDetailPage() {
 
                 {isPendingApproval && isLeader && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <button
                         onClick={() => setShowApproveDialog(true)}
                         disabled={approveMutation.isPending}

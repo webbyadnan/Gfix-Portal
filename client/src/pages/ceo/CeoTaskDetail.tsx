@@ -301,7 +301,7 @@ export default function CeoTaskDetail() {
         <div className="task-detail">
 
           {/* Back & Actions */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <Link to="/ceo/tasks" className="task-detail__back" id="link-back-to-tasks">
               <ArrowLeft size={14} /> Back to All Tasks
             </Link>
@@ -320,13 +320,13 @@ export default function CeoTaskDetail() {
           {/* Status banners — CEO can only approve/reject leader tasks */}
           {task.status === 'PENDING_APPROVAL' && (task.assignee as any)?.role === 'LEADER' && (
             <div className="task-banner task-banner--warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 12 }}>
-              <div>
+              <div style={{ minWidth: 0, flex: '1 1 200px' }}>
                 <div className="task-banner__title">Pending Approval</div>
                 <div className="task-banner__sub">
                   Submitted by <strong>{task.assignee?.name || 'Assignee'}</strong>. Review this task and choose to approve or request changes.
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="tasks-btn tasks-btn--primary"
@@ -350,15 +350,15 @@ export default function CeoTaskDetail() {
 
           {/* Metadata badges */}
           {task && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12, fontSize: 13, color: 'var(--text-tertiary)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 16px', marginTop: 12, fontSize: 13, color: 'var(--text-tertiary)' }}>
               {task.assignee && (
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span>Assignee: <strong style={{ color: 'var(--text-secondary)' }}>{task.assignee.name}</strong></span>
                   <RoleBadge user={task.assignee} />
                 </span>
               )}
               {task.createdBy && (
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span>Created By: <strong style={{ color: 'var(--text-secondary)' }}>{task.createdBy.name}</strong></span>
                   <RoleBadge user={task.createdBy} />
                 </span>

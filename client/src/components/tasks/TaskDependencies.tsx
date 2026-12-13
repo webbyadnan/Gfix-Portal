@@ -79,12 +79,12 @@ export default function TaskDependencies({ taskId, isProjectTask, canEdit, avail
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {deps.map((dep: TaskDep) => (
-                <div key={dep.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", background: dep.status !== "DONE" ? "#fef2f2" : "var(--bg-surface)", border: `1px solid ${dep.status !== "DONE" ? "#fecaca" : "var(--border)"}`, borderRadius: 8 }}>
+                <div key={dep.id} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "8px 12px", background: dep.status !== "DONE" ? "#fef2f2" : "var(--bg-surface)", border: `1px solid ${dep.status !== "DONE" ? "#fecaca" : "var(--border)"}`, borderRadius: 8 }}>
                   <span style={{ width: 8, height: 8, borderRadius: "50%", background: statusColor(dep.status), flexShrink: 0 }} />
-                  <span style={{ flex: 1, fontSize: 14, color: "var(--text-primary)" }}>{dep.title}</span>
-                  <span style={{ fontSize: 11, color: statusColor(dep.status), fontWeight: 600 }}>{dep.status.replace("_", " ")}</span>
+                  <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", fontSize: 14, color: "var(--text-primary)" }}>{dep.title}</span>
+                  <span style={{ fontSize: 11, color: statusColor(dep.status), fontWeight: 600, flexShrink: 0 }}>{dep.status.replace("_", " ")}</span>
                   {canEdit && (
-                    <button onClick={() => removeDep(dep.id)} title="Remove dependency" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", padding: 2, display: "flex" }}>
+                    <button onClick={() => removeDep(dep.id)} title="Remove dependency" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", padding: 2, display: "flex", flexShrink: 0 }}>
                       <X size={14} />
                     </button>
                   )}
@@ -95,17 +95,19 @@ export default function TaskDependencies({ taskId, isProjectTask, canEdit, avail
 
           {canEdit && (
             adding ? (
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
                 <select
                   value={selectedId}
                   onChange={(e) => setSelectedId(e.target.value)}
-                  style={{ flex: 1, padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "var(--bg-input)", color: "var(--text-primary)", fontSize: 13 }}
+                  style={{ flex: "1 1 180px", minWidth: 0, padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "var(--bg-input)", color: "var(--text-primary)", fontSize: 13 }}
                 >
                   <option value="">Select a blocking task…</option>
                   {eligible.map((t) => <option key={t.id} value={t.id}>{t.title} [{t.status}]</option>)}
                 </select>
-                <button onClick={() => selectedId && addDep(selectedId)} disabled={!selectedId || adding_} style={{ padding: "6px 14px", background: "var(--accent)", color: "#fff", border: "none", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Add</button>
-                <button onClick={() => { setAdding(false); setSelectedId(""); }} style={{ padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 13 }}>Cancel</button>
+                <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+                  <button onClick={() => selectedId && addDep(selectedId)} disabled={!selectedId || adding_} style={{ padding: "6px 14px", background: "var(--accent)", color: "#fff", border: "none", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Add</button>
+                  <button onClick={() => { setAdding(false); setSelectedId(""); }} style={{ padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 13 }}>Cancel</button>
+                </div>
               </div>
             ) : (
               <button onClick={() => setAdding(true)} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, background: "none", border: "1px dashed var(--border)", borderRadius: 6, padding: "6px 12px", cursor: "pointer", color: "var(--text-muted)", fontSize: 13 }}>

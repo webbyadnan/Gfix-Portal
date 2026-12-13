@@ -142,7 +142,7 @@ export default function OmProjects() {
               Organization-wide project matrix and team contribution breakdown
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               className="btn btn--ghost h-9 px-3.5 text-xs flex items-center gap-1.5 border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-2)]"
               onClick={exportProjects}
@@ -162,8 +162,8 @@ export default function OmProjects() {
         <ProjectKpiStats stats={kpiStats} />
 
         {/* Filter Controls Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)]">
-          <div className="tab-bar border-0 bg-transparent p-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)]">
+          <div className="tab-bar border-0 bg-transparent p-0 w-full sm:w-auto min-w-0">
             {STATUSES.map((s) => (
               <button
                 key={s}
@@ -212,7 +212,7 @@ export default function OmProjects() {
                 return (
                   <Fragment key={p.id}>
                     <button
-                      className="flex items-center gap-4 p-4 text-left hover:bg-[var(--bg-surface-2)]/60 transition-colors w-full group"
+                      className="flex items-center gap-3 sm:gap-4 p-3 sm:p-4 text-left hover:bg-[var(--bg-surface-2)]/60 transition-colors w-full group min-w-0"
                       onClick={() => toggle(p.id)}
                     >
                       <div className="p-1 rounded-md text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)] transition-colors">
@@ -289,8 +289,8 @@ export default function OmProjects() {
 
                     {/* Contributor Expansion Panel */}
                     {isExpanded && (
-                      <div className="px-6 py-5 bg-[var(--bg-surface-2)]/40 border-t border-[var(--border-subtle)] space-y-4">
-                        <div className="flex items-center justify-between">
+                      <div className="px-3.5 sm:px-6 py-4 sm:py-5 bg-[var(--bg-surface-2)]/40 border-t border-[var(--border-subtle)] space-y-4">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                           <h4 className="text-[12px] font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                             <CheckCircle2 size={14} className="text-blue-500" />
                             Team Contribution Breakdown
@@ -305,28 +305,28 @@ export default function OmProjects() {
                         ) : (
                           <div className="space-y-3">
                             {p.contributors.map((c) => (
-                              <div key={c.id} className="flex items-center gap-3">
+                              <div key={c.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1.5">
                                 <GAvatar size="xs" name={c.name} src={c.avatarUrl} />
-                                <div className="w-40 min-w-0">
+                                <div className="flex-1 min-w-0 sm:flex-none sm:w-40">
                                   <div className="text-xs font-medium text-[var(--text-primary)] truncate">
                                     {c.name}
                                   </div>
-                                  <div className="text-[10px] text-[var(--text-tertiary)]">
+                                  <div className="text-[10px] text-[var(--text-tertiary)] truncate">
                                     {c.role}
                                   </div>
                                 </div>
 
-                                <div className="flex-1 h-2 rounded-full bg-[var(--bg-surface-3)] overflow-hidden border border-[var(--border-subtle)]">
+                                <div className="w-full sm:w-auto sm:flex-1 order-last sm:order-none h-2 rounded-full bg-[var(--bg-surface-3)] overflow-hidden border border-[var(--border-subtle)]">
                                   <div
                                     className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500"
                                     style={{ width: `${c.contributionPct ?? 0}%` }}
                                   />
                                 </div>
 
-                                <span className="text-[11px] font-mono font-bold text-[var(--text-primary)] w-12 text-right">
+                                <span className="text-[11px] font-mono font-bold text-[var(--text-primary)] shrink-0 sm:w-12 text-right">
                                   {c.contributionPct === null ? '—' : `${c.contributionPct}%`}
                                 </span>
-                                <span className="text-[11px] text-[var(--text-tertiary)] font-mono w-24 text-right">
+                                <span className="text-[11px] text-[var(--text-tertiary)] font-mono shrink-0 sm:w-24 text-right">
                                   {c.completed}/{c.assigned} tasks
                                 </span>
                               </div>

@@ -339,7 +339,7 @@ export default function LeaderProjectDetail() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
               {/* Left Side: Header Card + Kanban Board */}
-              <div className="lg:col-span-2 flex flex-col gap-6">
+              <div className="lg:col-span-2 flex flex-col gap-6 min-w-0">
 
                 {/* Section 1: Project Header Card */}
                 <ProjectDetailHeader
@@ -377,11 +377,11 @@ export default function LeaderProjectDetail() {
                   />
 
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="flex bg-[var(--bg-elevated)] p-1 rounded-lg border border-[var(--border)]">
+                    <div className="flex items-center gap-2 max-w-full min-w-0">
+                      <div className="flex bg-[var(--bg-elevated)] p-1 rounded-lg border border-[var(--border)] max-w-full overflow-x-auto">
                         <button
                           onClick={() => setViewMode('board')}
-                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 transition-all ${
                             viewMode === 'board'
                               ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -391,7 +391,7 @@ export default function LeaderProjectDetail() {
                         </button>
                         <button
                           onClick={() => setViewMode('list')}
-                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 transition-all ${
                             viewMode === 'list'
                               ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -401,7 +401,7 @@ export default function LeaderProjectDetail() {
                         </button>
                         <button
                           onClick={() => setViewMode('gantt')}
-                          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 transition-all ${
                             viewMode === 'gantt'
                               ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -565,7 +565,7 @@ export default function LeaderProjectDetail() {
               </div>
 
               {/* Right Side: Members Panel */}
-              <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-6 min-w-0">
 
                 {/* Both are leader-only — the API omits contribution for
                     everyone else, and these read from it. */}
@@ -583,13 +583,13 @@ export default function LeaderProjectDetail() {
                 )}
 
                 {/* Section 2: Members Panel */}
-                <GCard className="p-5 flex flex-col gap-4">
-                  <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+                <GCard className="p-4 sm:p-5 flex flex-col gap-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                     <h2 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
                       Project Members
                     </h2>
                     {isProjectManager && !isArchived && (
-                      <button type="button" onClick={() => setMemberModal('add')} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--accent)] hover:text-[var(--accent-hover)]">
+                      <button type="button" onClick={() => setMemberModal('add')} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--accent)] hover:text-[var(--accent-hover)] shrink-0">
                         <Plus size={13} /> Add member
                       </button>
                     )}
@@ -602,10 +602,10 @@ export default function LeaderProjectDetail() {
                       return (
                         <div 
                           key={member.id} 
-                          className="flex items-center justify-between p-2 hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors border border-transparent"
+                          className="flex items-center justify-between gap-2 p-2 hover:bg-[var(--bg-surface-2)] rounded-lg transition-colors border border-transparent"
                         >
-                          <div className="flex items-center gap-2.5">
-                            <div className="relative">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="relative shrink-0">
                               <GAvatar size="sm" name={member.user.name} src={member.user.avatarUrl} />
                               {isLeader && (
                                 <div className="absolute -top-1 -right-1 bg-amber-500 text-black p-0.5 rounded-full border border-[var(--bg-surface)]">
@@ -614,11 +614,11 @@ export default function LeaderProjectDetail() {
                               )}
                             </div>
 
-                            <div className="flex flex-col">
-                              <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1">
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
                                 {member.user.name}
                               </span>
-                              <span className="text-[10px] text-[var(--text-tertiary)]">
+                              <span className="text-[10px] text-[var(--text-tertiary)] truncate">
                                 {member.user.role}
                               </span>
                               {member.user.department && (

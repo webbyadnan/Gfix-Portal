@@ -190,10 +190,10 @@ export default function OmEmail() {
         <div className="grid grid-cols-1 lg:grid-cols-10 gap-6 items-start">
 
           {/* Left 60% Column (6 columns) */}
-          <div className="lg:col-span-6 flex flex-col gap-4">
+          <div className="lg:col-span-6 flex flex-col gap-4 min-w-0">
 
             {/* Custom Tab toggle bar */}
-            <div className="tab-bar">
+            <div className="tab-bar self-start">
               <button
                 className={`tab-btn ${activeTab === 'COMPOSE' ? 'tab-btn--active' : ''}`}
                 onClick={() => setActiveTab('COMPOSE')}

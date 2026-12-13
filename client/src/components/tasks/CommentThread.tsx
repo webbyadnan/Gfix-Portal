@@ -111,7 +111,7 @@ export function CommentThread({
     const hasReactions = Object.keys(reactions).length > 0;
     
     return (
-      <div key={c.id} className={`flex gap-3 group relative ${isReply ? 'pl-8 border-l-2 border-slate-100 dark:border-slate-800/60 mt-3.5' : 'mt-5 first:mt-0'}`}>
+      <div key={c.id} className={`flex gap-2.5 sm:gap-3 group relative ${isReply ? 'pl-4 sm:pl-8 border-l-2 border-slate-100 dark:border-slate-800/60 mt-3.5' : 'mt-5 first:mt-0'}`}>
         {/* Avatar */}
         <div className="flex-shrink-0">
           {c.author?.avatarUrl ? (
@@ -128,8 +128,8 @@ export function CommentThread({
         </div>
 
         {/* Bubble & details */}
-        <div className="flex-1 space-y-1">
-          <div className="flex items-baseline gap-2">
+        <div className="flex-1 min-w-0 space-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
               {c.author?.name ?? 'Unknown'}
             </span>
@@ -179,11 +179,11 @@ export function CommentThread({
                       <div>
                         {audioUrl && (
                           <div className="my-1">
-                            <audio controls src={audioUrl} style={{ height: 32, maxWidth: 260 }} />
+                            <audio controls src={audioUrl} style={{ height: 32, width: '100%', maxWidth: 260 }} />
                           </div>
                         )}
                         {textWithoutAudio && (
-                          <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                          <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words">
                             {linkify(textWithoutAudio)}
                           </p>
                         )}
@@ -191,7 +191,7 @@ export function CommentThread({
                     );
                   })()
                 ) : (
-                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words">
                     {linkify(c.body)}
                   </p>
                 )}
@@ -226,7 +226,7 @@ export function CommentThread({
             )}
 
             {/* Quick action buttons */}
-            <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="flex items-center gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
               {/* Add Reaction Button */}
               <div className="relative">
                 <button

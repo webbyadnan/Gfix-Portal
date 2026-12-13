@@ -313,19 +313,19 @@ export default function LeaderTaskDetail() {
           <Link to="/leader/tasks" className="task-detail__back"><ArrowLeft size={14} /> Back to tasks</Link>
 
           {/* Title + status */}
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-            <div>
-              <h1 className="tasks-page__title">{task?.title}</h1>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+            <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+              <h1 className="tasks-page__title" style={{ overflowWrap: 'anywhere' }}>{task?.title}</h1>
               {task && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 6, fontSize: 13, color: 'var(--text-tertiary)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 16px', marginTop: 6, fontSize: 13, color: 'var(--text-tertiary)' }}>
                   {task.assignee && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span>Assignee: <strong style={{ color: 'var(--text-secondary)' }}>{task.assignee.name}</strong></span>
                       <RoleBadge user={task.assignee} />
                     </span>
                   )}
                   {task.createdBy && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span>Created By: <strong style={{ color: 'var(--text-secondary)' }}>{task.createdBy.name}</strong></span>
                       <RoleBadge user={task.createdBy} />
                     </span>
@@ -338,13 +338,13 @@ export default function LeaderTaskDetail() {
 
           {task && task.status === 'PENDING_APPROVAL' && task.assigneeId !== authUser?.id && task.assignee?.role !== 'LEADER' && (
             <div className="task-banner task-banner--warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 12 }}>
-              <div>
+              <div style={{ minWidth: 0, flex: '1 1 200px' }}>
                 <div className="task-banner__title">Pending Approval</div>
                 <div className="task-banner__sub">
                   Submitted by <strong>{task.assignee?.name || 'Assignee'}</strong>. Review this task and choose to approve or request changes.
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="tasks-btn tasks-btn--primary"
@@ -418,7 +418,7 @@ export default function LeaderTaskDetail() {
                           <button
                             type="button"
                             className="tasks-btn tasks-btn--primary"
-                            style={{ minWidth: 240, justifyContent: 'center' }}
+                            style={{ width: '100%', maxWidth: 260, justifyContent: 'center' }}
                             onClick={() => {
                               if (action.next === 'PENDING_APPROVAL' && (!attachments || !attachments.some((a) => a.uploadedById === authUser?.id))) {
                                 toast.info('Upload your own file before submitting for approval.');
@@ -581,7 +581,7 @@ export default function LeaderTaskDetail() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 16, fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
             <span>Created: {task?.createdAt ? new Date(task.createdAt).toLocaleDateString() : '—'}</span>
             <span>Updated: {task?.updatedAt ? new Date(task.updatedAt).toLocaleDateString() : '—'}</span>
           </div>

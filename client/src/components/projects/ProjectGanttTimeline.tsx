@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { Calendar, Clock, ChevronLeft, ChevronRight, Layers, CheckCircle2, AlertCircle, Link as LinkIcon, User } from "lucide-react";
 import { GAvatar } from "../ui/GAvatar";
 import { type ProjectTask } from "../../api/ceoProjects";
@@ -97,12 +97,12 @@ export function ProjectGanttTimeline({ tasks, onTaskClick, phases = [] }: Projec
           </span>
         </div>
 
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", maxWidth: "100%" }}>
           {phases.length > 0 && (
             <select
               value={selectedPhase}
               onChange={(e) => setSelectedPhase(e.target.value)}
-              style={{ fontSize: 12, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-elevated)", color: "var(--text-primary)" }}
+              style={{ fontSize: 12, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-elevated)", color: "var(--text-primary)", maxWidth: "100%" }}
             >
               <option value="ALL">All Phases</option>
               {phases.map((p) => (
@@ -114,7 +114,7 @@ export function ProjectGanttTimeline({ tasks, onTaskClick, phases = [] }: Projec
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            style={{ fontSize: 12, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-elevated)", color: "var(--text-primary)" }}
+            style={{ fontSize: 12, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-elevated)", color: "var(--text-primary)", maxWidth: "100%" }}
           >
             <option value="ALL">All Statuses</option>
             <option value="TODO">To Do</option>
@@ -126,9 +126,9 @@ export function ProjectGanttTimeline({ tasks, onTaskClick, phases = [] }: Projec
       </div>
 
       {/* Main Gantt Canvas Layout */}
-      <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", position: "relative" }}>
+      <div className="gantt-grid">
         {/* Left Column: Task list rail */}
-        <div style={{ borderRight: "1px solid var(--border)", background: "var(--bg-surface)", zIndex: 2 }}>
+        <div style={{ borderRight: "1px solid var(--border)", background: "var(--bg-surface)", zIndex: 2, minWidth: 0 }}>
           {/* Header */}
           <div style={{ height: 42, display: "flex", alignItems: "center", padding: "0 14px", borderBottom: "1px solid var(--border)", fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
             Task
@@ -168,7 +168,7 @@ export function ProjectGanttTimeline({ tasks, onTaskClick, phases = [] }: Projec
         </div>
 
         {/* Right Column: Scrollable Timeline Grid */}
-        <div style={{ overflowX: "auto", position: "relative", minHeight: 280 }}>
+        <div style={{ overflowX: "auto", position: "relative", minHeight: 280, minWidth: 0 }}>
           <div style={{ width: totalDays * DAY_WIDTH, position: "relative" }}>
             {/* Days Header */}
             <div style={{ display: "flex", height: 42, borderBottom: "1px solid var(--border)" }}>

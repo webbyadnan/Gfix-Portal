@@ -282,10 +282,10 @@ export default function ServiceRequestsPage() {
         {/* Tab & Filter Controls */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-[var(--bg-surface-2)]/50 p-2.5 rounded-2xl border border-[var(--border)]">
           {/* Main Tabs */}
-          <div className="flex items-center gap-1 bg-[var(--bg-elevated)] p-1 rounded-xl border border-[var(--border)]">
+          <div className="flex items-center gap-1 bg-[var(--bg-elevated)] p-1 rounded-xl border border-[var(--border)] max-w-full overflow-x-auto">
             <button
               onClick={() => setActiveTab('incoming')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
                 activeTab === 'incoming'
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -297,7 +297,7 @@ export default function ServiceRequestsPage() {
 
             <button
               onClick={() => setActiveTab('outgoing')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
                 activeTab === 'outgoing'
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -310,7 +310,7 @@ export default function ServiceRequestsPage() {
             {isExec && (
               <button
                 onClick={() => setActiveTab('all')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
                   activeTab === 'all'
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -323,8 +323,8 @@ export default function ServiceRequestsPage() {
           </div>
 
           {/* Search and Status Filters */}
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-            <div className="relative flex-1 sm:w-56">
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap min-w-0">
+            <div className="relative flex-1 min-w-0 sm:w-56">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="text"
@@ -399,7 +399,7 @@ export default function ServiceRequestsPage() {
                 >
                   <div className="flex flex-col gap-2.5">
                     {/* Top row: Dept flow + Status */}
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5 text-[11px] font-medium flex-wrap">
                         <span
                           className="px-2 py-0.5 rounded-md font-semibold text-xs text-white"

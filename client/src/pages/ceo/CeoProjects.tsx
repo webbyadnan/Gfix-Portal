@@ -242,7 +242,7 @@ export default function CeoProjects() {
           {/* Search Bar & Tabs Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)]">
             {/* Filter Tabs */}
-            <div className="tab-bar border-0 bg-transparent p-0">
+            <div className="tab-bar border-0 bg-transparent p-0 w-full md:w-auto min-w-0">
               <button
                 className={`tab-btn ${activeTab === 'ACTIVE' ? 'tab-btn--active' : ''}`}
                 onClick={() => setActiveTab('ACTIVE')}
@@ -269,9 +269,9 @@ export default function CeoProjects() {
               </button>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto min-w-0">
               {/* Search Input */}
-              <div className="relative min-w-[240px]">
+              <div className="relative flex-1 min-w-0 sm:min-w-[240px]">
                 <Search
                   size={14}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
@@ -442,7 +442,7 @@ export default function CeoProjects() {
 
           {/* Project Phases */}
           <div className="flex flex-col gap-2 border border-[var(--border)] rounded-xl p-3.5 bg-[var(--bg-surface-2)]">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex flex-col">
                 <label className="text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
                   <Layers size={13} className="text-blue-500" />
@@ -485,15 +485,15 @@ export default function CeoProjects() {
                         className="input h-8 text-xs bg-[var(--bg-surface-3)]"
                       />
                     </div>
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="min-w-0">
                         <GDatePicker
                           label="Start Date"
                           value={phase.startDate}
                           onChange={(val) => handlePhaseChange(phase.id, 'startDate', val)}
                         />
                       </div>
-                      <div className="flex-1">
+                      <div className="min-w-0">
                         <GDatePicker
                           label="End Date"
                           value={phase.endDate}
@@ -571,13 +571,13 @@ export default function CeoProjects() {
                         onClick={() => handleLeaderSelect(u)}
                         className="w-full p-2 text-left flex items-center justify-between hover:bg-[var(--bg-surface-2)] transition-colors"
                       >
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           <GAvatar size="xs" name={u.name} src={u.avatarUrl} />
-                          <div>
-                            <div className="text-xs font-medium text-[var(--text-primary)]">
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-[var(--text-primary)] truncate">
                               {u.name}
                             </div>
-                            <div className="text-[10px] text-[var(--text-tertiary)]">{u.role}</div>
+                            <div className="text-[10px] text-[var(--text-tertiary)] truncate">{u.role}</div>
                           </div>
                         </div>
                         <span className="text-[10px] text-[var(--accent)] font-medium">Select</span>
@@ -627,13 +627,13 @@ export default function CeoProjects() {
                         isLeader ? 'opacity-60 cursor-not-allowed bg-blue-500/5' : ''
                       }`}
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
                         <GAvatar size="xs" name={u.name} src={u.avatarUrl} />
-                        <div>
-                          <div className="text-xs font-medium text-[var(--text-primary)]">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[var(--text-primary)] truncate">
                             {u.name} {isLeader && '(Leader)'}
                           </div>
-                          <div className="text-[10px] text-[var(--text-tertiary)]">{u.role}</div>
+                          <div className="text-[10px] text-[var(--text-tertiary)] truncate">{u.role}</div>
                         </div>
                       </div>
                       <div

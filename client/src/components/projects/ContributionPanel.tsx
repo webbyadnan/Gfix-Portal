@@ -12,22 +12,22 @@ export function ContributionPanel({ contribution }: { contribution: ProjectContr
   return (
     <div className="p-3.5 sm:p-5 rounded-[16px] sm:rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-[var(--shadow-xs)] relative overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-[var(--border-subtle)] mb-3 sm:mb-4">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 sm:p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
+      <div className="flex items-center justify-between gap-2 pb-3 sm:pb-4 border-b border-[var(--border-subtle)] mb-3 sm:mb-4">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="p-1.5 sm:p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20 shrink-0">
             <Award size={15} />
           </div>
-          <div>
-            <h3 className="text-[13px] sm:text-[14px] font-semibold text-[var(--text-primary)]">
+          <div className="min-w-0">
+            <h3 className="text-[13px] sm:text-[14px] font-semibold text-[var(--text-primary)] truncate">
               Team Contribution
             </h3>
-            <p className="text-[10px] sm:text-[11px] text-[var(--text-secondary)]">
+            <p className="text-[10px] sm:text-[11px] text-[var(--text-secondary)] truncate">
               Share of {totalCompleted} completed task{totalCompleted === 1 ? '' : 's'}
             </p>
           </div>
         </div>
 
-        <span className="text-[10px] sm:text-[11px] font-mono font-medium px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+        <span className="text-[10px] sm:text-[11px] font-mono font-medium px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border border-[var(--border-subtle)] shrink-0">
           {contributors.length} Member{contributors.length === 1 ? '' : 's'}
         </span>
       </div>
@@ -44,7 +44,7 @@ export function ContributionPanel({ contribution }: { contribution: ProjectContr
             const pct = c.contributionPct ?? 0;
             return (
               <div key={c.id} className="group">
-                <div className="flex items-center justify-between text-[12px] mb-1.5">
+                <div className="flex items-center justify-between gap-2 text-[12px] mb-1.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <GAvatar size="xs" name={c.name} src={c.avatarUrl} />
                     <span className="font-medium text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors duration-150">
@@ -52,7 +52,7 @@ export function ContributionPanel({ contribution }: { contribution: ProjectContr
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                     <span className="text-[11px] text-[var(--text-tertiary)] font-mono">
                       {c.completed}/{c.assigned} tasks
                     </span>
