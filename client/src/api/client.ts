@@ -1,11 +1,13 @@
 // api/client.ts — ALL fetch calls go through this. Import from here, never use fetch() directly.
 import axios from 'axios';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+// Temporary production pin: keep every frontend API client on the active
+// Railway service until the deployment configuration is consolidated.
+export const API_BASE_URL = 'https://gfix-portal-server-production-f395d4d5.up.railway.app';
 const EXPO_FALLBACK_URL = 'https://gfix-portal-backend.vercel.app';
 
 export const apiClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -13,13 +15,13 @@ export const apiClient = axios.create({
 // to add `multipart/form-data; boundary=...` itself. Keep this client without
 // the JSON default used by apiClient.
 export const uploadClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: API_BASE_URL,
 });
 
 // Expo normally uses the same persistent API as the rest of the portal. The
 // serverless deployment is only a failover while Railway is rolling out code.
 export const expoApiClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 const expoFallbackClient = axios.create({

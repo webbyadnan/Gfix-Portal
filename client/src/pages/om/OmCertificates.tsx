@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { certificatesApi } from '../../api/certificates';
-import { apiClient } from '../../api/client';
+import { API_BASE_URL, apiClient } from '../../api/client';
 import type { CertUser, LeaderOption, CertReview } from '../../api/certificates';
 import QRCode from 'qrcode';
 import {
@@ -22,7 +22,7 @@ function getVerifyUrl(regId: string): string {
 }
 
 function getApiEndpointUrl(regId: string): string {
-  const base = import.meta.env.VITE_API_URL || apiClient.defaults.baseURL || window.location.origin;
+  const base = API_BASE_URL;
   return `${base.replace(/\/$/, '')}/api/public/verify/${regId}`;
 }
 
@@ -421,7 +421,7 @@ function ApiManagerDrawer({
   const [copiedCode, setCopiedCode] = useState(false);
   const [activeSnippetTab, setActiveSnippetTab] = useState<'curl' | 'js' | 'python'>('js');
 
-  const base = import.meta.env.VITE_API_URL || apiClient.defaults.baseURL || window.location.origin;
+  const base = API_BASE_URL;
   const masterVerifyUrl = `${base.replace(/\/$/, '')}/api/public/verify?id=${selectedIdentifier}`;
   const masterBulkUrl = `${base.replace(/\/$/, '')}/api/public/certificates`;
   const activeEndpointUrl = testMode === 'single' ? masterVerifyUrl : masterBulkUrl;
