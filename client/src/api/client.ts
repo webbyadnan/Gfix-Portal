@@ -1,8 +1,8 @@
 // api/client.ts — ALL fetch calls go through this. Import from here, never use fetch() directly.
 import axios from 'axios';
 
-// Temporary production pin: keep every frontend API client on the active
-// Railway service until the deployment configuration is consolidated.
+// Production API pin: keep every frontend API client on the active Railway
+// service. Change this constant when the backend receives a new permanent URL.
 export const API_BASE_URL = 'https://gfix-portal-server-production-f395d4d5.up.railway.app';
 const EXPO_FALLBACK_URL = 'https://gfix-portal-backend.vercel.app';
 
