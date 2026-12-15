@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, CheckCircle2, Clock, Calendar, AlertCircle, Paperclip, Loader2, Trash2, HelpCircle, Lock
@@ -69,9 +69,11 @@ export default function CeoTaskDetail() {
   // Opening the page counts as reading anything it was announced by.
   useClearEntityNotifications(id);
   const navigate = useNavigate();
+  const location = useLocation();
   const qc = useQueryClient();
   const toast = useToast();
   const { user: authUser } = useAuth();
+  const commentsRef = useRef<HTMLDivElement | null>(null);
 
   const [title,          setTitle]          = useState('');
   const [description,    setDescription]    = useState('');
@@ -99,6 +101,14 @@ export default function CeoTaskDetail() {
     retry: false,
     enabled: !!id,
   });
+
+  // Comment notifications deep-link here with #comments.
+  useEffect(() => {
+    if (!task || location.hash !== '#comments') return;
+    requestAnimationFrame(() => {
+      commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [task, location.hash]);
 
   const { data: users } = useQuery({
     queryKey: ['ceo', 'users', 'all'],
@@ -513,7 +523,7 @@ export default function CeoTaskDetail() {
           </div>
 
           {/* Comments */}
-          <div className="task-panel" style={{ marginTop: 24 }}>
+          <div className="task-panel" id="comments" ref={commentsRef} style={{ marginTop: 24 }}>
             <div className="task-panel__head">Comments</div>
             <div className="task-panel__body">
               <CommentThread

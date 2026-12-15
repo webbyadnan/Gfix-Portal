@@ -1,5 +1,5 @@
-import { useState, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, CheckCircle2, Clock, Calendar,
@@ -88,17 +88,27 @@ export default function TeamTaskDetail() {
   useClearEntityNotifications(id);
   const qc = useQueryClient();
   const toast = useToast();
+  const location = useLocation();
   const { user: authUser } = useAuth();
   const [statusError, setStatusError] = useState('');
   const [driveLinkName, setDriveLinkName] = useState('');
   const [driveLinkUrl, setDriveLinkUrl] = useState('');
   const [uploading, setUploading] = useState(false);
+  const commentsRef = useRef<HTMLDivElement | null>(null);
 
   const { data: task, isLoading, isError } = useQuery({
     queryKey: ['tasks', 'detail', id],
     queryFn: () => tasksApi.getById(id!),
     retry: false,
   });
+
+  // Comment notifications deep-link here with #comments.
+  useEffect(() => {
+    if (!task || location.hash !== '#comments') return;
+    requestAnimationFrame(() => {
+      commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [task, location.hash]);
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
@@ -459,7 +469,7 @@ export default function TeamTaskDetail() {
         </div>
 
         {/* ── Comments ── */}
-        <div className="task-panel">
+        <div className="task-panel" id="comments" ref={commentsRef}>
           <div className="task-panel__head">Comments</div>
           <div className="task-panel__body">
             <CommentThread

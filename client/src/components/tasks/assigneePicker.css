@@ -52,12 +52,6 @@
   transform: translateY(-1px);
 }
 
-.gap-picker__trigger:focus-visible,
-.gap-picker__trigger[aria-expanded='true'] {
-  border-color: var(--accent);
-  box-shadow: var(--shadow-accent);
-}
-
 .gap-picker__trigger:disabled {
   opacity: 0.55;
   cursor: not-allowed;

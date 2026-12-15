@@ -591,7 +591,7 @@ export default function CeoActivityLog() {
                 <input
                   type="text"
                   placeholder="Search user, action, summary, target ID…"
-                  className="w-full h-9 pl-8 pr-8 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+                  className="w-full h-9 pl-8 pr-8 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none transition-colors"
                   value={search}
                   onChange={(e) => onFilter(setSearch)(e.target.value)}
                 />
@@ -613,7 +613,7 @@ export default function CeoActivityLog() {
                 <Users size={11} /> Actor
               </label>
               <select
-                className="w-full h-9 px-2.5 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+                className="w-full h-9 px-2.5 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                 value={actorId}
                 onChange={(e) => onFilter(setActorId)(e.target.value)}
               >
@@ -633,7 +633,7 @@ export default function CeoActivityLog() {
                   <ShieldCheck size={11} /> Role
                 </label>
                 <select
-                  className="w-full h-9 px-2.5 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+                  className="w-full h-9 px-2.5 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                   value={role}
                   onChange={(e) => onFilter(setRole)(e.target.value)}
                 >
@@ -654,7 +654,7 @@ export default function CeoActivityLog() {
                   <Activity size={11} /> Action Type
                 </label>
                 <select
-                  className="w-full h-9 px-2.5 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+                  className="w-full h-9 px-2.5 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                   value={action}
                   onChange={(e) => onFilter(setAction)(e.target.value)}
                 >
@@ -676,7 +676,7 @@ export default function CeoActivityLog() {
                 </label>
                 <input
                   type="date"
-                  className="w-full h-9 px-2 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+                  className="w-full h-9 px-2 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                   value={from}
                   onChange={(e) => onFilter(setFrom)(e.target.value)}
                 />
@@ -687,7 +687,7 @@ export default function CeoActivityLog() {
                 </label>
                 <input
                   type="date"
-                  className="w-full h-9 px-2 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+                  className="w-full h-9 px-2 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                   value={to}
                   onChange={(e) => onFilter(setTo)(e.target.value)}
                 />

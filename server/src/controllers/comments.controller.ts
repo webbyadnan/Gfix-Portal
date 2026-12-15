@@ -103,7 +103,8 @@ export async function createTaskComment(req: AuthRequest, res: Response): Promis
               ? `${commenterName} replied on "${task.title}"`
               : `${commenterName} commented on "${task.title}"`,
             body: preview,
-            linkPath: `${roleBasePath(role)}/tasks/${task.id}`,
+            // Deep-link to the task detail page and jump to the comments section.
+            linkPath: `${roleBasePath(role)}/tasks/${task.id}#comments`,
             entityId: task.id,
           }))
         );

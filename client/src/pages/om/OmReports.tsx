@@ -235,21 +235,21 @@ export default function OmReports() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Member</label>
-                  <select value={taskUser} onChange={(e) => setTaskUser(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                  <select value={taskUser} onChange={(e) => setTaskUser(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none cursor-pointer">
                     <option value="">All Members</option>
                     {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
                   </select>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Department</label>
-                  <select value={taskDept} onChange={(e) => setTaskDept(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                  <select value={taskDept} onChange={(e) => setTaskDept(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none cursor-pointer">
                     <option value="">All Departments</option>
                     {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Status</label>
-                  <select value={taskStatus} onChange={(e) => setTaskStatus(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer">
+                  <select value={taskStatus} onChange={(e) => setTaskStatus(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none cursor-pointer">
                     <option value="ALL">All Statuses</option>
                     <option value="TODO">To Do</option>
                     <option value="IN_PROGRESS">In Progress</option>
@@ -262,11 +262,11 @@ export default function OmReports() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Due From</label>
-                  <input type="date" value={taskFromDate} onChange={(e) => setTaskFromDate(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]" />
+                  <input type="date" value={taskFromDate} onChange={(e) => setTaskFromDate(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none" />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Due To</label>
-                  <input type="date" value={taskToDate} onChange={(e) => setTaskToDate(e.target.value)} className={`bg-[var(--bg-surface-2)] border rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] ${taskDateError ? 'border-[var(--danger)]' : 'border-[var(--border)]'}`} />
+                  <input type="date" value={taskToDate} onChange={(e) => setTaskToDate(e.target.value)} className={`bg-[var(--bg-surface-2)] border rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none ${taskDateError ? 'border-[var(--danger)]' : 'border-[var(--border)]'}`} />
                 </div>
               </div>
               {taskDateError && (
@@ -367,7 +367,7 @@ export default function OmReports() {
                   <select
                     value={selectedUser}
                     onChange={(e) => setSelectedUser(e.target.value)}
-                    className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
+                    className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none cursor-pointer"
                   >
                     <option value="">All Members</option>
                     {users.map((u) => (
@@ -382,7 +382,7 @@ export default function OmReports() {
                   <select
                     value={selectedDept}
                     onChange={(e) => setSelectedDept(e.target.value)}
-                    className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
+                    className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none cursor-pointer"
                   >
                     <option value="">All Departments</option>
                     {departments.map((d) => (
@@ -398,7 +398,7 @@ export default function OmReports() {
                     type="date"
                     value={fromDate}
                     onChange={(e) => setFromDate(e.target.value)}
-                    className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                    className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none"
                   />
                 </div>
 
@@ -409,7 +409,7 @@ export default function OmReports() {
                     type="date"
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
-                    className={`bg-[var(--bg-surface-2)] border rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] ${
+                    className={`bg-[var(--bg-surface-2)] border rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none ${
                       dateError ? 'border-[var(--danger)]' : 'border-[var(--border)]'
                     }`}
                   />

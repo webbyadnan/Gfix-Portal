@@ -38,6 +38,17 @@ function fmtTime(iso: string) {
   return formatTimeOfDay(iso);
 }
 
+// Mobile soft keyboards should use Enter for a newline. Desktop keyboards keep
+// Enter-to-send and Shift+Enter-for-newline. `userAgentData.mobile` is preferred
+// where available; the UA fallback also covers iPadOS desktop-mode sessions.
+function isMobileChatDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
+  if (nav.userAgentData?.mobile) return true;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent)
+    || (/Macintosh/i.test(nav.userAgent) && nav.maxTouchPoints > 1);
+}
+
 function dayLabel(iso: string) {
   const d = new Date(iso), now = new Date();
   const yest = new Date(now); yest.setDate(now.getDate() - 1);
@@ -756,11 +767,17 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
 
   // ── Scroll ────────────────────────────────────────────────────
   const scrollBot = useCallback((smooth = false) => {
-    msgListRef.current?.scrollTo({ top: msgListRef.current.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    const el = msgListRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
   }, []);
 
+  // When switching conversations, reset state and mark that we should land at
+  // the bottom. The actual scroll happens once messages are rendered (below).
+  const initialScrollDone = useRef<string | null>(null);
   useEffect(() => {
-    scrollBot(false);
+    atBottom.current = true;
+    initialScrollDone.current = null;
     setOptMsgs([]);
     setReplyTo(null);
     setEditing(null);
@@ -768,8 +785,43 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
     setShowGroupSettings(false);
     setGroupNameEdit('');
     setAddMemberQuery('');
-  }, [convId, scrollBot]);
+  }, [convId]);
+
+  // Snap to the latest message once per conversation when messages are ready.
+  // Double-rAF lets layout settle (text wrapping, lazy images, fonts) so we
+  // land at the true bottom instead of slightly above it. Runs only for the
+  // initial open (not on every new incoming message).
+  useEffect(() => {
+    if (!convId || msgsLoading) return;
+    if (initialScrollDone.current === convId) return;
+    initialScrollDone.current = convId;
+    atBottom.current = true;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      scrollBot(false);
+      raf2 = requestAnimationFrame(() => scrollBot(false));
+    });
+    // One more pass after a short delay for late-loading images/media.
+    const t = setTimeout(() => scrollBot(false), 120);
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      clearTimeout(t);
+    };
+  }, [convId, msgsLoading, serverMsgs.length, scrollBot]);
+
+  // Keep pinned to bottom when new messages arrive (only if already there).
   useEffect(() => { if (atBottom.current) scrollBot(true); }, [allMsgs.length, scrollBot]);
+
+  // When media (images) inside the thread finishes loading, re-snap if the
+  // user is already at the bottom so late layout growth doesn't leave them
+  // stranded above the newest messages.
+  const onMsgsMediaLoad = useCallback((e: React.SyntheticEvent) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (atBottom.current && (tag === 'IMG' || tag === 'VIDEO')) {
+      scrollBot(false);
+    }
+  }, [scrollBot]);
 
   const onScroll = useCallback(() => {
     if (!msgListRef.current) return;
@@ -1034,6 +1086,9 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   }, [convId, text, replyTo, user, chatSend, scrollBot, editing, saveEdit, pendingAtts]);
 
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Never act on the final Enter that commits IME composition.
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+
     // Mention picker keyboard handling takes precedence.
     if (mentionState && mentionMatches.length > 0) {
       if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx((i) => (i + 1) % mentionMatches.length); return; }
@@ -1045,8 +1100,16 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
       }
       if (e.key === 'Escape') { e.preventDefault(); setMentionState(null); return; }
     }
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
-    else if (e.key === 'Escape' && editing) { e.preventDefault(); cancelEdit(); }
+
+    if (e.key === 'Enter' && !e.shiftKey) {
+      // On mobile, leave Enter alone so the textarea inserts a newline and the
+      // user sends only with the explicit Send button.
+      if (isMobileChatDevice()) return;
+      e.preventDefault();
+      onSend();
+      return;
+    }
+    if (e.key === 'Escape' && editing) { e.preventDefault(); cancelEdit(); }
   };
 
   // ── Attachments + voice ────────────────────────────────────────
@@ -1934,7 +1997,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                   ))}
                 </div>
               ) : (
-                <div className="wc__msgs" ref={msgListRef} onScroll={onScroll}>
+                <div className="wc__msgs" ref={msgListRef} onScroll={onScroll} onLoadCapture={onMsgsMediaLoad}>
                   {allMsgs.length === 0 && !msgsFetching && (
                     <div className="wc__empty wc__empty--center">No messages yet. Say hello!</div>
                   )}

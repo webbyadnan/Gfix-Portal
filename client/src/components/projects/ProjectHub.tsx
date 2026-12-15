@@ -257,7 +257,7 @@ function MessagesTab({
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
             placeholder="Type a message..."
-            className="flex-1 min-w-0 text-xs bg-[var(--bg-base)] border border-[var(--border)] rounded-lg px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+            className="flex-1 min-w-0 text-xs bg-[var(--bg-base)] border border-[var(--border)] rounded-lg px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none transition-colors"
           />
           <button
             onClick={handleSend}
@@ -386,14 +386,14 @@ function AccessTab({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title (e.g. cPanel Login, GitHub Repo)"
-            className="text-xs bg-transparent border border-[var(--border)] rounded-md px-3 py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent)]"
+            className="text-xs bg-transparent border border-[var(--border)] rounded-md px-3 py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none"
           />
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="URL, username, password, API key, etc."
             rows={3}
-            className="text-xs bg-transparent border border-[var(--border)] rounded-md px-3 py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent)] resize-none font-mono"
+            className="text-xs bg-transparent border border-[var(--border)] rounded-md px-3 py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none resize-none font-mono"
           />
           <button
             onClick={handleCreate}
@@ -435,13 +435,13 @@ function AccessTab({
                       type="text"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
-                      className="text-xs bg-transparent border border-[var(--border)] rounded-md px-2 py-1 text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                      className="text-xs bg-transparent border border-[var(--border)] rounded-md px-2 py-1 text-[var(--text-primary)] focus:outline-none"
                     />
                     <textarea
                       value={editBody}
                       onChange={(e) => setEditBody(e.target.value)}
                       rows={3}
-                      className="text-xs bg-transparent border border-[var(--border)] rounded-md px-2 py-1 text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] resize-none font-mono"
+                      className="text-xs bg-transparent border border-[var(--border)] rounded-md px-2 py-1 text-[var(--text-primary)] focus:outline-none resize-none font-mono"
                     />
                     <div className="flex items-center gap-1 justify-end">
                       <button

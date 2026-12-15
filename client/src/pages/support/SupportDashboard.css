@@ -493,7 +493,6 @@
   cursor: pointer;
   flex-shrink: 0;
 }
-.sd-prio-select:focus-visible { outline: none; border-color: var(--accent); }
 
 /* The Request block is collapsible and height-capped. An attachment rendered
    at full size in here pushed the transcript down to a couple of visible

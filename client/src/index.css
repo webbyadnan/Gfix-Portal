@@ -107,7 +107,7 @@
   --dur-fast:         120ms;
   --dur-med:          180ms;
   --dur-slow:         260ms;
-  --focus-ring:       0 0 0 2px var(--bg-base), 0 0 0 4px var(--accent);
+  --focus-ring:       0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
 
   /* Legacy aliases (keep shadcn working) */
   --bg:               #F8F9FA;
@@ -162,7 +162,7 @@
   --shadow-accent:    0 0 32px rgba(59, 130, 246, 0.18);
   /* Far subtler on dark — a white hairline at 70% would look like a seam. */
   --shadow-inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --focus-ring:       0 0 0 2px var(--bg-base), 0 0 0 4px var(--accent);
+  --focus-ring:       0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
 
   --bg:               #0D1117;
   --surface:          #161B22;
@@ -313,10 +313,6 @@ input, textarea, select { font-family: inherit; }
   outline: none;
 }
 .input:hover { border-color: var(--border-bright); }
-.input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-muted);
-}
 .input::placeholder { color: var(--text-tertiary); }
 
 /* ── Search inputs ─────────────────────────────────────── */
@@ -672,9 +668,55 @@ tr:hover td { background: var(--bg-surface-2); }
 :focus-visible {
   outline: none !important;
   box-shadow: var(--focus-ring) !important;
-  border-radius: var(--radius-sm);
 }
 :focus:not(:focus-visible) { outline: none; }
+
+/* Form controls keep their resting appearance when focused: no ring, outline,
+   border change, or underline. This override sits after the global focus ring
+   so inputs, textareas, selects and custom dropdown triggers stay visually
+   unchanged on focus. */
+:is(
+  input,
+  textarea,
+  select,
+  [role='combobox'],
+  [role='radio'],
+  [role='checkbox'],
+  [type='checkbox'],
+  [type='radio'],
+  [contenteditable='true'],
+  [data-slot='input'],
+  [data-slot='textarea'],
+  [data-slot='select-trigger'],
+  [data-slot='checkbox'],
+  [data-slot='radio-group-item'],
+  .input,
+  .ginput-field,
+  .ginput-input,
+  .gap-picker__trigger,
+  .topbar__search,
+  .wc__modal-input,
+  .tiptap-wrapper,
+  .wiki-search-bar,
+  .people-search,
+  .gap-picker__search,
+  .gfix-security-row,
+  .ai-input-wrapper,
+  .gfix-profile-field__input,
+  .gdate-trigger,
+  .gtime-trigger,
+  .sw-input,
+  .sw-select,
+  .sw-textarea
+):is(:focus, :focus-within),
+.gap-picker__trigger[aria-expanded='true'],
+[data-slot='select-trigger'][aria-expanded='true'],
+.gdate-trigger[aria-expanded='true'],
+.gtime-trigger[aria-expanded='true'],
+.topbar__search[aria-expanded='true'] {
+  outline: none !important;
+  box-shadow: none !important;
+}
 
 /* -- Reduced motion -------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {

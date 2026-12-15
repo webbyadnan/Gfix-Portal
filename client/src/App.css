@@ -11,10 +11,7 @@
   &:hover {
     border-color: var(--accent-border);
   }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
+  /* Focus indicator is provided globally as one soft ring. */
 }
 
 .hero {

@@ -356,7 +356,7 @@ export function CommentThread({
             value={commentBody}
             onChange={(e) => setCommentBody(e.target.value)}
             rows={2}
-            className="w-full text-xs bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 pr-20 focus:ring-1 focus:ring-[#ff8a3d] focus:border-[#ff8a3d] outline-none resize-none transition-all dark:text-slate-200"
+            className="w-full text-xs bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 pr-20 outline-none resize-none transition-all dark:text-slate-200"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();

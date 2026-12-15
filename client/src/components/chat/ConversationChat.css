@@ -1032,13 +1032,6 @@
   font-size: 14px;
   outline: none;
 }
-/* Group modal inputs: keep a single, clear app focus ring. */
-.wc__modal-input:focus,
-.wc__modal-input:focus-visible {
-  border-color: var(--bg-surface-2) !important;
-  outline: none !important;
-  box-shadow: var(--focus-ring) !important;
-}
 .wc__modal-hint {
   margin: 6px 0 0;
   color: var(--text-tertiary);
