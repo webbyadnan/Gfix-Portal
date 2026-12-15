@@ -367,7 +367,7 @@ export default function CeoPeople() {
               placeholder="Search member by name or email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg pl-9 pr-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+              className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg pl-9 pr-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
             />
           </div>
 
@@ -376,7 +376,7 @@ export default function CeoPeople() {
             <select
               value={filterDept}
               onChange={(e) => setFilterDept(e.target.value)}
-              className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+              className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
             >
               <option value="all">All Departments</option>
               {departments?.map((d) => (
@@ -468,7 +468,7 @@ export default function CeoPeople() {
                                     statusToggleMutation.mutate({ userId: p.id, status: next });
                                   }
                                 }}
-                                className="h-7 rounded-md border border-[var(--border)] bg-[var(--bg-surface-2)] px-1.5 text-[11px] font-medium text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="h-7 rounded-md border border-[var(--border)] bg-[var(--bg-surface-2)] px-1.5 text-[11px] font-medium text-[var(--text-primary)] focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                 title="Set account status"
                                 aria-label={`Account status for ${p.name}`}
                               >

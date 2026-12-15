@@ -75,7 +75,7 @@ export function GTimePicker({
             id={id}
             type="button"
             disabled={disabled}
-            className="flex items-center justify-between w-full px-3 text-xs text-left bg-[var(--bg-base)] border border-[var(--border)] rounded-lg hover:border-[var(--border-bright)] focus:outline-none focus:border-[var(--accent)] transition-all h-10 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="gtime-trigger flex items-center justify-between w-full px-3 text-xs text-left bg-[var(--bg-base)] border border-[var(--border)] rounded-lg hover:border-[var(--border-bright)] focus:outline-none transition-all h-10 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <span className={value ? 'text-[var(--text-primary)] font-medium' : 'text-[var(--text-tertiary)]'}>
               {display(value) || placeholder}

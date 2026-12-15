@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Lock, HelpCircle, Send, Loader2, Paperclip, Clock, CheckCircle2 } from 'lucide-react';
 import { useAppMutation } from '../../hooks/useAppMutation';
@@ -75,8 +75,10 @@ export default function LeaderTaskDetail() {
   // Opening the page counts as reading anything it was announced by.
   useClearEntityNotifications(id);
   const navigate = useNavigate();
+  const location = useLocation();
   const qc = useQueryClient();
   const toast = useToast();
+  const commentsRef = useRef<HTMLDivElement | null>(null);
 
   const [title,          setTitle]          = useState('');
   const [description,    setDescription]    = useState('');
@@ -104,6 +106,14 @@ export default function LeaderTaskDetail() {
   const { data: members }     = useQuery({ queryKey: ['leader', 'team', 'members'], queryFn: leaderTeamApi.getMembers, staleTime: 60_000 });
   const { data: comments }    = useQuery({ queryKey: ['leader', 'task', 'comments', id], queryFn: () => taskCommentsApi.getComments(id!), enabled: !!id });
   const { data: attachments } = useQuery({ queryKey: ['leader', 'task', 'attachments', id], queryFn: () => taskAttachmentsApi.getAttachments(id!), enabled: !!id });
+
+  // Comment notifications deep-link here with #comments.
+  useEffect(() => {
+    if (!task || location.hash !== '#comments') return;
+    requestAnimationFrame(() => {
+      commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [task, location.hash]);
 
   useEffect(() => {
     if (!task) return;
@@ -547,7 +557,7 @@ export default function LeaderTaskDetail() {
           </div>
 
           {/* Comments */}
-          <div className="task-panel">
+          <div className="task-panel" id="comments" ref={commentsRef}>
             <div className="task-panel__head">Comments</div>
             <div className="task-panel__body">
               <CommentThread

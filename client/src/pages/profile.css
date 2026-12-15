@@ -419,11 +419,6 @@
               box-shadow var(--dur-med) var(--ease-out);
 }
 
-.gfix-profile-field__input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-muted);
-}
-
 .gfix-profile-field__input::placeholder {
   color: var(--text-tertiary);
 }

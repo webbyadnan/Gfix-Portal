@@ -222,7 +222,7 @@ export default function TeamLeavePage() {
                   value={formData.reason}
                   onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
                   placeholder="State the purpose of your leave request..."
-                  className="bg-[var(--bg-base)] border-[var(--border)] focus:border-[var(--accent)]"
+                  className="bg-[var(--bg-base)] border-[var(--border)]"
                   required
                 />
               </div>

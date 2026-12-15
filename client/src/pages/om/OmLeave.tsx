@@ -202,7 +202,7 @@ export default function OmLeave() {
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1 text-xs text-[var(--text-primary)] font-mono focus:outline-none focus:border-[var(--accent)]"
+                className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1 text-xs text-[var(--text-primary)] font-mono focus:outline-none"
               />
             </div>
           )}
@@ -345,7 +345,7 @@ export default function OmLeave() {
                           value={rejectNote}
                           onChange={(e) => setRejectNote(e.target.value)}
                           placeholder="Rejection note..."
-                          className="flex-1 bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                          className="flex-1 bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
                         />
                         <button
                           disabled={isSubmitting !== null}

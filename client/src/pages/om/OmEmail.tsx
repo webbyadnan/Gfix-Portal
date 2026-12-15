@@ -300,7 +300,7 @@ export default function OmEmail() {
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
                       placeholder="Email subject line..."
-                      className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-all"
+                      className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none transition-all"
                     />
                   </div>
 
@@ -320,7 +320,7 @@ export default function OmEmail() {
                         lineHeight: 1.6,
                         minHeight: '220px',
                       }}
-                      className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-all resize-y"
+                      className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-[var(--text-primary)] focus:outline-none transition-all resize-y"
                     />
                   </div>
 
@@ -502,7 +502,7 @@ export default function OmEmail() {
                   value={directorySearch}
                   onChange={(e) => setDirectorySearch(e.target.value)}
                   placeholder="Search team by name..."
-                  className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-all"
+                  className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none transition-all"
                 />
               </div>
 

@@ -1016,10 +1016,6 @@
   transition: border-color 150ms;
 }
 
-.comment-input-row textarea:focus {
-  border-color: var(--accent);
-}
-
 .comment-input-row textarea::placeholder {
   color: var(--text-tertiary);
 }
@@ -1302,10 +1298,6 @@
   transition: border-color 150ms;
 }
 
-.attach-text-input:focus {
-  border-color: var(--accent);
-}
-
 .attach-text-input::placeholder {
   color: var(--text-tertiary);
 }
@@ -1359,13 +1351,6 @@
   appearance: none;
 }
 
-.task-create-form input:focus,
-.task-create-form textarea:focus,
-.task-create-form select:focus {
-  border-color: var(--accent);
-  box-shadow: var(--shadow-accent);
-}
-
 .task-create-form input::placeholder,
 .task-create-form textarea::placeholder {
   color: var(--text-tertiary);
@@ -1376,13 +1361,6 @@
   min-height: 100px;
 }
 
-/* Request Changes dialog: keep a single, clear focus ring. */
-.request-changes-textarea:focus,
-.request-changes-textarea:focus-visible {
-  border-color: var(--bg-surface-2) !important;
-  outline: none !important;
-  box-shadow: var(--focus-ring) !important;
-}
 
 .task-create-form__row {
   display: grid;

@@ -331,7 +331,7 @@ export default function ServiceRequestsPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search requests..."
-                className="w-full pl-8 pr-3 py-1.5 bg-[var(--bg-elevated)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                className="w-full pl-8 pr-3 py-1.5 bg-[var(--bg-elevated)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none"
               />
             </div>
 
@@ -339,7 +339,7 @@ export default function ServiceRequestsPage() {
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
               aria-label="Filter requests by status"
-              className="px-3 py-1.5 bg-[var(--bg-elevated)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
+              className="px-3 py-1.5 bg-[var(--bg-elevated)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none cursor-pointer"
             >
               <option value="ALL">All Statuses</option>
               <option value="PENDING">Pending</option>
@@ -496,7 +496,7 @@ export default function ServiceRequestsPage() {
                 value={toDeptId}
                 onChange={(e) => setToDeptId(e.target.value)}
                 required
-                className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none"
               >
                 <option value="">Select target department...</option>
                 {departments
@@ -519,7 +519,7 @@ export default function ServiceRequestsPage() {
                 onChange={(e) => setReqTitle(e.target.value)}
                 placeholder="e.g. Design app preview banner for social launch"
                 required
-                className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none"
               />
             </div>
 
@@ -531,7 +531,7 @@ export default function ServiceRequestsPage() {
                 <select
                   value={reqPriority}
                   onChange={(e) => setReqPriority(e.target.value as any)}
-                  className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                  className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none"
                 >
                   <option value="LOW">Low</option>
                   <option value="NORMAL">Normal</option>
@@ -562,7 +562,7 @@ export default function ServiceRequestsPage() {
                 rows={4}
                 placeholder="Explain what deliverables are needed, dimensions, formats, context, or references..."
                 required
-                className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] resize-y"
+                className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none resize-y"
               />
             </div>
 
@@ -726,7 +726,7 @@ export default function ServiceRequestsPage() {
                       value={selectedRequest.assigneeId || ''}
                       onChange={(e) => handleAssignUser(e.target.value)}
                       aria-label="Assign request to team member"
-                      className="flex-1 px-3 py-1.5 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                      className="flex-1 px-3 py-1.5 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none"
                     >
                       <option value="">Unassigned</option>
                       {targetDeptMembers.map((m) => (

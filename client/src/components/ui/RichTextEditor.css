@@ -13,12 +13,6 @@
   pointer-events: none;
 }
 
-.tiptap-wrapper:focus-within {
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  box-shadow: var(--focus-ring);
-}
-
 .tiptap-wrapper :focus-visible {
   box-shadow: none !important;
   outline: none !important;

@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -108,6 +109,7 @@ export default function ProjectTaskDetailPage() {
   const { projectId, taskId } = useParams<{ projectId: string; taskId: string }>();
   useClearEntityNotifications(taskId);
   const navigate = useNavigate();
+  const location = useLocation();
   const qc = useQueryClient();
   const toast = useToast();
   const { user } = useAuth();
@@ -120,6 +122,7 @@ export default function ProjectTaskDetailPage() {
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const commentsRef = useRef<HTMLDivElement | null>(null);
 
   const roleBase = currentUserRole === 'CEO' || currentUserRole === 'MD' ? 'ceo'
     : currentUserRole === 'LEADER' ? 'leader' : 'team';
@@ -135,6 +138,15 @@ export default function ProjectTaskDetailPage() {
     queryFn: () => projectTasksApi.getTask(taskId!),
     enabled: !!taskId,
   });
+
+  // Comment notifications deep-link here with #comments. Scroll the comments
+  // panel into view once the task has loaded (and on hash changes).
+  useEffect(() => {
+    if (!task || location.hash !== '#comments') return;
+    requestAnimationFrame(() => {
+      commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [task, location.hash]);
 
   const statusMutation = useAppMutation({
     mutationFn: (next: ProjectTaskFull['status']) => projectTasksApi.updateStatus(taskId!, next),
@@ -473,7 +485,7 @@ export default function ProjectTaskDetailPage() {
         </div>
 
         {/* Comments */}
-        <div className="task-panel">
+        <div className="task-panel" id="comments" ref={commentsRef}>
           <div className="task-panel__head">Comments</div>
           <div className="task-panel__body">
             <CommentThread

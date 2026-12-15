@@ -351,9 +351,6 @@
   outline: none;
   transition: border-color 150ms;
 }
-.attend-checkout-note textarea:focus {
-  border-color: var(--accent);
-}
 .attend-checkout-note textarea::placeholder { color: var(--text-tertiary); }
 .attend-checkout-note__actions {
   display: flex;

@@ -62,12 +62,6 @@
   box-sizing: border-box;
 }
 
-.modal__input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
 .modal__actions {
   display: flex;
   justify-content: flex-end;

@@ -321,7 +321,7 @@ export default function OmNotifications() {
                               onChange={(e) => { setMemberSearch(e.target.value); setShowMemberDropdown(true); }}
                               onFocus={() => setShowMemberDropdown(true)}
                               placeholder="Search and add members..."
-                              className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-all"
+                              className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none transition-all"
                             />
                             {showMemberDropdown && suggestionMatches.length > 0 && (
                               <div className="absolute top-full left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-xl z-50 py-1">
@@ -361,7 +361,7 @@ export default function OmNotifications() {
                           value={title}
                           onChange={(e) => setTitle(e.target.value)}
                           placeholder="e.g., Office Operations Update, Holiday Schedule..."
-                          className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-all"
+                          className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none transition-all"
                         />
                       </div>
 
@@ -381,7 +381,7 @@ export default function OmNotifications() {
                             lineHeight: 1.6,
                             minHeight: '200px',
                           }}
-                          className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-all resize-y"
+                          className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-[var(--text-primary)] focus:outline-none transition-all resize-y"
                         />
                       </div>
 
@@ -630,7 +630,7 @@ export default function OmNotifications() {
                         value={memberSearch}
                         onChange={(e) => setMemberSearch(e.target.value)}
                         placeholder="Filter list..."
-                        className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] transition-all"
+                        className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none transition-all"
                       />
                     </div>
                     {dirLoading ? (
