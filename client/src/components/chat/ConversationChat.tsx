@@ -18,6 +18,7 @@ import { ImageLightbox } from '../ui/ImageLightbox';
 import { isOnlineFrom, lastSeenLabel } from '../../lib/presence';
 import { setViewingConversation } from '../../lib/chatViewing';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
+import { createVoiceRecorder, getMicrophoneErrorMessage, getVoiceFileExtension, getVoiceRecordingType, stopRecorderStream } from '../../lib/microphone';
 import './ConversationChat.css';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1200,20 +1201,21 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
   const removePending = (idx: number) => setPendingAtts((prev) => prev.filter((_, i) => i !== idx));
 
   const startRecording = async () => {
+    let rec: MediaRecorder | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
-      const rec = new MediaRecorder(stream, { mimeType });
+      const recorder = await createVoiceRecorder();
+      rec = recorder;
+      const mimeType = getVoiceRecordingType(recorder);
       audioChunksRef.current = [];
       discardRef.current = false;
-      rec.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunksRef.current.push(ev.data); };
-      rec.onstop = async () => {
-        rec.stream.getTracks().forEach((t) => t.stop());
+      recorder.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunksRef.current.push(ev.data); };
+      recorder.onstop = async () => {
+        stopRecorderStream(recorder);
         setRecording(false);
         if (discardRef.current) { audioChunksRef.current = []; return; }
         const blob = new Blob(audioChunksRef.current, { type: mimeType });
         if (blob.size > 0) {
-          const ext = mimeType.includes('webm') ? 'webm' : 'mp4';
+          const ext = getVoiceFileExtension(mimeType);
           const name = `voice-${Date.now()}.${ext}`;
           setUploading(true);
           try {
@@ -1232,11 +1234,13 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
           }
         }
       };
-      recorderRef.current = rec;
-      rec.start(250);
+      recorderRef.current = recorder;
+      recorder.start(250);
       setRecording(true);
-    } catch {
-      toast.error('Could not access the microphone.');
+    } catch (error) {
+      stopRecorderStream(rec);
+      console.error('[ConversationChat] Microphone access failed.', error);
+      toast.error(getMicrophoneErrorMessage(error));
     }
   };
   const stopRecording = () => { discardRef.current = false; recorderRef.current?.stop(); };

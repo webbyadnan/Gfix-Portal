@@ -1,6 +1,8 @@
 ﻿import { useRef, useState, useCallback } from "react";
 import { Mic, Square, Trash2, Send, Loader } from "lucide-react";
 import { apiClient } from "../../api/client";
+import { createVoiceRecorder, getMicrophoneErrorMessage, getVoiceFileExtension, getVoiceRecordingType, stopRecorderStream } from "../../lib/microphone";
+import { useToast } from "./Toast";
 
 interface VoiceNoteRecorderProps {
   onSend: (attachment: { url: string; type: string; name: string }) => void;
@@ -10,6 +12,7 @@ interface VoiceNoteRecorderProps {
 type State = "idle" | "recording" | "recorded" | "uploading";
 
 export default function VoiceNoteRecorder({ onSend, disabled }: VoiceNoteRecorderProps) {
+  const toast = useToast();
   const [state, setState] = useState<State>("idle");
   const [seconds, setSeconds] = useState(0);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -19,14 +22,14 @@ export default function VoiceNoteRecorder({ onSend, disabled }: VoiceNoteRecorde
   const chunksRef = useRef<Blob[]>([]);
 
   const startRecording = useCallback(async () => {
+    let recorder: MediaRecorder | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
-      const recorder = new MediaRecorder(stream, { mimeType });
+      recorder = await createVoiceRecorder();
+      const mimeType = getVoiceRecordingType(recorder);
       chunksRef.current = [];
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       recorder.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
+        stopRecorderStream(recorder);
         const b = new Blob(chunksRef.current, { type: mimeType });
         setBlob(b);
         setAudioUrl(URL.createObjectURL(b));
@@ -37,10 +40,12 @@ export default function VoiceNoteRecorder({ onSend, disabled }: VoiceNoteRecorde
       setSeconds(0);
       setState("recording");
       timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
-    } catch {
-      alert("Microphone access denied. Please allow microphone in your browser settings.");
+    } catch (error) {
+      stopRecorderStream(recorder);
+      console.error('[VoiceNoteRecorder] Microphone access failed.', error);
+      toast.error(getMicrophoneErrorMessage(error));
     }
-  }, []);
+  }, [toast]);
 
   const stopRecording = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -59,7 +64,7 @@ export default function VoiceNoteRecorder({ onSend, disabled }: VoiceNoteRecorde
     if (!blob) return;
     setState("uploading");
     try {
-      const ext = blob.type.includes("webm") ? "webm" : "mp4";
+      const ext = getVoiceFileExtension(blob.type);
       const file = new File([blob], `voice-note-${Date.now()}.${ext}`, { type: blob.type });
       const formData = new FormData();
       formData.append("file", file);
@@ -70,11 +75,12 @@ export default function VoiceNoteRecorder({ onSend, disabled }: VoiceNoteRecorde
       setBlob(null);
       setSeconds(0);
       setState("idle");
-    } catch {
+    } catch (error) {
       setState("recorded");
-      alert("Failed to upload voice note. Please try again.");
+      console.error('[VoiceNoteRecorder] Voice note upload failed.', error);
+      toast.error("Failed to upload voice note. Please try again.");
     }
-  }, [blob, audioUrl, onSend]);
+  }, [blob, audioUrl, onSend, toast]);
 
   const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
 
