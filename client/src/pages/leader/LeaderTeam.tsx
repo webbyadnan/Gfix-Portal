@@ -296,14 +296,16 @@ export default function LeaderTeam() {
           <div className="flex items-center gap-3 flex-wrap flex-1">
             {/* Search Input */}
             <div className="relative w-full sm:w-64">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" />
-              <input
-                type="text"
-                placeholder="Search member or email..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg pl-9 pr-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
-              />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none text-[var(--text-tertiary)]" />
+              <div className="fw fw--sm">
+                <input
+                  type="text"
+                  placeholder="Search member or email..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="search-input text-xs"
+                />
+              </div>
             </div>
 
             {/* Filter Pills */}

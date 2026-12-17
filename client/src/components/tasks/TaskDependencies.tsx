@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Link, X, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { UISound } from "../../lib/animatedUi";
 import { taskDepsApi, type TaskDep } from "../../api/taskDependencies";
 import { useToast } from "../ui/Toast";
 
@@ -52,7 +53,7 @@ export default function TaskDependencies({ taskId, isProjectTask, canEdit, avail
   return (
     <div style={{ marginTop: 16 }}>
       <button
-        onClick={() => setExpanded((e) => !e)}
+        onClick={() => setExpanded((e) => { UISound.fold(!e); return !e; })}
         style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", cursor: "pointer", color: "var(--text-primary)", fontWeight: 600, fontSize: 14, padding: 0 }}
       >
         {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -96,14 +97,16 @@ export default function TaskDependencies({ taskId, isProjectTask, canEdit, avail
           {canEdit && (
             adding ? (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-                <select
-                  value={selectedId}
-                  onChange={(e) => setSelectedId(e.target.value)}
-                  style={{ flex: "1 1 180px", minWidth: 0, padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "var(--bg-input)", color: "var(--text-primary)", fontSize: 13 }}
-                >
-                  <option value="">Select a blocking task…</option>
-                  {eligible.map((t) => <option key={t.id} value={t.id}>{t.title} [{t.status}]</option>)}
-                </select>
+                <div className="fw fw--sm" style={{ flex: "1 1 180px", minWidth: 0 }}>
+                  <select
+                    data-dropdown
+                    value={selectedId}
+                    onChange={(e) => setSelectedId(e.target.value)}
+                  >
+                    <option value="">Select a blocking task…</option>
+                    {eligible.map((t) => <option key={t.id} value={t.id}>{t.title} [{t.status}]</option>)}
+                  </select>
+                </div>
                 <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
                   <button onClick={() => selectedId && addDep(selectedId)} disabled={!selectedId || adding_} style={{ padding: "6px 14px", background: "var(--accent)", color: "#fff", border: "none", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Add</button>
                   <button onClick={() => { setAdding(false); setSelectedId(""); }} style={{ padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 13 }}>Cancel</button>

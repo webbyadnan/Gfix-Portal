@@ -5,6 +5,7 @@
 @import "tw-animate-css";
 @import "./styles/motion.css";
 @import "./styles/leave.css";
+@import "./styles/animated-ui.css";
 
 @tailwind base;
 @tailwind components;
@@ -676,7 +677,7 @@ tr:hover td { background: var(--bg-surface-2); }
    so inputs, textareas, selects and custom dropdown triggers stay visually
    unchanged on focus. */
 :is(
-  input,
+  input:not(.fw > input),
   textarea,
   select,
   [role='combobox'],

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { withTimeFormat } from '../../lib/timeFormat';
+import { UISound } from '../../lib/animatedUi';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   History,
@@ -253,6 +254,7 @@ export default function CeoActivityLog() {
   const handleCopyId = (id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
     navigator.clipboard.writeText(id);
+    UISound.copy();
     setCopiedId(id);
     toast.success('Event ID copied to clipboard');
     setTimeout(() => setCopiedId(null), 2000);
@@ -1113,6 +1115,7 @@ export default function CeoActivityLog() {
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(JSON.stringify(selectedEntry.metadata, null, 2));
+                      UISound.copy();
                       toast.success('Metadata JSON copied');
                     }}
                     className="text-[11px] font-semibold text-[var(--accent)] hover:underline flex items-center gap-1"

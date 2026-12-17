@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { GModal } from './GModal';
+import { UISound } from '../../lib/animatedUi';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -28,6 +30,10 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  useEffect(() => {
+    if (open) UISound.confirm();
+  }, [open]);
+
   if (!open) return null;
 
   const isDanger = variant === 'danger';

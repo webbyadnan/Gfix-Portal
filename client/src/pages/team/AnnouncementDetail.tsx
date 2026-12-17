@@ -8,6 +8,7 @@ import { announcementsApi } from '../../api/announcements';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
 import { GAvatar } from '../../components/ui/GAvatar';
+import { UISound } from '../../lib/animatedUi';
 import { AnnouncementDetailSkeleton } from '../../components/ui/Skeleton';
 import { useClearEntityNotifications } from '../../hooks/useClearEntityNotifications';
 import PageShell from '../../components/layout/PageShell';
@@ -74,6 +75,7 @@ export default function AnnouncementDetail() {
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
+    UISound.copy();
     setCopied(true);
     toast.success('Link copied to clipboard');
     setTimeout(() => setCopied(false), 2000);

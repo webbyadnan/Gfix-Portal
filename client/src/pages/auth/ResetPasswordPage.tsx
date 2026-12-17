@@ -216,7 +216,7 @@ export default function ResetPasswordPage() {
 
                   <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <div className="ginput-wrap">
-                      <div className={`ginput-field${error && !password.trim() ? ' ginput-field--error' : ''}`}>
+                      <div className={`ginput-field fw${error && !password.trim() ? ' ginput-field--error' : ''}`}>
                         <span className="ginput-icon"><Lock size={14} /></span>
                         <input
                           id="reset-password"
@@ -235,7 +235,7 @@ export default function ResetPasswordPage() {
                     </div>
 
                     <div className="ginput-wrap">
-                      <div className={`ginput-field${error && password !== confirmPassword ? ' ginput-field--error' : ''}`}>
+                      <div className={`ginput-field fw${error && password !== confirmPassword ? ' ginput-field--error' : ''}`} style={{ '--dl': '-2s' } as React.CSSProperties}>
                         <span className="ginput-icon"><Lock size={14} /></span>
                         <input
                           id="reset-confirm-password"

@@ -8,6 +8,7 @@ import DOMPurify from 'dompurify';
 import { useToast } from '../../components/ui/Toast';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { getApiErrorMessage } from '../../lib/apiError';
+import { UISound } from '../../lib/animatedUi';
 import { ceoTasksApi, type UpdateCeoTaskPayload } from '../../api/ceoTasks';
 import { ceoProjectsApi } from '../../api/ceoProjects';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
@@ -145,6 +146,7 @@ export default function CeoTaskDetail() {
     mutationFn: (payload: UpdateCeoTaskPayload) => ceoTasksApi.updateTask(id!, payload),
     successMessage: (updated) => updated.assignee?.name ? `Task updated and assigned to ${updated.assignee.name}!` : 'Task updated!',
     onSuccess: () => {
+      UISound.save();
       qc.invalidateQueries({ queryKey: ['ceo', 'task', 'detail', id] });
       qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
       setDirty(false);
@@ -196,6 +198,7 @@ export default function CeoTaskDetail() {
     mutationFn: () => ceoTasksApi.deleteTask(id!),
     successMessage: 'Task deleted successfully.',
     onSuccess: () => {
+      UISound.remove();
       qc.invalidateQueries({ queryKey: ['ceo', 'tasks'] });
       navigate('/ceo/tasks');
     },
@@ -402,22 +405,28 @@ export default function CeoTaskDetail() {
               <div className="task-create-form__row">
                 <div>
                   <div className="task-create-form__label">Status</div>
-                  <select
-                    value={status}
-                    onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }}
-                    disabled={task.status === 'DONE'}
-                  >
-                    {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  <div className="fw fw--sm">
+                    <select
+                      data-dropdown
+                      value={status}
+                      onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }}
+                      disabled={task.status === 'DONE'}
+                    >
+                      {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
                 </div>
                 <div>
                   <div className="task-create-form__label">Priority</div>
-                  <select
-                    value={priority}
-                    onChange={(e) => { setPriority(e.target.value as Priority); markDirty(); }}
-                  >
-                    {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  <div className="fw fw--sm" style={{ '--dl': '-2s' } as React.CSSProperties}>
+                    <select
+                      data-dropdown
+                      value={priority}
+                      onChange={(e) => { setPriority(e.target.value as Priority); markDirty(); }}
+                    >
+                      {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -444,15 +453,18 @@ export default function CeoTaskDetail() {
 
                 <div>
                   <div className="task-create-form__label">Department</div>
-                  <select
-                    value={departmentId}
-                    onChange={(e) => { setDepartmentId(e.target.value); markDirty(); }}
-                  >
-                    <option value="none">— None / General —</option>
-                    {departments?.map(d => (
-                      <option key={d.id} value={d.id}>{d.name}</option>
-                    ))}
-                  </select>
+                  <div className="fw fw--sm" style={{ '--dl': '-4s' } as React.CSSProperties}>
+                    <select
+                      data-dropdown
+                      value={departmentId}
+                      onChange={(e) => { setDepartmentId(e.target.value); markDirty(); }}
+                    >
+                      <option value="none">— None / General —</option>
+                      {departments?.map(d => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
 

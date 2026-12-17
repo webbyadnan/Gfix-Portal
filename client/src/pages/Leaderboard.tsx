@@ -98,19 +98,23 @@ export default function Leaderboard() {
             {/* Month filter */}
             <div className="lb-filter-group">
               <Calendar size={14} className="lb-filter-icon" />
-              <select className="lb-dept-select" value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}>
-                {monthOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+              <div className="fw fw--sm" style={{ minWidth: 165 } as React.CSSProperties}>
+                <select data-dropdown value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}>
+                  {monthOptions.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* Department filter (exec only) */}
             {isExec && (
-              <select className="lb-dept-select" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
-                <option value="all">All Departments</option>
-                {departments?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
+              <div className="fw fw--sm" style={{ '--dl': '-2s', minWidth: 170 } as React.CSSProperties}>
+                <select data-dropdown value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
+                  <option value="all">All Departments</option>
+                  {departments?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              </div>
             )}
           </div>
         </div>

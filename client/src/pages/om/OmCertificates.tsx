@@ -8,6 +8,7 @@ import { certificatesApi } from '../../api/certificates';
 import { API_BASE_URL, apiClient } from '../../api/client';
 import type { CertUser, LeaderOption, CertReview } from '../../api/certificates';
 import QRCode from 'qrcode';
+import { UISound } from '../../lib/animatedUi';
 import {
   Award, Copy, Check, ChevronDown, ChevronUp, Search, Star,
   Calendar, User, X, Shield, QrCode, ExternalLink, Hash, Trash2, Send,
@@ -131,6 +132,7 @@ function CopyUrlButton({ regId }: { regId: string }) {
 
   const handleCopy = () => {
     navigator.clipboard.writeText(getVerifyUrl(regId));
+    UISound.copy();
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -468,6 +470,7 @@ function ApiManagerDrawer({
 
   const handleCopySnippet = () => {
     navigator.clipboard.writeText(getSnippet());
+    UISound.copy();
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
   };
@@ -533,6 +536,7 @@ function ApiManagerDrawer({
                 className="btn btn--secondary btn--sm"
                 onClick={() => {
                   navigator.clipboard.writeText(activeEndpointUrl);
+                  UISound.copy();
                 }}
               >
                 <Copy size={13} /> Copy URL
@@ -632,7 +636,7 @@ function ApiManagerDrawer({
             {apiResponse && (
               <button
                 className="cert-text-link"
-                onClick={() => navigator.clipboard.writeText(apiResponse)}
+                onClick={() => { navigator.clipboard.writeText(apiResponse); UISound.copy(); }}
               >
                 <Copy size={12} /> Copy JSON
               </button>

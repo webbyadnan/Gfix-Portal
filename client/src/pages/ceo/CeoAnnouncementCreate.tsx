@@ -107,14 +107,16 @@ export default function CeoAnnouncementCreate() {
               {/* Title */}
               <label>
                 Title <span style={{ color: 'var(--danger)' }}>*</span>
-                <input
-                  id="ann-title"
-                  type="text"
-                  required
-                  placeholder="e.g. Q3 All-Hands Recap & Department Goals"
-                  value={title}
-                  onChange={e => setTitle(e.target.value)}
-                />
+                <div className="fw">
+                  <input
+                    id="ann-title"
+                    type="text"
+                    required
+                    placeholder="e.g. Q3 All-Hands Recap & Department Goals"
+                    value={title}
+                    onChange={e => setTitle(e.target.value)}
+                  />
+                </div>
               </label>
 
               {/* Target Audience Options Cards */}
@@ -148,14 +150,16 @@ export default function CeoAnnouncementCreate() {
               {audience === 'DEPARTMENT' && (
                 <label>
                   Department <span style={{ color: 'var(--danger)' }}>*</span>
-                  <select value={departmentId} onChange={e => setDeptId(e.target.value)} required>
-                    <option value="">Select a department…</option>
-                    {departments?.map(d => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="fw">
+                    <select data-dropdown value={departmentId} onChange={e => setDeptId(e.target.value)} required>
+                      <option value="">Select a department…</option>
+                      {departments?.map(d => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </label>
               )}
 
