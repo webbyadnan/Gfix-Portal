@@ -105,10 +105,11 @@ export default function LeaderReviewCreate() {
             {/* Period */}
             <label>
               Review Period
-              <select value={period} onChange={e => { setPeriod(e.target.value); setPeriodErr(null); }}
-                style={{ borderColor: periodErr ? 'var(--danger)' : undefined }}>
-                {quarters.map(q => <option key={q} value={q}>{q}</option>)}
-              </select>
+              <div className="fw">
+                <select data-dropdown value={period} onChange={e => { setPeriod(e.target.value); setPeriodErr(null); }}>
+                  {quarters.map(q => <option key={q} value={q}>{q}</option>)}
+                </select>
+              </div>
               {periodErr && <span className="p6-create-form__error">{periodErr}</span>}
             </label>
 

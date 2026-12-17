@@ -34,7 +34,7 @@ export function GInput({
 
   return (
     <div className="ginput-wrap">
-      <div className={`ginput-field${error ? ' ginput-field--error' : ''}`}>
+      <div className={`ginput-field fw${error ? ' ginput-field--error' : ''}`} style={{ '--dl': '-2s' } as React.CSSProperties}>
         {icon && (
           <span className="ginput-icon">{icon}</span>
         )}

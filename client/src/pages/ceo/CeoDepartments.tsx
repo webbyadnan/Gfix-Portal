@@ -5,6 +5,7 @@ import { Plus, Building2, Pencil, Trash2 } from 'lucide-react';
 import { ceoDepartmentsApi } from '../../api/ceoDepartments';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { useToast } from '../../components/ui/Toast';
+import { UISound } from '../../lib/animatedUi';
 import { DeptCardSkeleton } from '../../components/ui/Skeleton';
 import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
@@ -39,6 +40,7 @@ export default function CeoDepartments() {
     successMessage: 'Department created!',
     showErrorToast: false,
     onSuccess: () => {
+      UISound.save();
       queryClient.invalidateQueries({ queryKey: ['ceo', 'departments'] });
       setIsModalOpen(false);
       setNewDeptName('');
@@ -55,6 +57,7 @@ export default function CeoDepartments() {
     successMessage: 'Department updated!',
     showErrorToast: false,
     onSuccess: () => {
+      UISound.save();
       queryClient.invalidateQueries({ queryKey: ['ceo', 'departments'] });
       setEditingDept(null);
     },
@@ -67,6 +70,7 @@ export default function CeoDepartments() {
     mutationFn: () => ceoDepartmentsApi.deleteDepartment(deleteTarget!.id),
     successMessage: 'Department deleted.',
     onSuccess: () => {
+      UISound.remove();
       queryClient.invalidateQueries({ queryKey: ['ceo', 'departments'] });
       setDeleteTarget(null);
     },
@@ -176,9 +180,11 @@ export default function CeoDepartments() {
             <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Department Name
-                <input type="text" autoFocus required value={newDeptName} onChange={e => setNewDeptName(e.target.value)}
-                  placeholder="e.g. Engineering"
-                  style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
+                <div className="fw fw--sm">
+                  <input type="text" autoFocus required value={newDeptName} onChange={e => setNewDeptName(e.target.value)}
+                    placeholder="e.g. Engineering"
+                    style={{ fontSize: 13, fontFamily: 'var(--font-sans)' }} />
+                </div>
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Color
@@ -209,8 +215,10 @@ export default function CeoDepartments() {
             <form onSubmit={handleEditSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Department Name
-                <input type="text" autoFocus required value={editName} onChange={e => setEditName(e.target.value)}
-                  style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
+                <div className="fw fw--sm">
+                  <input type="text" autoFocus required value={editName} onChange={e => setEditName(e.target.value)}
+                    style={{ fontSize: 13, fontFamily: 'var(--font-sans)' }} />
+                </div>
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Color

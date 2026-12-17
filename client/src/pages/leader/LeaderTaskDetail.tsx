@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Lock, HelpCircle, Send, Loader2, Paperclip, Clock, CheckCircle2 } from 'lucide-react';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { getApiErrorMessage } from '../../lib/apiError';
+import { UISound } from '../../lib/animatedUi';
 import { useToast } from '../../components/ui/Toast';
 import { leaderTaskDetailApi, type UpdateTaskPayload, type Priority } from '../../api/leaderTaskDetail';
 import { leaderTeamApi } from '../../api/leaderTeam';
@@ -131,7 +132,7 @@ export default function LeaderTaskDetail() {
   const saveMutation = useAppMutation({
     mutationFn: (payload: UpdateTaskPayload) => leaderTaskDetailApi.updateTask(id!, payload),
     successMessage: (updated) => updated.assignee?.name ? `Assigned to ${updated.assignee.name}!` : 'Task updated!',
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leader', 'task', id] }); qc.invalidateQueries({ queryKey: ['leader', 'tasks'] }); setDirty(false); setSaveSuccess(true); setSaveError(''); },
+    onSuccess: () => { UISound.save(); qc.invalidateQueries({ queryKey: ['leader', 'task', id] }); qc.invalidateQueries({ queryKey: ['leader', 'tasks'] }); setDirty(false); setSaveSuccess(true); setSaveError(''); },
     showErrorToast: false,
     onError: (err: unknown) => { const msg = getApiErrorMessage(err, 'Failed to save.'); setSaveError(msg); toast.error(msg); },
   });
@@ -465,15 +466,19 @@ export default function LeaderTaskDetail() {
               <div className="task-create-form__row">
                 <div>
                   <div className="task-create-form__label">Status</div>
-                  <select value={status} onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }} disabled={task?.status === 'DONE'}>
-                    {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  <div className="fw fw--sm">
+                    <select data-dropdown value={status} onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }} disabled={task?.status === 'DONE'}>
+                      {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
                 </div>
                 <div>
                   <div className="task-create-form__label">Priority</div>
-                  <select value={priority} onChange={(e) => { setPriority(e.target.value as Priority); markDirty(); }}>
-                    {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  <div className="fw fw--sm" style={{ '--dl': '-2s' } as React.CSSProperties}>
+                    <select data-dropdown value={priority} onChange={(e) => { setPriority(e.target.value as Priority); markDirty(); }}>
+                      {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
                 </div>
               </div>
 

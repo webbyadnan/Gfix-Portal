@@ -152,7 +152,7 @@ export default function ForgotPasswordPage() {
 
                   <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <div className="ginput-wrap">
-                      <div className={`ginput-field${error && !email.trim() ? ' ginput-field--error' : ''}`}>
+                      <div className={`ginput-field fw${error && !email.trim() ? ' ginput-field--error' : ''}`}>
                         <span className="ginput-icon"><Mail size={14} /></span>
                         <input
                           id="forgot-email"

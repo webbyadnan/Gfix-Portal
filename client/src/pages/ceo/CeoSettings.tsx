@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor, ShieldCheck, Search, X, Wrench, LifeBuoy } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../components/ui/Toast';
+import { UISound } from '../../lib/animatedUi';
 import { useTheme } from '../../context/ThemeContext';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { apiClient } from '../../api/client';
@@ -336,6 +337,7 @@ export default function CeoSettings() {
     setIsSaving(true);
     setTimeout(() => {
       setIsSaving(false);
+      UISound.save();
       toast.success('Organization settings updated successfully.');
     }, 800);
   };
@@ -695,24 +697,29 @@ export default function CeoSettings() {
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                       Organization Name
-                      <input type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} required
-                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} />
+                      <div className="fw fw--sm">
+                        <input type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} required
+                          style={{ fontSize: 13 }} />
+                      </div>
                     </label>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                       Primary Domain
-                      <input type="text" value={domain} onChange={(e) => setDomain(e.target.value)} required
-                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} />
+                      <div className="fw fw--sm" style={{ '--dl': '-2s' } as React.CSSProperties}>
+                        <input type="text" value={domain} onChange={(e) => setDomain(e.target.value)} required
+                          style={{ fontSize: 13 }} />
+                      </div>
                     </label>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                       System Timezone
-                      <select value={timezone} onChange={(e) => setTimezone(e.target.value)}
-                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', cursor: 'pointer' }}>
-                        <option value="UTC+5 (Pakistan Standard Time)">UTC+5 (Pakistan Standard Time)</option>
-                        <option value="UTC+0 (GMT)">UTC+0 (GMT)</option>
-                        <option value="UTC-5 (EST)">UTC-5 (EST)</option>
-                      </select>
+                      <div className="fw fw--sm" style={{ '--dl': '-4s' } as React.CSSProperties}>
+                        <select data-dropdown value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+                          <option value="UTC+5 (Pakistan Standard Time)">UTC+5 (Pakistan Standard Time)</option>
+                          <option value="UTC+0 (GMT)">UTC+0 (GMT)</option>
+                          <option value="UTC-5 (EST)">UTC-5 (EST)</option>
+                        </select>
+                      </div>
                     </label>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>

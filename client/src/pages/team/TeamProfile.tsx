@@ -10,6 +10,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { profileApi } from '../../api/profile';
+import { UISound } from '../../lib/animatedUi';
 import { pointsApi } from '../../api/points';
 import type { PointsSummary } from '../../api/points';
 import { tasksApi } from '../../api/tasks';
@@ -110,6 +111,7 @@ export default function TeamProfile() {
     mutationFn: (newName: string) => profileApi.updateMyProfile({ name: newName }),
     successMessage: 'Name updated!',
     onSuccess: (_, newName) => {
+      UISound.save();
       setSavedName(newName);
       if (user) login(localStorage.getItem('gfix_token')!, { ...user, name: newName });
     },
@@ -119,6 +121,7 @@ export default function TeamProfile() {
     mutationFn: (newEmail: string) => profileApi.updateMyProfile({ email: newEmail }),
     successMessage: 'Email updated!',
     onSuccess: (_, newEmail) => {
+      UISound.save();
       setSavedEmail(newEmail);
       if (user) login(localStorage.getItem('gfix_token')!, { ...user, email: newEmail });
     },
@@ -146,7 +149,7 @@ export default function TeamProfile() {
   const passwordMutation = useAppMutation({
     mutationFn: () => profileApi.changePassword({ currentPassword, newPassword }),
     successMessage: 'Password changed successfully!',
-    onSuccess: () => { setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); },
+    onSuccess: () => { UISound.save(); setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); },
   });
 
   const openTasks = counts ? Math.max(0, counts.all - counts.done - (counts.cancelled ?? 0)) : undefined;
@@ -246,7 +249,7 @@ export default function TeamProfile() {
                   <div className="gfix-profile-field__content">
                     <div className="gfix-profile-field__label">Full Name</div>
                     {editingAccount ? (
-                      <input className="gfix-profile-field__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+                      <div className="fw fw--sm"><input className="gfix-profile-field__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" /></div>
                     ) : (
                       <div className="gfix-profile-field__value">{name}</div>
                     )}
@@ -260,7 +263,7 @@ export default function TeamProfile() {
                   <div className="gfix-profile-field__content">
                     <div className="gfix-profile-field__label">Email Address</div>
                     {editingAccount && user?.role === 'CEO' ? (
-                      <input className="gfix-profile-field__input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" />
+                      <div className="fw fw--sm" style={{ '--dl': '-2s' } as React.CSSProperties}><input className="gfix-profile-field__input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" /></div>
                     ) : (
                       <div className="gfix-profile-field__value">{email}</div>
                     )}
@@ -378,14 +381,16 @@ export default function TeamProfile() {
                 <Lock size={16} className="gfix-profile-field__icon" />
                 <div className="gfix-security-row__content">
                   <div className="gfix-profile-field__label">Current Password</div>
-                  <input
-                    type="password"
-                    className="gfix-security-row__input"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Enter current password"
-                    autoComplete="current-password"
-                  />
+                  <div className="fw fw--sm">
+                    <input
+                      type="password"
+                      className="gfix-security-row__input"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Enter current password"
+                      autoComplete="current-password"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -393,14 +398,16 @@ export default function TeamProfile() {
                 <Lock size={16} className="gfix-profile-field__icon" />
                 <div className="gfix-security-row__content">
                   <div className="gfix-profile-field__label">New Password</div>
-                  <input
-                    type="password"
-                    className="gfix-security-row__input"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password"
-                    autoComplete="new-password"
-                  />
+                  <div className="fw fw--sm" style={{ '--dl': '-2s' } as React.CSSProperties}>
+                    <input
+                      type="password"
+                      className="gfix-security-row__input"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Enter new password"
+                      autoComplete="new-password"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -408,14 +415,16 @@ export default function TeamProfile() {
                 <Lock size={16} className="gfix-profile-field__icon" />
                 <div className="gfix-security-row__content">
                   <div className="gfix-profile-field__label">Confirm New Password</div>
-                  <input
-                    type="password"
-                    className="gfix-security-row__input"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm new password"
-                    autoComplete="new-password"
-                  />
+                  <div className="fw fw--sm" style={{ '--dl': '-4s' } as React.CSSProperties}>
+                    <input
+                      type="password"
+                      className="gfix-security-row__input"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm new password"
+                      autoComplete="new-password"
+                    />
+                  </div>
                 </div>
               </div>
 

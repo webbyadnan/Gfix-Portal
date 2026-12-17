@@ -1,6 +1,7 @@
 ﻿import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { CheckCircle, AlertCircle, Info, X } from 'lucide-react';
 import './Toast.css';
+import { UISound } from '../../lib/animatedUi';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -35,6 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addToast = useCallback((message: string, type: ToastType = 'info', description?: string) => {
+    if (type === 'error') UISound.error();
     const id = ++nextId;
     setToasts((prev) => [...prev, { id, message, description, type }]);
     setTimeout(() => dismiss(id), 4000);

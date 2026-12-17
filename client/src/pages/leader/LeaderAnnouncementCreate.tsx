@@ -84,14 +84,16 @@ export default function LeaderAnnouncementCreate() {
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               <label>
                 Title <span style={{ color: 'var(--danger)' }}>*</span>
-                <input
-                  id="ann-title"
-                  type="text"
-                  required
-                  placeholder="e.g. Q3 Goals Update & Sprint Schedule"
-                  value={title}
-                  onChange={e => setTitle(e.target.value)}
-                />
+                <div className="fw">
+                  <input
+                    id="ann-title"
+                    type="text"
+                    required
+                    placeholder="e.g. Q3 Goals Update & Sprint Schedule"
+                    value={title}
+                    onChange={e => setTitle(e.target.value)}
+                  />
+                </div>
               </label>
 
               <label>

@@ -361,30 +361,34 @@ export default function CeoPeople() {
         {/* Search & Department Filters */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pt-2 border-b border-[var(--border)] pb-4">
           <div className="relative w-full sm:w-72">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" />
-            <input
-              type="text"
-              placeholder="Search member by name or email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg pl-9 pr-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
-            />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none text-[var(--text-tertiary)]" />
+            <div className="fw fw--sm">
+              <input
+                type="text"
+                placeholder="Search member by name or email..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="search-input text-xs"
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
             <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Dept:</span>
-            <select
-              value={filterDept}
-              onChange={(e) => setFilterDept(e.target.value)}
-              className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
-            >
+            <div className="fw fw--sm" style={{ '--dl': '-2s', minWidth: 160 } as React.CSSProperties}>
+              <select
+                data-dropdown
+                value={filterDept}
+                onChange={(e) => setFilterDept(e.target.value)}
+              >
               <option value="all">All Departments</option>
               {departments?.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>
               ))}
-            </select>
+              </select>
+            </div>
           </div>
         </div>
 

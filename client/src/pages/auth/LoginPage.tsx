@@ -199,7 +199,7 @@ export default function LoginPage() {
               animate={shaking && !email.trim() ? { x: [0, -10, 10, -8, 8, -4, 4, 0] } : { x: 0 }}
               transition={{ duration: 0.45 }}
             >
-              <div className={`ginput-field${error && !email.trim() ? ' ginput-field--error' : ''}`}>
+              <div className={`ginput-field fw${error && !email.trim() ? ' ginput-field--error' : ''}`}>
                 <span className="ginput-icon"><Mail size={14} /></span>
                 <input
                   ref={emailRef}
@@ -221,7 +221,7 @@ export default function LoginPage() {
               animate={shaking && !password.trim() ? { x: [0, -10, 10, -8, 8, -4, 4, 0] } : { x: 0 }}
               transition={{ duration: 0.45 }}
             >
-              <div className={`ginput-field${error && !password.trim() ? ' ginput-field--error' : ''}`}>
+              <div className={`ginput-field fw${error && !password.trim() ? ' ginput-field--error' : ''}`} style={{ '--dl': '-2s' } as React.CSSProperties}>
                 <span className="ginput-icon"><Lock size={14} /></span>
                 <input
                   ref={passwordRef}
