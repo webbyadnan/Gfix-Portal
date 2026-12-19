@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Bell, ClipboardList, Megaphone, Star, MessageCircle, CheckCircle2, ChevronLeft, ChevronRight, CheckCheck, Trash2 } from 'lucide-react';
+import { Bell, ClipboardList, Megaphone, Star, MessageCircle, CheckCircle2, ChevronLeft, ChevronRight, CheckCheck, Trash2, Paperclip } from 'lucide-react';
 import { notificationsApi, type AppNotification, type NotificationType } from '../../api/notifications';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toast';
@@ -16,6 +16,7 @@ function NotifIcon({ type }: { type: NotificationType }) {
     case 'ANNOUNCEMENT':   return <Megaphone {...p} />;
     case 'REVIEW':         return <Star {...p} />;
     case 'CHAT_MESSAGE':   return <MessageCircle {...p} />;
+    case 'PROJECT_FILE':   return <Paperclip {...p} />;
     default:               return <Bell {...p} />;
   }
 }

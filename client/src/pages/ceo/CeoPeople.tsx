@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Search, UserPlus, Users, Upload, Loader2, Trash2, Building2, UserCheck,
   Clock, Shield, MessageSquare, Pencil, CheckCircle2, AlertCircle, UserX
@@ -76,6 +76,7 @@ function RoleBadge({ role }: { role: UserListItem['role'] | 'CO-LEADER' }) {
 export default function CeoPeople() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const openDm = useOpenDm();
   const toast = useToast();
@@ -90,6 +91,18 @@ export default function CeoPeople() {
   const [inviteRole, setInviteRole] = useState<'LEADER' | 'TEAM'>('TEAM');
   const [inviteDept, setInviteDept] = useState('');
   const [inviteError, setInviteError] = useState('');
+
+  // Deep link from an empty department card's "Add members" action: open the
+  // invite dialog with that department preselected.
+  useEffect(() => {
+    const state = location.state as { inviteDepartmentId?: string } | null;
+    if (!state?.inviteDepartmentId) return;
+    setInviteDept(state.inviteDepartmentId);
+    setInviteRole('TEAM');
+    setInviteError('');
+    setIsModalOpen(true);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.state, location.pathname, navigate]);
 
   // Edit User Modal State
   const [editingUser, setEditingUser] = useState<UserListItem | null>(null);

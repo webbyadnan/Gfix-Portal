@@ -1,9 +1,12 @@
 // api/client.ts — ALL fetch calls go through this. Import from here, never use fetch() directly.
 import axios from 'axios';
 
-// Production API pin: keep every frontend API client on the active Railway
-// service. Change this constant when the backend receives a new permanent URL.
-export const API_BASE_URL = 'https://gfix-portal-server-production-f395d4d5.up.railway.app';
+// Production API pin: used when VITE_API_URL is not provided (production
+// builds). Local development sets VITE_API_URL=http://localhost:4000 so the
+// Vite app talks to the local Express server instead of Railway.
+export const PRODUCTION_API_URL = 'https://gfix-portal-server-production-f395d4d5.up.railway.app';
+const envApiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+export const API_BASE_URL = (envApiUrl || PRODUCTION_API_URL).replace(/\/+$/, '');
 const EXPO_FALLBACK_URL = 'https://gfix-portal-backend.vercel.app';
 
 export const apiClient = axios.create({

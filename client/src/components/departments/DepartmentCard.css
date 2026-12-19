@@ -1,0 +1,395 @@
+/* ── Department cards (Departments page redesign) ─────────────────────────── */
+
+.dpr-card {
+  --dept-accent: var(--accent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  outline: none;
+  font-family: var(--font-sans);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+/* Hover is a subtle border highlight only — no lift, glow or entrance motion. */
+.dpr-card:hover {
+  border-color: var(--border-bright);
+}
+
+.dpr-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+}
+
+.dpr-card--menu-open {
+  z-index: 20;
+}
+
+.dpr-card--empty {
+  background: color-mix(in srgb, var(--bg-surface) 90%, var(--bg-base));
+  border-style: dashed;
+}
+
+.dpr-card--skeleton {
+  cursor: default;
+}
+.dpr-card--skeleton:hover {
+  border-color: var(--border);
+}
+
+/* 4px accent strip along the top edge */
+.dpr-card__strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--dept-accent);
+  border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
+  pointer-events: none;
+}
+.dpr-card--empty .dpr-card__strip {
+  opacity: 0.45;
+}
+.dpr-card__strip--skeleton {
+  background: var(--bg-surface-3);
+  opacity: 1;
+}
+
+.dpr-card__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding: 18px 18px 16px;
+}
+
+.dpr-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dpr-card__icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--dept-accent);
+  background: color-mix(in srgb, var(--dept-accent) 16%, var(--bg-surface-2));
+  border: 1px solid color-mix(in srgb, var(--dept-accent) 38%, transparent);
+}
+.dpr-card--empty .dpr-card__icon {
+  opacity: 0.8;
+}
+
+.dpr-card__heading {
+  flex: 1;
+  min-width: 0;
+  padding-top: 1px;
+}
+.dpr-card__heading--skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.dpr-card__name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── "⋯" actions menu ─────────────────────────────────────────────────────── */
+.dpr-card__menu {
+  position: relative;
+  flex-shrink: 0;
+  margin: -5px -5px 0 0;
+}
+
+.dpr-card__menu-btn {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.dpr-card:hover .dpr-card__menu-btn,
+.dpr-card:focus-within .dpr-card__menu-btn,
+.dpr-card__menu-btn:focus-visible,
+.dpr-card__menu-btn[aria-expanded='true'] {
+  opacity: 1;
+}
+.dpr-card__menu-btn:hover {
+  background: var(--bg-surface-2);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+.dpr-card__menu-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (hover: none), (max-width: 640px) {
+  .dpr-card__menu-btn {
+    opacity: 1;
+  }
+}
+
+.dpr-card__menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 148px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  z-index: 30;
+}
+
+.dpr-card__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--radius-md) - 4px);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: left;
+  transition: background-color 110ms ease;
+}
+.dpr-card__menu-item:hover,
+.dpr-card__menu-item:focus-visible {
+  background: var(--bg-surface-3);
+  outline: none;
+}
+.dpr-card__menu-item--danger {
+  color: var(--danger);
+}
+.dpr-card__menu-item--danger:hover,
+.dpr-card__menu-item--danger:focus-visible {
+  background: var(--danger-muted);
+}
+
+.dpr-card__menu-sep {
+  height: 1px;
+  margin: 2px 4px;
+  background: var(--border);
+}
+
+/* ── Head row ─────────────────────────────────────────────────────────────── */
+.dpr-card__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin-top: 14px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.dpr-card__head-name {
+  color: var(--text-primary);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dpr-card__head-none {
+  color: var(--text-secondary);
+}
+
+.dpr-card__text-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-hover);
+  white-space: nowrap;
+}
+.dpr-card__text-btn:hover {
+  text-decoration: underline;
+}
+.dpr-card__text-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Members row ──────────────────────────────────────────────────────────── */
+.dpr-card__members {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 24px;
+  margin-top: 14px;
+}
+
+.dpr-card__avatar-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.dpr-card__avatar {
+  display: inline-flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg-surface);
+  margin-left: -6px;
+}
+.dpr-card__avatar:first-child {
+  margin-left: 0;
+}
+
+.dpr-card__avatar-more {
+  width: 20px;
+  height: 20px;
+  margin-left: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.dpr-card__member-count {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dpr-card__member-count strong {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* ── Empty (no members, no head) state ────────────────────────────────────── */
+.dpr-card__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.dpr-card__empty-text {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.dpr-card__empty-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.dpr-card__empty-btn:hover {
+  background: var(--bg-surface-3);
+  border-color: var(--border-bright);
+}
+.dpr-card__empty-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Bottom stats ─────────────────────────────────────────────────────────── */
+.dpr-card__spacer {
+  flex: 1;
+  min-height: 16px;
+}
+
+.dpr-card__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dpr-card__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dpr-card__stat + .dpr-card__stat {
+  padding-left: 12px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.dpr-card__stat-value {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dpr-card__stat-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.dpr-card__skeleton-row {
+  margin-top: 16px;
+}
+.dpr-card__body > .dpr-card__members .dpr-card__avatar-stack {
+  min-height: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dpr-card,
+  .dpr-card__menu-btn,
+  .dpr-card__menu-item,
+  .dpr-card__empty-btn {
+    transition: none;
+  }
+}

@@ -47,6 +47,7 @@ import wikiRoutes            from './routes/wiki.routes';
 import taskDepsRoutes        from './routes/taskDependencies.routes';
 import serviceRequestsRoutes from './routes/serviceRequests.routes';
 import projectNotesRoutes     from './routes/projectNotes.routes';
+import projectFilesRoutes     from './routes/projectFiles.routes';
 import expoRoutes            from './routes/expo.routes';
 import { maintenanceMiddleware } from './middleware/maintenance';
 import { runInactivityCheck } from './jobs/inactivityCheck';
@@ -181,6 +182,7 @@ app.use('/api/wiki',             wikiRoutes);
 app.use('/api',                  taskDepsRoutes);
 app.use('/api/service-requests', serviceRequestsRoutes);
 app.use('/api/projects',         projectNotesRoutes);
+app.use('/api/projects',         projectFilesRoutes);
 app.use('/api/expo',             expoRoutes);
 
 import http from 'http';

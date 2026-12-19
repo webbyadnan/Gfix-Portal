@@ -11,4 +11,5 @@ neon_backup_data.json
 .playwright-mcp/
 tmp/
 server/expo-api.log
+server/private_uploads/
 AI AGENT CONTEXT.md
