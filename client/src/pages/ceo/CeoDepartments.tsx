@@ -1,38 +1,134 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Building2, Pencil, Trash2 } from 'lucide-react';
-import { ceoDepartmentsApi } from '../../api/ceoDepartments';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowUpDown,
+  Building2,
+  Check,
+  ChevronDown,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react';
+import { ceoDepartmentsApi, type CeoDepartmentListItem } from '../../api/ceoDepartments';
 import { useAppMutation } from '../../hooks/useAppMutation';
-import { useToast } from '../../components/ui/Toast';
-import { DeptCardSkeleton } from '../../components/ui/Skeleton';
+import { useAuth } from '../../hooks/useAuth';
 import PageShell from '../../components/layout/PageShell';
+import { DepartmentCard, DepartmentCardSkeleton } from '../../components/departments/DepartmentCard';
+import {
+  DEPARTMENT_ACCENTS,
+  getNextDepartmentAccent,
+  resolveDepartmentAccents,
+} from '../../lib/departmentAccents';
 import '../phase6.css';
 import '../tasks.css';
+import './CeoDepartments.css';
 
-const DEPT_COLORS = ['#FF8A3D','#4FD1C5','#F6C90E','#FF5C5C','#4F46E5','#A855F7','#06B6D4','#84CC16','#EC4899','#F97316'];
+type SortKey = 'name' | 'members';
+
+interface ColorPickerProps {
+  value: string;
+  onChange: (color: string) => void;
+}
+
+function ColorPicker({ value, onChange }: ColorPickerProps) {
+  return (
+    <div className="dpr-swatches" role="radiogroup" aria-label="Accent color">
+      {DEPARTMENT_ACCENTS.map((accent) => {
+        const selected = value === accent.value;
+        return (
+          <button
+            key={accent.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={accent.label}
+            title={accent.label}
+            className={`dpr-swatch${selected ? ' dpr-swatch--selected' : ''}`}
+            style={{ background: accent.value }}
+            onClick={() => onChange(accent.value)}
+          >
+            {selected && <Check size={14} strokeWidth={3} color="#0B0D10" aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function CeoDepartments() {
   const queryClient = useQueryClient();
-  const navigate    = useNavigate();
-  const toast       = useToast();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  // Only CEO / MD (admin) manage departments; everyone else who can open this
+  // page only gets the card's open action.
+  const canManage = user?.role === 'CEO' || user?.role === 'MD';
+
+  const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<SortKey>('name');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newDeptName, setNewDeptName] = useState('');
-  const [newDeptColor, setNewDeptColor] = useState(DEPT_COLORS[0]);
+  const [newDeptColor, setNewDeptColor] = useState(DEPARTMENT_ACCENTS[0].value);
   const [createError, setCreateError] = useState('');
 
-  const [editingDept, setEditingDept] = useState<{ id: string; name: string; color: string } | null>(null);
+  const [editingDept, setEditingDept] = useState<CeoDepartmentListItem | null>(null);
   const [editName, setEditName] = useState('');
   const [editColor, setEditColor] = useState('');
   const [editError, setEditError] = useState('');
 
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CeoDepartmentListItem | null>(null);
 
-  const { data: departments, isLoading, error } = useQuery({
+  const {
+    data: departments,
+    isLoading,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: ['ceo', 'departments'],
-    queryFn:  ceoDepartmentsApi.getDepartments,
+    queryFn: ceoDepartmentsApi.getDepartments,
   });
+
+  const accentById = useMemo(
+    () => resolveDepartmentAccents(departments ?? []),
+    [departments],
+  );
+
+  const totalMembers = useMemo(
+    () => (departments ?? []).reduce((sum, dept) => sum + dept.memberCount, 0),
+    [departments],
+  );
+
+  const visibleDepartments = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const list = (departments ?? []).filter((dept) =>
+      !needle || dept.name.toLowerCase().includes(needle),
+    );
+    return [...list].sort((a, b) => {
+      if (sortBy === 'members') {
+        return b.memberCount - a.memberCount || a.name.localeCompare(b.name);
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }, [departments, query, sortBy]);
+
+  // Close any open dialog with Escape.
+  useEffect(() => {
+    if (!isModalOpen && !editingDept && !deleteTarget) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setIsModalOpen(false);
+      setEditingDept(null);
+      setDeleteTarget(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isModalOpen, editingDept, deleteTarget]);
 
   const createMutation = useAppMutation({
     mutationFn: () => ceoDepartmentsApi.createDepartment(newDeptName.trim(), newDeptColor),
@@ -42,7 +138,7 @@ export default function CeoDepartments() {
       queryClient.invalidateQueries({ queryKey: ['ceo', 'departments'] });
       setIsModalOpen(false);
       setNewDeptName('');
-      setNewDeptColor(DEPT_COLORS[0]);
+      setNewDeptColor(DEPARTMENT_ACCENTS[0].value);
       setCreateError('');
     },
     onError: (err: { response?: { data?: { message?: string } } }) => {
@@ -51,12 +147,17 @@ export default function CeoDepartments() {
   });
 
   const updateMutation = useAppMutation({
-    mutationFn: () => ceoDepartmentsApi.updateDepartment(editingDept!.id, { name: editName.trim(), color: editColor }),
+    mutationFn: () =>
+      ceoDepartmentsApi.updateDepartment(editingDept!.id, {
+        name: editName.trim(),
+        color: editColor,
+      }),
     successMessage: 'Department updated!',
     showErrorToast: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ceo', 'departments'] });
       setEditingDept(null);
+      setEditError('');
     },
     onError: (err: { response?: { data?: { message?: string } } }) => {
       setEditError(err.response?.data?.message ?? 'Failed to update department.');
@@ -68,62 +169,158 @@ export default function CeoDepartments() {
     successMessage: 'Department deleted.',
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ceo', 'departments'] });
+      queryClient.invalidateQueries({ queryKey: ['ceo', 'people'] });
       setDeleteTarget(null);
     },
   });
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newDeptName.trim()) { setCreateError('Department name is required.'); return; }
+  const openCreateModal = () => {
+    const usedColors = (departments ?? []).map((dept) => accentById[dept.id] ?? dept.color);
+    setNewDeptName('');
+    setNewDeptColor(getNextDepartmentAccent(usedColors));
     setCreateError('');
-    createMutation.mutate(undefined as any);
+    setIsModalOpen(true);
   };
 
-  const handleEditOpen = (e: React.MouseEvent, dept: { id: string; name: string; color: string }) => {
-    e.stopPropagation();
+  const handleCreate = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!newDeptName.trim()) {
+      setCreateError('Department name is required.');
+      return;
+    }
+    setCreateError('');
+    createMutation.mutate(undefined as never);
+  };
+
+  const handleEditOpen = (dept: CeoDepartmentListItem) => {
     setEditingDept(dept);
     setEditName(dept.name);
-    setEditColor(dept.color);
+    setEditColor(accentById[dept.id] ?? dept.color);
     setEditError('');
   };
 
-  const handleEditSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editName.trim()) { setEditError('Department name is required.'); return; }
+  const handleEditSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editName.trim()) {
+      setEditError('Department name is required.');
+      return;
+    }
     setEditError('');
-    updateMutation.mutate(undefined as any);
+    updateMutation.mutate(undefined as never);
   };
 
-  const handleDeleteOpen = (e: React.MouseEvent, dept: { id: string; name: string }) => {
-    e.stopPropagation();
+  const handleDeleteOpen = (dept: CeoDepartmentListItem) => {
     setDeleteTarget(dept);
   };
+
+  const handleOpen = (dept: CeoDepartmentListItem) => {
+    navigate(`/ceo/departments/${dept.id}`);
+  };
+
+  const handleAddMembers = (dept: CeoDepartmentListItem) => {
+    navigate('/ceo/people', { state: { inviteDepartmentId: dept.id } });
+  };
+
+  const hasDepartments = Boolean(departments && departments.length > 0);
 
   return (
     <>
       <PageShell title="Departments">
-        <div className="p6-page p6-page--wide">
-
+        <div className="p6-page p6-page--wide dpr-page">
           {/* Header */}
           <div className="p6-header">
             <div className="p6-header__left">
               <h1>Departments</h1>
               <p>Manage all departments in the organisation</p>
+              {!isLoading && !error && departments && (
+                <div className="dpr-summary" aria-live="polite">
+                  <strong>{departments.length}</strong>{' '}
+                  {departments.length === 1 ? 'department' : 'departments'}
+                  <span className="dpr-summary__dot" aria-hidden="true">·</span>
+                  <strong>{totalMembers}</strong>{' '}
+                  {totalMembers === 1 ? 'member' : 'members'}
+                </div>
+              )}
             </div>
             <button
               id="btn-create-dept"
-              className="tasks-btn tasks-btn--primary"
-              style={{ width: 'auto', height: 34, display: 'flex', alignItems: 'center', gap: 6 }}
-              onClick={() => setIsModalOpen(true)}
+              type="button"
+              className="tasks-btn tasks-btn--primary dpr-new-btn"
+              onClick={openCreateModal}
             >
               <Plus size={14} /> New Department
             </button>
           </div>
 
-          {isLoading && <DeptCardSkeleton count={4} />}
-          {error && <div style={{ color: 'var(--danger)', fontSize: 13 }}>Failed to load departments.</div>}
+          {/* Search + sort toolbar */}
+          {hasDepartments && !error && (
+            <div className="dpr-toolbar">
+              <div className="dpr-search">
+                <Search size={14} className="dpr-search__icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  className="dpr-search__input"
+                  placeholder="Search departments..."
+                  aria-label="Search departments by name"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="dpr-search__clear"
+                    aria-label="Clear search"
+                    title="Clear search"
+                    onClick={() => setQuery('')}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
 
-          {!isLoading && departments?.length === 0 && (
+              <label className="dpr-sort">
+                <span className="dpr-sort__label">Sort by</span>
+                <span className="dpr-sort__control">
+                  <ArrowUpDown size={13} className="dpr-sort__icon" aria-hidden="true" />
+                  <select
+                    className="dpr-sort__select"
+                    value={sortBy}
+                    onChange={(event) => setSortBy(event.target.value as SortKey)}
+                    aria-label="Sort departments"
+                  >
+                    <option value="name">Name</option>
+                    <option value="members">Members</option>
+                  </select>
+                  <ChevronDown size={13} className="dpr-sort__chevron" aria-hidden="true" />
+                </span>
+              </label>
+            </div>
+          )}
+
+          {/* Loading state */}
+          {isLoading && <DepartmentCardSkeleton count={6} />}
+
+          {/* Error state */}
+          {!isLoading && error && (
+            <div className="dpr-error" role="alert">
+              <AlertCircle size={20} className="dpr-error__icon" aria-hidden="true" />
+              <div className="dpr-error__body">
+                <div className="dpr-error__title">Couldn&apos;t load departments</div>
+                <div className="dpr-error__sub">Check your connection and try again.</div>
+              </div>
+              <button
+                type="button"
+                className="tasks-btn tasks-btn--ghost dpr-btn-auto"
+                onClick={() => refetch()}
+                disabled={isFetching}
+              >
+                <RefreshCw size={13} /> {isFetching ? 'Retrying…' : 'Retry'}
+              </button>
+            </div>
+          )}
+
+          {/* Completely empty state */}
+          {!isLoading && !error && departments?.length === 0 && (
             <div className="p6-empty">
               <div className="p6-empty__icon"><Building2 size={36} /></div>
               <div className="p6-empty__title">No departments yet</div>
@@ -131,67 +328,86 @@ export default function CeoDepartments() {
             </div>
           )}
 
-          {departments && departments.length > 0 && (
-            <div className="dept-grid">
-              {departments.map(dept => (
-                <div key={dept.id} className="dept-card" id={`dept-card-${dept.id}`} style={{ cursor: 'pointer', background: dept.color ?? 'var(--accent)' }} onClick={() => navigate(`/ceo/departments/${dept.id}`)}>
-                  <div className="dept-card__body">
-                    <div className="dept-card__name">{dept.name}</div>
-                    <div className="dept-card__lead">
-                      {dept.leadName ? (
-                        <span>{dept.leadName}</span>
-                      ) : (
-                        <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Unassigned</span>
-                      )}
-                    </div>
-                    <div className="dept-card__stats">
-                      <span>{dept.memberCount ?? 0} members</span>
-                    </div>
-                    <div className="dept-card__actions">
-                      <button className="dept-card__view-btn" onClick={(e) => { e.stopPropagation(); navigate(`/ceo/departments/${dept.id}`); }}>
-                        View →
-                      </button>
-                      <button className="dept-card__action-btn" onClick={(e) => handleEditOpen(e, dept)} title="Edit">
-                        <Pencil size={13} />
-                      </button>
-                      <button className="dept-card__action-btn dept-card__action-btn--danger" onClick={(e) => handleDeleteOpen(e, dept)} title="Delete">
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+          {/* Cards */}
+          {!isLoading && !error && hasDepartments && visibleDepartments.length > 0 && (
+            <div className="dpr-grid">
+              {visibleDepartments.map((dept) => (
+                <DepartmentCard
+                  key={dept.id}
+                  department={dept}
+                  accent={accentById[dept.id] ?? DEPARTMENT_ACCENTS[0].value}
+                  canManage={canManage}
+                  onOpen={handleOpen}
+                  onAddMembers={handleAddMembers}
+                  onEdit={handleEditOpen}
+                  onDelete={handleDeleteOpen}
+                />
               ))}
+            </div>
+          )}
+
+          {/* Search with no matches */}
+          {!isLoading && !error && hasDepartments && visibleDepartments.length === 0 && (
+            <div className="dpr-no-results">
+              <Search size={22} color="var(--text-secondary)" aria-hidden="true" />
+              <div className="dpr-no-results__text">
+                No departments match &ldquo;{query.trim()}&rdquo;.
+              </div>
+              <button
+                type="button"
+                className="tasks-btn tasks-btn--ghost dpr-btn-auto"
+                onClick={() => setQuery('')}
+              >
+                Clear search
+              </button>
             </div>
           )}
         </div>
       </PageShell>
 
-      {/* Create dept modal */}
+      {/* Create department modal */}
       {isModalOpen && (
         <div className="p7-modal-overlay" onClick={() => setIsModalOpen(false)}>
-          <div className="p7-modal" onClick={e => e.stopPropagation()}>
-            <h3 className="p7-modal__title">New Department</h3>
-            <p className="p7-modal__sub">Enter a name and pick a color for the new department.</p>
-            {createError && <div style={{ color: 'var(--danger)', fontSize: 12, fontFamily: 'var(--font-sans)' }}>{createError}</div>}
+          <div
+            className="p7-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dept-create-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="dept-create-title" className="p7-modal__title">New Department</h3>
+            <p className="p7-modal__sub">Enter a name and pick an accent color for the new department.</p>
+            {createError && <div className="dpr-form-error" role="alert">{createError}</div>}
             <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Department Name
-                <input type="text" autoFocus required value={newDeptName} onChange={e => setNewDeptName(e.target.value)}
+              <label className="dpr-field">
+                <span className="dpr-field__label">Department name</span>
+                <input
+                  type="text"
+                  autoFocus
+                  required
+                  className="dpr-input"
+                  value={newDeptName}
+                  onChange={(event) => setNewDeptName(event.target.value)}
                   placeholder="e.g. Engineering"
-                  style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
+                />
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Color
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {DEPT_COLORS.map(c => (
-                    <button key={c} type="button" onClick={() => setNewDeptColor(c)}
-                      style={{ width: 28, height: 28, borderRadius: '50%', background: c, border: c === newDeptColor ? '2px solid var(--text-primary)' : '2px solid transparent', cursor: 'pointer', outline: 'none' }} />
-                  ))}
-                </div>
-              </label>
+              <div className="dpr-field">
+                <span className="dpr-field__label">Accent color</span>
+                <ColorPicker value={newDeptColor} onChange={setNewDeptColor} />
+              </div>
               <div className="p7-modal__footer">
-                <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setIsModalOpen(false)}>Cancel</button>
-                <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={createMutation.isPending}>
+                <button
+                  type="button"
+                  className="tasks-btn tasks-btn--ghost dpr-btn-auto"
+                  onClick={() => setIsModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="tasks-btn tasks-btn--primary dpr-btn-auto"
+                  disabled={createMutation.isPending}
+                >
                   {createMutation.isPending ? 'Creating…' : 'Create Department'}
                 </button>
               </div>
@@ -200,30 +416,47 @@ export default function CeoDepartments() {
         </div>
       )}
 
-      {/* Edit dept modal */}
+      {/* Edit department modal */}
       {editingDept && (
         <div className="p7-modal-overlay" onClick={() => setEditingDept(null)}>
-          <div className="p7-modal" onClick={e => e.stopPropagation()}>
-            <h3 className="p7-modal__title">Edit Department</h3>
-            {editError && <div style={{ color: 'var(--danger)', fontSize: 12, fontFamily: 'var(--font-sans)' }}>{editError}</div>}
+          <div
+            className="p7-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dept-edit-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="dept-edit-title" className="p7-modal__title">Edit Department</h3>
+            {editError && <div className="dpr-form-error" role="alert">{editError}</div>}
             <form onSubmit={handleEditSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Department Name
-                <input type="text" autoFocus required value={editName} onChange={e => setEditName(e.target.value)}
-                  style={{ height: 34, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', outline: 'none' }} />
+              <label className="dpr-field">
+                <span className="dpr-field__label">Department name</span>
+                <input
+                  type="text"
+                  autoFocus
+                  required
+                  className="dpr-input"
+                  value={editName}
+                  onChange={(event) => setEditName(event.target.value)}
+                />
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Color
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {DEPT_COLORS.map(c => (
-                    <button key={c} type="button" onClick={() => setEditColor(c)}
-                      style={{ width: 28, height: 28, borderRadius: '50%', background: c, border: c === editColor ? '2px solid var(--text-primary)' : '2px solid transparent', cursor: 'pointer', outline: 'none' }} />
-                  ))}
-                </div>
-              </label>
+              <div className="dpr-field">
+                <span className="dpr-field__label">Accent color</span>
+                <ColorPicker value={editColor} onChange={setEditColor} />
+              </div>
               <div className="p7-modal__footer">
-                <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setEditingDept(null)}>Cancel</button>
-                <button type="submit" className="tasks-btn tasks-btn--primary" style={{ width: 'auto' }} disabled={updateMutation.isPending}>
+                <button
+                  type="button"
+                  className="tasks-btn tasks-btn--ghost dpr-btn-auto"
+                  onClick={() => setEditingDept(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="tasks-btn tasks-btn--primary dpr-btn-auto"
+                  disabled={updateMutation.isPending}
+                >
                   {updateMutation.isPending ? 'Saving…' : 'Save Changes'}
                 </button>
               </div>
@@ -235,15 +468,54 @@ export default function CeoDepartments() {
       {/* Delete confirmation */}
       {deleteTarget && (
         <div className="p7-modal-overlay" onClick={() => setDeleteTarget(null)}>
-          <div className="p7-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 380 }}>
-            <h3 className="p7-modal__title">Delete Department</h3>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.5, margin: '8px 0 16px' }}>
-              Are you sure you want to delete <strong>{deleteTarget.name}</strong>? Members will be unassigned from this department. This action cannot be undone.
+          <div
+            className="p7-modal dpr-modal--confirm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="dept-delete-title"
+            aria-describedby="dept-delete-desc"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="dept-delete-title" className="p7-modal__title">
+              Delete {deleteTarget.name}?
+            </h3>
+            <p id="dept-delete-desc" className="dpr-confirm__text">
+              {deleteTarget.memberCount > 0 ? (
+                <>
+                  Its <strong>{deleteTarget.memberCount}</strong>{' '}
+                  {deleteTarget.memberCount === 1 ? 'member' : 'members'} will become unassigned.
+                </>
+              ) : (
+                'This department has no members.'
+              )}
             </p>
+            {deleteTarget.activeProjectCount > 0 && (
+              <div className="dpr-confirm__warn" role="note">
+                <AlertTriangle size={14} aria-hidden="true" />
+                <span>
+                  This department is linked to <strong>{deleteTarget.activeProjectCount}</strong>{' '}
+                  active {deleteTarget.activeProjectCount === 1 ? 'project' : 'projects'}. Projects
+                  will not be deleted, but their leaders will no longer belong to a department.
+                </span>
+              </div>
+            )}
             <div className="p7-modal__footer">
-              <button type="button" className="tasks-btn tasks-btn--ghost" style={{ width: 'auto' }} onClick={() => setDeleteTarget(null)}>Cancel</button>
-              <button type="button" className="tasks-btn tasks-btn--primary" style={{ width: 'auto', background: 'var(--danger)', borderColor: 'var(--danger)' }} onClick={() => deleteMutation.mutate(undefined as any)} disabled={deleteMutation.isPending}>
-                {deleteMutation.isPending ? 'Deleting…' : 'Delete Department'}
+              <button
+                type="button"
+                autoFocus
+                className="tasks-btn tasks-btn--ghost dpr-btn-auto"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleteMutation.isPending}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="tasks-btn tasks-btn--danger dpr-btn-auto"
+                onClick={() => deleteMutation.mutate(undefined as never)}
+                disabled={deleteMutation.isPending}
+              >
+                {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
               </button>
             </div>
           </div>

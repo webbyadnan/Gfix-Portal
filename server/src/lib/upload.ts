@@ -16,7 +16,7 @@ const storage = multer.memoryStorage();
  * supplies the MIME type and can set it to anything. The stored filename is what
  * a browser or OS acts on later.
  */
-const BLOCKED_EXTENSIONS = new Set([
+export const BLOCKED_EXTENSIONS = new Set([
   // Windows executables and installers
   '.exe', '.msi', '.msix', '.appx', '.com', '.scr', '.cpl', '.dll', '.sys', '.drv',
   // Scripts

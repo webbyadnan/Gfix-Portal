@@ -646,7 +646,7 @@ export default function LeaderProjectDetail() {
                   </div>
                 </GCard>
 
-                {/* Project Hub — Messages, Access & Env Files */}
+                {/* Project Hub — Messages, Access, Env Files & Files */}
                 <ProjectHub
                   projectId={projectId}
                   leaderId={project.leaderId}

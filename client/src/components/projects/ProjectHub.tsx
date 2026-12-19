@@ -16,8 +16,10 @@ import {
   X,
   Check,
   Loader2,
+  Paperclip,
 } from 'lucide-react';
 import { projectNotesApi, type ProjectNote, type ProjectNoteType } from '../../api/projectNotes';
+import { ProjectFilesTab } from './ProjectFilesTab';
 import { uploadApi } from '../../api/upload';
 import { GCard } from '../ui/GCard';
 import { GAvatar } from '../ui/GAvatar';
@@ -47,10 +49,13 @@ function formatFileSize(bytes: number | null) {
 
 // ─── Tab Definitions ─────────────────────────────────────────────────────────
 
-const TABS: { key: ProjectNoteType; label: string; icon: typeof MessageSquare }[] = [
+type ProjectHubTab = ProjectNoteType | 'FILES';
+
+const TABS: { key: ProjectHubTab; label: string; icon: typeof MessageSquare }[] = [
   { key: 'MESSAGE', label: 'Messages', icon: MessageSquare },
   { key: 'ACCESS', label: 'Access', icon: KeyRound },
   { key: 'ENV_FILE', label: 'Env Files', icon: FileCode },
+  { key: 'FILES', label: 'Files', icon: Paperclip },
 ];
 
 // ─── Props ───────────────────────────────────────────────────────────────────
@@ -64,7 +69,7 @@ interface ProjectHubProps {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function ProjectHub({ projectId, leaderId, isArchived = false }: ProjectHubProps) {
-  const [activeTab, setActiveTab] = useState<ProjectNoteType>('MESSAGE');
+  const [activeTab, setActiveTab] = useState<ProjectHubTab>('MESSAGE');
   const toast = useToast();
   const qc = useQueryClient();
   const { user } = useAuth();
@@ -73,12 +78,13 @@ export function ProjectHub({ projectId, leaderId, isArchived = false }: ProjectH
 
   const isLeaderOrExec = currentUserId === leaderId || currentUserRole === 'CEO' || currentUserRole === 'MD';
 
-  const queryKey = ['project-notes', projectId, activeTab];
+  const noteType: ProjectNoteType | null = activeTab === 'FILES' ? null : activeTab;
+  const queryKey = ['project-notes', projectId, noteType];
 
   const { data: notes = [], isLoading } = useQuery({
     queryKey,
-    queryFn: () => projectNotesApi.getNotes(projectId, activeTab),
-    enabled: !!projectId,
+    queryFn: () => (noteType ? projectNotesApi.getNotes(projectId, noteType) : Promise.resolve([])),
+    enabled: !!projectId && noteType !== null,
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['project-notes', projectId] });
@@ -91,13 +97,13 @@ export function ProjectHub({ projectId, leaderId, isArchived = false }: ProjectH
           <button
             key={key}
             onClick={() => setActiveTab(key)}
-            className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 px-1.5 py-2.5 text-[11px] font-bold uppercase tracking-wider transition-all ${
+            className={`flex-1 basis-0 min-w-0 flex items-center justify-center gap-0.5 sm:gap-1.5 px-0.5 sm:px-1.5 py-2.5 text-[9px] sm:text-[11px] font-bold uppercase tracking-tight sm:tracking-wider whitespace-nowrap transition-all ${
               activeTab === key
                 ? 'text-[var(--accent)] border-b-2 border-[var(--accent)] bg-[var(--accent)]/5'
                 : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'
             }`}
           >
-            <Icon size={13} className="shrink-0" />
+            <Icon size={12} className="shrink-0" />
             <span className="truncate">{label}</span>
           </button>
         ))}
@@ -137,6 +143,9 @@ export function ProjectHub({ projectId, leaderId, isArchived = false }: ProjectH
             isArchived={isArchived}
             onMutate={invalidate}
           />
+        )}
+        {activeTab === 'FILES' && (
+          <ProjectFilesTab projectId={projectId} isArchived={isArchived} />
         )}
       </div>
     </GCard>

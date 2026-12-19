@@ -15,6 +15,11 @@ import { logActivity, ACTIVITY_ACTIONS } from '../lib/activityLog';
 import { rejectIfSuspended } from '../lib/assignGuard';
 import { invalidate as invalidateCache } from '../lib/cache';
 import { computeContributions } from '../lib/projectContribution';
+import { deleteStoredProjectFiles } from '../lib/projectFileStorage';
+import {
+  normalizeDepartmentColor,
+  pickDepartmentColor,
+} from '../lib/departmentPalette';
 
 
 // GET /api/ceo/dashboard
@@ -111,38 +116,59 @@ export async function getCeoDashboard(req: AuthRequest, res: Response): Promise<
 
 // ─── Departments ─────────────────────────────────────────────────────────────
 
-const PALETTE = [
-  '#FF8A3D', // Accent / Orange
-  '#4FD1C5', // Success / Teal
-  '#F6C90E', // Warning / Amber
-  '#FF5C5C', // Danger / Red
-  '#4F46E5', // Indigo
-  '#A855F7', // Purple
-];
-
 // GET /api/ceo/departments
 export async function getDepartments(req: AuthRequest, res: Response): Promise<void> {
   try {
-    const depts = await prisma.department.findMany({
-      include: {
-        members: {
-          select: { role: true, name: true, isActive: true }
-        }
-      },
-      orderBy: { name: 'asc' }
-    });
+    // Two lightweight queries total (no per-card requests): one department
+    // query with filtered relations/counts, and one active-project leader
+    // grouping used to attribute active projects to departments.
+    const [depts, activeProjects] = await Promise.all([
+      prisma.department.findMany({
+        include: {
+          members: {
+            where: { isActive: true, role: { in: ['TEAM', 'LEADER'] } },
+            select: { id: true, name: true, avatarUrl: true, role: true },
+            orderBy: { name: 'asc' },
+          },
+          _count: {
+            select: {
+              tasks: { where: { status: { notIn: ['DONE', 'CANCELLED'] } } },
+            },
+          },
+        },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.project.findMany({
+        where: { status: 'ACTIVE' },
+        select: { leader: { select: { departmentId: true } } },
+      }),
+    ]);
 
-    const formatted = depts.map(dept => {
-      // Active members only
-      const activeMembers = dept.members.filter(m => m.isActive && (m.role === 'TEAM' || m.role === 'LEADER'));
-      const lead = activeMembers.find(m => m.role === 'LEADER');
+    const activeProjectsByDept = new Map<string, number>();
+    for (const project of activeProjects) {
+      const deptId = project.leader?.departmentId;
+      if (!deptId) continue;
+      activeProjectsByDept.set(deptId, (activeProjectsByDept.get(deptId) ?? 0) + 1);
+    }
 
+    const fallbackColors = pickDistinctFallbackColors(depts.map((d) => d.color));
+
+    const formatted = depts.map((dept, index) => {
+      const lead = dept.members.find((m) => m.role === 'LEADER') ?? null;
       return {
         id: dept.id,
         name: dept.name,
-        color: dept.color,
+        color: fallbackColors[index],
+        lead: lead ? { id: lead.id, name: lead.name, avatarUrl: lead.avatarUrl } : null,
         leadName: lead ? lead.name : 'Unassigned',
-        memberCount: activeMembers.length,
+        memberCount: dept.members.length,
+        memberAvatars: dept.members.slice(0, 4).map((m) => ({
+          id: m.id,
+          name: m.name,
+          avatarUrl: m.avatarUrl,
+        })),
+        activeProjectCount: activeProjectsByDept.get(dept.id) ?? 0,
+        openTaskCount: dept._count.tasks,
       };
     });
 
@@ -151,6 +177,25 @@ export async function getDepartments(req: AuthRequest, res: Response): Promise<v
     console.error('[ceo/getDepartments]', err);
     res.status(500).json({ message: 'Internal server error' });
   }
+}
+
+/**
+ * Guarantees a distinct approved accent for every department in list order:
+ * keeps an approved stored color when it has not been used yet, otherwise
+ * assigns the next unused palette color.
+ */
+function pickDistinctFallbackColors(colors: Array<string | null | undefined>): string[] {
+  const used = new Set<string>();
+  return colors.map((raw) => {
+    const normalized = normalizeDepartmentColor(raw);
+    if (normalized && !used.has(normalized)) {
+      used.add(normalized);
+      return normalized;
+    }
+    const next = pickDepartmentColor([...used]);
+    used.add(next);
+    return next;
+  });
 }
 
 // POST /api/ceo/departments
@@ -170,9 +215,18 @@ export async function createDepartment(req: AuthRequest, res: Response): Promise
       return;
     }
 
-    const deptColor = color && typeof color === 'string'
-      ? color
-      : PALETTE[await prisma.department.count() % PALETTE.length];
+    let deptColor: string;
+    if (color !== undefined && color !== null && color !== '') {
+      const approved = normalizeDepartmentColor(color);
+      if (!approved) {
+        res.status(400).json({ message: 'Choose a color from the approved department palette.' });
+        return;
+      }
+      deptColor = approved;
+    } else {
+      const existingColors = await prisma.department.findMany({ select: { color: true } });
+      deptColor = pickDepartmentColor(existingColors.map((d) => d.color));
+    }
 
     const dept = await prisma.department.create({
       data: { name: name.trim(), color: deptColor }
@@ -248,7 +302,12 @@ export async function updateDepartment(req: AuthRequest, res: Response): Promise
     }
 
     if (color !== undefined) {
-      dataToUpdate.color = color;
+      const approved = normalizeDepartmentColor(color);
+      if (!approved) {
+        res.status(400).json({ message: 'Choose a color from the approved department palette.' });
+        return;
+      }
+      dataToUpdate.color = approved;
     }
 
     const dept = await prisma.department.update({
@@ -1578,7 +1637,10 @@ export async function deleteProject(req: AuthRequest, res: Response): Promise<vo
     const id = req.params.id as string;
 
     const project = await prisma.project.findUnique({
-      where: { id }
+      where: { id },
+      include: {
+        files: { select: { storedName: true } },
+      },
     });
 
     if (!project) {
@@ -1593,10 +1655,13 @@ export async function deleteProject(req: AuthRequest, res: Response): Promise<vo
       });
     }
 
-    // Delete project itself, prisma cascade takes care of members, tasks, phases
+    // Delete project itself, prisma cascade takes care of members, tasks, phases, files
     await prisma.project.delete({
       where: { id }
     });
+
+    // Remove private FILES uploads belonging to the deleted project.
+    await deleteStoredProjectFiles(project.files.map((file) => file.storedName));
 
     await logActivity({
       actorId: req.userId!,

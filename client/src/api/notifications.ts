@@ -10,7 +10,8 @@ export type NotificationType =
   | 'MEETING_SCHEDULED'
   | 'ACCOUNT_SUSPENDED'
   | 'SUPPORT_TICKET'
-  | 'SUPPORT_MESSAGE';
+  | 'SUPPORT_MESSAGE'
+  | 'PROJECT_FILE';
 
 export interface AppNotification {
   id: string;
