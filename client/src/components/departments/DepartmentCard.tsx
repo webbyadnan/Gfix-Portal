@@ -32,9 +32,11 @@ export function DepartmentCard({
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  const isEmpty = dept.memberCount === 0 && !dept.lead;
-  const previewMembers = dept.memberAvatars.slice(0, 4);
-  const extraMembers = Math.max(0, dept.memberCount - previewMembers.length);
+  const memberCount = typeof dept.memberCount === 'number' ? dept.memberCount : 0;
+  const safeMemberAvatars = Array.isArray(dept.memberAvatars) ? dept.memberAvatars : [];
+  const isEmpty = memberCount === 0 && !dept.lead;
+  const previewMembers = safeMemberAvatars.slice(0, 4);
+  const extraMembers = Math.max(0, memberCount - previewMembers.length);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -198,7 +200,7 @@ export function DepartmentCard({
                 </div>
               )}
               <span className="dpr-card__member-count">
-                <strong>{dept.memberCount}</strong> {dept.memberCount === 1 ? 'member' : 'members'}
+                <strong>{memberCount}</strong> {memberCount === 1 ? 'member' : 'members'}
               </span>
             </div>
           </>
@@ -208,11 +210,11 @@ export function DepartmentCard({
 
         <div className="dpr-card__stats">
           <div className="dpr-card__stat">
-            <span className="dpr-card__stat-value">{dept.activeProjectCount}</span>
+            <span className="dpr-card__stat-value">{dept.activeProjectCount ?? 0}</span>
             <span className="dpr-card__stat-label">Active projects</span>
           </div>
           <div className="dpr-card__stat">
-            <span className="dpr-card__stat-value">{dept.openTaskCount}</span>
+            <span className="dpr-card__stat-value">{dept.openTaskCount ?? 0}</span>
             <span className="dpr-card__stat-label">Open tasks</span>
           </div>
         </div>
