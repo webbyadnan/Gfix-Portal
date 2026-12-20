@@ -1490,8 +1490,14 @@
 .dept-detail-card__swatch {
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-md);
+  border-radius: 10px;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dept-accent, var(--accent));
+  background: color-mix(in srgb, var(--dept-accent, var(--accent)) 16%, var(--bg-surface-2));
+  border: 1px solid color-mix(in srgb, var(--dept-accent, var(--accent)) 38%, transparent);
 }
 .dept-detail-card__body {
   display: flex;

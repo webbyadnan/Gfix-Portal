@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useAppMutation } from '../../hooks/useAppMutation';
 import { ceoDepartmentDetailApi, type CeoDepartmentMember } from '../../api/ceoDepartmentDetail';
 import { GAvatar } from '../../components/ui/GAvatar';
+import DepartmentIcon from '../../components/ui/GDepartmentIcon';
 import { DepartmentDetailSkeleton } from '../../components/ui/Skeleton';
 import PageShell from '../../components/layout/PageShell';
 import '../phase6.css';
@@ -57,7 +59,13 @@ export default function CeoDepartmentDetail() {
 
               {/* Top: dept info card */}
               <div className="dept-detail-card">
-                <div className="dept-detail-card__swatch" style={{ background: dept.color ?? 'var(--accent)' }} />
+                <div
+                  className="dept-detail-card__swatch"
+                  style={{ '--dept-accent': dept.color ?? 'var(--accent)' } as CSSProperties}
+                  aria-hidden="true"
+                >
+                  <DepartmentIcon name={dept.name} size={19} />
+                </div>
                 <div className="dept-detail-card__body">
                   <div className="dept-detail-card__name">{dept.name}</div>
                   <div className="dept-detail-card__meta">
