@@ -126,13 +126,13 @@ export default function LeaderProjects() {
                 size={14}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
               />
-              <input
+              <div className="fw"><input
                 type="text"
                 placeholder="Search my projects..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="input search-input"
-              />
+              /></div>
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}

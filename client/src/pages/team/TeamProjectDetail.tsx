@@ -541,7 +541,7 @@ export default function TeamProjectDetail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Task Title <span className="text-red-400">*</span>
                     </label>
-                    <input 
+                    <div className="fw"><input 
                       type="text" 
                       required
                       disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED' || (!isProjectManager && selectedTask?.assigneeId !== currentUserId)}
@@ -549,7 +549,7 @@ export default function TeamProjectDetail() {
                       value={taskTitle}
                       onChange={(e) => setTaskTitle(e.target.value)}
                       className="input bg-[var(--bg-base)]"
-                    />
+                    /></div>
                   </div>
 
                   <div className="flex flex-col gap-1">

@@ -246,7 +246,7 @@ export default function OmEmail() {
                           </div>
                         );
                       })}
-                      <input
+                      <div className="fw flex-1 min-w-0"><input
                         type="text"
                         value={toInput}
                         onChange={(e) => {
@@ -258,7 +258,7 @@ export default function OmEmail() {
                         onFocus={() => setShowSuggestions(true)}
                         placeholder={recipients.length === 0 ? "Type an email or search directory..." : ""}
                         className="flex-1 bg-transparent border-none outline-none text-sm text-[var(--text-primary)] min-w-[150px] p-0.5"
-                      />
+                      /></div>
                     </div>
 
                     {/* Suggestions Dropdown */}
@@ -294,14 +294,14 @@ export default function OmEmail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
                       Subject:
                     </label>
-                    <input
+                    <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                       type="text"
                       required
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
                       placeholder="Email subject line..."
                       className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none transition-all"
-                    />
+                    /></div>
                   </div>
 
                   {/* Body field */}
@@ -497,13 +497,13 @@ export default function OmEmail() {
               {/* Search box */}
               <div className="relative">
                 <Search className="absolute left-2.5 top-2.5 text-[var(--text-tertiary)]" size={14} />
-                <input
+                <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                   type="text"
                   value={directorySearch}
                   onChange={(e) => setDirectorySearch(e.target.value)}
                   placeholder="Search team by name..."
                   className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none transition-all"
-                />
+                /></div>
               </div>
 
               {/* Members list */}

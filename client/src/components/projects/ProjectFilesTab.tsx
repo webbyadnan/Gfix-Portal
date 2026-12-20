@@ -456,7 +456,7 @@ export function ProjectFilesTab({ projectId, isArchived = false }: ProjectFilesT
               className="flex flex-col gap-2 p-2.5 bg-[var(--bg-base)] border border-[var(--border)] rounded-lg"
             >
               <div className="flex flex-col sm:flex-row gap-2">
-                <input
+                <div className="fw flex-1 min-w-0"><input
                   type="url"
                   inputMode="url"
                   autoComplete="url"
@@ -468,8 +468,8 @@ export function ProjectFilesTab({ projectId, isArchived = false }: ProjectFilesT
                   disabled={addingLink}
                   className="flex-1 min-w-0 text-[11px] bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-2.5 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none disabled:opacity-50"
                   aria-label="External file link URL"
-                />
-                <input
+                /></div>
+                <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                   type="text"
                   value={linkTitle}
                   onChange={(e) => setLinkTitle(e.target.value)}
@@ -478,7 +478,7 @@ export function ProjectFilesTab({ projectId, isArchived = false }: ProjectFilesT
                   disabled={addingLink}
                   className="sm:w-44 min-w-0 text-[11px] bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-2.5 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none disabled:opacity-50"
                   aria-label="External link title (optional)"
-                />
+                /></div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[9px] text-[var(--text-tertiary)]">

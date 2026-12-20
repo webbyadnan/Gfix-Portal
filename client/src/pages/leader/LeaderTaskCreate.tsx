@@ -290,14 +290,14 @@ export default function LeaderTaskCreate() {
                     <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Task Title <span className="text-red-400">*</span>
                     </label>
-                    <input
+                    <div className="fw"><input
                       type="text"
                       required
                       placeholder="e.g. Implement API Endpoint for Team Reporting"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       className="input bg-[var(--bg-base)] text-sm font-medium h-11"
-                    />
+                    /></div>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
@@ -491,13 +491,13 @@ export default function LeaderTaskCreate() {
                         size={14}
                         className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
                       />
-                      <input
+                      <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                         type="text"
                         placeholder="Search team members by name..."
                         value={assigneeSearch}
                         onChange={(e) => setAssigneeSearch(e.target.value)}
                         className="input search-input"
-                      />
+                      /></div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-56 overflow-y-auto p-1 pr-2 border border-[var(--border-subtle)] rounded-xl bg-[var(--bg-base)]">

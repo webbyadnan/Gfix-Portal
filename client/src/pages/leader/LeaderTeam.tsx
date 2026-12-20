@@ -297,13 +297,13 @@ export default function LeaderTeam() {
             {/* Search Input */}
             <div className="relative w-full sm:w-64">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" />
-              <input
+              <div className="fw"><input
                 type="text"
                 placeholder="Search member or email..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg pl-9 pr-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
-              />
+              /></div>
             </div>
 
             {/* Filter Pills */}

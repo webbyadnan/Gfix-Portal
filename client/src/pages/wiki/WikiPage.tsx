@@ -50,13 +50,13 @@ export default function WikiPage() {
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <div className="wiki-search-bar">
               <Search size={16} color="var(--text-muted)" />
-              <input
+              <div className="fw"><input
                 type="text"
                 placeholder="Search articles & guides…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="wiki-search-input"
-              />
+              /></div>
             </div>
 
             {isEditor && (

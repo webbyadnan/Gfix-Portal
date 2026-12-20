@@ -224,12 +224,12 @@ export function FilterPicker({
             {searchable && (
               <div className="gap-picker__search">
                 <Search size={14} />
-                <input
+                <div className="fw"><input
                   ref={searchRef}
                   value={query}
                   placeholder={searchPlaceholder}
                   onChange={(e) => setQuery(e.target.value)}
-                />
+                /></div>
               </div>
             )}
 

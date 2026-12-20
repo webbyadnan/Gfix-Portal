@@ -315,14 +315,14 @@ export default function OmNotifications() {
                           )}
                           <div className="relative mt-1">
                             <Search className="absolute left-2.5 top-2.5 text-[var(--text-tertiary)]" size={14} />
-                            <input
+                            <div className="fw"><input
                               type="text"
                               value={memberSearch}
                               onChange={(e) => { setMemberSearch(e.target.value); setShowMemberDropdown(true); }}
                               onFocus={() => setShowMemberDropdown(true)}
                               placeholder="Search and add members..."
                               className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none transition-all"
-                            />
+                            /></div>
                             {showMemberDropdown && suggestionMatches.length > 0 && (
                               <div className="absolute top-full left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-xl z-50 py-1">
                                 {suggestionMatches.map((m) => {
@@ -355,14 +355,14 @@ export default function OmNotifications() {
                         <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
                           Broadcast Title:
                         </label>
-                        <input
+                        <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                           type="text"
                           required
                           value={title}
                           onChange={(e) => setTitle(e.target.value)}
                           placeholder="e.g., Office Operations Update, Holiday Schedule..."
                           className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none transition-all"
-                        />
+                        /></div>
                       </div>
 
                       {/* Body */}
@@ -625,13 +625,13 @@ export default function OmNotifications() {
                     </div>
                     <div className="relative">
                       <Search className="absolute left-2.5 top-2.5 text-[var(--text-tertiary)]" size={12} />
-                      <input
+                      <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                         type="text"
                         value={memberSearch}
                         onChange={(e) => setMemberSearch(e.target.value)}
                         placeholder="Filter list..."
                         className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none transition-all"
-                      />
+                      /></div>
                     </div>
                     {dirLoading ? (
                       <OmSectionSkeleton rows={3} />

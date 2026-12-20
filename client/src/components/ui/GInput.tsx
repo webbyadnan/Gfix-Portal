@@ -34,37 +34,39 @@ export function GInput({
 
   return (
     <div className="ginput-wrap">
-      <div className={`ginput-field${error ? ' ginput-field--error' : ''}`}>
-        {icon && (
-          <span className="ginput-icon">{icon}</span>
-        )}
+      <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}>
+        <div className={`ginput-field${error ? ' ginput-field--error' : ''}`}>
+          {icon && (
+            <span className="ginput-icon">{icon}</span>
+          )}
 
-        <input
-          id={fieldId}
-          type={inputType}
-          value={value}
-          onChange={onChange}
-          disabled={disabled}
-          autoComplete={autoComplete}
-          placeholder=" "
-          className="ginput-input"
-        />
+          <input
+            id={fieldId}
+            type={inputType}
+            value={value}
+            onChange={onChange}
+            disabled={disabled}
+            autoComplete={autoComplete}
+            placeholder=" "
+            className="ginput-input"
+          />
 
-        <label htmlFor={fieldId} className="ginput-label">{label}</label>
+          <label htmlFor={fieldId} className="ginput-label">{label}</label>
 
-        {isPassword && (
-          <button
-            type="button"
-            className="ginput-pw-toggle"
-            onClick={() => setShowPassword((v) => !v)}
-            tabIndex={-1}
-          >
-            {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-          </button>
-        )}
-        {!isPassword && rightIcon && (
-          <span className="ginput-right-icon">{rightIcon}</span>
-        )}
+          {isPassword && (
+            <button
+              type="button"
+              className="ginput-pw-toggle"
+              onClick={() => setShowPassword((v) => !v)}
+              tabIndex={-1}
+            >
+              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          )}
+          {!isPassword && rightIcon && (
+            <span className="ginput-right-icon">{rightIcon}</span>
+          )}
+        </div>
       </div>
 
       {error && (

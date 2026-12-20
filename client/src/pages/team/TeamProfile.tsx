@@ -246,7 +246,7 @@ export default function TeamProfile() {
                   <div className="gfix-profile-field__content">
                     <div className="gfix-profile-field__label">Full Name</div>
                     {editingAccount ? (
-                      <input className="gfix-profile-field__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+                      <div className="fw"><input className="gfix-profile-field__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" /></div>
                     ) : (
                       <div className="gfix-profile-field__value">{name}</div>
                     )}
@@ -260,7 +260,7 @@ export default function TeamProfile() {
                   <div className="gfix-profile-field__content">
                     <div className="gfix-profile-field__label">Email Address</div>
                     {editingAccount && user?.role === 'CEO' ? (
-                      <input className="gfix-profile-field__input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" />
+                      <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input className="gfix-profile-field__input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" /></div>
                     ) : (
                       <div className="gfix-profile-field__value">{email}</div>
                     )}
@@ -378,14 +378,14 @@ export default function TeamProfile() {
                 <Lock size={16} className="gfix-profile-field__icon" />
                 <div className="gfix-security-row__content">
                   <div className="gfix-profile-field__label">Current Password</div>
-                  <input
+                  <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                     type="password"
                     className="gfix-security-row__input"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder="Enter current password"
                     autoComplete="current-password"
-                  />
+                  /></div>
                 </div>
               </div>
 
@@ -393,14 +393,14 @@ export default function TeamProfile() {
                 <Lock size={16} className="gfix-profile-field__icon" />
                 <div className="gfix-security-row__content">
                   <div className="gfix-profile-field__label">New Password</div>
-                  <input
+                  <div className="fw" style={{ '--dl': '-6s' } as React.CSSProperties}><input
                     type="password"
                     className="gfix-security-row__input"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Enter new password"
                     autoComplete="new-password"
-                  />
+                  /></div>
                 </div>
               </div>
 
@@ -408,14 +408,14 @@ export default function TeamProfile() {
                 <Lock size={16} className="gfix-profile-field__icon" />
                 <div className="gfix-security-row__content">
                   <div className="gfix-profile-field__label">Confirm New Password</div>
-                  <input
+                  <div className="fw"><input
                     type="password"
                     className="gfix-security-row__input"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Confirm new password"
                     autoComplete="new-password"
-                  />
+                  /></div>
                 </div>
               </div>
 

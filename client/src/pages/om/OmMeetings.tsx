@@ -153,13 +153,13 @@ export default function OmMeetings() {
               <div className="task-create-form__row">
                 <div>
                   <label className="task-create-form__label">Meeting Topic *</label>
-                  <input 
+                  <div className="fw"><input 
                     type="text" 
                     value={title} 
                     onChange={e => setTitle(e.target.value)} 
                     placeholder="e.g. Weekly Sync"
                     required
-                  />
+                  /></div>
                 </div>
                 <div className="flex flex-col">
                   <div className="flex items-center justify-between mb-1.5">
@@ -176,12 +176,12 @@ export default function OmMeetings() {
                       <Video size={12} /> Create Meet Link
                     </a>
                   </div>
-                  <input
+                  <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                     type="url"
                     value={meetUrl}
                     onChange={e => setMeetUrl(e.target.value)}
                     placeholder="Leave empty for an in-person meeting"
-                  />
+                  /></div>
                 </div>
               </div>
 
@@ -196,12 +196,12 @@ export default function OmMeetings() {
                 </div>
                 <div>
                   <label className="task-create-form__label">Time *</label>
-                  <input 
+                  <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input 
                     type="time" 
                     value={time} 
                     onChange={e => setTime(e.target.value)} 
                     required
-                  />
+                  /></div>
                 </div>
               </div>
 

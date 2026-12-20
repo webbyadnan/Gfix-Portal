@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { withTimeFormat } from '../../lib/timeFormat';
+import { UISound } from '../../lib/animatedUi';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   History,
@@ -253,6 +254,7 @@ export default function CeoActivityLog() {
   const handleCopyId = (id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
     navigator.clipboard.writeText(id);
+    UISound.copy();
     setCopiedId(id);
     toast.success('Event ID copied to clipboard');
     setTimeout(() => setCopiedId(null), 2000);
@@ -588,13 +590,13 @@ export default function CeoActivityLog() {
                 <Search size={11} /> Search Keyword
               </label>
               <div className="relative">
-                <input
+                <div className="fw"><input
                   type="text"
                   placeholder="Search user, action, summary, target ID…"
                   className="w-full h-9 pl-8 pr-8 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none transition-colors"
                   value={search}
                   onChange={(e) => onFilter(setSearch)(e.target.value)}
-                />
+                /></div>
                 <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)] pointer-events-none" />
                 {search && (
                   <button
@@ -674,23 +676,23 @@ export default function CeoActivityLog() {
                 <label className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">
                   From
                 </label>
-                <input
+                <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                   type="date"
                   className="w-full h-9 px-2 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                   value={from}
                   onChange={(e) => onFilter(setFrom)(e.target.value)}
-                />
+                /></div>
               </div>
               <div className="flex-1 flex flex-col gap-1.5">
                 <label className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">
                   To
                 </label>
-                <input
+                <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                   type="date"
                   className="w-full h-9 px-2 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                   value={to}
                   onChange={(e) => onFilter(setTo)(e.target.value)}
-                />
+                /></div>
               </div>
             </div>
           </div>
@@ -1113,6 +1115,7 @@ export default function CeoActivityLog() {
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(JSON.stringify(selectedEntry.metadata, null, 2));
+                      UISound.copy();
                       toast.success('Metadata JSON copied');
                     }}
                     className="text-[11px] font-semibold text-[var(--accent)] hover:underline flex items-center gap-1"

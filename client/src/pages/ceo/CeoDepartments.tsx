@@ -257,14 +257,14 @@ export default function CeoDepartments() {
             <div className="dpr-toolbar">
               <div className="dpr-search">
                 <Search size={14} className="dpr-search__icon" aria-hidden="true" />
-                <input
+                <div className="fw"><input
                   type="search"
                   className="dpr-search__input"
                   placeholder="Search departments..."
                   aria-label="Search departments by name"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                />
+                /></div>
                 {query && (
                   <button
                     type="button"
@@ -381,7 +381,7 @@ export default function CeoDepartments() {
             <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <label className="dpr-field">
                 <span className="dpr-field__label">Department name</span>
-                <input
+                <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                   type="text"
                   autoFocus
                   required
@@ -389,7 +389,7 @@ export default function CeoDepartments() {
                   value={newDeptName}
                   onChange={(event) => setNewDeptName(event.target.value)}
                   placeholder="e.g. Engineering"
-                />
+                /></div>
               </label>
               <div className="dpr-field">
                 <span className="dpr-field__label">Accent color</span>
@@ -431,14 +431,14 @@ export default function CeoDepartments() {
             <form onSubmit={handleEditSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <label className="dpr-field">
                 <span className="dpr-field__label">Department name</span>
-                <input
+                <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                   type="text"
                   autoFocus
                   required
                   className="dpr-input"
                   value={editName}
                   onChange={(event) => setEditName(event.target.value)}
-                />
+                /></div>
               </label>
               <div className="dpr-field">
                 <span className="dpr-field__label">Accent color</span>

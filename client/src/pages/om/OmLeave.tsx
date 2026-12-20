@@ -198,12 +198,12 @@ export default function OmLeave() {
           {activeTab === 'HISTORY' && (
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Month:</span>
-              <input
+              <div className="fw"><input
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1 text-xs text-[var(--text-primary)] font-mono focus:outline-none"
-              />
+              /></div>
             </div>
           )}
         </div>
@@ -340,13 +340,13 @@ export default function OmLeave() {
                         State rejection reason for applicant (optional):
                       </label>
                       <div className="flex gap-2 flex-wrap">
-                        <input
+                        <div className="fw flex-1 min-w-0" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                           type="text"
                           value={rejectNote}
                           onChange={(e) => setRejectNote(e.target.value)}
                           placeholder="Rejection note..."
                           className="flex-1 bg-[var(--bg-surface)] border border-[var(--border)] rounded-md px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
-                        />
+                        /></div>
                         <button
                           disabled={isSubmitting !== null}
                           onClick={() => handleRejectSubmit(leave.id)}

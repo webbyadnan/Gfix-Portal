@@ -216,37 +216,41 @@ export default function ResetPasswordPage() {
 
                   <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <div className="ginput-wrap">
-                      <div className={`ginput-field${error && !password.trim() ? ' ginput-field--error' : ''}`}>
-                        <span className="ginput-icon"><Lock size={14} /></span>
-                        <input
-                          id="reset-password"
-                          type={showPassword ? 'text' : 'password'}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          className="ginput-input"
-                          placeholder=" "
-                          autoComplete="new-password"
-                        />
-                        <label htmlFor="reset-password" className="ginput-label">New password</label>
-                        <button type="button" className="ginput-pw-toggle" onClick={() => setShowPassword(v => !v)} tabIndex={-1}>
-                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                        </button>
+                      <div className="fw">
+                        <div className={`ginput-field${error && !password.trim() ? ' ginput-field--error' : ''}`}>
+                          <span className="ginput-icon"><Lock size={14} /></span>
+                          <input
+                            id="reset-password"
+                            type={showPassword ? 'text' : 'password'}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            className="ginput-input"
+                            placeholder=" "
+                            autoComplete="new-password"
+                          />
+                          <label htmlFor="reset-password" className="ginput-label">New password</label>
+                          <button type="button" className="ginput-pw-toggle" onClick={() => setShowPassword(v => !v)} tabIndex={-1}>
+                            {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                          </button>
+                        </div>
                       </div>
                     </div>
 
                     <div className="ginput-wrap">
-                      <div className={`ginput-field${error && password !== confirmPassword ? ' ginput-field--error' : ''}`}>
-                        <span className="ginput-icon"><Lock size={14} /></span>
-                        <input
-                          id="reset-confirm-password"
-                          type={showPassword ? 'text' : 'password'}
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          className="ginput-input"
-                          placeholder=" "
-                          autoComplete="new-password"
-                        />
-                        <label htmlFor="reset-confirm-password" className="ginput-label">Confirm password</label>
+                      <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}>
+                        <div className={`ginput-field${error && password !== confirmPassword ? ' ginput-field--error' : ''}`}>
+                          <span className="ginput-icon"><Lock size={14} /></span>
+                          <input
+                            id="reset-confirm-password"
+                            type={showPassword ? 'text' : 'password'}
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            className="ginput-input"
+                            placeholder=" "
+                            autoComplete="new-password"
+                          />
+                          <label htmlFor="reset-confirm-password" className="ginput-label">Confirm password</label>
+                        </div>
                       </div>
                     </div>
 

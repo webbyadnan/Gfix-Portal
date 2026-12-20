@@ -43,14 +43,16 @@ export default function CeoReviews() {
             <p>Org-wide log of all individual performance reviews</p>
           </div>
           {/* Dept filter */}
-          <select
-            value={filterDept}
-            onChange={e => { setFilterDept(e.target.value); setPage(1); }}
-            style={{ height: 32, padding: '0 10px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', cursor: 'pointer' }}
-          >
-            <option value="all">All Departments</option>
-            {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
+          <div className="fw fw--sm" style={{ minWidth: 180 }}>
+            <select
+              data-dropdown
+              value={filterDept}
+              onChange={e => { setFilterDept(e.target.value); setPage(1); }}
+            >
+              <option value="all">All Departments</option>
+              {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </div>
         </div>
 
         {isLoading && <P6TableSkeleton rows={5} cols={5} />}

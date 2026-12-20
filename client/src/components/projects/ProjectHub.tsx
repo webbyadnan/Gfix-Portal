@@ -260,14 +260,14 @@ function MessagesTab({
       {/* Message Input */}
       {!isArchived && (
         <div className="flex items-center gap-2 pt-2 border-t border-[var(--border)]">
-          <input
+          <div className="fw flex-1 min-w-0"><input
             type="text"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
             placeholder="Type a message..."
             className="flex-1 min-w-0 text-xs bg-[var(--bg-base)] border border-[var(--border)] rounded-lg px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none transition-colors"
-          />
+          /></div>
           <button
             onClick={handleSend}
             disabled={!message.trim() || sending}
@@ -390,13 +390,13 @@ function AccessTab({
       {/* Add Form */}
       {showForm && (
         <div className="flex flex-col gap-2 p-3 bg-[var(--bg-base)] border border-[var(--border)] rounded-lg">
-          <input
+          <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title (e.g. cPanel Login, GitHub Repo)"
             className="text-xs bg-transparent border border-[var(--border)] rounded-md px-3 py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none"
-          />
+          /></div>
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -440,12 +440,12 @@ function AccessTab({
               >
                 {isEditing ? (
                   <div className="flex flex-col gap-2">
-                    <input
+                    <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                       type="text"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       className="text-xs bg-transparent border border-[var(--border)] rounded-md px-2 py-1 text-[var(--text-primary)] focus:outline-none"
-                    />
+                    /></div>
                     <textarea
                       value={editBody}
                       onChange={(e) => setEditBody(e.target.value)}

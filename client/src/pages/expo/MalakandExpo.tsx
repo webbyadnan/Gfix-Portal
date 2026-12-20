@@ -181,7 +181,7 @@ export default function MalakandExpo() {
   </div>;
 }
 
-function Field({name,label,type='text',required,placeholder,multiline}:{name:string;label:string;type?:string;required?:boolean;placeholder?:string;multiline?:boolean}) { return <label>{label}{multiline ? <textarea name={name} rows={3} required={required}/> : <input name={name} type={type} required={required} placeholder={placeholder} min={type==='number' ? '0.01' : undefined} step={type==='number' ? '0.01' : undefined}/>}</label> }
+function Field({name,label,type='text',required,placeholder,multiline}:{name:string;label:string;type?:string;required?:boolean;placeholder?:string;multiline?:boolean}) { return <label>{label}{multiline ? <textarea name={name} rows={3} required={required}/> : <div className="fw"><input name={name} type={type} required={required} placeholder={placeholder} min={type==='number' ? '0.01' : undefined} step={type==='number' ? '0.01' : undefined}/></div>}</label> }
 function Select({name,label,values}:{name:string;label:string;values:string[]}) {return <label>{label}<select name={name}>{values.map(v => <option value={v} key={v}>{v || 'None'}</option>)}</select></label>}
 function AuditTrail({ entries }: { entries: AuditEntry[] }) {
   const [workstream, setWorkstream] = useState('All workstreams');

@@ -881,7 +881,7 @@ export default function CeoProjectDetail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Task Title <span className="text-red-400">*</span>
                     </label>
-                    <input 
+                    <div className="fw"><input 
                       type="text" 
                       required
                       disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED'}
@@ -889,7 +889,7 @@ export default function CeoProjectDetail() {
                       value={taskTitle}
                       onChange={(e) => setTaskTitle(e.target.value)}
                       className="input bg-[var(--bg-base)]"
-                    />
+                    /></div>
                   </div>
 
                   {/* Task Description */}
@@ -1061,13 +1061,13 @@ export default function CeoProjectDetail() {
             <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
               Project Title <span className="text-red-400">*</span>
             </label>
-            <input 
+            <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input 
               type="text" 
               required 
               value={projectTitle}
               onChange={(e) => setProjectTitle(e.target.value)}
               className="input bg-[var(--bg-base)]"
-            />
+            /></div>
           </div>
 
           <div className="flex flex-col gap-1">
@@ -1215,13 +1215,13 @@ export default function CeoProjectDetail() {
             <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-[var(--text-tertiary)]">
               <Search size={14} />
             </div>
-            <input 
+            <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input 
               type="text" 
               placeholder="Search active organisation users..."
               value={memberSearchQuery}
               onChange={(e) => setMemberSearchQuery(e.target.value)}
               className="input bg-[var(--bg-base)] pl-8"
-            />
+            /></div>
           </div>
 
           <div className="max-h-56 overflow-y-auto border border-[var(--border)] rounded-lg bg-[var(--bg-surface-2)] divide-y divide-[var(--border)]">

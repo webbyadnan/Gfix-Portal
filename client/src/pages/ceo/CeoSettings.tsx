@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Building2, CreditCard, Puzzle, Sun, Moon, Monitor, ShieldCheck, Search, X, Wrench, LifeBuoy } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../components/ui/Toast';
+import { UISound } from '../../lib/animatedUi';
 import { useTheme } from '../../context/ThemeContext';
 import { GAvatar } from '../../components/ui/GAvatar';
 import { apiClient } from '../../api/client';
@@ -336,6 +337,7 @@ export default function CeoSettings() {
     setIsSaving(true);
     setTimeout(() => {
       setIsSaving(false);
+      UISound.save();
       toast.success('Organization settings updated successfully.');
     }, 800);
   };
@@ -695,24 +697,25 @@ export default function CeoSettings() {
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                       Organization Name
-                      <input type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} required
-                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} />
+                      <div className="fw"><input type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} required
+                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} /></div>
                     </label>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                       Primary Domain
-                      <input type="text" value={domain} onChange={(e) => setDomain(e.target.value)} required
-                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} />
+                      <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input type="text" value={domain} onChange={(e) => setDomain(e.target.value)} required
+                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }} /></div>
                     </label>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                       System Timezone
-                      <select value={timezone} onChange={(e) => setTimezone(e.target.value)}
-                        style={{ height: 36, padding: '0 12px', background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', cursor: 'pointer' }}>
-                        <option value="UTC+5 (Pakistan Standard Time)">UTC+5 (Pakistan Standard Time)</option>
-                        <option value="UTC+0 (GMT)">UTC+0 (GMT)</option>
-                        <option value="UTC-5 (EST)">UTC-5 (EST)</option>
-                      </select>
+                      <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}>
+                        <select data-dropdown value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+                          <option value="UTC+5 (Pakistan Standard Time)">UTC+5 (Pakistan Standard Time)</option>
+                          <option value="UTC+0 (GMT)">UTC+0 (GMT)</option>
+                          <option value="UTC-5 (EST)">UTC-5 (EST)</option>
+                        </select>
+                      </div>
                     </label>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -872,14 +875,14 @@ export default function CeoSettings() {
             {/* Search */}
             <div style={{ position: 'relative' }}>
               <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
-              <input
+              <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                 autoFocus
                 type="text"
                 placeholder="Search by name or email…"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 style={{ width: '100%', height: 36, paddingLeft: 30, paddingRight: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
-              />
+              /></div>
             </div>
 
             {/* User list */}
@@ -925,14 +928,14 @@ export default function CeoSettings() {
 
             <div style={{ position: 'relative' }}>
               <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
-              <input
+              <div className="fw" style={{ '--dl': '-6s' } as React.CSSProperties}><input
                 autoFocus
                 type="text"
                 placeholder="Search by name or email…"
                 value={subOmSearch}
                 onChange={e => setSubOmSearch(e.target.value)}
                 style={{ width: '100%', height: 36, paddingLeft: 30, paddingRight: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
-              />
+              /></div>
             </div>
 
             <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -978,14 +981,14 @@ export default function CeoSettings() {
 
             <div style={{ position: 'relative' }}>
               <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
-              <input
+              <div className="fw"><input
                 autoFocus
                 type="text"
                 placeholder="Search by name or email…"
                 value={agentSearch}
                 onChange={e => setAgentSearch(e.target.value)}
                 style={{ width: '100%', height: 36, paddingLeft: 30, paddingRight: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
-              />
+              /></div>
             </div>
 
             <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -1031,14 +1034,14 @@ export default function CeoSettings() {
 
             <div style={{ position: 'relative' }}>
               <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
-              <input
+              <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                 autoFocus
                 type="text"
                 placeholder="Search by name or email…"
                 value={coLeaderSearch}
                 onChange={e => setCoLeaderSearch(e.target.value)}
                 style={{ width: '100%', height: 36, paddingLeft: 30, paddingRight: 12, background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
-              />
+              /></div>
             </div>
 
             <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>

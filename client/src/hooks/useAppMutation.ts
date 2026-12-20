@@ -1,6 +1,7 @@
 import { useMutation, type UseMutationOptions } from '@tanstack/react-query';
 import { useToast } from '../components/ui/Toast';
 import { getApiErrorMessage } from '../lib/apiError';
+import { UISound } from '../lib/animatedUi';
 
 type AppMutationOptions<TData, TError, TVariables, TContext> = UseMutationOptions<
   TData,
@@ -40,6 +41,10 @@ export function useAppMutation<
             ? successMessage(data, variables)
             : successMessage ?? 'Action completed successfully!';
         toast.success(msg);
+        if (/\b(delet|remov|revok)/i.test(msg)) UISound.remove();
+        else UISound.save();
+      } else {
+        UISound.save();
       }
       onSuccess?.(data, variables, context, mutation);
     },
@@ -50,6 +55,8 @@ export function useAppMutation<
             ? errorMessage(error, variables)
             : errorMessage ?? getApiErrorMessage(error);
         toast.error(msg);
+      } else {
+        UISound.error();
       }
       onError?.(error, variables, context, mutation);
     },
