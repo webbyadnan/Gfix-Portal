@@ -315,9 +315,9 @@ export const UIDropdown = (function () {
     const s = select as EnhancedSelect | null;
     if (!s || !s._button) return;
     const option = s.options[s.selectedIndex];
-    if (s._button.firstChild) {
-      s._button.firstChild.textContent = option ? option.text : '';
-    }
+    const next = option ? option.text : '';
+    const label = s._button.firstElementChild;
+    if (label && label.textContent !== next) label.textContent = next;
   }
 
   function close(silent?: boolean, returnFocus?: boolean) {
@@ -472,7 +472,15 @@ export const UIDropdown = (function () {
   }
 
   function init(root?: ParentNode) {
-    (root || document).querySelectorAll('select[data-dropdown]').forEach(function (el) {
+    const scope = root || document;
+    const targets: Element[] = [];
+    if (scope instanceof Element && scope.matches('select[data-dropdown]')) {
+      targets.push(scope);
+    }
+    scope.querySelectorAll('select[data-dropdown]').forEach(function (el) {
+      targets.push(el);
+    });
+    targets.forEach(function (el) {
       const select = el as EnhancedSelect;
       if (select._button) {
         refresh(select);
@@ -555,12 +563,14 @@ export function initAnimatedUi() {
 
   UIDropdown.init();
 
-  /* Auto-init any <select data-dropdown> rendered later by React routes/modals */
+  /* Auto-init only newly added <select data-dropdown> nodes; never rescan or
+     rewrite existing dropdown labels on unrelated DOM insertions. */
   const bodyObserver = new MutationObserver(function (mutations) {
     for (const m of mutations) {
-      if (m.addedNodes.length > 0) {
-        UIDropdown.init();
-        break;
+      for (const node of m.addedNodes) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          UIDropdown.init(node as Element);
+        }
       }
     }
   });
