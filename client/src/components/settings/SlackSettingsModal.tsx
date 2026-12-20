@@ -212,13 +212,13 @@ export function SlackSettingsModal({ open, onClose, onSaved }: SlackSettingsModa
                 Create Webhook <ExternalLink size={10} />
               </a>
             </div>
-            <input
+            <div className="fw"><input
               type="password"
               value={webhookUrl}
               onChange={(e) => setWebhookUrl(e.target.value)}
               placeholder="https://hooks.slack.com/services/T00/B00/XXXXX"
               className="input text-xs font-mono bg-[var(--bg-base)]"
-            />
+            /></div>
             <p className="text-[10px] text-[var(--text-tertiary)] leading-relaxed">
               Create an <strong>Incoming Webhook</strong> in your Slack workspace and paste the URL above. All chosen notification events will stream directly to that channel.
             </p>
@@ -235,25 +235,25 @@ export function SlackSettingsModal({ open, onClose, onSaved }: SlackSettingsModa
                 <label className="text-[10px] font-semibold text-[var(--text-tertiary)] uppercase">
                   Bot User OAuth Token
                 </label>
-                <input
+                <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                   type="password"
                   value={botToken}
                   onChange={(e) => setBotToken(e.target.value)}
                   placeholder="xoxb-your-token"
                   className="input text-xs font-mono bg-[var(--bg-base)]"
-                />
+                /></div>
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] font-semibold text-[var(--text-tertiary)] uppercase">
                   Default Channel ID
                 </label>
-                <input
+                <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                   type="text"
                   value={defaultChannel}
                   onChange={(e) => setDefaultChannel(e.target.value)}
                   placeholder="#portal-alerts or C0123456"
                   className="input text-xs bg-[var(--bg-base)]"
-                />
+                /></div>
               </div>
             </div>
           </div>

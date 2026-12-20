@@ -157,14 +157,14 @@ export default function SubTasksList({ taskId, isProjectTask, canEdit, assigneeI
           {canEdit && (
             adding ? (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-                <input
+                <div className="fw"><input
                   autoFocus
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && newTitle.trim()) createSubtask({ title: newTitle.trim() }); if (e.key === "Escape") { setAdding(false); setNewTitle(""); } }}
                   placeholder="Sub-task title…"
                   style={{ flex: "1 1 160px", minWidth: 0, padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "var(--bg-input)", color: "var(--text-primary)", fontSize: 13 }}
-                />
+                /></div>
                 <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
                   <button onClick={() => newTitle.trim() && createSubtask({ title: newTitle.trim() })} disabled={isPending || !newTitle.trim()} style={{ padding: "6px 14px", background: "var(--accent)", color: "#fff", border: "none", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Add</button>
                   <button onClick={() => { setAdding(false); setNewTitle(""); }} style={{ padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, background: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 13 }}>Cancel</button>

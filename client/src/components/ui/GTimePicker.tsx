@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Clock, X } from 'lucide-react';
 import './GTimePicker.css';
+import { UISound } from '../../lib/animatedUi';
 
 export interface GTimePickerProps {
   value: string; // "HH:mm" (24-hour) — stays compatible with the date+time combine
@@ -51,7 +52,10 @@ export function GTimePicker({
   const hourRef = useRef<HTMLDivElement>(null);
   const minRef = useRef<HTMLDivElement>(null);
 
-  const set = (h: number, m: number, ap: Meridiem) => onChange(to24(h, m, ap));
+  const set = (h: number, m: number, ap: Meridiem) => {
+    UISound.tick();
+    onChange(to24(h, m, ap));
+  };
 
   // Scroll the selected hour/minute into view when the popover opens.
   const onOpen = (open: boolean) => {

@@ -457,20 +457,20 @@ export function ProjectTaskDrawer({
 
                   {/* Drive link row */}
                   <div className="attach-input-row">
-                    <input
+                    <div className="fw"><input
                       type="text"
                       placeholder="File name"
                       value={driveLinkName}
                       onChange={(e) => setDriveLinkName(e.target.value)}
                       className="attach-text-input attach-text-input--name"
-                    />
-                    <input
+                    /></div>
+                    <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                       type="url"
                       placeholder="Google Drive link"
                       value={driveLinkUrl}
                       onChange={(e) => setDriveLinkUrl(e.target.value)}
                       className="attach-text-input attach-text-input--url"
-                    />
+                    /></div>
                     <button
                       className="tasks-btn tasks-btn--ghost"
                       style={{ width: 'auto' }}

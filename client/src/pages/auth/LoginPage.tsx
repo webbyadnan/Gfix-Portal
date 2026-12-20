@@ -199,19 +199,21 @@ export default function LoginPage() {
               animate={shaking && !email.trim() ? { x: [0, -10, 10, -8, 8, -4, 4, 0] } : { x: 0 }}
               transition={{ duration: 0.45 }}
             >
-              <div className={`ginput-field${error && !email.trim() ? ' ginput-field--error' : ''}`}>
-                <span className="ginput-icon"><Mail size={14} /></span>
-                <input
-                  ref={emailRef}
-                  id="login-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="ginput-input"
-                  placeholder=" "
-                  autoComplete="email"
-                />
-                <label htmlFor="login-email" className="ginput-label">Email address</label>
+              <div className="fw">
+                <div className={`ginput-field${error && !email.trim() ? ' ginput-field--error' : ''}`}>
+                  <span className="ginput-icon"><Mail size={14} /></span>
+                  <input
+                    ref={emailRef}
+                    id="login-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="ginput-input"
+                    placeholder=" "
+                    autoComplete="email"
+                  />
+                  <label htmlFor="login-email" className="ginput-label">Email address</label>
+                </div>
               </div>
             </motion.div>
 
@@ -221,47 +223,49 @@ export default function LoginPage() {
               animate={shaking && !password.trim() ? { x: [0, -10, 10, -8, 8, -4, 4, 0] } : { x: 0 }}
               transition={{ duration: 0.45 }}
             >
-              <div className={`ginput-field${error && !password.trim() ? ' ginput-field--error' : ''}`}>
-                <span className="ginput-icon"><Lock size={14} /></span>
-                <input
-                  ref={passwordRef}
-                  id="login-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="ginput-input"
-                  placeholder=" "
-                  autoComplete="current-password"
-                  style={{ display: showPassword ? 'none' : '' }}
-                />
-                <input
-                  ref={textPasswordRef}
-                  type="text"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="ginput-input"
-                  placeholder=" "
-                  autoComplete="current-password"
-                  style={{ display: showPassword ? '' : 'none' }}
-                />
-                <label htmlFor="login-password" className="ginput-label">Password</label>
-                <button
-                  type="button"
-                  className="ginput-pw-toggle"
-                  onClick={() => {
-                    setShowPassword((v) => {
-                      const next = !v;
-                      setTimeout(() => {
-                        (next ? textPasswordRef : passwordRef).current?.focus();
-                      }, 0);
-                      return next;
-                    });
-                  }}
-                  tabIndex={-1}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
+              <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}>
+                <div className={`ginput-field${error && !password.trim() ? ' ginput-field--error' : ''}`}>
+                  <span className="ginput-icon"><Lock size={14} /></span>
+                  <input
+                    ref={passwordRef}
+                    id="login-password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="ginput-input"
+                    placeholder=" "
+                    autoComplete="current-password"
+                    style={{ display: showPassword ? 'none' : '' }}
+                  />
+                  <input
+                    ref={textPasswordRef}
+                    type="text"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="ginput-input"
+                    placeholder=" "
+                    autoComplete="current-password"
+                    style={{ display: showPassword ? '' : 'none' }}
+                  />
+                  <label htmlFor="login-password" className="ginput-label">Password</label>
+                  <button
+                    type="button"
+                    className="ginput-pw-toggle"
+                    onClick={() => {
+                      setShowPassword((v) => {
+                        const next = !v;
+                        setTimeout(() => {
+                          (next ? textPasswordRef : passwordRef).current?.focus();
+                        }, 0);
+                        return next;
+                      });
+                    }}
+                    tabIndex={-1}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
               </div>
             </motion.div>
 

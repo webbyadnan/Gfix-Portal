@@ -1523,7 +1523,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
         }
       >
         <label className="wc__modal-label" htmlFor="new-group-name">Group name</label>
-        <input
+        <div className="fw"><input
           id="new-group-name"
           className="wc__modal-input"
           value={groupNameDraft}
@@ -1531,17 +1531,17 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
           placeholder="e.g. Launch team"
           maxLength={80}
           autoFocus
-        />
+        /></div>
 
         <div className="wc__modal-section">
           <label className="wc__modal-label" htmlFor="new-group-members">Members</label>
-          <input
+          <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
             id="new-group-members"
             className="wc__modal-input"
             value={groupMemberQuery}
             onChange={(e) => setGroupMemberQuery(e.target.value)}
             placeholder="Search people…"
-          />
+          /></div>
           <p className="wc__modal-hint">You will be added automatically as the group creator.</p>
 
           <div className="wc__modal-list">
@@ -1596,13 +1596,13 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
         <label className="wc__modal-label" htmlFor="edit-group-name">Group name</label>
         {isGroupAdmin ? (
           <>
-            <input
+            <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
               id="edit-group-name"
               className="wc__modal-input"
               value={groupNameEdit}
               onChange={(e) => setGroupNameEdit(e.target.value)}
               maxLength={80}
-            />
+            /></div>
             <div className="wc__modal-actions">
               <button
                 className="wc__btn wc__btn--primary"
@@ -1662,13 +1662,13 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
         {isGroupAdmin && (
           <div className="wc__modal-section">
             <label className="wc__modal-label" htmlFor="add-group-member">Add members</label>
-            <input
+            <div className="fw" style={{ '--dl': '-6s' } as React.CSSProperties}><input
               id="add-group-member"
               className="wc__modal-input"
               value={addMemberQuery}
               onChange={(e) => setAddMemberQuery(e.target.value)}
               placeholder="Search people…"
-            />
+            /></div>
             <div className="wc__modal-list">
               {addableGroupMembers.length === 0 && (
                 <p className="wc__modal-empty">No more people available.</p>
@@ -1748,7 +1748,7 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
             </div>
             <div className="wc__search">
               <Search size={13} className="wc__search-icon" />
-              <input className="wc__search-input" placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
+              <div className="fw"><input className="wc__search-input" placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} /></div>
             </div>
           </div>
 
@@ -1928,13 +1928,13 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
               <div className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 p-3 flex flex-col gap-2">
                 <div className="flex items-center gap-2 relative">
                   <Search size={14} className="absolute left-3 text-slate-400" />
-                  <input
+                  <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search in conversation..."
                     className="w-full bg-white dark:bg-slate-950 rounded-md py-1.5 pl-8 pr-3 text-sm focus:outline-none transition-all"
-                  />
+                  /></div>
                   <button onClick={() => setShowSearch(false)} className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded"><X size={14} /></button>
                 </div>
                 {searchQuery.length >= 2 && (

@@ -105,14 +105,14 @@ export default function TicketForm({
 
       <div className="sw-field">
         <label className="sw-label" htmlFor="sw-subject">Subject</label>
-        <input
+        <div className="fw"><input
           id="sw-subject"
           className="sw-input"
           value={subject}
           maxLength={150}
           onChange={(e) => setSubject(e.target.value)}
           placeholder="Short summary of the issue"
-        />
+        /></div>
       </div>
 
       <div className="sw-field">

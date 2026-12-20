@@ -235,38 +235,44 @@ export default function OmReports() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Member</label>
-                  <select value={taskUser} onChange={(e) => setTaskUser(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none cursor-pointer">
-                    <option value="">All Members</option>
-                    {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
-                  </select>
+                  <div className="fw">
+                    <select data-dropdown value={taskUser} onChange={(e) => setTaskUser(e.target.value)}>
+                      <option value="">All Members</option>
+                      {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
+                    </select>
+                  </div>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Department</label>
-                  <select value={taskDept} onChange={(e) => setTaskDept(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none cursor-pointer">
-                    <option value="">All Departments</option>
-                    {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </select>
+                  <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}>
+                    <select data-dropdown value={taskDept} onChange={(e) => setTaskDept(e.target.value)}>
+                      <option value="">All Departments</option>
+                      {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                  </div>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Status</label>
-                  <select value={taskStatus} onChange={(e) => setTaskStatus(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none cursor-pointer">
-                    <option value="ALL">All Statuses</option>
-                    <option value="TODO">To Do</option>
-                    <option value="IN_PROGRESS">In Progress</option>
-                    <option value="PENDING_APPROVAL">Pending Approval</option>
-                    <option value="DONE">Done</option>
-                    <option value="OVERDUE">Overdue</option>
-                  </select>
+                  <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}>
+                    <select data-dropdown value={taskStatus} onChange={(e) => setTaskStatus(e.target.value)}>
+                      <option value="ALL">All Statuses</option>
+                      <option value="TODO">To Do</option>
+                      <option value="IN_PROGRESS">In Progress</option>
+                      <option value="PENDING_APPROVAL">Pending Approval</option>
+                      <option value="DONE">Done</option>
+                      <option value="OVERDUE">Overdue</option>
+                    </select>
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Due From</label>
-                  <input type="date" value={taskFromDate} onChange={(e) => setTaskFromDate(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none" />
+                  <div className="fw"><input type="date" value={taskFromDate} onChange={(e) => setTaskFromDate(e.target.value)} className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none" /></div>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Due To</label>
-                  <input type="date" value={taskToDate} onChange={(e) => setTaskToDate(e.target.value)} className={`bg-[var(--bg-surface-2)] border rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none ${taskDateError ? 'border-[var(--danger)]' : 'border-[var(--border)]'}`} />
+                  <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input type="date" value={taskToDate} onChange={(e) => setTaskToDate(e.target.value)} className={`bg-[var(--bg-surface-2)] border rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none ${taskDateError ? 'border-[var(--danger)]' : 'border-[var(--border)]'}`} /></div>
                 </div>
               </div>
               {taskDateError && (
@@ -394,25 +400,25 @@ export default function OmReports() {
                 {/* From Date Filter */}
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">From Date</label>
-                  <input
+                  <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                     type="date"
                     value={fromDate}
                     onChange={(e) => setFromDate(e.target.value)}
                     className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none"
-                  />
+                  /></div>
                 </div>
 
                 {/* To Date Filter */}
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">To Date</label>
-                  <input
+                  <div className="fw" style={{ '--dl': '-6s' } as React.CSSProperties}><input
                     type="date"
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
                     className={`bg-[var(--bg-surface-2)] border rounded-md px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none ${
                       dateError ? 'border-[var(--danger)]' : 'border-[var(--border)]'
                     }`}
-                  />
+                  /></div>
                 </div>
               </div>
 

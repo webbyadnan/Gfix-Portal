@@ -180,12 +180,12 @@ export default function OmProjects() {
               size={14}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
             />
-            <input
+            <div className="fw"><input
               className="input search-input"
               placeholder="Search projects..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
-            />
+            /></div>
           </div>
         </div>
 

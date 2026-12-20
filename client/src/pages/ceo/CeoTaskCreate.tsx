@@ -306,14 +306,14 @@ export default function CeoTaskCreate() {
                     <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Task Title <span className="text-red-400">*</span>
                     </label>
-                    <input
+                    <div className="fw"><input
                       type="text"
                       required
                       placeholder="e.g. Audit Q3 Security Vulnerabilities"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       className="input bg-[var(--bg-base)] text-sm font-medium h-11"
-                    />
+                    /></div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -374,18 +374,20 @@ export default function CeoTaskCreate() {
                       <Building2 size={13} className="text-indigo-500" />
                       Department Scope (Optional)
                     </label>
-                    <select
-                      value={departmentId}
-                      onChange={(e) => setDepartmentId(e.target.value)}
-                      className="input bg-[var(--bg-base)] text-xs h-10"
-                    >
-                      <option value="">All Departments (General)</option>
-                      {departments?.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}>
+                      <select
+                        data-dropdown
+                        value={departmentId}
+                        onChange={(e) => setDepartmentId(e.target.value)}
+                      >
+                        <option value="">All Departments (General)</option>
+                        {departments?.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 </motion.div>
               )}
@@ -523,13 +525,13 @@ export default function CeoTaskCreate() {
                         size={14}
                         className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
                       />
-                      <input
+                      <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                         type="text"
                         placeholder="Search team members by name or role..."
                         value={assigneeSearch}
                         onChange={(e) => setAssigneeSearch(e.target.value)}
                         className="input search-input"
-                      />
+                      /></div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-56 overflow-y-auto p-1 pr-2 border border-[var(--border-subtle)] rounded-xl bg-[var(--bg-base)]">

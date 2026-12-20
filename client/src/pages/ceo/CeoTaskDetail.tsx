@@ -381,13 +381,13 @@ export default function CeoTaskDetail() {
             <div className="task-create-form">
               <div>
                 <div className="task-create-form__label">Title</div>
-                <input
+                <div className="fw"><input
                   id="task-title"
                   type="text"
                   value={title}
                   onChange={(e) => { setTitle(e.target.value); markDirty(); }}
                   required
-                />
+                /></div>
               </div>
 
               <div>
@@ -402,22 +402,28 @@ export default function CeoTaskDetail() {
               <div className="task-create-form__row">
                 <div>
                   <div className="task-create-form__label">Status</div>
-                  <select
-                    value={status}
-                    onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }}
-                    disabled={task.status === 'DONE'}
-                  >
-                    {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  <div className="fw">
+                    <select
+                      data-dropdown
+                      value={status}
+                      onChange={(e) => { setStatus(e.target.value as TaskStatus); markDirty(); }}
+                      disabled={task.status === 'DONE'}
+                    >
+                      {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
                 </div>
                 <div>
                   <div className="task-create-form__label">Priority</div>
-                  <select
-                    value={priority}
-                    onChange={(e) => { setPriority(e.target.value as Priority); markDirty(); }}
-                  >
-                    {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}>
+                    <select
+                      data-dropdown
+                      value={priority}
+                      onChange={(e) => { setPriority(e.target.value as Priority); markDirty(); }}
+                    >
+                      {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -444,15 +450,18 @@ export default function CeoTaskDetail() {
 
                 <div>
                   <div className="task-create-form__label">Department</div>
-                  <select
-                    value={departmentId}
-                    onChange={(e) => { setDepartmentId(e.target.value); markDirty(); }}
-                  >
-                    <option value="none">— None / General —</option>
-                    {departments?.map(d => (
-                      <option key={d.id} value={d.id}>{d.name}</option>
-                    ))}
-                  </select>
+                  <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}>
+                    <select
+                      data-dropdown
+                      value={departmentId}
+                      onChange={(e) => { setDepartmentId(e.target.value); markDirty(); }}
+                    >
+                      <option value="none">— None / General —</option>
+                      {departments?.map(d => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -507,8 +516,8 @@ export default function CeoTaskDetail() {
                 {uploadManager.isUploading ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />} Upload file
               </button>
               <div className="attach-input-row">
-                <input type="text" placeholder="File name" value={driveLinkName} onChange={(e) => setDriveLinkName(e.target.value)} className="attach-text-input attach-text-input--name" />
-                <input type="url"  placeholder="Google Drive link" value={driveLinkUrl}  onChange={(e) => setDriveLinkUrl(e.target.value)}  className="attach-text-input attach-text-input--url" />
+                <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input type="text" placeholder="File name" value={driveLinkName} onChange={(e) => setDriveLinkName(e.target.value)} className="attach-text-input attach-text-input--name" /></div>
+                <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input type="url"  placeholder="Google Drive link" value={driveLinkUrl}  onChange={(e) => setDriveLinkUrl(e.target.value)}  className="attach-text-input attach-text-input--url" /></div>
                 <button
                   className="tasks-btn tasks-btn--ghost"
                   style={{ width: 'auto' }}

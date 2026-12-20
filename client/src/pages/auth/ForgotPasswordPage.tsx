@@ -152,19 +152,21 @@ export default function ForgotPasswordPage() {
 
                   <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <div className="ginput-wrap">
-                      <div className={`ginput-field${error && !email.trim() ? ' ginput-field--error' : ''}`}>
-                        <span className="ginput-icon"><Mail size={14} /></span>
-                        <input
-                          id="forgot-email"
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          className="ginput-input"
-                          placeholder=" "
-                          autoComplete="email"
-                          autoFocus
-                        />
-                        <label htmlFor="forgot-email" className="ginput-label">Email address</label>
+                      <div className="fw">
+                        <div className={`ginput-field${error && !email.trim() ? ' ginput-field--error' : ''}`}>
+                          <span className="ginput-icon"><Mail size={14} /></span>
+                          <input
+                            id="forgot-email"
+                            type="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            className="ginput-input"
+                            placeholder=" "
+                            autoComplete="email"
+                            autoFocus
+                          />
+                          <label htmlFor="forgot-email" className="ginput-label">Email address</label>
+                        </div>
                       </div>
                     </div>
 

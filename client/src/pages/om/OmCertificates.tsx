@@ -8,6 +8,7 @@ import { certificatesApi } from '../../api/certificates';
 import { API_BASE_URL, apiClient } from '../../api/client';
 import type { CertUser, LeaderOption, CertReview } from '../../api/certificates';
 import QRCode from 'qrcode';
+import { UISound } from '../../lib/animatedUi';
 import {
   Award, Copy, Check, ChevronDown, ChevronUp, Search, Star,
   Calendar, User, X, Shield, QrCode, ExternalLink, Hash, Trash2, Send,
@@ -131,6 +132,7 @@ function CopyUrlButton({ regId }: { regId: string }) {
 
   const handleCopy = () => {
     navigator.clipboard.writeText(getVerifyUrl(regId));
+    UISound.copy();
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -218,13 +220,13 @@ function CertEditModal({
           <div className="cert-modal__field">
             <label>Registration ID (Overwrite / Custom)</label>
             <div className="cert-reg-input-wrap">
-              <input
+              <div className="fw"><input
                 type="text"
                 className="input font-mono"
                 placeholder="e.g. GFX-2026-0001"
                 value={regId}
                 onChange={(e) => setRegId(e.target.value)}
-              />
+              /></div>
               <button
                 type="button"
                 className="btn btn--secondary btn--sm"
@@ -241,22 +243,22 @@ function CertEditModal({
 
           <div className="cert-modal__field">
             <label>Batch Start Date</label>
-            <input
+            <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
               type="date"
               className="input"
               value={batchStart}
               onChange={(e) => setBatchStart(e.target.value)}
-            />
+            /></div>
           </div>
 
           <div className="cert-modal__field">
             <label>Batch End Date</label>
-            <input
+            <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
               type="date"
               className="input"
               value={batchEnd}
               onChange={(e) => setBatchEnd(e.target.value)}
-            />
+            /></div>
           </div>
 
           <div className="cert-modal__field">
@@ -468,6 +470,7 @@ function ApiManagerDrawer({
 
   const handleCopySnippet = () => {
     navigator.clipboard.writeText(getSnippet());
+    UISound.copy();
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
   };
@@ -522,17 +525,18 @@ function ApiManagerDrawer({
           <div className="cert-modal__field margin-top-12">
             <label>Master Endpoint URL</label>
             <div className="cert-reg-input-wrap">
-              <input
+              <div className="fw" style={{ '--dl': '-6s' } as React.CSSProperties}><input
                 type="text"
                 readOnly
                 className="input font-mono text-12"
                 value={activeEndpointUrl}
-              />
+              /></div>
               <button
                 type="button"
                 className="btn btn--secondary btn--sm"
                 onClick={() => {
                   navigator.clipboard.writeText(activeEndpointUrl);
+                  UISound.copy();
                 }}
               >
                 <Copy size={13} /> Copy URL
@@ -632,7 +636,7 @@ function ApiManagerDrawer({
             {apiResponse && (
               <button
                 className="cert-text-link"
-                onClick={() => navigator.clipboard.writeText(apiResponse)}
+                onClick={() => { navigator.clipboard.writeText(apiResponse); UISound.copy(); }}
               >
                 <Copy size={12} /> Copy JSON
               </button>
@@ -948,13 +952,13 @@ export default function OmCertificates() {
       <div className="cert-toolbar">
         <div className="cert-search">
           <Search size={16} className="cert-search__icon" />
-          <input
+          <div className="fw"><input
             type="text"
             className="input search-input"
             placeholder="Search by name, email, reg ID, or department…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-          />
+          /></div>
           {search && (
             <button className="cert-search__clear" onClick={() => setSearch('')}>
               <X size={14} />

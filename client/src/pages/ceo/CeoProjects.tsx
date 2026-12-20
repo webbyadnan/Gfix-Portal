@@ -276,13 +276,13 @@ export default function CeoProjects() {
                   size={14}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
                 />
-                <input
+                <div className="fw"><input
                   type="text"
                   placeholder="Search projects or leads..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="input search-input"
-                />
+                /></div>
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
@@ -416,14 +416,14 @@ export default function CeoProjects() {
             <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
               Project Title <span className="text-red-400">*</span>
             </label>
-            <input
+            <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
               type="text"
               required
               placeholder="e.g. Core System Architecture"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="input bg-[var(--bg-base)]"
-            />
+            /></div>
           </div>
 
           {/* Description */}
@@ -476,14 +476,14 @@ export default function CeoProjects() {
                       <X size={14} />
                     </button>
                     <div className="flex flex-col gap-1 pr-6">
-                      <input
+                      <div className="fw" style={{ '--dl': '-4s' } as React.CSSProperties}><input
                         type="text"
                         placeholder={`Phase ${idx + 1} Title`}
                         required
                         value={phase.title}
                         onChange={(e) => handlePhaseChange(phase.id, 'title', e.target.value)}
                         className="input h-8 text-xs bg-[var(--bg-surface-3)]"
-                      />
+                      /></div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div className="min-w-0">
@@ -550,13 +550,13 @@ export default function CeoProjects() {
                     size={14}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
                   />
-                  <input
+                  <div className="fw" style={{ '--dl': '-6s' } as React.CSSProperties}><input
                     type="text"
                     placeholder="Search for leader..."
                     value={leaderSearch}
                     onChange={(e) => setLeaderSearch(e.target.value)}
                     className="input search-input search-input--sm"
-                  />
+                  /></div>
                 </div>
                 <div className="max-h-36 overflow-y-auto border border-[var(--border)] rounded-lg divide-y divide-[var(--border-subtle)] bg-[var(--bg-base)]">
                   {filteredLeaderUsers.length === 0 ? (
@@ -599,13 +599,13 @@ export default function CeoProjects() {
                 size={14}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]"
               />
-              <input
+              <div className="fw"><input
                 type="text"
                 placeholder="Search team members..."
                 value={memberSearch}
                 onChange={(e) => setMemberSearch(e.target.value)}
                 className="input search-input search-input--sm"
-              />
+              /></div>
             </div>
             <div className="max-h-40 overflow-y-auto border border-[var(--border)] rounded-lg divide-y divide-[var(--border-subtle)] bg-[var(--bg-base)]">
               {filteredMemberUsers.length === 0 ? (

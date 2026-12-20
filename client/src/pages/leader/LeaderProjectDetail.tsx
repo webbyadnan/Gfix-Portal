@@ -715,7 +715,7 @@ export default function LeaderProjectDetail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Task Title <span className="text-red-400">*</span>
                     </label>
-                    <input 
+                    <div className="fw"><input 
                       type="text" 
                       required
                       disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
@@ -723,7 +723,7 @@ export default function LeaderProjectDetail() {
                       value={taskTitle}
                       onChange={(e) => setTaskTitle(e.target.value)}
                       className="input bg-[var(--bg-base)]"
-                    />
+                    /></div>
                   </div>
 
                   {/* Task Description */}

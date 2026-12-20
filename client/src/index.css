@@ -5,6 +5,7 @@
 @import "tw-animate-css";
 @import "./styles/motion.css";
 @import "./styles/leave.css";
+@import "./styles/animated-ui.css";
 
 @tailwind base;
 @tailwind components;

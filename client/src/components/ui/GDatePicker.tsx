@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isToday, addMonths, subMonths } from 'date-fns';
+import { UISound } from '../../lib/animatedUi';
 
 export interface GDatePickerProps {
   value: string; // "YYYY-MM-DD" format
@@ -68,6 +69,7 @@ export function GDatePicker({
   const allDays = [...prevDays, ...daysInMonth, ...nextDays];
 
   const handleSelectDay = (day: Date) => {
+    UISound.tick();
     // Format to YYYY-MM-DD in local time
     const yyyy = day.getFullYear();
     const mm = String(day.getMonth() + 1).padStart(2, '0');
@@ -77,10 +79,12 @@ export function GDatePicker({
   };
 
   const handlePrevMonth = () => {
+    UISound.tick();
     setViewDate(subMonths(viewDate, 1));
   };
 
   const handleNextMonth = () => {
+    UISound.tick();
     setViewDate(addMonths(viewDate, 1));
   };
 

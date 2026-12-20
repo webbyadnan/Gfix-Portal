@@ -188,12 +188,12 @@ export default function AnnouncementsList() {
         <div className="ann-controls">
           <div className="ann-search-box">
             <Search size={15} className="ann-search-box__icon" />
-            <input
+            <div className="fw"><input
               type="text"
               placeholder="Search announcements by title, content, or author..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-            />
+            /></div>
             {searchQuery && (
               <button className="ann-search-box__clear" onClick={() => setSearchQuery('')} title="Clear search">
                 <X size={14} />

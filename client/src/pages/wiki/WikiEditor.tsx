@@ -173,7 +173,7 @@ export default function WikiEditor() {
             <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 6, color: "var(--text-muted)" }}>
               Title
             </label>
-            <input
+            <div className="fw"><input
               type="text"
               placeholder="e.g. Employee Onboarding Guide & Policies"
               value={title}
@@ -189,7 +189,7 @@ export default function WikiEditor() {
                 color: "var(--text-primary)",
                 outline: "none",
               }}
-            />
+            /></div>
           </div>
 
           {/* Category & Tags grid */}
@@ -224,7 +224,7 @@ export default function WikiEditor() {
               <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 6, color: "var(--text-muted)" }}>
                 Tags (comma-separated)
               </label>
-              <input
+              <div className="fw" style={{ '--dl': '-2s' } as React.CSSProperties}><input
                 type="text"
                 placeholder="e.g. hr, onboarding, guidelines"
                 value={tagsInput}
@@ -238,7 +238,7 @@ export default function WikiEditor() {
                   color: "var(--text-primary)",
                   fontSize: 13,
                 }}
-              />
+              /></div>
             </div>
 
             <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 13, color: "var(--text-primary)", paddingBottom: 10 }}>

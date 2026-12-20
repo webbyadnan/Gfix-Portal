@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { UISound } from '../lib/animatedUi';
 
 const STORAGE_KEY = 'gfix-sidebar-collapsed';
 
@@ -47,7 +48,10 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const toggle = useCallback(() => setCollapsed(!collapsed), [collapsed, setCollapsed]);
+  const toggle = useCallback(() => {
+    UISound.fold(collapsed);
+    setCollapsed(!collapsed);
+  }, [collapsed, setCollapsed]);
 
   // Ctrl/Cmd+B, matching the ⌘K convention already used by CommandPalette.
   useEffect(() => {
