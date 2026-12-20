@@ -55,14 +55,16 @@ export function CancelTaskDialog({
           )}
         </p>
 
-        <textarea
-          className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] resize-none focus:outline-none"
-          rows={4}
-          maxLength={500}
-          placeholder="Reason for cancellation (e.g. Scope changed, obsolete requirement)..."
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
+        <div className="fw fw--surface2">
+          <textarea
+            className="w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] resize-none focus:outline-none"
+            rows={4}
+            maxLength={500}
+            placeholder="Reason for cancellation (e.g. Scope changed, obsolete requirement)..."
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
 
         <div className="flex items-center justify-between pt-1">
           <span className="text-[10px] text-[var(--text-tertiary)]">

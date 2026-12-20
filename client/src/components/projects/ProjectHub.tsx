@@ -397,13 +397,15 @@ function AccessTab({
             placeholder="Title (e.g. cPanel Login, GitHub Repo)"
             className="text-xs bg-transparent border border-[var(--border)] rounded-md px-3 py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none"
           /></div>
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="URL, username, password, API key, etc."
-            rows={3}
-            className="text-xs bg-transparent border border-[var(--border)] rounded-md px-3 py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none resize-none font-mono"
-          />
+          <div className="fw">
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="URL, username, password, API key, etc."
+              rows={3}
+              className="text-xs bg-transparent border border-[var(--border)] rounded-md px-3 py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none resize-none font-mono"
+            />
+          </div>
           <button
             onClick={handleCreate}
             disabled={!title.trim() || saving}
@@ -446,12 +448,14 @@ function AccessTab({
                       onChange={(e) => setEditTitle(e.target.value)}
                       className="text-xs bg-transparent border border-[var(--border)] rounded-md px-2 py-1 text-[var(--text-primary)] focus:outline-none"
                     /></div>
-                    <textarea
-                      value={editBody}
-                      onChange={(e) => setEditBody(e.target.value)}
-                      rows={3}
-                      className="text-xs bg-transparent border border-[var(--border)] rounded-md px-2 py-1 text-[var(--text-primary)] focus:outline-none resize-none font-mono"
-                    />
+                    <div className="fw">
+                      <textarea
+                        value={editBody}
+                        onChange={(e) => setEditBody(e.target.value)}
+                        rows={3}
+                        className="text-xs bg-transparent border border-[var(--border)] rounded-md px-2 py-1 text-[var(--text-primary)] focus:outline-none resize-none font-mono"
+                      />
+                    </div>
                     <div className="flex items-center gap-1 justify-end">
                       <button
                         onClick={() => setEditingId(null)}

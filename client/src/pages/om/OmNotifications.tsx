@@ -370,19 +370,21 @@ export default function OmNotifications() {
                         <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
                           Message Body:
                         </label>
-                        <textarea
-                          required
-                          value={body}
-                          onChange={(e) => setBody(e.target.value)}
-                          placeholder="Type details of your broadcast message..."
-                          style={{
-                            fontFamily: "'Inter', sans-serif",
-                            fontSize: '15px',
-                            lineHeight: 1.6,
-                            minHeight: '200px',
-                          }}
-                          className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-[var(--text-primary)] focus:outline-none transition-all resize-y"
-                        />
+                        <div className="fw fw--surface2">
+                          <textarea
+                            required
+                            value={body}
+                            onChange={(e) => setBody(e.target.value)}
+                            placeholder="Type details of your broadcast message..."
+                            style={{
+                              fontFamily: "'Inter', sans-serif",
+                              fontSize: '15px',
+                              lineHeight: 1.6,
+                              minHeight: '200px',
+                            }}
+                            className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-[var(--text-primary)] focus:outline-none transition-all resize-y"
+                          />
+                        </div>
                       </div>
 
                       {/* Signature preview block */}

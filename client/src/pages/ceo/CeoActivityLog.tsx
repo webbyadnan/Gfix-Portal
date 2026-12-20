@@ -614,6 +614,7 @@ export default function CeoActivityLog() {
               <label className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider flex items-center gap-1">
                 <Users size={11} /> Actor
               </label>
+              <div className="fw fw--surface2">
               <select
                 className="w-full h-9 px-2.5 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                 value={actorId}
@@ -626,6 +627,7 @@ export default function CeoActivityLog() {
                   </option>
                 ))}
               </select>
+              </div>
             </div>
 
             {/* Role Filter */}
@@ -634,6 +636,7 @@ export default function CeoActivityLog() {
                 <label className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider flex items-center gap-1">
                   <ShieldCheck size={11} /> Role
                 </label>
+                <div className="fw fw--surface2">
                 <select
                   className="w-full h-9 px-2.5 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                   value={role}
@@ -646,6 +649,7 @@ export default function CeoActivityLog() {
                     </option>
                   ))}
                 </select>
+                </div>
               </div>
             )}
 
@@ -655,6 +659,7 @@ export default function CeoActivityLog() {
                 <label className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider flex items-center gap-1">
                   <Activity size={11} /> Action Type
                 </label>
+                <div className="fw fw--surface2">
                 <select
                   className="w-full h-9 px-2.5 text-xs rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none transition-colors"
                   value={action}
@@ -667,6 +672,7 @@ export default function CeoActivityLog() {
                     </option>
                   ))}
                 </select>
+                </div>
               </div>
             )}
 

@@ -122,14 +122,16 @@ export default function TicketForm({
 
       <div className="sw-field">
         <label className="sw-label" htmlFor="sw-desc">Description</label>
-        <textarea
-          id="sw-desc"
-          className="sw-textarea"
-          value={description}
-          maxLength={4000}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="What happened, and what were you trying to do?"
-        />
+        <div className="fw fw--surface2">
+          <textarea
+            id="sw-desc"
+            className="sw-textarea"
+            value={description}
+            maxLength={4000}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="What happened, and what were you trying to do?"
+          />
+        </div>
       </div>
 
       <div className="sw-field">

@@ -70,14 +70,16 @@ export default function StarRating({
         ))}
       </div>
 
-      <textarea
-        className="sw-textarea"
-        style={{ minHeight: 64 }}
-        placeholder="Leave a note (optional)"
-        value={note}
-        maxLength={1000}
-        onChange={(e) => setNote(e.target.value)}
-      />
+      <div className="fw fw--surface2">
+        <textarea
+          className="sw-textarea"
+          style={{ minHeight: 64 }}
+          placeholder="Leave a note (optional)"
+          value={note}
+          maxLength={1000}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
 
       {error && <div className="sw-error">{error}</div>}
 

@@ -82,13 +82,15 @@ function RejectDialog({
         <p className="text-sm leading-relaxed text-[var(--text-secondary)] mb-5">
           Provide feedback so the assignee knows what to fix.
         </p>
-        <textarea
-          className="request-changes-textarea w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-base leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] resize-y min-h-[170px] mb-5"
-          rows={7}
-          placeholder="Describe what needs to change…"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
+        <div className="fw fw--surface2 mb-5">
+          <textarea
+            className="request-changes-textarea w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-base leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] resize-y min-h-[170px]"
+            rows={7}
+            placeholder="Describe what needs to change…"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
         <div className="flex justify-end gap-2">
           <button onClick={onCancel} className="tasks-btn tasks-btn--ghost">Cancel</button>
           <button

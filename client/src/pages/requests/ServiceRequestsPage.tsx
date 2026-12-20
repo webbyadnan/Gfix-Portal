@@ -335,6 +335,7 @@ export default function ServiceRequestsPage() {
               /></div>
             </div>
 
+            <div className="fw fw--auto fw--elevated">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
@@ -348,6 +349,7 @@ export default function ServiceRequestsPage() {
               <option value="COMPLETED">Completed</option>
               <option value="REJECTED">Rejected</option>
             </select>
+            </div>
           </div>
         </div>
 
@@ -492,6 +494,7 @@ export default function ServiceRequestsPage() {
               <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
                 Target Department *
               </label>
+              <div className="fw fw--surface2">
               <select
                 value={toDeptId}
                 onChange={(e) => setToDeptId(e.target.value)}
@@ -507,6 +510,7 @@ export default function ServiceRequestsPage() {
                     </option>
                   ))}
               </select>
+              </div>
             </div>
 
             <div>
@@ -528,6 +532,7 @@ export default function ServiceRequestsPage() {
                 <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
                   Priority
                 </label>
+                <div className="fw fw--surface2">
                 <select
                   value={reqPriority}
                   onChange={(e) => setReqPriority(e.target.value as any)}
@@ -538,6 +543,7 @@ export default function ServiceRequestsPage() {
                   <option value="HIGH">High</option>
                   <option value="URGENT">Urgent (Red Alert)</option>
                 </select>
+                </div>
               </div>
 
               <div>
@@ -556,14 +562,16 @@ export default function ServiceRequestsPage() {
               <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
                 Detailed Description & Requirements *
               </label>
-              <textarea
-                value={reqDesc}
-                onChange={(e) => setReqDesc(e.target.value)}
-                rows={4}
-                placeholder="Explain what deliverables are needed, dimensions, formats, context, or references..."
-                required
-                className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none resize-y"
-              />
+              <div className="fw fw--surface2">
+                <textarea
+                  value={reqDesc}
+                  onChange={(e) => setReqDesc(e.target.value)}
+                  rows={4}
+                  placeholder="Explain what deliverables are needed, dimensions, formats, context, or references..."
+                  required
+                  className="w-full px-3 py-2 bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none resize-y"
+                />
+              </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
@@ -722,6 +730,7 @@ export default function ServiceRequestsPage() {
                     <label className="text-xs font-medium text-[var(--text-secondary)] whitespace-nowrap">
                       Assign Member:
                     </label>
+                    <div className="fw fw--fill fw--surface2">
                     <select
                       value={selectedRequest.assigneeId || ''}
                       onChange={(e) => handleAssignUser(e.target.value)}
@@ -735,6 +744,7 @@ export default function ServiceRequestsPage() {
                         </option>
                       ))}
                     </select>
+                    </div>
                   </div>
 
                   {/* Status transition buttons */}
@@ -788,13 +798,15 @@ export default function ServiceRequestsPage() {
                     className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex flex-col gap-2"
                   >
                     <span className="text-xs font-bold text-emerald-400">Add resolution details / deliverables link:</span>
-                    <textarea
-                      value={resolutionNotes}
-                      onChange={(e) => setResolutionNotes(e.target.value)}
-                      placeholder="e.g. Completed banner files uploaded to drive: https://... or attached below."
-                      rows={2}
-                      className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none"
-                    />
+                    <div className="fw">
+                      <textarea
+                        value={resolutionNotes}
+                        onChange={(e) => setResolutionNotes(e.target.value)}
+                        placeholder="e.g. Completed banner files uploaded to drive: https://... or attached below."
+                        rows={2}
+                        className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
                     <div className="flex justify-end gap-2">
                       <button
                         onClick={() => setResolutionPromptOpen(false)}
@@ -823,13 +835,15 @@ export default function ServiceRequestsPage() {
                     className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl flex flex-col gap-2"
                   >
                     <span className="text-xs font-bold text-rose-400">Reason for declining:</span>
-                    <textarea
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="e.g. Scope outside our department's current bandwidth or timeline."
-                      rows={2}
-                      className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none"
-                    />
+                    <div className="fw">
+                      <textarea
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        placeholder="e.g. Scope outside our department's current bandwidth or timeline."
+                        rows={2}
+                        className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
                     <div className="flex justify-end gap-2">
                       <button
                         onClick={() => setRejectPromptOpen(false)}

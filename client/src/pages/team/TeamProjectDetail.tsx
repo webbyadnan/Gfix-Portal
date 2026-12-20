@@ -556,14 +556,16 @@ export default function TeamProjectDetail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Description
                     </label>
-                    <textarea 
-                      placeholder="Describe what needs to be done..."
-                      disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED' || (!isProjectManager && selectedTask?.assigneeId !== currentUserId)}
-                      value={taskDescription}
-                      onChange={(e) => setTaskDescription(e.target.value)}
-                      rows={4}
-                      className="input bg-[var(--bg-base)] min-h-[90px] py-2 resize-none"
-                    />
+                    <div className="fw">
+                      <textarea 
+                        placeholder="Describe what needs to be done..."
+                        disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED' || (!isProjectManager && selectedTask?.assigneeId !== currentUserId)}
+                        value={taskDescription}
+                        onChange={(e) => setTaskDescription(e.target.value)}
+                        rows={4}
+                        className="input bg-[var(--bg-base)] min-h-[90px] py-2 resize-none"
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -571,6 +573,7 @@ export default function TeamProjectDetail() {
                       <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                         Priority
                       </label>
+                      <div className="fw fw--base">
                       <select 
                         className="input bg-[var(--bg-base)]" 
                         value={taskPriority}
@@ -581,6 +584,7 @@ export default function TeamProjectDetail() {
                         <option value="MEDIUM">Medium</option>
                         <option value="HIGH">High</option>
                       </select>
+                      </div>
                     </div>
 
                     {selectedTask && (
@@ -588,6 +592,7 @@ export default function TeamProjectDetail() {
                         <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                           Status
                         </label>
+                        <div className="fw fw--base">
                         <select 
                           value={taskStatus}
                           disabled={isArchived || (selectedTask.status as string) === 'CANCELLED'}
@@ -601,6 +606,7 @@ export default function TeamProjectDetail() {
                             <option value="CANCELLED">Cancelled</option>
                           )}
                         </select>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -609,6 +615,7 @@ export default function TeamProjectDetail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Assignee
                     </label>
+                    <div className="fw fw--base">
                     <select 
                       className="input bg-[var(--bg-base)] text-xs" 
                       value={taskAssigneeId}
@@ -622,6 +629,7 @@ export default function TeamProjectDetail() {
                         </option>
                       ))}
                     </select>
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-1">
@@ -642,6 +650,7 @@ export default function TeamProjectDetail() {
                       <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                         Project Phase
                       </label>
+                      <div className="fw fw--base">
                       <select 
                         value={taskPhaseId}
                         disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED' || (!isProjectManager && selectedTask?.assigneeId !== currentUserId)}
@@ -655,6 +664,7 @@ export default function TeamProjectDetail() {
                           </option>
                         ))}
                       </select>
+                      </div>
                     </div>
                   )}
 

@@ -282,15 +282,17 @@ export default function CeoDepartments() {
                 <span className="dpr-sort__label">Sort by</span>
                 <span className="dpr-sort__control">
                   <ArrowUpDown size={13} className="dpr-sort__icon" aria-hidden="true" />
-                  <select
-                    className="dpr-sort__select"
-                    value={sortBy}
-                    onChange={(event) => setSortBy(event.target.value as SortKey)}
-                    aria-label="Sort departments"
-                  >
-                    <option value="name">Name</option>
-                    <option value="members">Members</option>
-                  </select>
+                  <div className="fw fw--auto">
+                    <select
+                      className="dpr-sort__select"
+                      value={sortBy}
+                      onChange={(event) => setSortBy(event.target.value as SortKey)}
+                      aria-label="Sort departments"
+                    >
+                      <option value="name">Name</option>
+                      <option value="members">Members</option>
+                    </select>
+                  </div>
                   <ChevronDown size={13} className="dpr-sort__chevron" aria-hidden="true" />
                 </span>
               </label>

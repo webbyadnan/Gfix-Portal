@@ -207,11 +207,13 @@ export default function OmMeetings() {
 
               <div>
                 <label className="task-create-form__label">Agenda / Description</label>
-                <textarea 
-                  value={description} 
-                  onChange={e => setDescription(e.target.value)} 
-                  placeholder="What is this meeting about?"
-                />
+                <div className="fw">
+                  <textarea 
+                    value={description} 
+                    onChange={e => setDescription(e.target.value)} 
+                    placeholder="What is this meeting about?"
+                  />
+                </div>
               </div>
 
               <div>

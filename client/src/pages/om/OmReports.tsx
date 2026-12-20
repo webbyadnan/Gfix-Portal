@@ -370,6 +370,7 @@ export default function OmReports() {
                 {/* User Filter */}
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Member</label>
+                  <div className="fw fw--surface2">
                   <select
                     value={selectedUser}
                     onChange={(e) => setSelectedUser(e.target.value)}
@@ -380,11 +381,13 @@ export default function OmReports() {
                       <option key={u.id} value={u.id}>{u.name} ({u.role})</option>
                     ))}
                   </select>
+                  </div>
                 </div>
 
                 {/* Department Filter */}
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Department</label>
+                  <div className="fw fw--surface2">
                   <select
                     value={selectedDept}
                     onChange={(e) => setSelectedDept(e.target.value)}
@@ -395,6 +398,7 @@ export default function OmReports() {
                       <option key={d.id} value={d.id}>{d.name}</option>
                     ))}
                   </select>
+                  </div>
                 </div>
 
                 {/* From Date Filter */}

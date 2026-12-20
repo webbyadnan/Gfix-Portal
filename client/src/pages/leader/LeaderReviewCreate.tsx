@@ -137,7 +137,9 @@ export default function LeaderReviewCreate() {
             {/* Comments */}
             <label>
               Comments (Optional)
-              <textarea rows={4} value={comments} onChange={e => setComments(e.target.value)} placeholder="Highlights, areas for improvement..." />
+              <div className="fw">
+                <textarea rows={4} value={comments} onChange={e => setComments(e.target.value)} placeholder="Highlights, areas for improvement..." />
+              </div>
             </label>
 
             <div className="p6-create-form__footer">

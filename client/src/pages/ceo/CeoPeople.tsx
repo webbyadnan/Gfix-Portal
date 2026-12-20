@@ -474,6 +474,7 @@ export default function CeoPeople() {
 
                           <div className="flex items-center gap-1.5">
                             {!isSelf && p.status !== 'INVITED' && (
+                              <div className="fw fw--auto fw--surface2">
                               <select
                                 value={p.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE'}
                                 disabled={statusToggleMutation.isPending}
@@ -490,6 +491,7 @@ export default function CeoPeople() {
                                 <option value="ACTIVE">Active</option>
                                 <option value="SUSPENDED">Suspended</option>
                               </select>
+                              </div>
                             )}
 
                             {!isSelf && (
@@ -578,6 +580,7 @@ export default function CeoPeople() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-[var(--text-secondary)]">Role</Label>
+                <div className="fw">
                 <select
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as any)}
@@ -586,10 +589,12 @@ export default function CeoPeople() {
                   <option value="TEAM">Team Member</option>
                   <option value="LEADER">Leader</option>
                 </select>
+                </div>
               </div>
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-[var(--text-secondary)]">Department</Label>
+                <div className="fw">
                 <select
                   value={inviteDept}
                   onChange={(e) => setInviteDept(e.target.value)}
@@ -602,6 +607,7 @@ export default function CeoPeople() {
                     </option>
                   ))}
                 </select>
+                </div>
               </div>
             </div>
 
@@ -690,6 +696,7 @@ export default function CeoPeople() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-[var(--text-secondary)]">Role</Label>
+                <div className="fw">
                 <select
                   value={editRole}
                   onChange={(e) => setEditRole(e.target.value as any)}
@@ -703,6 +710,7 @@ export default function CeoPeople() {
                   <option value="MD">Managing Director (MD)</option>
                   <option value="CEO">CEO</option>
                 </select>
+                </div>
                 {editingUser?.status !== 'INVITED' && (
                   <p className="text-[10px] text-[var(--text-tertiary)] leading-snug">
                     Co-Leaders get task-level powers scoped to their department — no team management, reviews, or projects.
@@ -712,6 +720,7 @@ export default function CeoPeople() {
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-[var(--text-secondary)]">Department</Label>
+                <div className="fw">
                 <select
                   value={editDeptId}
                   onChange={(e) => setEditDeptId(e.target.value)}
@@ -724,6 +733,7 @@ export default function CeoPeople() {
                     </option>
                   ))}
                 </select>
+                </div>
               </div>
             </div>
 

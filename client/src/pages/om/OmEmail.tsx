@@ -309,19 +309,21 @@ export default function OmEmail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
                       Body:
                     </label>
-                    <textarea
-                      required
-                      value={body}
-                      onChange={(e) => setBody(e.target.value)}
-                      placeholder="Type your message details..."
-                      style={{
-                        fontFamily: "'Inter', sans-serif",
-                        fontSize: '15px',
-                        lineHeight: 1.6,
-                        minHeight: '220px',
-                      }}
-                      className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-[var(--text-primary)] focus:outline-none transition-all resize-y"
-                    />
+                    <div className="fw fw--surface2">
+                      <textarea
+                        required
+                        value={body}
+                        onChange={(e) => setBody(e.target.value)}
+                        placeholder="Type your message details..."
+                        style={{
+                          fontFamily: "'Inter', sans-serif",
+                          fontSize: '15px',
+                          lineHeight: 1.6,
+                          minHeight: '220px',
+                        }}
+                        className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg p-3 text-[var(--text-primary)] focus:outline-none transition-all resize-y"
+                      />
+                    </div>
                   </div>
 
                   {/* Signature preview block */}

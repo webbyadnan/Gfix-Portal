@@ -129,6 +129,7 @@ export default function WikiEditor() {
             </h1>
 
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              <div className="fw fw--auto">
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as any)}
@@ -144,6 +145,7 @@ export default function WikiEditor() {
                 <option value="PUBLISHED">Published</option>
                 <option value="DRAFT">Draft</option>
               </select>
+              </div>
 
               <button
                 type="submit"
@@ -198,6 +200,7 @@ export default function WikiEditor() {
               <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 6, color: "var(--text-muted)" }}>
                 Category
               </label>
+              <div className="fw">
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
@@ -218,6 +221,7 @@ export default function WikiEditor() {
                   </option>
                 ))}
               </select>
+              </div>
             </div>
 
             <div>

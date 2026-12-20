@@ -615,24 +615,26 @@ export default function LeaderTaskDetail() {
 
             <div style={{ padding: '16px 0 8px' }}>
               <div className="task-create-form__label">Reason / Notes</div>
-              <textarea
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="e.g. Please update the documentation format..."
-                rows={4}
-                required
-                style={{
-                  width: '100%',
-                  background: 'var(--bg-surface-2)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '9px 12px',
-                  fontSize: 13,
-                  color: 'var(--text-primary)',
-                  outline: 'none',
-                  resize: 'vertical',
-                }}
-              />
+              <div className="fw fw--surface2">
+                <textarea
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="e.g. Please update the documentation format..."
+                  rows={4}
+                  required
+                  style={{
+                    width: '100%',
+                    background: 'var(--bg-surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '9px 12px',
+                    fontSize: 13,
+                    color: 'var(--text-primary)',
+                    outline: 'none',
+                    resize: 'vertical',
+                  }}
+                />
+              </div>
             </div>
 
             <DialogFooter className="pt-4">
@@ -674,25 +676,27 @@ export default function LeaderTaskDetail() {
 
             <div style={{ padding: '16px 0 8px' }}>
               <div className="task-create-form__label">Reason for cancelling</div>
-              <textarea
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="e.g. Client pulled the campaign — no longer needed."
-                rows={4}
-                required
-                maxLength={500}
-                style={{
-                  width: '100%',
-                  background: 'var(--bg-surface-2)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '9px 12px',
-                  fontSize: 13,
-                  color: 'var(--text-primary)',
-                  outline: 'none',
-                  resize: 'vertical',
-                }}
-              />
+              <div className="fw fw--surface2">
+                <textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="e.g. Client pulled the campaign — no longer needed."
+                  rows={4}
+                  required
+                  maxLength={500}
+                  style={{
+                    width: '100%',
+                    background: 'var(--bg-surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '9px 12px',
+                    fontSize: 13,
+                    color: 'var(--text-primary)',
+                    outline: 'none',
+                    resize: 'vertical',
+                  }}
+                />
+              </div>
             </div>
 
             <DialogFooter className="pt-4">

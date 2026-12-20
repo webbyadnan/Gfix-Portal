@@ -2137,16 +2137,18 @@ export default function ConversationChat({ basePath }: { basePath: string }) {
                     <button className="wc__tool-btn" onClick={() => fileInputRef.current?.click()} title="Attach file" disabled={uploading}>
                       <Paperclip size={20} />
                     </button>
-                    <textarea
-                      ref={taRef}
-                      className="wc__input"
-                      placeholder={editing ? 'Edit your message…' : 'Message… (use @ to mention)'}
-                      rows={1}
-                      value={text}
-                      onChange={onTextChange}
-                      onKeyDown={onKey}
-                      onPaste={handlePaste}
-                    />
+                    <div className="fw fw--fill fw--surface2">
+                      <textarea
+                        ref={taRef}
+                        className="wc__input"
+                        placeholder={editing ? 'Edit your message…' : 'Message… (use @ to mention)'}
+                        rows={1}
+                        value={text}
+                        onChange={onTextChange}
+                        onKeyDown={onKey}
+                        onPaste={handlePaste}
+                      />
+                    </div>
                   </div>
                   {(text.trim() || replyTo || pendingAtts.length > 0) ? (
                     <button className="wc__send" onClick={onSend} title="Send">
