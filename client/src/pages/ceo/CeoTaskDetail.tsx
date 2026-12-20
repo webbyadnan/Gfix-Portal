@@ -601,25 +601,27 @@ export default function CeoTaskDetail() {
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
                   Provide a brief explanation or instructions on what needs to be changed.
                 </p>
-                <textarea
-                  style={{
-                    width: '100%',
-                    height: 80,
-                    padding: 8,
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border)',
-                    background: 'var(--bg-surface-2)',
-                    color: 'var(--text-primary)',
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: 13,
-                    outline: 'none',
-                    resize: 'none',
-                  }}
-                  placeholder="e.g. Please update the screenshots and fix the styling issues."
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                  required
-                />
+                <div className="fw">
+                  <textarea
+                    style={{
+                      width: '100%',
+                      height: 80,
+                      padding: 8,
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border)',
+                      background: 'var(--bg-surface-2)',
+                      color: 'var(--text-primary)',
+                      fontFamily: 'var(--font-sans)',
+                      fontSize: 13,
+                      outline: 'none',
+                      resize: 'none',
+                    }}
+                    placeholder="e.g. Please update the screenshots and fix the styling issues."
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    required
+                  />
+                </div>
               </div>
               <div className="dialog-box__footer">
                 <button

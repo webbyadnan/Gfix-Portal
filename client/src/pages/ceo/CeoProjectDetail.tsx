@@ -897,14 +897,16 @@ export default function CeoProjectDetail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Description
                     </label>
-                    <textarea 
-                      placeholder="Describe what needs to be done..."
-                      disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED'}
-                      value={taskDescription}
-                      onChange={(e) => setTaskDescription(e.target.value)}
-                      rows={4}
-                      className="input bg-[var(--bg-base)] min-h-[90px] py-2 resize-none"
-                    />
+                    <div className="fw">
+                      <textarea 
+                        placeholder="Describe what needs to be done..."
+                        disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED'}
+                        value={taskDescription}
+                        onChange={(e) => setTaskDescription(e.target.value)}
+                        rows={4}
+                        className="input bg-[var(--bg-base)] min-h-[90px] py-2 resize-none"
+                      />
+                    </div>
                   </div>
 
                   {/* Priority & Status */}
@@ -913,6 +915,7 @@ export default function CeoProjectDetail() {
                       <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                         Priority
                       </label>
+                      <div className="fw fw--base">
                       <select 
                         value={taskPriority}
                         disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED'}
@@ -923,6 +926,7 @@ export default function CeoProjectDetail() {
                         <option value="MEDIUM">Medium</option>
                         <option value="HIGH">High</option>
                       </select>
+                      </div>
                     </div>
 
                     {selectedTask && (
@@ -930,6 +934,7 @@ export default function CeoProjectDetail() {
                         <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                           Status
                         </label>
+                        <div className="fw fw--base">
                         <select 
                           value={taskStatus}
                           disabled={isArchived || (selectedTask.status as string) === 'CANCELLED'}
@@ -944,6 +949,7 @@ export default function CeoProjectDetail() {
                             <option value="CANCELLED">Cancelled</option>
                           )}
                         </select>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -953,6 +959,7 @@ export default function CeoProjectDetail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Assignee <span className="text-red-400">*</span>
                     </label>
+                    <div className="fw fw--base">
                     <select 
                       value={taskAssigneeId}
                       disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED'}
@@ -966,6 +973,7 @@ export default function CeoProjectDetail() {
                         </option>
                       ))}
                     </select>
+                    </div>
                   </div>
 
                   {/* Phase (Optional) */}
@@ -974,6 +982,7 @@ export default function CeoProjectDetail() {
                       <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                         Project Phase
                       </label>
+                      <div className="fw fw--base">
                       <select 
                         value={taskPhaseId}
                         disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED'}
@@ -987,6 +996,7 @@ export default function CeoProjectDetail() {
                           </option>
                         ))}
                       </select>
+                      </div>
                     </div>
                   )}
 
@@ -1074,12 +1084,14 @@ export default function CeoProjectDetail() {
             <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
               Description
             </label>
-            <textarea 
-              value={projectDescription}
-              onChange={(e) => setProjectDescription(e.target.value)}
-              rows={3}
-              className="input bg-[var(--bg-base)] min-h-[70px] py-2 resize-none"
-            />
+            <div className="fw">
+              <textarea 
+                value={projectDescription}
+                onChange={(e) => setProjectDescription(e.target.value)}
+                rows={3}
+                className="input bg-[var(--bg-base)] min-h-[70px] py-2 resize-none"
+              />
+            </div>
           </div>
 
           <div className="flex flex-col gap-1">

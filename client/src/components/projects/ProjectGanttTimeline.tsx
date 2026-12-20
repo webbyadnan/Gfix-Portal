@@ -99,29 +99,33 @@ export function ProjectGanttTimeline({ tasks, onTaskClick, phases = [] }: Projec
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", maxWidth: "100%" }}>
           {phases.length > 0 && (
-            <select
-              value={selectedPhase}
-              onChange={(e) => setSelectedPhase(e.target.value)}
-              style={{ fontSize: 12, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-elevated)", color: "var(--text-primary)", maxWidth: "100%" }}
-            >
-              <option value="ALL">All Phases</option>
-              {phases.map((p) => (
-                <option key={p.id} value={p.id}>{p.title}</option>
-              ))}
-            </select>
+            <div className="fw fw--auto fw--elevated">
+              <select
+                value={selectedPhase}
+                onChange={(e) => setSelectedPhase(e.target.value)}
+                style={{ fontSize: 12, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-elevated)", color: "var(--text-primary)", maxWidth: "100%" }}
+              >
+                <option value="ALL">All Phases</option>
+                {phases.map((p) => (
+                  <option key={p.id} value={p.id}>{p.title}</option>
+                ))}
+              </select>
+            </div>
           )}
 
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            style={{ fontSize: 12, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-elevated)", color: "var(--text-primary)", maxWidth: "100%" }}
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="TODO">To Do</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="PENDING_APPROVAL">Pending</option>
-            <option value="DONE">Done</option>
-          </select>
+          <div className="fw fw--auto fw--elevated">
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              style={{ fontSize: 12, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-elevated)", color: "var(--text-primary)", maxWidth: "100%" }}
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="TODO">To Do</option>
+              <option value="IN_PROGRESS">In Progress</option>
+              <option value="PENDING_APPROVAL">Pending</option>
+              <option value="DONE">Done</option>
+            </select>
+          </div>
         </div>
       </div>
 

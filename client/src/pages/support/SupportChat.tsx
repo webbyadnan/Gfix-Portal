@@ -162,6 +162,7 @@ export default function SupportChat({
         {/* Retriage in place. Any ops user can do this, so a mislabelled
             ticket can be corrected by whoever notices rather than only by
             whoever eventually claims it. */}
+        <div className="fw fw--auto fw--surface2">
         <select
           className="sd-prio-select"
           value={ticket.priority}
@@ -173,6 +174,7 @@ export default function SupportChat({
             <option key={p.value} value={p.value}>{p.label}</option>
           ))}
         </select>
+        </div>
         <StatusBadge status={ticket.status} />
 
         {isWaiting && (

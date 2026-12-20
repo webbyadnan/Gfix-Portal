@@ -142,12 +142,14 @@ export function CommentThread({
           <div className="bg-slate-50/50 dark:bg-slate-900/30 rounded-xl p-3 border border-slate-100/50 dark:border-slate-800/40">
             {editingCommentId === c.id ? (
               <div className="space-y-2">
-                <textarea
-                  value={editBody}
-                  onChange={(e) => setEditBody(e.target.value)}
-                  className="w-full text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded p-2 focus:ring-1 focus:ring-accent outline-none resize-none"
-                  rows={2}
-                />
+                <div className="fw">
+                  <textarea
+                    value={editBody}
+                    onChange={(e) => setEditBody(e.target.value)}
+                    className="w-full text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded p-2 focus:ring-1 focus:ring-accent outline-none resize-none"
+                    rows={2}
+                  />
+                </div>
                 <div className="flex gap-2 justify-end">
                   <button 
                     onClick={() => setEditingCommentId(null)}
@@ -351,19 +353,21 @@ export function CommentThread({
         )}
 
         <div className="flex items-end gap-2 relative">
-          <textarea
-            placeholder={replyTo ? "Write a reply…" : "Add a comment…"}
-            value={commentBody}
-            onChange={(e) => setCommentBody(e.target.value)}
-            rows={2}
-            className="w-full text-xs bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 pr-20 outline-none resize-none transition-all dark:text-slate-200"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSubmit();
-              }
-            }}
-          />
+          <div className="fw fw--fill">
+            <textarea
+              placeholder={replyTo ? "Write a reply…" : "Add a comment…"}
+              value={commentBody}
+              onChange={(e) => setCommentBody(e.target.value)}
+              rows={2}
+              className="w-full text-xs bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 pr-20 outline-none resize-none transition-all dark:text-slate-200"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSubmit();
+                }
+              }}
+            />
+          </div>
           <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
             <VoiceNoteRecorder
               onSend={(att) => {

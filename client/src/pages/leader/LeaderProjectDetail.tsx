@@ -731,14 +731,16 @@ export default function LeaderProjectDetail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Description
                     </label>
-                    <textarea 
-                      placeholder="Describe what needs to be done..."
-                      disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
-                      value={taskDescription}
-                      onChange={(e) => setTaskDescription(e.target.value)}
-                      rows={4}
-                      className="input bg-[var(--bg-base)] min-h-[90px] py-2 resize-none"
-                    />
+      <div className="fw">
+        <textarea
+          placeholder="Describe what needs to be done..."
+          disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
+          value={taskDescription}
+          onChange={(e) => setTaskDescription(e.target.value)}
+          rows={4}
+          className="input bg-[var(--bg-base)] min-h-[90px] py-2 resize-none"
+        />
+      </div>
                   </div>
 
                   {/* Priority & Status */}
@@ -747,6 +749,7 @@ export default function LeaderProjectDetail() {
                       <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                         Priority
                       </label>
+                      <div className="fw fw--base">
                       <select 
                         className="input bg-[var(--bg-base)]" 
                         value={taskPriority}
@@ -757,6 +760,7 @@ export default function LeaderProjectDetail() {
                         <option value="MEDIUM">Medium</option>
                         <option value="HIGH">High</option>
                       </select>
+                      </div>
                     </div>
 
                     {selectedTask && (
@@ -764,6 +768,7 @@ export default function LeaderProjectDetail() {
                         <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                           Status
                         </label>
+                        <div className="fw fw--base">
                         <select 
                           value={taskStatus}
                           disabled={isArchived || (selectedTask.status as string) === 'CANCELLED'}
@@ -777,6 +782,7 @@ export default function LeaderProjectDetail() {
                             <option value="CANCELLED">Cancelled</option>
                           )}
                         </select>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -786,6 +792,7 @@ export default function LeaderProjectDetail() {
                     <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                       Assignee
                     </label>
+                    <div className="fw fw--base">
                     <select 
                       className="input bg-[var(--bg-base)] text-xs" 
                       value={taskAssigneeId}
@@ -799,6 +806,7 @@ export default function LeaderProjectDetail() {
                         </option>
                       ))}
                     </select>
+                    </div>
                   </div>
 
                   {/* Due Date */}
@@ -820,6 +828,7 @@ export default function LeaderProjectDetail() {
                       <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
                         Project Phase
                       </label>
+                      <div className="fw fw--base">
                       <select 
                         value={taskPhaseId}
                         disabled={isArchived || !isProjectManager || (selectedTask?.status as string) === 'CANCELLED'}
@@ -833,6 +842,7 @@ export default function LeaderProjectDetail() {
                           </option>
                         ))}
                       </select>
+                      </div>
                     </div>
                   )}
 
@@ -955,12 +965,12 @@ export default function LeaderProjectDetail() {
 
       <GModal open={memberModal === 'add'} onClose={() => setMemberModal(null)} title="Add project member" footer={<><button type="button" onClick={() => setMemberModal(null)} className="btn-secondary">Cancel</button><button type="button" disabled={!newMemberId || savingMember} onClick={addMember} className="btn-primary">{savingMember ? 'Adding…' : 'Add member'}</button></>}>
         <p className="text-sm text-[var(--text-secondary)] mb-4">Choose an active member from your department. They will gain access to this project and its tasks.</p>
-        <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">Department member<select value={newMemberId} onChange={event => setNewMemberId(event.target.value)} className="input mt-2 w-full"><option value="">Select member</option>{addableMembers.map(member => <option value={member.id} key={member.id}>{member.name} — {member.email}</option>)}</select></label>
+        <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">Department member<div className="fw mt-2"><select value={newMemberId} onChange={event => setNewMemberId(event.target.value)} className="input w-full"><option value="">Select member</option>{addableMembers.map(member => <option value={member.id} key={member.id}>{member.name} — {member.email}</option>)}</select></div></label>
       </GModal>
 
       <GModal open={memberModal === 'remove'} onClose={() => setMemberModal(null)} title="Remove project member" footer={<><button type="button" onClick={() => setMemberModal(null)} className="btn-secondary">Cancel</button><button type="button" disabled={savingMember || removalReason.trim().length < 10} onClick={removeMember} className="btn-danger">{savingMember ? 'Removing…' : 'Remove member'}</button></>}>
         <p className="text-sm text-[var(--text-secondary)] mb-4">{memberToRemove?.name} will lose project and project-chat access. This removal reason is recorded in the activity log.</p>
-        <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">Removal reason<textarea value={removalReason} onChange={event => setRemovalReason(event.target.value)} rows={4} className="input mt-2 w-full resize-none" placeholder="Explain why this member is being removed…" /></label>
+        <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase">Removal reason<div className="fw mt-2"><textarea value={removalReason} onChange={event => setRemovalReason(event.target.value)} rows={4} className="input w-full resize-none" placeholder="Explain why this member is being removed…" /></div></label>
       </GModal>
 
       <ConfirmDialog

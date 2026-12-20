@@ -68,7 +68,54 @@
   box-shadow: none !important;
   margin: 0 !important;
   border-radius: 8px;
-  background-color: var(--bg-surface, var(--field-bg));
+  background-color: var(--fw-bg, var(--bg-surface, var(--field-bg)));
+}
+
+/* Textareas and native selects share the same animated border shell */
+.fw > textarea,
+.fw > select {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  border-radius: 8px;
+  background-color: var(--fw-bg, var(--bg-surface, var(--field-bg))) !important;
+}
+.fw > select {
+  cursor: pointer;
+}
+.fw > textarea:disabled,
+.fw > select:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+/* Lightweight layout modifiers for wrappers inside flex/inline toolbars */
+.fw--auto {
+  display: inline-block;
+  width: auto;
+}
+.fw--auto > input,
+.fw--auto > select {
+  width: auto;
+}
+.fw--fill {
+  flex: 1;
+  min-width: 0;
+}
+.fw--surface2 {
+  --fw-bg: var(--bg-surface-2);
+}
+.fw--base {
+  --fw-bg: var(--bg-base);
+}
+.fw--elevated {
+  --fw-bg: var(--bg-elevated);
 }
 
 /* Preserve floating-label .ginput-field UI inside .fw */
@@ -84,6 +131,9 @@
 .relative:has(> .fw) > svg {
   z-index: 2;
   pointer-events: none;
+}
+.fw ~ svg {
+  z-index: 2;
 }
 
 /* Selected / focused: border speeds up (2.6s) and brightens */

@@ -431,13 +431,15 @@ export default function CeoProjects() {
             <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
               Description
             </label>
-            <textarea
-              placeholder="Describe goals, scope, and objectives..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-              className="input bg-[var(--bg-base)] min-h-[70px] py-2 resize-none"
-            />
+            <div className="fw">
+              <textarea
+                placeholder="Describe goals, scope, and objectives..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={3}
+                className="input bg-[var(--bg-base)] min-h-[70px] py-2 resize-none"
+              />
+            </div>
           </div>
 
           {/* Project Phases */}

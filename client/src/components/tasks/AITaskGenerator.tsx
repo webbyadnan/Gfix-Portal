@@ -145,16 +145,18 @@ export function AITaskGenerator({
 
       <p className="ai-taskgen__hint">Describe the problem or task in your own words — the AI writes the title and fills every field.</p>
 
-      <textarea
-        className="ai-taskgen__textarea"
-        rows={3}
-        placeholder={PLACEHOLDERS[language]}
-        value={problemText}
-        onChange={(e) => setProblemText(e.target.value)}
-        maxLength={MAX_CHARS}
-        disabled={disabled || busy}
-        dir="auto"
-      />
+      <div className="fw fw--surface2">
+        <textarea
+          className="ai-taskgen__textarea"
+          rows={3}
+          placeholder={PLACEHOLDERS[language]}
+          value={problemText}
+          onChange={(e) => setProblemText(e.target.value)}
+          maxLength={MAX_CHARS}
+          disabled={disabled || busy}
+          dir="auto"
+        />
+      </div>
       <div className="ai-taskgen__counter" style={{ color: counterColor }}>
         {tooShort ? `at least ${MIN_CHARS} characters · ` : ''}{len}/{MAX_CHARS}
       </div>

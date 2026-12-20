@@ -37,6 +37,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const addToast = useCallback((message: string, type: ToastType = 'info', description?: string) => {
     if (type === 'error') UISound.error();
+    else if (type === 'success') UISound.success();
+    else if (type === 'info') UISound.info();
     const id = ++nextId;
     setToasts((prev) => [...prev, { id, message, description, type }]);
     setTimeout(() => dismiss(id), 4000);

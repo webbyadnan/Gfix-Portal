@@ -438,6 +438,7 @@ export default function CreativeStudio() {
                   {promptText.length} / {MAX_CHARS}
                 </span>
               </div>
+            <div className="fw fw--surface2">
               <textarea
                 value={promptText}
                 onChange={e => {
@@ -455,12 +456,11 @@ export default function CreativeStudio() {
                   resize: 'vertical', outline: 'none', boxSizing: 'border-box',
                   transition: 'border-color 0.14s', opacity: isWorking ? 0.6 : 1,
                 }}
-                onFocus={e  => (e.currentTarget.style.borderColor = 'var(--accent)')}
-                onBlur={e   => (e.currentTarget.style.borderColor = 'var(--border)')}
                 onKeyDown={e => {
                   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && canGenerate) void startGenerate();
                 }}
               />
+            </div>
 
               {/* Enhance row */}
               <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 10, minHeight: 28 }}>
@@ -568,6 +568,7 @@ export default function CreativeStudio() {
                   Model
                 </p>
                 <div style={{ position: 'relative' }}>
+                  <div className="fw fw--surface2">
                   <select
                     value={modelId}
                     onChange={e => setModelId(e.target.value as ModelId)}
@@ -594,6 +595,7 @@ export default function CreativeStudio() {
                       </option>
                     ))}
                   </select>
+                  </div>
                   <ChevronDown
                     size={14}
                     style={{
@@ -601,6 +603,7 @@ export default function CreativeStudio() {
                       transform: 'translateY(-50%)',
                       pointerEvents: 'none',
                       color: 'var(--text-tertiary)',
+                      zIndex: 2,
                     }}
                   />
                 </div>

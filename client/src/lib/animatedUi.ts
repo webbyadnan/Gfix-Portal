@@ -22,6 +22,8 @@ export const UISound = (function () {
     remove: () => {},
     confirm: () => {},
     error: () => {},
+    success: () => {},
+    info: () => {},
     upload: () => {},
     uploaded: () => {},
     fold: (_opening: boolean) => {},
@@ -158,10 +160,8 @@ export const UISound = (function () {
   }
 
   /* ---- fields and dropdown ---- */
-  api.type = function (isDelete?: boolean) {
-    air(0, 0.045, 0.035, isDelete ? 520 : 760 + Math.random() * 140, 0, 0.7);
-    note(isDelete ? 250 : 330 + Math.random() * 30, 0, 0.07, 0.03, 'sine', isDelete ? 190 : 260);
-  };
+  /* Typing sounds are intentionally disabled; the input listener only pulses the border. */
+  api.type = function () {};
   api.open = function () {
     air(0, 0.22, 0.06, 500, 1900, 1.2);
     note(330, 0, 0.18, 0.05, 'sine', 494);
@@ -211,6 +211,17 @@ export const UISound = (function () {
   api.error = function () {
     note(294, 0, 0.22, 0.13, 'triangle', 247);
     note(220, 0.17, 0.4, 0.13, 'triangle', 185);
+  };
+  api.success = function () {
+    note(523.25, 0, 0.2, 0.11, 'triangle');
+    note(783.99, 0.09, 0.26, 0.11, 'triangle');
+    note(1046.5, 0.18, 0.44, 0.1, 'triangle');
+    air(0.12, 0.34, 0.035, 1500, 3600);
+  };
+  api.info = function () {
+    note(440, 0, 0.16, 0.09, 'sine');
+    note(587.33, 0.1, 0.3, 0.09, 'sine');
+    air(0.04, 0.22, 0.025, 900, 2200);
   };
   api.upload = function () {
     air(0, 0.75, 0.075, 420, 1900, 0.6);
@@ -528,16 +539,12 @@ export function initAnimatedUi() {
     true
   );
 
-  /* TYPING: sound + border pulse */
+  /* TYPING: border pulse only (no typing/deleting sound) */
   document.addEventListener('input', function (e) {
-    const input = e.target as HTMLInputElement | null;
-    if (!input || input.tagName !== 'INPUT') return;
+    const input = e.target as HTMLInputElement | HTMLTextAreaElement | null;
+    if (!input || (input.tagName !== 'INPUT' && input.tagName !== 'TEXTAREA')) return;
     const box = input.closest('.fw') as (HTMLElement & { _typing?: ReturnType<typeof setTimeout> }) | null;
     if (!box) return;
-
-    const ie = e as InputEvent;
-    const isDelete = (ie.inputType || '').indexOf('delete') === 0;
-    UISound.type(isDelete);
 
     box.classList.add('type');
     if (box._typing) clearTimeout(box._typing);

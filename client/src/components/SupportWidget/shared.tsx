@@ -446,21 +446,23 @@ export function Composer({
           <Paperclip size={16} />
         </button>
 
-        <textarea
-          ref={ref}
-          value={value}
-          rows={1}
-          placeholder={files.uploading ? 'Uploading…' : placeholder}
-          disabled={disabled}
-          onChange={(e) => {
-            setValue(e.target.value);
-            e.target.style.height = 'auto';
-            e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
-          }}
-          onKeyDown={onKeyDown}
-          // Pasting a screenshot is how most people will attach one.
-          onPaste={files.handlePaste}
-        />
+        <div className="fw fw--fill fw--surface2">
+          <textarea
+            ref={ref}
+            value={value}
+            rows={1}
+            placeholder={files.uploading ? 'Uploading…' : placeholder}
+            disabled={disabled}
+            onChange={(e) => {
+              setValue(e.target.value);
+              e.target.style.height = 'auto';
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
+            }}
+            onKeyDown={onKeyDown}
+            // Pasting a screenshot is how most people will attach one.
+            onPaste={files.handlePaste}
+          />
+        </div>
         <m.button
           className="sw-send"
           onClick={submit}

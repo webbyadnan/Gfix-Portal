@@ -261,8 +261,9 @@ function CertEditModal({
             /></div>
           </div>
 
-          <div className="cert-modal__field">
+            <div className="cert-modal__field">
             <label>Assigned Team Leader</label>
+            <div className="fw">
             <select
               className="input"
               value={leaderId}
@@ -275,6 +276,7 @@ function CertEditModal({
                 </option>
               ))}
             </select>
+            </div>
           </div>
 
           <div className="cert-modal__actions">
@@ -352,13 +354,15 @@ function ReviewModal({
           </div>
           <div className="cert-modal__field">
             <label>Review Text</label>
-            <textarea
-              className="input cert-review-form__textarea"
-              placeholder="Write your performance review about this team member…"
-              value={reviewText}
-              onChange={(e) => setReviewText(e.target.value)}
-              rows={3}
-            />
+            <div className="fw">
+              <textarea
+                className="input cert-review-form__textarea"
+                placeholder="Write your performance review about this team member…"
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+                rows={3}
+              />
+            </div>
           </div>
           <button
             type="submit"
@@ -549,6 +553,7 @@ function ApiManagerDrawer({
             <div className="cert-modal__field margin-top-12">
               <label>Select Team Member or Type Email / Reg ID</label>
               <div className="cert-reg-input-wrap">
+                <div className="fw fw--fill">
                 <select
                   className="input font-mono text-12"
                   value={selectedIdentifier}
@@ -564,6 +569,7 @@ function ApiManagerDrawer({
                     ))
                   )}
                 </select>
+                </div>
                 <button
                   type="button"
                   className="btn btn--primary btn--sm"

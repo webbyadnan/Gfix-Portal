@@ -241,19 +241,21 @@ export function AiAssistant({ taskId }: AiAssistantProps) {
             </h4>
             
             <div className="ai-input-wrapper">
-              <textarea 
-                placeholder="Ask GFix AI something about this task..."
-                value={question}
-                onChange={e => setQuestion(e.target.value)}
-                className="ai-textarea"
-                rows={1}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleAsk();
-                  }
-                }}
-              />
+              <div className="fw fw--fill fw--surface2">
+                <textarea 
+                  placeholder="Ask GFix AI something about this task..."
+                  value={question}
+                  onChange={e => setQuestion(e.target.value)}
+                  className="ai-textarea"
+                  rows={1}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleAsk();
+                    }
+                  }}
+                />
+              </div>
               <button 
                 onClick={handleAsk}
                 disabled={asking || !question.trim()}
