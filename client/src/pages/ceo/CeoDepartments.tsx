@@ -100,7 +100,7 @@ export default function CeoDepartments() {
   );
 
   const totalMembers = useMemo(
-    () => (departments ?? []).reduce((sum, dept) => sum + dept.memberCount, 0),
+    () => (departments ?? []).reduce((sum, dept) => sum + (dept.memberCount ?? 0), 0),
     [departments],
   );
 
