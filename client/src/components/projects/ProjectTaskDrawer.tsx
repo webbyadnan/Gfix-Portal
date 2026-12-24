@@ -5,6 +5,7 @@
  * adapted for ProjectTasks.  Used by TeamProjectDetail, LeaderProjectDetail,
  * and CeoProjectDetail.
  */
+import { projectTaskHtml } from '../../lib/projectTaskDescription';
 import { useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -258,12 +259,8 @@ export function ProjectTaskDrawer({
                 </div>
 
                 <div className="task-card__body">
-                  {/* Description — same DOM shape as the Task detail page so
-                      `.task-card__desc p` typography applies identically. */}
                   {task.description ? (
-                    <div className="task-card__desc">
-                      <p>{task.description}</p>
-                    </div>
+                    <div className="task-card__desc project-task-description" dangerouslySetInnerHTML={{ __html: projectTaskHtml(task.description) }} />
                   ) : (
                     <p className="task-card__desc task-card__desc--empty">No description provided.</p>
                   )}

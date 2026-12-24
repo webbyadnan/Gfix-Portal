@@ -707,6 +707,12 @@
   margin-bottom: 0.25em;
 }
 
+.project-task-description ul { list-style: disc; }
+.project-task-description ol { list-style: decimal; }
+.project-task-description h1 { font-size: 1.5em; font-weight: 700; }
+.project-task-description h2 { font-size: 1.3em; font-weight: 600; }
+.project-task-description h3 { font-size: 1.1em; font-weight: 600; }
+
 .task-card__desc img {
   max-width: 100%;
   height: auto;

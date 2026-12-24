@@ -1,3 +1,4 @@
+import { projectTaskHtml } from '../../lib/projectTaskDescription';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
@@ -266,12 +267,8 @@ export default function ProjectTaskDetailPage() {
           </div>
 
           <div className="task-card__body">
-            {/* Description — same DOM shape as TaskDetail so
-                `.task-card__desc p` typography applies identically. */}
             {task.description ? (
-              <div className="task-card__desc">
-                <p>{task.description}</p>
-              </div>
+              <div className="task-card__desc project-task-description" dangerouslySetInnerHTML={{ __html: projectTaskHtml(task.description) }} />
             ) : (
               <p className="task-card__desc task-card__desc--empty">No description provided.</p>
             )}

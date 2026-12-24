@@ -47,6 +47,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { ProjectTaskDrawer } from '../../components/projects/ProjectTaskDrawer';
 import PageShell from '../../components/layout/PageShell';
 import { ProjectDetailHeader } from '../../components/projects/ProjectDetailHeader';
+import { RichTextEditor } from '../../components/ui/RichTextEditor';
+import { projectTaskHtml, projectTaskPreview } from '../../lib/projectTaskDescription';
 import { ProjectTaskCard } from '../../components/projects/ProjectTaskCard';
 import { ProjectGanttTimeline } from '../../components/projects/ProjectGanttTimeline';
 import { ProjectHub } from '../../components/projects/ProjectHub';
@@ -265,7 +267,7 @@ export default function CeoProjectDetail() {
   const handleOpenEditTask = (task: ProjectTask) => {
     setSelectedTask(task);
     setTaskTitle(task.title);
-    setTaskDescription(task.description || '');
+    setTaskDescription(projectTaskHtml(task.description || ''));
     setTaskPriority(task.priority);
     setTaskAssigneeId(task.assigneeId);
     setTaskDueDate(task.dueDate ? task.dueDate.split('T')[0] : '');
@@ -898,13 +900,11 @@ export default function CeoProjectDetail() {
                       Description
                     </label>
                     <div className="fw">
-                      <textarea 
+                      <RichTextEditor
                         placeholder="Describe what needs to be done..."
                         disabled={isArchived || (selectedTask?.status as string) === 'CANCELLED'}
-                        value={taskDescription}
-                        onChange={(e) => setTaskDescription(e.target.value)}
-                        rows={4}
-                        className="input bg-[var(--bg-base)] min-h-[90px] py-2 resize-none"
+                        content={taskDescription}
+                        onChange={setTaskDescription}
                       />
                     </div>
                   </div>
@@ -1434,7 +1434,7 @@ function TaskCard({ task, onClick, onEdit }: TaskCardProps) {
 
       {task.description && (
         <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
-          {task.description}
+          {projectTaskPreview(task.description)}
         </p>
       )}
 

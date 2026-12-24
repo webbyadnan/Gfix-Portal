@@ -1,3 +1,4 @@
+import { projectTaskPreview } from '../../lib/projectTaskDescription';
 import { motion } from 'framer-motion';
 import { Calendar, AlertCircle, Layers } from 'lucide-react';
 import { GAvatar } from '../ui/GAvatar';
@@ -73,7 +74,7 @@ export function ProjectTaskCard({ task, onClick, onEdit, index = 0 }: ProjectTas
 
       {task.description && (
         <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
-          {task.description}
+          {projectTaskPreview(task.description)}
         </p>
       )}
 
